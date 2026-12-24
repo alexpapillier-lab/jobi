@@ -21,6 +21,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { neulozeneZmeny } from "./frontaZapisu";
+import { jeRozdelano } from "./rozdelano";
 import { jenStahovaniNaPozadi } from "./zajemOKod";
 
 export const AKTUALNI_BUILD: string = typeof __JOBI_BUILD__ === "string" && __JOBI_BUILD__ ? __JOBI_BUILD__ : "dev";
@@ -142,7 +143,13 @@ export function strankaPoObnove(): string | null {
  */
 export function jeOtevrenyDialog(): boolean {
   if (typeof document === "undefined") return false;
-  return !!document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open], [data-jobi-rozdelano]');
+  // Rozepsané Nastavení není okno, ale obnovení by ho zahodilo úplně stejně.
+  if (jeRozdelano()) return true;
+  // Úprava a sloučení zákazníků zůstávají v dokumentu i zavřené (aria-hidden)
+  // a stránka Zákazníci žije na pozadí: bez vynechání by se po její první
+  // návštěvě web už nikdy sám neobnovil.
+  return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open], [data-jobi-rozdelano]')]
+    .some((o) => o.getAttribute("aria-hidden") !== "true");
 }
 
 /**

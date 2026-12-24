@@ -107,8 +107,10 @@ export function vyzvedniOdlozenyKoncept(serviceId: string): NewOrderDraft | null
 }
 export function defaultDeviceRow(): DeviceRow {
   const handoffOpts = getHandoffOptions();
+  // bez-prekladu-od: hodnoty uložené v zakázkách
   const defaultReceive = handoffOpts.receiveMethods.includes("Osobně") ? "Osobně" : "";
   const defaultReturn = handoffOpts.returnMethods.includes("Osobně") ? "Osobně" : "";
+  // bez-prekladu-do
   return {
     deviceLabel: "",
     serialOrImei: "",

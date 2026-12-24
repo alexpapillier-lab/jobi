@@ -4,6 +4,7 @@ import { useBranches } from "../context/BranchContext";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { maPrepinacServisu } from "./prepinacServisu";
+import { tr, trD, trN, trText } from "../i18n/preklad";
 
 /**
  * Spodní navigace pro úzké obrazovky (webová verze na telefonu).
@@ -26,20 +27,20 @@ const icon = (d: string) => (
   </svg>
 );
 
-const DNES: Tab = { key: "dnes", label: "Dnes", icon: icon("M17 18a5 5 0 0 0-10 0M12 2v7M4.22 10.22l1.42 1.42M1 18h2M21 18h2M18.36 11.64l1.42-1.42M23 22H1M8 6l4-4 4 4") };
-const ORDERS: Tab = { key: "orders", label: "Zakázky", icon: icon("M9 12h6M9 16h6M10 8h4M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z") };
-const CUSTOMERS: Tab = { key: "customers", label: "Zákazníci", icon: icon("M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z") };
-const CALENDAR: Tab = { key: "calendar", label: "Kalendář", icon: icon("M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 2v4M8 2v4M3 10h18") };
-const INVENTORY: Tab = { key: "inventory", label: "Sklad", icon: icon("M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12") };
-const DEVICES: Tab = { key: "devices", label: "Zařízení", icon: icon("M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM12 18h.01") };
-const SMS: Tab = { key: "sms", label: "SMS", icon: icon("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z") };
-const INVOICES: Tab = { key: "invoices", label: "Faktury", icon: icon("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5") };
-const STATS: Tab = { key: "statistics", label: "Statistiky", icon: icon("M18 20V10M12 20V4M6 20v-6") };
-const PROVIZE: Tab = { key: "provize", label: "Provize", icon: icon("M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4") };
-const ODMENY: Tab = { key: "odmeny", label: "Odměny", icon: icon("M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 1 0 4h-3") };
-const ZASILKY: Tab = { key: "zasilky", label: "Zásilky", icon: icon("M1 3h15v13H1zM16 8h4l3 3v5h-7V8zM8 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM21 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z") };
-const POKLADNA: Tab = { key: "pokladna", label: "Pokladna", icon: icon("M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 12h.01M18 12h.01") };
-const SETTINGS: Tab = { key: "settings", label: "Nastavení", icon: icon("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z") };
+const DNES: Tab = { key: "dnes", label: trText("Dnes"), icon: icon("M17 18a5 5 0 0 0-10 0M12 2v7M4.22 10.22l1.42 1.42M1 18h2M21 18h2M18.36 11.64l1.42-1.42M23 22H1M8 6l4-4 4 4") };
+const ORDERS: Tab = { key: "orders", label: trText("Zakázky"), icon: icon("M9 12h6M9 16h6M10 8h4M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z") };
+const CUSTOMERS: Tab = { key: "customers", label: trText("Zákazníci"), icon: icon("M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z") };
+const CALENDAR: Tab = { key: "calendar", label: trText("Kalendář"), icon: icon("M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 2v4M8 2v4M3 10h18") };
+const INVENTORY: Tab = { key: "inventory", label: trText("Sklad"), icon: icon("M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12") };
+const DEVICES: Tab = { key: "devices", label: trText("Zařízení"), icon: icon("M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM12 18h.01") };
+const SMS: Tab = { key: "sms", label: trText("SMS"), icon: icon("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z") };
+const INVOICES: Tab = { key: "invoices", label: trText("Faktury"), icon: icon("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5") };
+const STATS: Tab = { key: "statistics", label: trText("Statistiky"), icon: icon("M18 20V10M12 20V4M6 20v-6") };
+const PROVIZE: Tab = { key: "provize", label: trText("Provize"), icon: icon("M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4") };
+const ODMENY: Tab = { key: "odmeny", label: trText("Odměny"), icon: icon("M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 1 0 4h-3") };
+const ZASILKY: Tab = { key: "zasilky", label: trText("Zásilky"), icon: icon("M1 3h15v13H1zM16 8h4l3 3v5h-7V8zM8 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM21 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z") };
+const POKLADNA: Tab = { key: "pokladna", label: trText("Pokladna"), icon: icon("M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 12h.01M18 12h.01") };
+const SETTINGS: Tab = { key: "settings", label: trText("Nastavení"), icon: icon("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z") };
 
 /* Dnes je první – technik na telefonu začíná tam. Aby zůstaly čtyři hlavní
    záložky + Více, přestěhoval se Sklad do Více (nahoře). */
@@ -147,7 +148,7 @@ export function BottomNav({
      informace. „Nový servis“ je v Nastavení → Můj účet. */
   const canSwitchService = !!setActiveServiceId && maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner });
 
-  const displayName = userProfile?.nickname || userEmail || "Účet";
+  const displayName = userProfile?.nickname || userEmail || tr("Účet");
   const avatarUrl = userProfile?.avatarUrl;
 
   const tabButton = (tab: Tab, isActive: boolean, onClick: () => void, badge = 0) => (
@@ -204,7 +205,7 @@ export function BottomNav({
       {/* Delší popisky ("Zákazníci") se do pětiny šířky nevejdou – ať se
           zkrátí tečkami místo toho, aby roztlačily sousední záložky. */}
       <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {tab.label}
+        {trD(tab.label)}
       </span>
     </button>
   );
@@ -307,7 +308,7 @@ export function BottomNav({
             {/* Servis */}
             {services.length > 0 && !canSwitchService && (
               <div data-radek-servis style={{ ...rowStyle, background: "var(--panel-2)", cursor: "default" }}>
-                <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>Servis</span>
+                <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>{tr("Servis")}</span>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 700, textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {serviceName}
                 </span>
@@ -321,7 +322,7 @@ export function BottomNav({
                 onClick={() => setServicesOpen((v) => !v)}
                 style={{ ...rowStyle, background: "var(--panel-2)", cursor: "pointer" }}
               >
-                <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>Servis</span>
+                <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>{tr("Servis")}</span>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 700, textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {serviceName}
                 </span>
@@ -367,7 +368,7 @@ export function BottomNav({
                   style={{ ...rowStyle, paddingLeft: 18, color: "var(--text)", fontWeight: 500 }}
                 >
                   <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    + Nový servis
+                    {tr("+ Nový servis")}
                   </span>
                 </button>
               </div>
@@ -381,9 +382,9 @@ export function BottomNav({
                 onClick={() => setBranchesOpen((v) => !v)}
                 style={{ ...rowStyle, background: "var(--panel-2)", cursor: "pointer" }}
               >
-                <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>Pobočka</span>
+                <span style={{ color: "var(--muted)", flex: "0 0 auto" }}>{tr("Pobočka")}</span>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 700, textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {branchCtx.activeBranch?.name ?? "Všechny pobočky"}
+                  {branchCtx.activeBranch?.name ?? tr("Všechny pobočky")}
                 </span>
                 <span style={{ fontSize: 10, color: "var(--muted)", flex: "0 0 auto" }}>{branchesOpen ? "▲" : "▼"}</span>
               </button>
@@ -391,7 +392,7 @@ export function BottomNav({
 
             {branchesOpen && branchCtx.isMulti && (
               <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                {[{ id: null as string | null, name: "Všechny pobočky" }, ...branchCtx.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((opt) => {
+                {[{ id: null as string | null, name: tr("Všechny pobočky") }, ...branchCtx.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((opt) => {
                   const selected = opt.id === branchCtx.activeBranchId;
                   return (
                     <button
@@ -422,7 +423,7 @@ export function BottomNav({
                 }}
                 style={{ ...rowStyle, fontWeight: 600 }}
               >
-                Oznámení
+                {tr("Oznámení")}
               </button>
             )}
 
@@ -435,7 +436,7 @@ export function BottomNav({
                 }}
                 style={{ ...rowStyle, fontWeight: 600 }}
               >
-                Průvodce touto stránkou{helpBadge > 0 ? ` · ${helpBadge} ${helpBadge === 1 ? "novinka" : "novinky"}` : ""}
+                {tr("Průvodce touto stránkou")}{helpBadge > 0 ? ` · ${trN(helpBadge, "{n} novinka", "{n} novinky", "{n} novinky")}` : ""}
               </button>
             )}
 
@@ -448,7 +449,7 @@ export function BottomNav({
                 }}
                 style={{ ...rowStyle, color: "var(--danger-text)", fontWeight: 600 }}
               >
-                Odhlásit se
+                {tr("Odhlásit se")}
               </button>
             )}
           </div>
@@ -457,7 +458,7 @@ export function BottomNav({
 
       <nav
         data-bottom-nav="1"
-        aria-label="Hlavní navigace"
+        aria-label={tr("Hlavní navigace")}
         style={{
           position: "fixed",
           bottom: 0,
@@ -481,7 +482,7 @@ export function BottomNav({
             type="button"
             className="app-spodni__plus"
             data-tour="orders-fab"
-            aria-label={pocetKonceptu > 0 ? `Nová zakázka, rozpracované: ${pocetKonceptu}` : "Nová zakázka"}
+            aria-label={pocetKonceptu > 0 ? tr("Nová zakázka, rozpracované: {pocet}", { pocet: pocetKonceptu }) : tr("Nová zakázka")}
             onClick={() => {
               setMoreOpen(false);
               window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
@@ -493,7 +494,7 @@ export function BottomNav({
         )}
         {plusVListe && primary.slice(2).map((t) => tabButton(t, active === t.key, () => onNavigate(t.key), odznak(t.key)))}
         {tabButton(
-          { key: "settings", label: "Více", icon: icon("M4 12h.01M12 12h.01M20 12h.01") },
+          { key: "settings", label: tr("Více"), icon: icon("M4 12h.01M12 12h.01M20 12h.01") },
           moreActive || moreOpen,
           () => setMoreOpen((v) => !v),
           !moreOpen ? secondary.reduce((soucet, t) => soucet + odznak(t.key), 0) : 0

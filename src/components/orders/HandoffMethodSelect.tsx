@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { MenuItem } from "../ui";
 import { createPortal } from "react-dom";
+import { nazevPredani } from "../../lib/handoffOptions";
 
 type HandoffMethodSelectProps = {
   options: string[];
@@ -17,7 +18,7 @@ export function HandoffMethodSelect({ options, value, onChange, placeholder = "â
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: 0, top: 0, width: 0, maxHeight: 280 });
 
-  const displayValue = value || placeholder;
+  const displayValue = value ? nazevPredani(value) : placeholder;
   const listOptions = [
     ...(extraOption && !options.includes(extraOption) ? [extraOption] : []),
     ...options,
@@ -99,7 +100,7 @@ export function HandoffMethodSelect({ options, value, onChange, placeholder = "â
             key={i}
             onClick={() => { onChange(opt); setOpen(false); }}
           >
-            {opt}
+            {nazevPredani(opt)}
           </MenuItem>
         );
       })}

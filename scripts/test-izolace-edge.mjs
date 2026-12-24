@@ -343,6 +343,39 @@ for (const f of funkce) {
   }
 }
 
+// ── Protokol chyb: zápis přihlášeného ───────────────────────────────────────
+// Aplikace zápis chyby nikdy nehlásí (logování nesmí samo spadnout). Kdyby ho
+// databáze přestala pouštět, vypadalo by to jako „žádné chyby“ – proto se tu
+// zapisuje stejný tvar řádku jako v src/lib/errorLog.ts.
+{
+  const zapis = async (jwt, radek) => {
+    const r = await fetch(`${API}/rest/v1/error_logs`, {
+      method: "POST",
+      headers: { apikey: KLIC, Authorization: `Bearer ${jwt}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ message: "test zápisu", stack: null, source: "izolace", context: { session_id: "0123456789abcdef" }, app_version: null, platform: "web", ...radek }),
+    });
+    return r.status;
+  };
+  const pripady = [
+    ["majitel-svuj", JWT.A, { service_id: SERVIS_A, user_id: UCTY.A.id }, true],
+    ["clen-svuj", JWT.Aclen, { service_id: SERVIS_A, user_id: UCTY.Aclen.id }, true],
+    ["bez-servisu", JWT.A, { service_id: null, user_id: UCTY.A.id }, true],
+    ["cizi-servis", JWT.A, { service_id: SERVIS_B, user_id: UCTY.A.id }, false],
+    ["cizi-uzivatel", JWT.A, { service_id: SERVIS_A, user_id: UCTY.B.id }, false],
+  ];
+  for (const [nazev, jwt, radek, smi] of pripady) {
+    const code = `izolace.${nazev}`;
+    const stav = await zapis(jwt, { ...radek, code });
+    const ulozeno = Number(psql(`select count(*) from public.error_logs where code = '${code}'`));
+    prehled.push(`protokol chyb: ${nazev.padEnd(42)} ${stav} uloženo ${ulozeno}`);
+    if (smi && (stav !== 201 || ulozeno !== 1)) chyby.push(`protokol chyb (${nazev}): zápis neprošel (${stav}, uloženo ${ulozeno}) – chyby zákazníků by se ztrácely`);
+    if (!smi && (stav < 400 || ulozeno !== 0)) chyby.push(`protokol chyb (${nazev}): zápis prošel (${stav}, uloženo ${ulozeno}), ačkoli nesmí`);
+  }
+  const cteni = await fetch(`${API}/rest/v1/error_logs?select=id&limit=1`, { headers: { apikey: KLIC, Authorization: `Bearer ${JWT.A}` } });
+  const radky = cteni.ok ? await cteni.json() : [];
+  if (radky.length) chyby.push("protokol chyb: majitel servisu si přečetl centrální protokol, ten smí číst jen provozovatel");
+}
+
 console.log(prehled.join("\n"));
 console.log("");
 if (chyby.length) {

@@ -1,6 +1,8 @@
 import React from "react";
 import { DeviceIcon, WrenchIcon } from "./icons";
 import { promenneOvladani, promenneRadku, stylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
+import { tr } from "../../i18n/preklad";
+import { denMesicRok } from "../../i18n/format";
 
 /**
  * Karta reklamace ve výpisu zakázek.
@@ -40,7 +42,7 @@ type ClaimCardProps = {
 function formatCZ(dtIso: string): string {
   try {
     const d = new Date(dtIso);
-    return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
+    return denMesicRok(d);
   } catch {
     return dtIso;
   }
@@ -58,7 +60,7 @@ function ClaimBadge({ size = "normal", plna = false }: { size?: "small" | "norma
       textTransform: "uppercase", letterSpacing: "0.5px",
       whiteSpace: "nowrap", flexShrink: 0,
     }}>
-      {isSmall ? "R" : "Reklamace"}
+      {isSmall ? "R" : tr("Reklamace")}
     </span>
   );
 }

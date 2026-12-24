@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { bunkaCsv } from "../lib/csv";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, Input, Segmented } from "../components/ui";
@@ -845,6 +846,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   // ---------- Stav načítání ----------
   const nacitani = serverLoading || (zakazkyProZobrazeni && ticketsLoading);
   const chybaNacteni = zakazkyProZobrazeni ? ticketsError : null;
+  useObnovaPoVypadku("statistiky", !!chybaNacteni, () => setReloadToken((t) => t + 1));
   const pocetVObdobi = serverStats ? serverStats.pocetVObdobi : skupiny.prijate.length;
   const pocetVeVyberu = serverStats ? serverStats.pocetVeVyberu : filteredSkupiny.prijate.length;
   const vydanoVObdobi = serverStats ? serverStats.vydanoVObdobi : skupiny.vydane.length;

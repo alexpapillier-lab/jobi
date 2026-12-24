@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { tr } from "../i18n/preklad";
 
 /**
  * Paměť hlášek pro centrum oznámení (nový vzhled). Drží se jen v paměti
@@ -32,9 +33,9 @@ export function useHistorieHlasek(): Stav {
 /** „před 3 min“, „před 2 h“ – stačí hrubě, historie žije jen do obnovení stránky. */
 export function predJakDlouho(kdy: number, ted: number): string {
   const min = Math.floor(Math.max(0, ted - kdy) / 60000);
-  if (min < 1) return "teď";
-  if (min < 60) return `před ${min} min`;
-  return `před ${Math.floor(min / 60)} h`;
+  if (min < 1) return tr("teď");
+  if (min < 60) return tr("před {min} min", { min });
+  return tr("před {h} h", { h: Math.floor(min / 60) });
 }
 
 /* ---------- Rozdělaný průvodce („Později“) ---------- */

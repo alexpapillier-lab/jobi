@@ -1,6 +1,9 @@
+import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { bezDiakritiky } from "../lib/bezDiakritiky";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
 import { posunVPoradi, presunKPolozce } from "../lib/poradiSeznamu";
 import { poradiVModelu, posunVModelu, presunVModelu } from "../lib/poradiOprav";
 import { useEntitlements } from "../hooks/useEntitlements";
@@ -207,6 +210,17 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [devicesLoadError, setDevicesLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  useObnovaPoVypadku("zarizeni", !!devicesLoadError, () => setRetryKey((k) => k + 1));
+
+  usePriPrepnutiServisu(activeServiceId, () => {
+    setSelection(null);
+    setRenaming(null);
+    setConfirm(null);
+    setEditingRepair(null);
+    setAddingRepair(false);
+    setNewRepair(EMPTY_REPAIR_DRAFT);
+    setRepairSearchQuery("");
+  });
 
   /** Po dokončení prvního načtení z DB povolí ukládání. */
   const initialLoadDoneRef = useRef(false);
@@ -452,19 +466,18 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       }, 2000);
     };
     const topic = `devices:${activeServiceId}`;
-    const channel = supabase
-      .channel(topic)
+    const odhlasit = odebirejZmeny(topic, (kanal) => kanal
       .on("postgres_changes", { event: "*", schema: "public", table: "device_brands", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "device_categories", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "device_models", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "repairs", filter: `service_id=eq.${activeServiceId}` }, scheduleDevicesReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "inventory_products", filter: `service_id=eq.${activeServiceId}` }, scheduleInventoryReload)
-      .on("postgres_changes", { event: "*", schema: "public", table: "inventory_product_categories", filter: `service_id=eq.${activeServiceId}` }, scheduleInventoryReload)
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "inventory_product_categories", filter: `service_id=eq.${activeServiceId}` }, scheduleInventoryReload),
+      jenPoVypadku(() => { scheduleDevicesReload(); scheduleInventoryReload(); }));
     return () => {
       if (reloadTimer) clearTimeout(reloadTimer);
       if (inventoryReloadTimer) clearTimeout(inventoryReloadTimer);
-      if (supabase) supabase.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 
@@ -1394,10 +1407,15 @@ DETALY: Výměna opotřebované baterie
     );
   }
 
-  const subtitle = [
+  /* Točící se ukazatel stál nad nadpisem a po načtení celá stránka vyskočila nahoru.
+     Teď stojí na místě obsahu; při obnově už známého ceníku stačí slovo v podtitulku. */
+  const prazdnyCenik = data.brands.length + data.categories.length + data.models.length + data.repairs.length === 0;
+  const nacitaSe = devicesLoading && !!activeServiceId && !devicesLoadError;
+  const subtitle = nacitaSe && prazdnyCenik ? "Načítám…" : [
     `${data.brands.length} ${plural(data.brands.length, ["značka", "značky", "značek"])}`,
     `${data.models.length} ${plural(data.models.length, ["model", "modely", "modelů"])}`,
     `${data.repairs.length} ${plural(data.repairs.length, ["oprava", "opravy", "oprav"])}`,
+    ...(nacitaSe ? ["načítám…"] : []),
   ].join(" · ");
 
   const tree = (
@@ -1493,22 +1511,6 @@ DETALY: Výměna opotřebované baterie
           </Button>
         </div>
       )}
-      {devicesLoading && activeServiceId && !devicesLoadError && (
-        <Card style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--space-3)", padding: "var(--space-5)" }}>
-          <div
-            aria-hidden="true"
-            style={{
-              width: 22,
-              height: 22,
-              border: "2px solid var(--accent)",
-              borderTopColor: "transparent",
-              borderRadius: "50%",
-              animation: "devicesSpin 0.7s linear infinite",
-            }}
-          />
-          <span style={{ color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítání zařízení…</span>
-        </Card>
-      )}
       <style>{`@keyframes devicesSpin { to { transform: rotate(360deg); } }`}</style>
 
       <PageHeader
@@ -1532,7 +1534,22 @@ DETALY: Výměna opotřebované baterie
         }
       />
 
-      {isNarrow ? (
+      {nacitaSe && prazdnyCenik ? (
+        <Card style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--space-3)", padding: "var(--space-5)" }}>
+          <div
+            aria-hidden="true"
+            style={{
+              width: 22,
+              height: 22,
+              border: "2px solid var(--accent)",
+              borderTopColor: "transparent",
+              borderRadius: "50%",
+              animation: "devicesSpin 0.7s linear infinite",
+            }}
+          />
+          <span style={{ color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítání zařízení…</span>
+        </Card>
+      ) : isNarrow ? (
         <>
           <TreeTriggerButton
             label={crumbText ?? "Všechna zařízení – klepnutím vyberete značku, kategorii nebo model"}

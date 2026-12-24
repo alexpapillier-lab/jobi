@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { MenuItem } from "../ui";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 type RepairPickerProps = {
   value: string;
@@ -88,7 +89,7 @@ export function RepairPicker({ value, repairs, placeholder = "Vyberte opravu..."
     >
       {repairs.length === 0 ? (
         <div style={{ padding: "12px 14px", color: "var(--muted)", fontSize: 13, textAlign: "center" }}>
-          Žádné opravy k dispozici
+          {tr("Žádné opravy k dispozici")}
         </div>
       ) : (
         repairs.map((repair) => {
@@ -107,7 +108,7 @@ export function RepairPicker({ value, repairs, placeholder = "Vyberte opravu..."
               <span>{repair.name}</span>
               {repair.price > 0 && (
                 <span style={{ fontSize: 12, opacity: 0.7, marginLeft: "auto" }}>
-                  {repair.price} Kč
+                  {`${repair.price} Kč` /* bez-prekladu: měna servisu */}
                 </span>
               )}
               {active && <span style={{ marginLeft: 8, display: "inline-flex", opacity: 0.8 }}><CheckIcon size={14} /></span>}

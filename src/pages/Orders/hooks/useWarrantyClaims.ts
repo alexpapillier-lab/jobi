@@ -5,9 +5,11 @@ import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZap
 import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
+import { nahratFotky } from "../../../lib/nahratFotky";
 import { NOVE_SLOUPCE_REKLAMACE, STAV_PREVEDENO, komentareProPrevod, type KomentarKPrevodu } from "../../../lib/reklamacePrijem";
 import { fetchAllPages } from "../../../lib/fetchAllPages";
 import type { Database } from "../../../types/supabase";
+import { tr, trN } from "../../../i18n/preklad";
 
 export type WarrantyClaimRow = Database["public"]["Tables"]["warranty_claims"]["Row"];
 export type WarrantyClaimInsert = Database["public"]["Tables"]["warranty_claims"]["Insert"];
@@ -101,7 +103,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
   const zalozReklamaci = useCallback(
     async ({ payload, statusKey, existingClaims, fotkyDataUrl = [], fotkyHotove = [], serviceName = null }: ZalozeniReklamace): Promise<WarrantyClaimRow | null> => {
       if (!activeServiceId || !supabase) {
-        showToast("Chybí aktivní servis nebo připojení.", "error");
+        showToast(tr("Chybí aktivní servis nebo připojení."), "error");
         return null;
       }
       const code = await makeWarrantyClaimCode(existingClaims, activeServiceId);
@@ -120,7 +122,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         ({ data, error } = await (supabase.from("warranty_claims") as any).insert(bezNovychSloupcu(radek)).select().single());
       }
       if (error || !data) {
-        showToast(`Chyba při vytváření reklamace: ${error?.message ?? "neznámá chyba"}`, "error");
+        showToast(tr("Chyba při vytváření reklamace: {message}", { message: error?.message ?? tr("neznámá chyba") }), "error");
         return null;
       }
       let claim = data as WarrantyClaimRow;
@@ -142,14 +144,18 @@ export function useWarrantyClaims(activeServiceId: string | null) {
       // Přijímací fotky: nahrávají se až s id reklamace (složka <servis>/<reklamace>/).
       if (fotkyDataUrl.length > 0) {
         if (!novaDb) {
-          showToast("Přijímací fotky se neuložily – databáze ještě nemá sloupec pro fotky reklamace.", "info");
+          showToast(tr("Přijímací fotky se neuložily – databáze ještě nemá sloupec pro fotky reklamace."), "info");
         } else {
           try {
-            const urls: string[] = [];
-            for (const dataUrl of fotkyDataUrl) {
-              const blob = await addWatermarkToImageBlob(dataUrl, { cislo: claim.code, servis: serviceName });
-              const file = new File([blob], "photo.jpg", { type: "image/jpeg" });
-              urls.push(await uploadDiagnosticPhoto(supabase, activeServiceId, claim.id, file));
+            const claimId = claim.id;
+            const claimKod = claim.code;
+            const { urls, chyb, chyba } = await nahratFotky(fotkyDataUrl, async (dataUrl) => {
+              const blob = await addWatermarkToImageBlob(dataUrl, { cislo: claimKod, servis: serviceName });
+              return uploadDiagnosticPhoto(supabase, activeServiceId, claimId, new File([blob], "photo.jpg", { type: "image/jpeg" }));
+            });
+            if (chyb > 0) {
+              reportSilent({ code: "claims.intake_photos_failed", error: chyba, source: "useWarrantyClaims.zalozReklamaci" });
+              showToast(trN(chyb, "Reklamace je založená, ale {n} fotka se nenahrála. Přidejte ji v detailu.", "Reklamace je založená, ale {n} fotky se nenahrály. Přidejte je v detailu.", "Reklamace je založená, ale {n} fotek se nenahrálo. Přidejte je v detailu."), "error");
             }
             const vsechny = [...fotkyHotove, ...urls];
             const { data: upd, error: updErr } = await (supabase.from("warranty_claims") as any)
@@ -161,12 +167,12 @@ export function useWarrantyClaims(activeServiceId: string | null) {
             if (upd) claim = upd as WarrantyClaimRow;
           } catch (err) {
             reportSilent({ code: "claims.intake_photos_failed", error: err, source: "useWarrantyClaims.zalozReklamaci" });
-            showToast("Reklamace je založená, ale přijímací fotky se nepodařilo nahrát. Přidejte je v detailu znovu.", "error");
+            showToast(tr("Reklamace je založená, ale přijímací fotky se nepodařilo nahrát. Přidejte je v detailu znovu."), "error");
           }
         }
       }
 
-      showToast(`Reklamace ${claim.code} vytvořena`, "success");
+      showToast(tr("Reklamace {code} vytvořena", { code: claim.code }), "success");
       return claim;
     },
     [activeServiceId]
@@ -209,7 +215,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
       );
       if (zdroj.error) {
         reportSilent({ code: "claims.convert_comments_load_failed", error: zdroj.error, source: "useWarrantyClaims.prekopirujKomentare" });
-        showToast("Zakázka je založená, ale komentáře reklamace se nepodařilo načíst – najdete je u původní zakázky.", "error");
+        showToast(tr("Zakázka je založená, ale komentáře reklamace se nepodařilo načíst – najdete je u původní zakázky."), "error");
         return 0;
       }
       const radky = komentareProPrevod(zdroj.data, claim.code, sid, ticketId);
@@ -217,7 +223,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
       const { error } = await (supabase.from("ticket_comments") as any).insert(radky);
       if (error) {
         reportSilent({ code: "claims.convert_comments_failed", error, source: "useWarrantyClaims.prekopirujKomentare" });
-        showToast("Zakázka je založená, ale komentáře reklamace se nepodařilo zkopírovat – najdete je u původní zakázky.", "error");
+        showToast(tr("Zakázka je založená, ale komentáře reklamace se nepodařilo zkopírovat – najdete je u původní zakázky."), "error");
         return 0;
       }
       return radky.length;
@@ -235,7 +241,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
   const oznacPrevedeni = useCallback(
     async (claim: WarrantyClaimRow, ticket: { id: string; code?: string | null }): Promise<WarrantyClaimRow | null> => {
       if (!supabase) {
-        showToast("Chybí připojení.", "error");
+        showToast(tr("Chybí připojení."), "error");
         return null;
       }
       const ted = new Date().toISOString();
@@ -246,6 +252,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         .select()
         .maybeSingle();
       if (error && chybiSloupec(error)) {
+        // bez-prekladu: poznámka se ukládá k reklamaci
         const poznamka = [claim.notes?.trim(), `Převedeno na zakázku ${ticket.code ?? ""}`.trim()].filter(Boolean).join("\n\n");
         const druhy = await (supabase.from("warranty_claims") as any)
           .update({ status: STAV_PREVEDENO, completed_at: ted, notes: poznamka })
@@ -253,18 +260,18 @@ export function useWarrantyClaims(activeServiceId: string | null) {
           .select()
           .maybeSingle();
         if (druhy.error || !druhy.data) {
-          showToast(`Zakázka je založená, ale reklamaci se nepodařilo uzavřít: ${druhy.error?.message ?? "neznámá chyba"}`, "error");
+          showToast(tr("Zakázka je založená, ale reklamaci se nepodařilo uzavřít: {message}", { message: druhy.error?.message ?? tr("neznámá chyba") }), "error");
           return null;
         }
         await zapisHistoriiPrevodu(claim, ticket.id);
         return druhy.data as WarrantyClaimRow;
       }
       if (error) {
-        showToast(`Zakázka je založená, ale reklamaci se nepodařilo uzavřít: ${error.message}`, "error");
+        showToast(tr("Zakázka je založená, ale reklamaci se nepodařilo uzavřít: {message}", { message: error.message }), "error");
         return null;
       }
       if (!data) {
-        showToast("Reklamaci mezitím převedl někdo jiný. Nově založenou zakázku zkontrolujte, ať není dvakrát.", "error");
+        showToast(tr("Reklamaci mezitím převedl někdo jiný. Nově založenou zakázku zkontrolujte, ať není dvakrát."), "error");
         return null;
       }
       await zapisHistoriiPrevodu(claim, ticket.id);
@@ -276,7 +283,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
   const updateClaimStatus = useCallback(
     async (claimId: string, newStatusKey: string, completedAt?: string | null, popis?: string): Promise<boolean> => {
       if (!supabase) {
-        showToast("Chybí připojení.", "error");
+        showToast(tr("Chybí připojení."), "error");
         return false;
       }
       const payload: Record<string, any> = { status: newStatusKey };
@@ -295,14 +302,14 @@ export function useWarrantyClaims(activeServiceId: string | null) {
             tabulka: "warranty_claims",
             id: claimId,
             data: payload,
-            popis: `Stav reklamace · ${popis || claimId}`,
+            popis: tr("Stav reklamace · {popis}", { popis: popis || claimId }),
             serviceId: activeServiceId,
             chyba: error,
           });
-          showToast("Spojení vypadlo – stav reklamace se uloží sám, jakmile bude připojení. Neztratí se.", "info");
+          showToast(tr("Spojení vypadlo – stav reklamace se uloží sám, jakmile bude připojení. Neztratí se."), "info");
           return true;
         }
-        showToast(`Chyba při změně statusu reklamace: ${error.message}`, "error");
+        showToast(tr("Chyba při změně statusu reklamace: {message}", { message: error.message }), "error");
         return false;
       }
       zapsano(payload);
@@ -321,7 +328,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
       volby: { tiche?: boolean; klic?: string } = {},
     ): Promise<WarrantyClaimRow | null> => {
       if (!supabase) {
-        showToast("Chybí připojení.", "error");
+        showToast(tr("Chybí připojení."), "error");
         return null;
       }
       const zapsano = primyZapis("warranty_claims", claimId);
@@ -345,18 +352,18 @@ export function useWarrantyClaims(activeServiceId: string | null) {
             tabulka: "warranty_claims",
             id: claimId,
             data: payload as Record<string, unknown>,
-            popis: `Reklamace · ${popis || claimId}`,
+            popis: tr("Reklamace · {popis}", { popis: popis || claimId }),
             serviceId: activeServiceId,
             chyba: error,
           });
-          showToast("Spojení vypadlo – reklamace se uloží sama, jakmile bude připojení. Neztratí se.", "info");
+          showToast(tr("Spojení vypadlo – reklamace se uloží sama, jakmile bude připojení. Neztratí se."), "info");
           // Volající si tím doplní svůj stav; v databázi to bude z fronty.
           return { id: claimId, ...(payload as object) } as WarrantyClaimRow;
         }
-        showToast(`Chyba při úpravě reklamace: ${error.message}`, "error");
+        showToast(tr("Chyba při úpravě reklamace: {message}", { message: error.message }), "error");
         return null;
       }
-      if (!volby.tiche) showToast("Reklamace upravena", "success");
+      if (!volby.tiche) showToast(tr("Reklamace upravena"), "success");
       return data as WarrantyClaimRow;
     },
     [activeServiceId]
@@ -365,19 +372,19 @@ export function useWarrantyClaims(activeServiceId: string | null) {
   const deleteClaim = useCallback(
     async (claimId: string): Promise<boolean> => {
       if (!supabase) {
-        showToast("Chybí připojení.", "error");
+        showToast(tr("Chybí připojení."), "error");
         return false;
       }
       const { data: smazane, error } = await (supabase.from("warranty_claims") as any).delete().eq("id", claimId).select("id");
       if (error) {
-        showToast(`Chyba při mazání reklamace: ${error.message}`, "error");
+        showToast(tr("Chyba při mazání reklamace: {message}", { message: error.message }), "error");
         return false;
       }
       if (!smazane?.length) {
-        showToast("Reklamace se nesmazala – nemáte k tomu oprávnění, nebo už ji smazal někdo jiný.", "error");
+        showToast(tr("Reklamace se nesmazala – nemáte k tomu oprávnění, nebo už ji smazal někdo jiný."), "error");
         return false;
       }
-      showToast("Reklamace smazána", "success");
+      showToast(tr("Reklamace smazána"), "success");
       return true;
     },
     []

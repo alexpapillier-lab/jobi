@@ -43,6 +43,8 @@ import { ChatPsani, type Predvyplneni } from "./ChatPsani";
  */
 
 export type ChatPlovouciProps = {
+  /** O kolik bublinu a panel odsunout od pravého a spodního kraje, když je tam menu. */
+  odsazeni?: { vpravo: number; dole: number };
   serviceId: string | null;
   userId: string;
   profil: { nickname: string | null; avatarUrl: string | null } | null;
@@ -179,7 +181,7 @@ function PrepinacSekci({ sekce, onZmena, tym, sms }: { sekce: Sekce; onZmena: (s
   );
 }
 
-export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta, sms = null }: ChatPlovouciProps) {
+export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta, sms = null, odsazeni }: ChatPlovouciProps) {
   const [otevreno, setOtevrenoState] = useState<boolean>(() => nactiOtevreno());
   const setOtevreno = useCallback((v: boolean) => {
     setOtevrenoState(v);
@@ -390,7 +392,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
   const jmenoOdesilatele = (id: string) => (id === userId ? profil?.nickname || "Já" : chat.jmeno(id) ?? "Kolega");
   const avatarOdesilatele = (id: string) => (id === userId ? profil?.avatarUrl ?? null : chat.clen(id)?.avatarUrl ?? null);
 
-  const bublinaBottom = uzky ? "calc(var(--bottom-nav-h) + var(--safe-bottom) + 22px)" : 30;
+  const bublinaBottom = uzky ? "calc(var(--bottom-nav-h) + var(--safe-bottom) + 22px)" : 30 + (odsazeni?.dole ?? 0);
 
   const bublina = (
     <button
@@ -403,7 +405,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       className="app-fab app-fab--chat"
       style={{
         position: "fixed",
-        right: 92,
+        right: 92 + (uzky ? 0 : odsazeni?.vpravo ?? 0),
         bottom: bublinaBottom,
         width: 44,
         height: 44,
@@ -434,8 +436,8 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     ? { position: "fixed", inset: 0, zIndex: 1150, borderRadius: 0 }
     : {
         position: "fixed",
-        right: 24,
-        bottom: 86,
+        right: 24 + (odsazeni?.vpravo ?? 0),
+        bottom: 86 + (odsazeni?.dole ?? 0),
         width: siroky ? 780 : 360,
         height: siroky ? 600 : 520,
         maxHeight: "calc(100dvh / var(--ui-scale, 1) - 110px)",
@@ -468,7 +470,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       {/* Hlavička */}
       <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "8px 8px 8px 10px", borderBottom: "1px solid var(--border)", position: "relative" }} ref={volbyRef}>
         {!siroky && !seznamKonverzaci && (uzky || sekce === "sms") && (
-          <button type="button" aria-label="Zpět na konverzace" onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent)", fontSize: 22, fontWeight: 800 }}>
+          <button type="button" data-zpet aria-label="Zpět na konverzace" onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent)", fontSize: 22, fontWeight: 800 }}>
             ‹
           </button>
         )}
@@ -522,7 +524,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
             {siroky ? "⤡" : "⤢"}
           </button>
         )}
-        <button type="button" aria-label="Zavřít chat" onClick={() => setOtevreno(false)} style={hlavickoveTlacitko}>
+        <button type="button" data-zpet={uzky && (siroky || seznamKonverzaci) ? "" : undefined} aria-label="Zavřít chat" onClick={() => setOtevreno(false)} style={hlavickoveTlacitko}>
           <XIcon size={18} />
         </button>
 
@@ -748,6 +750,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
             {!hledam && (
               <ChatPsani
                 serviceId={serviceId}
+                kanal={chat.aktivniKanal}
                 clenove={chat.clenove.filter((c) => c.userId !== userId)}
                 predvyplneni={predvyplneni}
                 onPredvyplneniPouzito={predvyplneniPouzito}

@@ -22,6 +22,9 @@ import type { CustomerRecord } from "./CustomerList";
 import {
   barvaAvataru, inicialy, pocetZakazek, relativneDatum, seskupZarizeni, telOdkaz, type SouhrnZakazek,
 } from "./zakaznici";
+import { tr, trD, trN, trText } from "../../i18n/preklad";
+import { datumText, datumCasText, vyctemText } from "../../i18n/format";
+import { Tr } from "../../i18n/Tr";
 
 export type TicketLite = {
   id: string;
@@ -46,8 +49,8 @@ type CustomerHistoryEntry = {
 type FakturaZakaznika = { id: string; number: string; status: string; issue_date: string | null; total: number; currency: string | null; kind: string | null };
 
 const POPISY_POLI: Record<string, string> = {
-  name: "Jméno", phone: "Telefon", email: "E-mail", address_street: "Ulice", address_city: "Město", address_zip: "PSČ",
-  company: "Firma", ico: "IČO", dic: "DIČ", note: "Poznámka",
+  name: trText("Jméno"), phone: trText("Telefon"), email: trText("E-mail"), address_street: trText("Ulice"), address_city: trText("Město"), address_zip: trText("PSČ"),
+  company: trText("Firma"), ico: trText("IČO"), dic: trText("DIČ"), note: trText("Poznámka"),
 };
 
 /** Záznam sloučení v historii karty (zakaznik_sloucit). */
@@ -59,33 +62,35 @@ type DiffSlouceni = {
 function popisSlouceni(diff: unknown): string {
   const d = (diff ?? {}) as DiffSlouceni;
   const z = d.slouceno_z ?? {};
-  const kdo = [z.name, z.phone, z.email].filter(Boolean).join(", ") || "jiná karta";
+  const kdo = [z.name, z.phone, z.email].filter(Boolean).join(", ") || tr("jiná karta");
   const p = d.presunuto ?? {};
   const co = [
     p.zakazky ? pocetZakazek(p.zakazky) : null,
-    p.faktury ? `${p.faktury} ${p.faktury === 1 ? "faktura" : p.faktury < 5 ? "faktury" : "faktur"}` : null,
-    p.reklamace ? `${p.reklamace} ${p.reklamace < 5 ? "reklamace" : "reklamací"}` : null,
+    p.faktury ? trN(p.faktury, "{n} faktura", "{n} faktury", "{n} faktur") : null,
+    p.reklamace ? trN(p.reklamace, "{n} reklamace", "{n} reklamace", "{n} reklamací") : null,
   ].filter(Boolean).join(", ");
-  return `Sloučeno s kartou: ${kdo}${co ? ` (přešlo ${co})` : ""}`;
+  return co ? tr("Sloučeno s kartou: {kdo} (přešlo {co})", { kdo, co }) : tr("Sloučeno s kartou: {kdo}", { kdo });
 }
 
 const STAV_FAKTURY: Record<string, { text: string; trida: string }> = {
-  draft: { text: "Koncept", trida: "zk-stitek--sedy" },
-  issued: { text: "Vystavená", trida: "zk-stitek--otevrena" },
-  sent: { text: "Odeslaná", trida: "zk-stitek--otevrena" },
-  paid: { text: "Zaplaceno", trida: "zk-stitek--hotovo" },
-  overdue: { text: "Po splatnosti", trida: "zk-stitek--pozor" },
-  cancelled: { text: "Stornována", trida: "zk-stitek--sedy" },
+  draft: { text: trText("Koncept"), trida: "zk-stitek--sedy" },
+  issued: { text: trText("Vystavená"), trida: "zk-stitek--otevrena" },
+  sent: { text: trText("Odeslaná"), trida: "zk-stitek--otevrena" },
+  paid: { text: trText("Zaplaceno"), trida: "zk-stitek--hotovo" },
+  overdue: { text: trText("Po splatnosti"), trida: "zk-stitek--pozor" },
+  cancelled: { text: trText("Stornována"), trida: "zk-stitek--sedy" },
 };
 
-const datum = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("cs-CZ") : "");
-const datumCas = (iso: string) => new Date(iso).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const datum = (iso: string | null | undefined) => (iso ? datumText(new Date(iso), { day: "numeric", month: "numeric", year: "numeric" }) : "");
+const datumCas = (iso: string) => datumCasText(new Date(iso), { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+// bez-prekladu-od: částka se řídí zemí servisu, ne jazykem
 const castka = (n: number, mena?: string | null) =>
   `${Math.round(n).toLocaleString("cs-CZ")} ${!mena || mena === "CZK" ? "Kč" : mena}`;
+// bez-prekladu-do
 const btn = (varianta: "primary" | "soft" | "ghost" = "soft") => `ui-btn ui-btn--${varianta} zk-odkaz-tlacitko`;
 
 /** Rozbalovací nabídka „⋯“ – zavře se klepnutím vedle nebo Escapem. */
-export function MenuTecky({ children, popis = "Další akce" }: { children: (zavrit: () => void) => ReactNode; popis?: string }) {
+export function MenuTecky({ children, popis = tr("Další akce") }: { children: (zavrit: () => void) => ReactNode; popis?: string }) {
   const [otevreno, setOtevreno] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -197,13 +202,11 @@ export function CustomerDetail({
         <div className="zk-prazdne">
           {prazdnyAdresar ? (
             <>
-              <b>Adresář je zatím prázdný</b>
-              Zákazník do něj přibude sám, jakmile na něj v Zakázkách založíte první zakázku – telefon a jméno stačí zadat jednou.
+              <Tr t="<b>Adresář je zatím prázdný</b>Zákazník do něj přibude sám, jakmile na něj v Zakázkách založíte první zakázku – telefon a jméno stačí zadat jednou." b={(o) => <b>{o}</b>} />
             </>
           ) : (
             <>
-              <b>Vyberte zákazníka</b>
-              Kartu se zakázkami, zařízeními a kontakty otevřete klepnutím na jméno v seznamu.
+              <Tr t="<b>Vyberte zákazníka</b>Kartu se zakázkami, zařízeními a kontakty otevřete klepnutím na jméno v seznamu." b={(o) => <b>{o}</b>} />
             </>
           )}
         </div>
@@ -218,9 +221,9 @@ export function CustomerDetail({
     window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: { customerId: customer.id } }));
   const otevritSms = () => onOpenSmsChat?.(telefon, (customer.name ?? "").trim());
   const kopirovat = async () => {
-    const text = [customer.name, telefon, email, customer.company, customer.ico && `IČO ${customer.ico}`].filter(Boolean).join("\n");
+    const text = [customer.name, telefon, email, customer.company, customer.ico && tr("IČO {ico}", { ico: customer.ico })].filter(Boolean).join("\n");
     const ok = await zkopirovat(text);
-    showToast(ok ? "Kontakt zkopírován" : "Kopírování se nepodařilo", ok ? "success" : "error");
+    showToast(ok ? tr("Kontakt zkopírován") : tr("Kopírování se nepodařilo"), ok ? "success" : "error");
   };
   const adresa = [customer.addressStreet, [customer.addressZip, customer.addressCity].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const duplicita = duplicity.find((d) => d.id !== skrytaDuplicita) ?? null;
@@ -229,19 +232,19 @@ export function CustomerDetail({
     <MenuTecky>
       {(zavrit) => (
         <>
-          {isNarrow && email && <a className="zk-menu__polozka" role="menuitem" href={`mailto:${email}`} onClick={zavrit}>Napsat e-mail</a>}
-          {muzeSms && <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); otevritSms(); }}>Otevřít SMS konverzaci</button>}
-          <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); void kopirovat(); }}>Kopírovat kontakt</button>
+          {isNarrow && email && <a className="zk-menu__polozka" role="menuitem" href={`mailto:${email}`} onClick={zavrit}>{tr("Napsat e-mail")}</a>}
+          {muzeSms && <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); otevritSms(); }}>{tr("Otevřít SMS konverzaci")}</button>}
+          <button type="button" className="zk-menu__polozka" role="menuitem" onClick={() => { zavrit(); void kopirovat(); }}>{tr("Kopírovat kontakt")}</button>
           {onSloucit && (
             <button type="button" className="zk-menu__polozka" role="menuitem" data-sloucit-menu onClick={() => { zavrit(); onSloucit(null); }}>
-              Sloučit s jinou kartou…
+              {tr("Sloučit s jinou kartou…")}
             </button>
           )}
           {smiUpravovat && (
             <>
               <hr />
               <button type="button" className="zk-menu__polozka zk-menu__polozka--nebezpecne" role="menuitem" onClick={() => { zavrit(); setMazani(true); }}>
-                Smazat zákazníka…
+                {tr("Smazat zákazníka…")}
               </button>
             </>
           )}
@@ -254,12 +257,12 @@ export function CustomerDetail({
     const meta = t.status ? getByKey(t.status) : null;
     const konecny = isFinal(t.status);
     return (
-      <button key={t.id} type="button" className="zk-zakazka" onClick={() => onOpenTicket(t.id, "detail", customer.id)} title="Otevřít zakázku">
+      <button key={t.id} type="button" className="zk-zakazka" onClick={() => onOpenTicket(t.id, "detail", customer.id)} title={tr("Otevřít zakázku")}>
         <span className="zk-zakazka__pruh" style={meta?.bg ? { background: meta.bg } : undefined} />
         <span style={{ minWidth: 0 }}>
           <span className="zk-zakazka__kod">
             {t.code}{t.deviceLabel ? ` · ${t.deviceLabel}` : ""}
-            <span className={`zk-stitek ${konecny ? "zk-stitek--hotovo" : "zk-stitek--otevrena"}`}>{meta?.label ?? "Neznámý stav"}</span>
+            <span className={`zk-stitek ${konecny ? "zk-stitek--hotovo" : "zk-stitek--otevrena"}`}>{meta?.label ?? tr("Neznámý stav")}</span>
           </span>
           <span className="zk-zakazka__popis" style={{ display: "block" }}>
             {[t.issueShort, datum(t.createdAt), t.serialOrImei].filter(Boolean).join(" · ")}
@@ -276,9 +279,9 @@ export function CustomerDetail({
     <>
       {isNarrow && (
         <div className="zk-zpet">
-          <button type="button" className="zk-zpet__tlacitko" onClick={onZpet}>‹ Zákazníci</button>
+          <button type="button" data-zpet className="zk-zpet__tlacitko" onClick={onZpet}>{tr("‹ Zákazníci")}</button>
           <div className="zk-akce">
-            {smiUpravovat && <Button size="sm" data-tour="customers-upravit" onClick={onUpravit}>Upravit</Button>}
+            {smiUpravovat && <Button size="sm" data-tour="customers-upravit" onClick={onUpravit}>{tr("Upravit")}</Button>}
             {menu}
           </div>
         </div>
@@ -290,14 +293,14 @@ export function CustomerDetail({
           <div style={{ minWidth: 0 }}>
             <h2 className="zk-karta-jmeno">{customer.name}</h2>
             <div className="zk-karta-pod">
-              {[customer.company, customer.ico && `IČO ${customer.ico}`, customer.dic && `DIČ ${customer.dic}`].filter(Boolean).join(" · ") ||
-                `Zákazník od ${new Date(customer.createdAt).toLocaleDateString("cs-CZ", { month: "long", year: "numeric" })}`}
+              {[customer.company, customer.ico && tr("IČO {ico}", { ico: customer.ico }), customer.dic && tr("DIČ {dic}", { dic: customer.dic })].filter(Boolean).join(" · ") ||
+                tr("Zákazník od {kdy}", { kdy: datumText(new Date(customer.createdAt), { month: "long", year: "numeric" }) })}
             </div>
             <div className="zk-kontakty">
               {telefon && <a href={telOdkaz(telefon)}>{telefon}</a>}
               {email && <a href={`mailto:${email}`}>{email}</a>}
               {adresa && <span style={{ color: "var(--muted)" }}>{adresa}</span>}
-              {!telefon && !email && <span style={{ color: "var(--muted)" }}>Bez kontaktu</span>}
+              {!telefon && !email && <span style={{ color: "var(--muted)" }}>{tr("Bez kontaktu")}</span>}
             </div>
             <StitkyZakaznika
               stitky={stitky}
@@ -309,7 +312,7 @@ export function CustomerDetail({
           </div>
           {!isNarrow && (
             <div className="zk-akce">
-              {smiUpravovat && <Button data-tour="customers-upravit" onClick={onUpravit}>Upravit</Button>}
+              {smiUpravovat && <Button data-tour="customers-upravit" onClick={onUpravit}>{tr("Upravit")}</Button>}
               {menu}
             </div>
           )}
@@ -317,58 +320,61 @@ export function CustomerDetail({
 
         {!isNarrow && (
           <div className="zk-rychle">
-            {telefon ? <a className={btn()} href={telOdkaz(telefon)}><PhoneIcon size={15} /> Zavolat</a> : <Button disabled title="Zákazník nemá telefon" icon={<PhoneIcon size={15} />}>Zavolat</Button>}
-            {muzeSms && <Button onClick={otevritSms}>✉ SMS</Button>}
-            {email && <a className={btn()} href={`mailto:${email}`}><MailIcon size={15} /> E-mail</a>}
-            <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>+ Nová zakázka</Button>
+            {telefon ? <a className={btn()} href={telOdkaz(telefon)}><PhoneIcon size={15} /> {tr("Zavolat")}</a> : <Button disabled title={tr("Zákazník nemá telefon")} icon={<PhoneIcon size={15} />}>{tr("Zavolat")}</Button>}
+            {muzeSms && <Button onClick={otevritSms}>{tr("✉ SMS")}</Button>}
+            {email && <a className={btn()} href={`mailto:${email}`}><MailIcon size={15} /> {tr("E-mail")}</a>}
+            <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>{tr("+ Nová zakázka")}</Button>
           </div>
         )}
 
         {customer.info && (
           <div className="zk-pruh zk-pruh--poznamka" data-poznamka-zakaznika>
             <span aria-hidden>📌</span>
-            <span><b>Poznámka:</b> {customer.info}</span>
+            <span><b>{tr("Poznámka:")}</b> {customer.info}</span>
           </div>
         )}
 
         {duplicita && (
           <div className="zk-pruh zk-pruh--duplicita" data-duplicita>
             <span>
-              ⚠ Možná duplicita: <b>{duplicita.name}</b>
-              {[duplicita.phone, duplicita.email, duplicita.addressCity].filter(Boolean).map((x) => ` · ${x}`).join("")}
+              <Tr t="⚠ Možná duplicita: <b>{jmeno}</b>{kontakt}" b={(o) => <b>{o}</b>} jmeno={duplicita.name} kontakt={[duplicita.phone, duplicita.email, duplicita.addressCity].filter(Boolean).map((x) => ` · ${x}`).join("")} />
             </span>
             <span className="zk-akce">
-              {onSloucit && <Button size="sm" variant="primary" data-sloucit-duplicitu onClick={() => onSloucit(duplicita)}>Sloučit…</Button>}
-              <Button size="sm" onClick={() => onOtevritZakaznika(duplicita.id)}>Otevřít</Button>
-              <Button size="sm" variant="ghost" onClick={() => setSkrytaDuplicita(duplicita.id)}>Není to stejná osoba</Button>
+              {onSloucit && <Button size="sm" variant="primary" data-sloucit-duplicitu onClick={() => onSloucit(duplicita)}>{tr("Sloučit…")}</Button>}
+              <Button size="sm" onClick={() => onOtevritZakaznika(duplicita.id)}>{tr("Otevřít")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSkrytaDuplicita(duplicita.id)}>{tr("Není to stejná osoba")}</Button>
             </span>
           </div>
         )}
 
+        <div className="zk-cisla-obal">
         <div className="zk-cisla">
-          <div className="zk-cislo"><div className="zk-cislo__k">Zakázek</div><div className="zk-cislo__v">{ticketsLoading ? "…" : tickets.length || souhrn.pocet}</div></div>
-          <div className="zk-cislo zk-cislo--zvyraznene"><div className="zk-cislo__k">Otevřené</div><div className="zk-cislo__v">{ticketsLoading ? "…" : ticketsChyba ? "—" : otevrene.length}</div></div>
-          <div className="zk-cislo" title="Součet uzavřených zakázek po slevě"><div className="zk-cislo__k">Utraceno</div><div className="zk-cislo__v">{ticketsLoading ? "…" : ticketsChyba ? "—" : <>{Math.round(utraceno).toLocaleString("cs-CZ")} <small>Kč</small></>}</div></div>
-          <div className="zk-cislo"><div className="zk-cislo__k">Naposledy</div><div className="zk-cislo__v">{relativneDatum(serazene[0]?.createdAt ?? souhrn.posledni) || "—"}</div></div>
+          <div className="zk-cislo"><div className="zk-cislo__k">{tr("Zakázek")}</div><div className="zk-cislo__v">{ticketsLoading ? "…" : tickets.length || souhrn.pocet}</div></div>
+          <div className="zk-cislo zk-cislo--zvyraznene"><div className="zk-cislo__k">{tr("Otevřené")}</div><div className="zk-cislo__v">{ticketsLoading ? "…" : ticketsChyba ? "—" : otevrene.length}</div></div>
+          <div className="zk-cislo" title={tr("Součet uzavřených zakázek po slevě")}><div className="zk-cislo__k">{tr("Utraceno")}</div><div className="zk-cislo__v">{
+            // bez-prekladu: částka se řídí zemí servisu
+            ticketsLoading ? "…" : ticketsChyba ? "—" : <>{Math.round(utraceno).toLocaleString("cs-CZ")} <small>Kč</small></>}</div></div>
+          <div className="zk-cislo"><div className="zk-cislo__k">{tr("Naposledy")}</div><div className="zk-cislo__v">{relativneDatum(serazene[0]?.createdAt ?? souhrn.posledni) || "—"}</div></div>
+        </div>
         </div>
 
-        {ticketsLoading && <div className="zk-prazdne">Načítání zakázek…</div>}
+        {ticketsLoading && <div className="zk-prazdne">{tr("Načítání zakázek…")}</div>}
 
         {!ticketsLoading && otevrene.length > 0 && (
           <div className="zk-sekce">
-            <div className="zk-sekce__nadpis">Otevřené zakázky</div>
+            <div className="zk-sekce__nadpis">{tr("Otevřené zakázky")}</div>
             {otevrene.map(radekZakazky)}
           </div>
         )}
 
         {!ticketsLoading && zarizeni.length > 0 && (
           <div className="zk-sekce">
-            <div className="zk-sekce__nadpis">Zařízení <span>{zarizeni.length}</span></div>
+            <div className="zk-sekce__nadpis">{tr("Zařízení")} <span>{zarizeni.length}</span></div>
             <div className="zk-zarizeni">
               {zarizeni.map((z) => (
                 <div key={`${z.nazev}|${z.serial}`} className="zk-zarizeni__kus">
                   <b>{z.nazev}</b>
-                  {[z.serial, z.pocet === 1 ? "1 oprava" : z.pocet < 5 ? `${z.pocet} opravy` : `${z.pocet} oprav`].filter(Boolean).join(" · ")}
+                  {[z.serial, trN(z.pocet, "{n} oprava", "{n} opravy", "{n} oprav")].filter(Boolean).join(" · ")}
                 </div>
               ))}
             </div>
@@ -378,38 +384,38 @@ export function CustomerDetail({
         {!ticketsLoading && (
           <div className="zk-sekce" data-tour="customers-zakazky">
             <div className="zk-sekce__nadpis">
-              {otevrene.length > 0 ? "Historie zakázek" : "Zakázky"}
+              {otevrene.length > 0 ? tr("Historie zakázek") : tr("Zakázky")}
               {uzavrene.length > 5 && (
                 <button type="button" className="zk-odkaz" onClick={() => setVsechnyZakazky((v) => !v)}>
-                  {vsechnyZakazky ? "Zobrazit méně" : `Zobrazit všech ${uzavrene.length}`}
+                  {vsechnyZakazky ? tr("Zobrazit méně") : tr("Zobrazit všech {pocet}", { pocet: uzavrene.length })}
                 </button>
               )}
             </div>
             {zobrazeneUzavrene.map(radekZakazky)}
             {ticketsChyba && (
               <div className="zk-napoveda-pole" role="alert">
-                Zakázky se nepodařilo načíst. <button type="button" className="zk-odkaz" onClick={onZakazkyZnovu}>Zkusit znovu</button>
+                {tr("Zakázky se nepodařilo načíst.")} <button type="button" className="zk-odkaz" onClick={onZakazkyZnovu}>{tr("Zkusit znovu")}</button>
               </div>
             )}
             {!ticketsChyba && tickets.length === 0 && (
               <div className="zk-napoveda-pole">
-                Zatím žádné zakázky. <button type="button" className="zk-odkaz" onClick={novaZakazka}>Založit první zakázku</button>
+                {tr("Zatím žádné zakázky.")} <button type="button" className="zk-odkaz" onClick={novaZakazka}>{tr("Založit první zakázku")}</button>
               </div>
             )}
-            {tickets.length > 0 && uzavrene.length === 0 && <div className="zk-napoveda-pole">Žádná uzavřená zakázka.</div>}
+            {tickets.length > 0 && uzavrene.length === 0 && <div className="zk-napoveda-pole">{tr("Žádná uzavřená zakázka.")}</div>}
           </div>
         )}
 
         {fakturyZakaznika && fakturyZakaznika.length > 0 && (
           <div className="zk-sekce" data-sekce-faktury>
-            <div className="zk-sekce__nadpis">Faktury <span>{fakturyZakaznika.length}</span></div>
+            <div className="zk-sekce__nadpis">{tr("Faktury")} <span>{fakturyZakaznika.length}</span></div>
             {fakturyZakaznika.map((f) => {
               const st = STAV_FAKTURY[f.status] ?? { text: f.status, trida: "zk-stitek--sedy" };
               return (
                 <button key={f.id} type="button" className="zk-faktura" onClick={() => onOpenInvoice?.(f.id)}>
                   <span><b>{f.number}</b> · {datum(f.issue_date)}</span>
                   <span style={{ display: "flex", gap: 8, alignItems: "center", whiteSpace: "nowrap" }}>
-                    <span className={`zk-stitek ${st.trida}`}>{st.text}</span>
+                    <span className={`zk-stitek ${st.trida}`}>{trD(st.text)}</span>
                     {castka(Number(f.total) || 0, f.currency)}
                   </span>
                 </button>
@@ -420,7 +426,7 @@ export function CustomerDetail({
 
         {maDalsiFirmy && (
           <div className="zk-sekce">
-            <div className="zk-sekce__nadpis">Přiřazení firmy</div>
+            <div className="zk-sekce__nadpis">{tr("Přiřazení firmy")}</div>
             <ZakaznikB2b
               customer={customer}
               activeServiceId={activeServiceId}
@@ -431,7 +437,7 @@ export function CustomerDetail({
 
         {has("invoices") && (
           <div className="zk-sekce">
-            <div className="zk-sekce__nadpis">Fakturace</div>
+            <div className="zk-sekce__nadpis">{tr("Fakturace")}</div>
             <SouhrnnaFakturaMesicne
               customer={customer}
               activeServiceId={activeServiceId}
@@ -441,8 +447,8 @@ export function CustomerDetail({
         )}
 
         <div className="zk-sekce">
-          <div className="zk-sekce__nadpis">Komunikace a souhlasy</div>
-          <SmsSouhlasy serviceId={activeServiceId} telefon={customer.phone} zpusob="karta_zakaznika" />
+          <div className="zk-sekce__nadpis">{tr("Komunikace a souhlasy")}</div>
+          <SmsSouhlasy key={`${customer.id}|${customer.phone ?? ""}`} serviceId={activeServiceId} telefon={customer.phone} zpusob="karta_zakaznika" />
           <NeposilatRecenze
             customer={customer}
             activeServiceId={activeServiceId}
@@ -452,18 +458,18 @@ export function CustomerDetail({
 
         <div className="zk-sekce">
           <details className="zk-historie">
-            <summary>Historie změn karty {customerHistoryLoading ? "" : `(${customerHistory.length})`}</summary>
-            {!customerHistoryLoading && customerHistory.length === 0 && <div className="zk-napoveda-pole">Zatím žádné změny.</div>}
+            <summary>{tr("Historie změn karty")} {customerHistoryLoading ? "" : `(${customerHistory.length})`}</summary>
+            {!customerHistoryLoading && customerHistory.length === 0 && <div className="zk-napoveda-pole">{tr("Zatím žádné změny.")}</div>}
             {customerHistory.map((h) => (
               <div key={h.id} className="zk-historie__zmena">
                 <div style={{ color: "var(--muted)" }}>
-                  {datumCas(h.changed_at)}{h.changed_by ? ` · ${jmenoClena(h.changed_by) ?? "člen týmu"}` : ""}
+                  {datumCas(h.changed_at)}{h.changed_by ? ` · ${jmenoClena(h.changed_by) ?? tr("člen týmu")}` : ""}
                 </div>
                 {h.change_type === "merge" ? (
                   <div data-historie-slouceni>{popisSlouceni(h.diff)}</div>
                 ) : Object.entries(h.diff || {}).map(([pole, z]) => (
                   <div key={pole}>
-                    {POPISY_POLI[pole] ?? pole}: {z.old ? <s>{String(z.old)}</s> : <i>(prázdné)</i>} → <b>{z.new ? String(z.new) : "(prázdné)"}</b>
+                    {trD(POPISY_POLI[pole] ?? pole)}: {z.old ? <s>{String(z.old)}</s> : <i>{tr("(prázdné)")}</i>} → <b>{z.new ? String(z.new) : tr("(prázdné)")}</b>
                   </div>
                 ))}
               </div>
@@ -476,24 +482,24 @@ export function CustomerDetail({
       {isNarrow && strankaAktivni &&
         createPortal(
           <div className="zk-lepive" data-lepive-akce>
-            {telefon ? <a className={btn()} href={telOdkaz(telefon)}><PhoneIcon size={15} /> Volat</a> : email ? <a className={btn()} href={`mailto:${email}`}><MailIcon size={15} /> E-mail</a> : null}
-            {muzeSms && <Button onClick={otevritSms}>✉ SMS</Button>}
-            <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>+ Zakázka</Button>
+            {telefon ? <a className={btn()} href={telOdkaz(telefon)}><PhoneIcon size={15} /> {tr("Volat")}</a> : email ? <a className={btn()} href={`mailto:${email}`}><MailIcon size={15} /> {tr("E-mail")}</a> : null}
+            {muzeSms && <Button onClick={otevritSms}>{tr("✉ SMS")}</Button>}
+            <Button data-tour="customers-nova-zakazka" variant="primary" onClick={novaZakazka}>{tr("+ Zakázka")}</Button>
           </div>,
           document.body,
         )}
 
       <ConfirmDialog
         open={mazani}
-        title={`Smazat zákazníka ${customer.name}?`}
+        title={tr("Smazat zákazníka {jmeno}?", { jmeno: customer.name })}
         message={[
           tickets.length > 0 || (fakturyZakaznika?.length ?? 0) > 0
-            ? `${[tickets.length > 0 ? pocetZakazek(tickets.length) : null, fakturyZakaznika?.length ? `${fakturyZakaznika.length} ${fakturyZakaznika.length === 1 ? "faktura" : fakturyZakaznika.length < 5 ? "faktury" : "faktur"}` : null].filter(Boolean).join(" a ")} zůstanou zachované, jen už nebudou u karty.`
-            : "Zákazník nemá žádné zakázky.",
-          "Smaže se i historie změn karty. Akce je nevratná.",
+            ? tr("{co} zůstanou zachované, jen už nebudou u karty.", { co: vyctemText([tickets.length > 0 ? pocetZakazek(tickets.length) : "", fakturyZakaznika?.length ? trN(fakturyZakaznika.length, "{n} faktura", "{n} faktury", "{n} faktur") : ""].filter(Boolean)) })
+            : tr("Zákazník nemá žádné zakázky."),
+          tr("Smaže se i historie změn karty. Akce je nevratná."),
         ].join(" ")}
-        confirmLabel="Smazat"
-        cancelLabel="Zrušit"
+        confirmLabel={tr("Smazat")}
+        cancelLabel={tr("Zrušit")}
         variant="danger"
         onConfirm={async () => {
           try {

@@ -4,6 +4,7 @@ import { reportError } from "../../lib/reportError";
 import { nactiSouhrnnouMesicne, ulozSouhrnnouMesicne } from "../../lib/automatickaFaktura";
 import { useActiveRole } from "../../hooks/useActiveRole";
 import type { CustomerRecord } from "./CustomerList";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Přepínač „Souhrnná faktura za měsíc“ v detailu zákazníka.
@@ -48,21 +49,21 @@ export function SouhrnnaFakturaMesicne({
     setUkladam(false);
     if (!res.ok) {
       setHodnota(!dalsi);
-      reportError({ code: "customers.monthly_invoice_failed", error: res.error, userMessage: "Změnu se nepodařilo uložit", source: "Customers.SouhrnnaFakturaMesicne", serviceId: activeServiceId });
+      reportError({ code: "customers.monthly_invoice_failed", error: res.error, userMessage: tr("Změnu se nepodařilo uložit"), source: "Customers.SouhrnnaFakturaMesicne", serviceId: activeServiceId });
       return;
     }
     if (res.version != null) onVersion(res.version);
-    showToast(dalsi ? "Zákazník dostane souhrnnou fakturu za měsíc" : "Souhrnná faktura za měsíc vypnuta", "success");
+    showToast(dalsi ? tr("Zákazník dostane souhrnnou fakturu za měsíc") : tr("Souhrnná faktura za měsíc vypnuta"), "success");
   };
 
   return (
     <label
-      title={smiUpravit ? undefined : "Nemáte oprávnění upravovat zákazníky"}
+      title={smiUpravit ? undefined : tr("Nemáte oprávnění upravovat zákazníky")}
       style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: "10px 0 2px", fontSize: 13, color: "var(--text)", cursor: smiUpravit ? "pointer" : "not-allowed", opacity: smiUpravit ? 1 : 0.6 }}
     >
       <span>
-        <b>Souhrnná faktura za měsíc</b>
-        <span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>Místo faktury za každou zakázku jeden koncept za minulý měsíc</span>
+        <b>{tr("Souhrnná faktura za měsíc")}</b>
+        <span style={{ display: "block", color: "var(--muted)", fontSize: 12 }}>{tr("Místo faktury za každou zakázku jeden koncept za minulý měsíc")}</span>
       </span>
       <input
         type="checkbox"

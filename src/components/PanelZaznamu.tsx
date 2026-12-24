@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronDownIcon, XIcon } from "./icons";
 import { sousedniZaznam } from "../lib/sousedniZaznam";
+import { tr } from "../i18n/preklad";
 
 /**
  * Panel zprava pro menší záznam (nový vzhled): seznam pod ním zůstává v plné
@@ -46,7 +47,7 @@ export function PanelZaznamu({ nazev, ceho, poradi, otevreny, onOtevrit, onZavri
     <div ref={ref} className="zaz-panel" role="complementary" aria-label={nazev} data-panel-zaznamu="">
       <div className="zaz-panel__lista">
         <SipkyZaznamu ceho={ceho} poradi={poradi} otevreny={otevreny} onOtevrit={onOtevrit} />
-        <button type="button" className="zaz-panel__tl" aria-label={`Zavřít ${nazev.toLowerCase()}`} title="Zavřít (Esc)" onClick={onZavrit}>
+        <button type="button" className="zaz-panel__tl" aria-label={tr("Zavřít {nazev}", { nazev: nazev.toLowerCase() })} title={tr("Zavřít (Esc)")} onClick={onZavrit}>
           <XIcon size={16} />
         </button>
       </div>
@@ -63,11 +64,11 @@ export function SipkyZaznamu({ ceho, poradi, otevreny, onOtevrit }: { ceho: stri
   const soused = sousedniZaznam(poradi, otevreny);
   return (
     <>
-      <span className="zaz-panel__poradi">{soused.pozice > 0 ? `${soused.pozice} z ${poradi.length}` : ""}</span>
-      <button type="button" className="zaz-panel__tl" aria-label={`Předchozí ${ceho}`} title={`Předchozí ${ceho}`} disabled={!soused.predchozi} onClick={() => soused.predchozi && onOtevrit(soused.predchozi)}>
+      <span className="zaz-panel__poradi">{soused.pozice > 0 ? tr("{poradi} z {celkem}", { poradi: soused.pozice, celkem: poradi.length }) : ""}</span>
+      <button type="button" className="zaz-panel__tl" aria-label={tr("Předchozí {ceho}", { ceho })} title={tr("Předchozí {ceho}", { ceho })} disabled={!soused.predchozi} onClick={() => soused.predchozi && onOtevrit(soused.predchozi)}>
         <ChevronDownIcon size={16} />
       </button>
-      <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label={`Další ${ceho}`} title={`Další ${ceho}`} disabled={!soused.dalsi} onClick={() => soused.dalsi && onOtevrit(soused.dalsi)}>
+      <button type="button" className="zaz-panel__tl zaz-panel__tl--dalsi" aria-label={tr("Další {ceho}", { ceho })} title={tr("Další {ceho}", { ceho })} disabled={!soused.dalsi} onClick={() => soused.dalsi && onOtevrit(soused.dalsi)}>
         <ChevronDownIcon size={16} />
       </button>
     </>

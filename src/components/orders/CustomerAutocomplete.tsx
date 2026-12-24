@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from "react-dom";
 import { MenuItem } from "../ui/MenuItem";
 import { UserIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 export type CustomerMatch = {
   id: string;
@@ -27,7 +28,7 @@ export function CustomerAutocomplete({
   onSelect,
   search,
   inputStyle,
-  placeholder = "Jan Novák",
+  placeholder = tr("Jan Novák"),
   autoFocus,
   id,
   invalid,
@@ -168,7 +169,7 @@ export function CustomerAutocomplete({
             <UserIcon size={14} />
           </span>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            <span style={{ fontWeight: 700 }}>{m.name || "Bez jména"}</span>
+            <span style={{ fontWeight: 700 }}>{m.name || tr("Bez jména")}</span>
             {describe(m).map((part, j) => (
               <span key={j} style={{ color: "var(--muted)" }}>
                 {" · "}

@@ -297,6 +297,12 @@ jobs:
         with:
           node-version: 20
 
+      # Porty 54320–54329 leží v rozsahu, ze kterého Linux přiděluje porty
+      # odchozím spojením. Když si některé vezme cizí spojení (třeba stahování
+      # obrazů), databáze nenaběhne: „address already in use“ (24. 12. 2026).
+      - name: Rezervovat porty Supabase
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: supabase/setup-cli@v1
         with:
           # stejná pevná verze jako e2e.yml

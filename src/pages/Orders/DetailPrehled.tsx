@@ -29,6 +29,7 @@ import { formatCurrency } from "../../lib/invoiceMath";
 import { stavTerminu, textTerminu } from "../../lib/terminZakazky";
 import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 import { useCastDetailu } from "./castDetailu";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -97,14 +98,14 @@ export function DetailPrehled({
         /* Kroky přesunu (zásilky mezi pobočkami): jen když zakázka někam
            jela nebo je v konceptu; opravená doma je nedostane. */
         const presun = zasilkyZapnuty && hasBranches && nastaveniZasilek.postup
-          ? krokyPresunu(t, historieZasilek?.ticketId === t.id ? historieZasilek.zasilky : [], (id) => branchById(id)?.name ?? "jiná pobočka", maOpravy || hotovo)
+          ? krokyPresunu(t, historieZasilek?.ticketId === t.id ? historieZasilek.zasilky : [], (id) => branchById(id)?.name ?? tr("jiná pobočka"), maOpravy || hotovo)
           : { predOpravou: [], poOprave: [] };
         const krokPresunu = (k: (typeof presun.predOpravou)[number]) => ({
           id: k.id,
           label: k.label,
           hotovo: k.hotovo,
           poznamka: k.poznamka,
-          akce: k.akce ? "Přidat do zásilky" : undefined,
+          akce: k.akce ? tr("Přidat do zásilky") : undefined,
           onAkce: k.akce ? () => sjetNaKartu("detail-presun") : undefined,
         });
         return (
@@ -112,33 +113,33 @@ export function DetailPrehled({
             <PostupZakazky
               onSkryt={skrytPostupZakazky}
               kroky={[
-                { id: "prijato", label: "Přijato", hotovo: true },
-                { id: "fotky", label: "Fotky při převzetí", hotovo: maFotky, volitelny: true, akce: "Přejít na fotky", onAkce: () => sjetNaSbalenouKartu("detail-diagnostika") },
+                { id: "prijato", label: tr("Přijato"), hotovo: true },
+                { id: "fotky", label: tr("Fotky při převzetí"), hotovo: maFotky, volitelny: true, akce: tr("Přejít na fotky"), onAkce: () => sjetNaSbalenouKartu("detail-diagnostika") },
                 ...presun.predOpravou.map(krokPresunu),
-                { id: "opravy", label: "Opravy a cena", hotovo: maOpravy, akce: "Přejít na opravy", onAkce: () => sjetNaKartu("detail-opravy") },
+                { id: "opravy", label: tr("Opravy a cena"), hotovo: maOpravy, akce: tr("Přejít na opravy"), onAkce: () => sjetNaKartu("detail-opravy") },
                 /* Vypnutá sekce (Nastavení → Detail zakázky) nemá v postupu co nabízet. */
                 ...(skryteSekce.has("kontrola") ? [] : [
-                  { id: "kontrola", label: "Kontrola po opravě", hotovo: shrnutiKontroly(t.testChecklist).dokonceno, volitelny: true, akce: "Přejít na kontrolu", onAkce: () => sjetNaKartu("detail-kontrola") },
+                  { id: "kontrola", label: tr("Kontrola po opravě"), hotovo: shrnutiKontroly(t.testChecklist).dokonceno, volitelny: true, akce: tr("Přejít na kontrolu"), onAkce: () => sjetNaKartu("detail-kontrola") },
                 ]),
                 ...(skryteSekce.has("portal") ? [] : [{
                   id: "nabidka",
-                  label: "Nabídka zákazníkovi",
+                  label: tr("Nabídka zákazníkovi"),
                   hotovo: nabidka === "approved",
                   volitelny: true,
-                  akce: nabidka === "sent" ? undefined : "Přejít na nabídku",
+                  akce: nabidka === "sent" ? undefined : tr("Přejít na nabídku"),
                   onAkce: nabidka === "sent" ? undefined : () => sjetNaSbalenouKartu("detail-portal"),
-                  poznamka: nabidka === "sent" ? "Čeká na schválení zákazníkem" : undefined,
+                  poznamka: nabidka === "sent" ? tr("Čeká na schválení zákazníkem") : undefined,
                 }]),
                 ...presun.poOprave.map(krokPresunu),
                 {
                   id: "faktura",
-                  label: "Faktura",
+                  label: tr("Faktura"),
                   hotovo: maFakturu,
                   volitelny: true,
                   akce: "Vystavit fakturu",
                   onAkce: () => document.getElementById("detail-vystavit-fakturu")?.querySelector("button")?.click(),
                 },
-                { id: "hotovo", label: "Dokončeno a předáno", hotovo, poznamka: "Přepněte stav v hlavičce, až bude oprava hotová" },
+                { id: "hotovo", label: tr("Dokončeno a předáno"), hotovo, poznamka: tr("Přepněte stav v hlavičce, až bude oprava hotová") },
               ]}
             />
           </div>
@@ -148,7 +149,7 @@ export function DetailPrehled({
       <div style={{ marginTop: 20, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
         {v("bok") && (
         <div style={{ ...card, ...stylSekce("zakaznik") }}>
-          <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>Zákazník</SectionHeading>
+          <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>{tr("Zákazník")}</SectionHeading>
           <div style={{ display: "grid", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
             <div
@@ -161,10 +162,11 @@ export function DetailPrehled({
               style={{
                 fontSize: 15,
                 fontWeight: 800,
+                overflowWrap: "anywhere",
                 color: "var(--text)",
                 cursor: detailedTicket.customerId ? "pointer" : "default",
               }}
-              title={detailedTicket.customerId ? "Otevřít profil zákazníka" : undefined}
+              title={detailedTicket.customerId ? tr("Otevřít profil zákazníka") : undefined}
               onMouseEnter={(e) => {
                 if (detailedTicket.customerId) {
                   e.currentTarget.style.opacity = "0.8";
@@ -174,36 +176,36 @@ export function DetailPrehled({
                 e.currentTarget.style.opacity = "1";
               }}
             >
-              {detailedTicket.customerName}
+              {detailedTicket.customerName || tr("Bez jména")}
             </div>
-            <CopyButton value={detailedTicket.customerName} label="jméno" />
+            <CopyButton value={detailedTicket.customerName} label={tr("jméno")} />
             </div>
             {detailedTicket.customerPhone && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
                 <PhoneIcon size={14} />
                 <span>{formatPhoneNumber(detailedTicket.customerPhone)}</span>
-                <CopyButton value={detailedTicket.customerPhone} label="telefon" />
+                <CopyButton value={detailedTicket.customerPhone} label={tr("telefon")} />
               </div>
             )}
             {detailedTicket.customerEmail && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
                 <MailIcon size={14} />
-                <span>{detailedTicket.customerEmail}</span>
-                <CopyButton value={detailedTicket.customerEmail} label="e-mail" />
+                <span style={{ overflowWrap: "anywhere" }}>{detailedTicket.customerEmail}</span>
+                <CopyButton value={detailedTicket.customerEmail} label={tr("e-mail")} />
               </div>
             )}
             {[detailedTicket.customerAddressStreet, detailedTicket.customerAddressCity, detailedTicket.customerAddressZip].filter(Boolean).length >
               0 && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
                 <PinIcon size={14} />
-                <span>
+                <span style={{ overflowWrap: "anywhere" }}>
                   {[detailedTicket.customerAddressStreet, detailedTicket.customerAddressCity, detailedTicket.customerAddressZip]
                     .filter(Boolean)
                     .join(", ")}
                 </span>
                 <CopyButton
                   value={[detailedTicket.customerAddressStreet, detailedTicket.customerAddressCity, detailedTicket.customerAddressZip].filter(Boolean).join(", ")}
-                  label="adresu"
+                  label={tr("adresu")}
                 />
               </div>
             )}
@@ -213,11 +215,11 @@ export function DetailPrehled({
 
         {v("hlavni") && (
         <div style={{ ...card, ...stylSekce("zarizeni") }}>
-          <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>Zařízení</SectionHeading>
+          <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
           <div style={{ display: "grid", gap: 8 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
-              <span>{detailedTicket.deviceLabel}</span>
-              <CopyButton value={detailedTicket.deviceLabel} label="název zařízení" />
+              <span style={{ overflowWrap: "anywhere" }}>{detailedTicket.deviceLabel}</span>
+              <CopyButton value={detailedTicket.deviceLabel} label={tr("název zařízení")} />
             </div>
             {(() => {
               // Typ zařízení a vlastní pole – interně vše, citlivá pole označená.
@@ -234,7 +236,7 @@ export function DetailPrehled({
                         return (
                           <div key={r.id} style={{ display: "contents" }}>
                             <span style={{ color: "var(--muted)" }}>{r.nazev}</span>
-                            <span>{r.hodnota}{citlive ? <span style={{ color: "var(--muted)", fontSize: 11 }}> · jen interně</span> : null}</span>
+                            <span style={{ overflowWrap: "anywhere" }}>{r.hodnota}{citlive ? <span style={{ color: "var(--muted)", fontSize: 11 }}> {tr("· jen interně")}</span> : null}</span>
                           </div>
                         );
                       })}
@@ -246,17 +248,17 @@ export function DetailPrehled({
             {detailedTicket.serialOrImei && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
                 <HashIcon size={14} />
-                <span>{typyZarizeni.find((t) => t.id === detailedTicket.deviceType)?.serioveCislo ?? "SN"}: {detailedTicket.serialOrImei}</span>
-                <CopyButton value={detailedTicket.serialOrImei} label="sériové číslo" />
+                <span>{typyZarizeni.find((t) => t.id === detailedTicket.deviceType)?.serioveCislo ?? tr("SN")}: {detailedTicket.serialOrImei}</span>
+                <CopyButton value={detailedTicket.serialOrImei} label={tr("sériové číslo")} />
               </div>
             )}
             {/* Jen záruční oprava z příjmu – „pozáruční“ je výchozí stav
                 zaškrtávátka, ne zjištěný fakt, tak se nevypisuje. */}
             {detailedTicket.warrantyClaim === true && (
               <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <span style={{ fontWeight: 600 }}>Záruční oprava</span>
-                {detailedTicket.purchaseDate && <span style={{ color: "var(--muted)" }}>· nákup {formatCZDate(detailedTicket.purchaseDate)}</span>}
-                {detailedTicket.purchaseProof && <span style={{ color: "var(--muted)" }}>· doklad: {detailedTicket.purchaseProof}</span>}
+                <span style={{ fontWeight: 600 }}>{tr("Záruční oprava")}</span>
+                {detailedTicket.purchaseDate && <span style={{ color: "var(--muted)" }}>{tr("· nákup {purchaseDate}", { purchaseDate: formatCZDate(detailedTicket.purchaseDate) })}</span>}
+                {detailedTicket.purchaseProof && <span style={{ color: "var(--muted)" }}>{tr("· doklad: {purchaseProof}", { purchaseProof: detailedTicket.purchaseProof })}</span>}
               </div>
             )}
             {/* Záruka na provedenou opravu – datum zapisuje databáze při vydání. */}
@@ -266,7 +268,7 @@ export function DetailPrehled({
               return (
                 <div
                   style={{ fontSize: 13, color: zaruka.platna ? "var(--text)" : "var(--muted)", display: "flex", alignItems: "center", gap: 6 }}
-                  title={zaruka.platna ? "Reklamace do tohoto dne je v záruce" : "Záruka na opravu už prošla"}
+                  title={zaruka.platna ? tr("Reklamace do tohoto dne je v záruce") : tr("Záruka na opravu už prošla")}
                 >
                   <span>{textZarukyOpravy(zaruka)}</span>
                 </div>
@@ -276,6 +278,8 @@ export function DetailPrehled({
               style={{
                 fontSize: 14,
                 fontWeight: 700,
+                // I dlouhý odkaz nebo adresa bez mezery se zalomí a nevyteče z karty.
+                overflowWrap: "anywhere",
                 color: "var(--text)",
                 marginTop: 8,
                 padding: 10,
@@ -288,7 +292,7 @@ export function DetailPrehled({
               {/* Předpokládaná cena a termín z příjmu – obojí se tiskne na zakázkový list. */}
               {(detailedTicket.estimatedPrice ?? 0) > 0 && (
                 <div style={{ marginTop: 6, fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>
-                  Předpokládaná cena: <span style={{ color: "var(--text)", fontWeight: 800 }}>{formatCurrency(detailedTicket.estimatedPrice ?? 0)}</span>
+                  {tr("Předpokládaná cena:")} <span style={{ color: "var(--text)", fontWeight: 800 }}>{formatCurrency(detailedTicket.estimatedPrice ?? 0)}</span>
                 </div>
               )}
               {(() => {
@@ -301,7 +305,7 @@ export function DetailPrehled({
                 const popis = textTerminu(stav);
                 return (
                   <div style={{ marginTop: 4, fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>
-                    Předpokládané dokončení:{" "}
+                    {tr("Předpokládané dokončení:")}{" "}
                     <span style={{ color: poTerminu ? "#b91c1c" : "var(--text)", fontWeight: 800 }}>
                       {formatCZ(termin)}{popis ? ` · ${popis}` : ""}
                     </span>
@@ -323,11 +327,11 @@ export function DetailPrehled({
         if (!zReklamace) return null;
         return (
           <div style={{ marginTop: 16, fontSize: 13, color: "var(--muted)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span>Vzniklo z reklamace</span>
+            <span>{tr("Vzniklo z reklamace")}</span>
             <button
               type="button"
               onClick={() => { setDetailClaimId(zReklamace.id); setDetailId(null); }}
-              title="Otevřít původní reklamaci"
+              title={tr("Otevřít původní reklamaci")}
               style={{ padding: "2px 8px", borderRadius: 6, border: "1px solid rgba(13,148,136,0.45)", background: "rgba(20,184,166,0.1)", color: "var(--text)", fontWeight: 800, fontSize: 12, cursor: "pointer" }}
             >
               {zReklamace.code}
@@ -361,7 +365,7 @@ export function DetailPrehled({
         return claimsForTicket.length > 0 ? (
           <div style={{ marginTop: 16, ...card, border: "2px solid rgba(13,148,136,0.3)", background: "linear-gradient(180deg, rgba(20,184,166,0.05) 0%, rgba(15,118,110,0.03) 100%)" }}>
             <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ padding: "3px 8px", borderRadius: 6, background: "rgba(13,148,136,0.18)", color: "#134e4a", fontWeight: 800, fontSize: 12 }}>Reklamace k této zakázce</span>
+              <span style={{ padding: "3px 8px", borderRadius: 6, background: "rgba(13,148,136,0.18)", color: "#134e4a", fontWeight: 800, fontSize: 12 }}>{tr("Reklamace k této zakázce")}</span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {claimsForTicket.map((c) => (

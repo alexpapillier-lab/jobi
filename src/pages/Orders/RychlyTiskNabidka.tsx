@@ -5,6 +5,7 @@
 import { createPortal } from "react-dom";
 import type { TicketEx } from "./typy";
 import { quickPrintFromList } from "./tiskZakazky";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   ticket: TicketEx;
@@ -42,9 +43,9 @@ export function RychlyTiskNabidka({ ticket, rect, activeServiceId, onClose }: Pr
     }}
   >
     {[
-      { type: "ticket" as const, label: "Zakázkový list" },
-      { type: "warranty" as const, label: "Záruční list" },
-      ...((ticket.diagnosticText?.trim() || (ticket.diagnosticPhotos && ticket.diagnosticPhotos.length > 0)) ? [{ type: "diagnostic" as const, label: "Diagnostický protokol" }] : []),
+      { type: "ticket" as const, label: tr("Zakázkový list") },
+      { type: "warranty" as const, label: tr("Záruční list") },
+      ...((ticket.diagnosticText?.trim() || (ticket.diagnosticPhotos && ticket.diagnosticPhotos.length > 0)) ? [{ type: "diagnostic" as const, label: tr("Diagnostický protokol") }] : []),
     ].map(({ type, label }) => (
       <button
         key={type}

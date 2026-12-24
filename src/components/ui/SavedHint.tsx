@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Potvrzení „Uloženo“ u prvků, které se ukládají samy.
@@ -29,7 +30,7 @@ export function useSavedHint(durationMs = 1500): { show: () => void; node: React
   return { show, node };
 }
 
-export function SavedHint({ children = "Uloženo" }: { children?: ReactNode }) {
+export function SavedHint({ children = tr("Uloženo") }: { children?: ReactNode }) {
   return (
     <span className="ui-saved-hint" role="status" aria-live="polite">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

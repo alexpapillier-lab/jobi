@@ -23,6 +23,7 @@ import { sloucSRozepsanym, type RozepsaneVDetailu } from "../../../lib/editaceZa
 import { odebirejZmeny } from "../../../lib/zivyOdber";
 import { mapSupabaseTicketToTicketEx } from "../mapovani";
 import type { TicketEx } from "../typy";
+import { tr } from "../../../i18n/preklad";
 
 /**
  * Rezerva při dotahování změn. `updated_at` nastavuje trigger časem začátku
@@ -140,7 +141,7 @@ export function useRealtimeZakazek({ activeServiceId, isEditing, detailId, setCl
           const existing = cloudTicketsRef.current.find((t) => t.id === radek.id);
           if (existing && (radek.version ?? 0) > (existing.version ?? 0)) {
             devLog("[RT tickets] Remote update detected for edited ticket", { ticketId: radek.id });
-            showToast("Zakázka se změnila na pozadí", "info");
+            showToast(tr("Zakázka se změnila na pozadí"), "info");
           }
         }
         setCloudTickets((prev) => promitniRadek(prev, radek, evidenceRef.current(), detail()));

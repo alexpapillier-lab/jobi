@@ -29,6 +29,7 @@
  */
 
 import { jeStornoStav } from "./stornoStav";
+import { tr } from "../i18n/preklad";
 
 export type TypOdmeny = "castka" | "procento";
 export type KomuOdmena = "pridal" | "technik";
@@ -150,10 +151,10 @@ export function vychoziStavOdmen(stavy: readonly StavServisu[]): string | null {
  * např. „po vydání zakázky“. Režim přidání = hned.
  */
 export function kdyPripiseOdmenu(rezim: RezimOdmen, stavNazev?: string | null): string {
-  if (rezim === "pridani") return "hned po uložení";
+  if (rezim === "pridani") return tr("hned po uložení");
   const s = stavNazev?.trim();
-  if (rezim === "stav") return s ? `po přechodu zakázky do stavu „${s}“` : "po dosažení vybraného stavu zakázky";
-  return "po vydání zakázky";
+  if (rezim === "stav") return s ? tr("po přechodu zakázky do stavu „{stav}“", { stav: s }) : tr("po dosažení vybraného stavu zakázky");
+  return tr("po vydání zakázky");
 }
 
 /** Platný režim s názvem stavu – pro věty v aplikaci (mimo stránku Odměny, kde ho vrací server). */
@@ -173,8 +174,8 @@ export function kdyOdmenyProText(kdy: KdyOdmeny, najdiStav: (klic: string) => { 
 /** Nadpis sekce čekajících odměn na stránce Odměny. */
 export function nadpisCekajicich(rezim: RezimOdmen, stavNazev?: string | null): string {
   const s = stavNazev?.trim();
-  if (rezim === "stav") return s ? `Čeká na stav „${s}“` : "Čeká na stav zakázky";
-  return "Čeká na vydání";
+  if (rezim === "stav") return s ? tr("Čeká na stav „{stav}“", { stav: s }) : tr("Čeká na stav zakázky");
+  return tr("Čeká na vydání");
 }
 
 /**
@@ -184,11 +185,13 @@ export function nadpisCekajicich(rezim: RezimOdmen, stavNazev?: string | null): 
  */
 export function vetaNabidnutoPriPrijmu(rezim: RezimOdmen, stavNazev: string | null | undefined, zaskrtnuto: boolean): string {
   const kdy = kdyPripiseOdmenu(rezim, stavNazev);
-  if (!zaskrtnuto) return `Zaškrtněte, jen když jste opravu nabídli navíc – odměna se pak připíše ${kdy}.`;
-  if (rezim === "pridani") return "Odměna je zaevidovaná a připíše se hned po uložení zakázky. Ručně ji nepřidávejte.";
+  if (!zaskrtnuto) return tr("Zaškrtněte, jen když jste opravu nabídli navíc – odměna se pak připíše {kdy}.", { kdy });
+  if (rezim === "pridani") return tr("Odměna je zaevidovaná a připíše se hned po uložení zakázky. Ručně ji nepřidávejte.");
   const nadpis = nadpisCekajicich(rezim, stavNazev);
-  const cast = nadpis.includes("„") ? nadpis : `„${nadpis}“`;
-  return `Odměna je zaevidovaná a připíše se ${kdy}. Do té doby ji uvidíte v Odměnách v části ${cast} – ručně ji nepřidávejte.`;
+  // Název stavu už uvozovky má, podruhé se nepřidávají.
+  return rezim === "stav" && stavNazev?.trim()
+    ? tr("Odměna je zaevidovaná a připíše se {kdy}. Do té doby ji uvidíte v Odměnách v části {cast} – ručně ji nepřidávejte.", { kdy, cast: nadpis })
+    : tr("Odměna je zaevidovaná a připíše se {kdy}. Do té doby ji uvidíte v Odměnách v části „{cast}“ – ručně ji nepřidávejte.", { kdy, cast: nadpis });
 }
 
 /** Nadpis sloupce s datem, podle kterého se odměna počítá (Vydáno / Přidáno / Započteno). */

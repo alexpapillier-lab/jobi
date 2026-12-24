@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DiscountPicker } from "./DiscountPicker";
 import { jeSlevaAktivni, popisSlevy, type PrednastavenaSleva } from "../../lib/prednastaveneSlevy";
+import { tr } from "../../i18n/preklad";
 
 type TypSlevy = "percentage" | "amount" | null;
 
@@ -26,7 +27,7 @@ export function TlacitkaSlev({
 }) {
   if (slevy.length === 0 && !children) return null;
   return (
-    <div role="group" aria-label="Rychlá sleva" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+    <div role="group" aria-label={tr("Rychlá sleva")} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
       {slevy.map((s) => {
         const aktivni = jeSlevaAktivni(s, discountType, discountValue);
         return (
@@ -35,6 +36,7 @@ export function TlacitkaSlev({
             type="button"
             aria-pressed={aktivni}
             onClick={() => (aktivni ? onChange(null, 0) : onChange(s.typ, s.hodnota))}
+            className="sleva-volba"
             style={stylTlacitka(aktivni)}
           >
             {popisSlevy(s)}
@@ -97,9 +99,10 @@ export function SlevaNovaZakazka({
               setVlastniOtevreno(true);
             }
           }}
+          className="sleva-volba"
           style={stylTlacitka(vlastniHodnota)}
         >
-          {ukazatVlastni ? "Bez vlastní slevy" : "Vlastní…"}
+          {ukazatVlastni ? tr("Bez vlastní slevy") : tr("Vlastní…")}
         </button>
       </TlacitkaSlev>
       {ukazatVlastni && (

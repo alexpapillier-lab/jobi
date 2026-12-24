@@ -19,9 +19,9 @@ Po prvním přihlášení jobi nabídne **Založte si servis**: napíšete náze
 
 ## Co najdete hned po registraci
 
-Aplikace začíná prázdná, nic se do ní samo nepřidá. Kdo si chce nejdřív vše vyzkoušet, klikne na kartě První kroky na **Přidat ukázková data**: přibude několik **ukázkových zakázek** v různých stavech podle vašeho oboru (servis kol uvidí kola, servis spotřebičů pračky a kávovary), označených štítkem Ukázka. Nemají telefon ani e-mail, nechodí k nim SMS ani e-maily, nedají se zaplatit ani vyfakturovat a nepočítají se do statistik. Můžete na nich vyzkoušet příjem, stavy a tisk. Smažete je stejným tlačítkem nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
+Aplikace začíná prázdná, nic se do ní samo nepřidá. Kdo si chce nejdřív vše vyzkoušet, na kartě První kroky otevře **Všechny kroky** a klikne na **Přidat ukázková data**: přibude několik **ukázkových zakázek** v různých stavech podle vašeho oboru (servis kol uvidí kola, servis spotřebičů pračky a kávovary), označených štítkem Ukázka. Nemají telefon ani e-mail, nechodí k nim SMS ani e-maily, nedají se zaplatit ani vyfakturovat a nepočítají se do statistik. Můžete na nich vyzkoušet příjem, stavy a tisk. Smažete je stejným tlačítkem nebo v **{{nastaveni:about_help}}** – smaže se jen to, co jobi přidalo, nic z vašeho.
 
-Nad seznamem zakázek je karta **První kroky**. Odškrtává se sama, jak věci plníte:
+Nad seznamem zakázek je karta **První kroky**. Ukazuje další krok, celý seznam otevře odkaz **Všechny kroky**. Odškrtává se sama, jak věci plníte:
 
 - vyplnit údaje firmy (název, IČO, adresa – tisknou se na příjemce a faktuře),
 - nastavit zkratku servisu, ze které se skládají čísla zakázek,

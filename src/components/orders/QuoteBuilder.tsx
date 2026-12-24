@@ -1,9 +1,11 @@
+import { PoleCastky } from "../ui/PoleCastky";
 import { useState } from "react";
 import { RepairPicker } from "./RepairPicker";
 import { XIcon } from "../icons";
 import type { QuoteItem } from "../../lib/portal";
 import type { DeviceRepair } from "../../lib/catalogStorage";
 import { korunami } from "../../lib/slevaZakazky";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Rozpis cenové nabídky.
@@ -98,22 +100,20 @@ export function QuoteBuilder({
                 type="text"
                 value={polozka.name}
                 onChange={(e) => upravit(polozka.id, { name: e.target.value })}
-                aria-label="Název položky"
+                aria-label={tr("Název položky")}
                 style={vstup}
               />
-              <input
-                type="number"
-                inputMode="decimal"
+              <PoleCastky
                 value={polozka.price ?? 0}
                 onChange={(e) => upravit(polozka.id, { price: Number(e.target.value) || 0 })}
-                aria-label={`Cena položky ${polozka.name}`}
+                aria-label={tr("Cena položky {name}", { name: polozka.name })}
                 style={{ ...vstup, textAlign: "right" }}
               />
               <button
                 type="button"
                 onClick={() => onChange(items.filter((i) => i.id !== polozka.id))}
-                aria-label={`Odebrat ${polozka.name}`}
-                title="Odebrat položku"
+                aria-label={tr("Odebrat {name}", { name: polozka.name })}
+                title={tr("Odebrat položku")}
                 style={{
                   width: 28,
                   height: 28,
@@ -141,7 +141,7 @@ export function QuoteBuilder({
               color: "var(--text)",
             }}
           >
-            <span>Celkem</span>
+            <span>{tr("Celkem")}</span>
             <span>{korunami(soucetPolozek(items))}</span>
           </div>
         </div>
@@ -151,7 +151,7 @@ export function QuoteBuilder({
         <RepairPicker
           value={vybranaOprava}
           repairs={availableRepairs.map((r) => ({ id: r.id, name: r.name, price: r.price || 0 }))}
-          placeholder="Přidat z ceníku…"
+          placeholder={tr("Přidat z ceníku…")}
           onChange={pridatZCeniku}
         />
       )}
@@ -177,13 +177,11 @@ export function QuoteBuilder({
               pridatRucne();
             }
           }}
-          placeholder="Vlastní položka"
-          aria-label="Název vlastní položky"
+          placeholder={tr("Vlastní položka")}
+          aria-label={tr("Název vlastní položky")}
           style={{ ...vstup, flex: "1 1 160px", minWidth: 0 }}
         />
-        <input
-          type="number"
-          inputMode="decimal"
+        <PoleCastky
           value={rucniCena}
           onChange={(e) => setRucniCena(e.target.value)}
           onKeyDown={(e) => {
@@ -192,8 +190,8 @@ export function QuoteBuilder({
               pridatRucne();
             }
           }}
-          placeholder="Kč"
-          aria-label="Cena vlastní položky"
+          placeholder={tr("Kč")}
+          aria-label={tr("Cena vlastní položky")}
           style={{ ...vstup, textAlign: "right", flex: "1 1 110px", minWidth: 0, maxWidth: 160 }}
         />
         <button
@@ -212,7 +210,7 @@ export function QuoteBuilder({
             whiteSpace: "nowrap",
           }}
         >
-          Přidat
+          {tr("Přidat")}
         </button>
       </div>
     </div>

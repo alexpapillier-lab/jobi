@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GiftIcon } from "../components/icons";
 import { Button } from "../components/ui";
@@ -67,6 +68,7 @@ export function Odmeny({ activeServiceId, onOpenTicket, onOtevritNastaveni, pokl
   const admin = !!data?.admin;
   const { clenove } = useClenoveServisu(activeServiceId, admin);
   const akce = useOdmenyAkce(activeServiceId, data, nacti);
+  useObnovaPoVypadku("odmeny", !!chyba && !nacitam, () => void nacti());
 
   /** Správci se jednou pro každý servis vybere měsíc k vyplacení; ruční volba má přednost. */
   const vybranoPro = useRef<string | null>(null);
@@ -145,7 +147,7 @@ export function Odmeny({ activeServiceId, onOpenTicket, onOtevritNastaveni, pokl
 
       <div style={{ ...popisek, marginTop: -8, lineHeight: 1.5 }}>
         {vetaPobocky && <span data-testid="odmeny-pobocka" style={{ color: data?.pobockaNeumi ? "var(--text)" : "var(--muted)", marginRight: 10 }}>{vetaPobocky}</span>}
-        <button type="button" aria-expanded={napoveda} onClick={() => setNapoveda((n) => !n)} style={{ ...odkaz, fontWeight: 500, textDecoration: "underline" }}>Jak odměny fungují?</button>
+        <button type="button" className="ui-dotyk" aria-expanded={napoveda} onClick={() => setNapoveda((n) => !n)} style={{ ...odkaz, fontWeight: 500, textDecoration: "underline" }}>Jak odměny fungují?</button>
         {napoveda && data && (
           <div style={{ marginTop: 6, padding: 10, borderRadius: 10, border, background: "var(--panel)", color: "var(--text)" }}>
             Prémie za opravy nabídnuté zákazníkovi navíc. Oprava označená na zakázce „Nabídnuto navíc“ se připíše sama {kdyPripiseOdmenu(data.kdy.rezim, data.kdy.stavNazev)}.

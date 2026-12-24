@@ -10,6 +10,7 @@ import {
   mapujZakazkuDnes,
   type ZakazkaDnes,
 } from "../../lib/dnes";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Data pro stránku Dnes.
@@ -103,7 +104,7 @@ export function useDnesData({
     } catch (error) {
       if (muj !== reqRef.current) return;
       reportSilent({ code: "dnes.tickets_failed", error, source: "Dnes", serviceId });
-      setChyba("Zakázky se nepodařilo načíst. Zkuste to za chvíli znovu.");
+      setChyba(tr("Zakázky se nepodařilo načíst. Zkuste to za chvíli znovu."));
     } finally {
       if (muj === reqRef.current) setNacitam(false);
     }
@@ -176,7 +177,7 @@ export function useDnesData({
       const podleKlice = new Map(kanaly.map((k) => [k.kanal, k]));
       setNeprectene(
         Object.entries(pocty)
-          .map(([kanal, pocet]) => ({ kanal, pocet, nazev: podleKlice.get(kanal)?.nazev ?? "Chat", avatarUrl: podleKlice.get(kanal)?.avatarUrl ?? null }))
+          .map(([kanal, pocet]) => ({ kanal, pocet, nazev: podleKlice.get(kanal)?.nazev ?? tr("Chat"), avatarUrl: podleKlice.get(kanal)?.avatarUrl ?? null }))
           // Kanál, který už nevidím (odebraná pobočka), se nenabízí.
           .filter((k) => podleKlice.has(k.kanal))
           .sort((a, b) => kanaly.findIndex((k) => k.kanal === a.kanal) - kanaly.findIndex((k) => k.kanal === b.kanal)),

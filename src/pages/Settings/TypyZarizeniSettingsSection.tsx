@@ -152,6 +152,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                   type="button"
                   onClick={() => setRozbaleny(otevreny ? null : t.id)}
                   aria-expanded={otevreny}
+                  className="ui-dotyk"
                   style={{ background: "transparent", border: "none", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer", padding: 0, textAlign: "left" }}
                 >
                   {otevreny ? "▾" : "▸"} {t.nazev}{" "}

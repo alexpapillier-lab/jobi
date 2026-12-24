@@ -5,20 +5,22 @@
  */
 import { bunkaCsv } from "../../lib/csv";
 import type { CustomerRecord } from "./CustomerList";
+import { tr, trN, trText } from "../../i18n/preklad";
+import { cisloText, vyctemText } from "../../i18n/format";
 
 // ── Štítky ────────────────────────────────────────────────────────────────
 
 /** Barvy štítků – stejné klíče jako check v customer_tags.color. */
 export const BARVY_STITKU = [
-  { id: "seda", nazev: "Šedá" },
-  { id: "cervena", nazev: "Červená" },
-  { id: "oranzova", nazev: "Oranžová" },
-  { id: "zluta", nazev: "Žlutá" },
-  { id: "zelena", nazev: "Zelená" },
-  { id: "tyrkysova", nazev: "Tyrkysová" },
-  { id: "modra", nazev: "Modrá" },
-  { id: "fialova", nazev: "Fialová" },
-  { id: "ruzova", nazev: "Růžová" },
+  { id: "seda", nazev: trText("Šedá") },
+  { id: "cervena", nazev: trText("Červená") },
+  { id: "oranzova", nazev: trText("Oranžová") },
+  { id: "zluta", nazev: trText("Žlutá") },
+  { id: "zelena", nazev: trText("Zelená") },
+  { id: "tyrkysova", nazev: trText("Tyrkysová") },
+  { id: "modra", nazev: trText("Modrá") },
+  { id: "fialova", nazev: trText("Fialová") },
+  { id: "ruzova", nazev: trText("Růžová") },
 ] as const;
 export type BarvaStitku = (typeof BARVY_STITKU)[number]["id"];
 
@@ -52,14 +54,14 @@ export type PoleSlouceni = "name" | "phone" | "email" | "company" | "ico" | "dic
 export type VolbaPole = "cil" | "zdroj" | "oba";
 
 export const NAZVY_POLI_SLOUCENI: Record<PoleSlouceni, string> = {
-  name: "Jméno",
-  phone: "Telefon",
-  email: "E-mail",
-  company: "Firma",
-  ico: "IČO",
-  dic: "DIČ",
-  adresa: "Adresa",
-  note: "Poznámka",
+  name: trText("Jméno"),
+  phone: trText("Telefon"),
+  email: trText("E-mail"),
+  company: trText("Firma"),
+  ico: trText("IČO"),
+  dic: trText("DIČ"),
+  adresa: trText("Adresa"),
+  note: trText("Poznámka"),
 };
 
 function hodnotaPole(c: CustomerRecord, pole: PoleSlouceni): string {
@@ -146,24 +148,18 @@ export type PresunSlouceni = {
   stitky: number;
 };
 
-function sklon(n: number, jedna: string, dva: string, pet: string): string {
-  const slovo = n === 1 ? jedna : n >= 2 && n <= 4 ? dva : pet;
-  return `${n.toLocaleString("cs-CZ")} ${slovo}`;
-}
-
 /** „3 zakázky, 1 faktura a 2 záznamy historie“ – jen nenulové položky. */
 export function popisPresunu(p: PresunSlouceni, sFakturami = true): string {
   const casti = [
-    p.zakazky ? sklon(p.zakazky, "zakázka", "zakázky", "zakázek") : null,
-    sFakturami && p.faktury ? sklon(p.faktury, "faktura", "faktury", "faktur") : null,
-    p.reklamace ? sklon(p.reklamace, "reklamace", "reklamace", "reklamací") : null,
-    p.zadosti_o_recenzi ? sklon(p.zadosti_o_recenzi, "žádost o recenzi", "žádosti o recenzi", "žádostí o recenzi") : null,
-    p.historie ? sklon(p.historie, "záznam historie", "záznamy historie", "záznamů historie") : null,
-    p.stitky ? sklon(p.stitky, "štítek", "štítky", "štítků") : null,
+    p.zakazky ? trN(p.zakazky, "{pocet} zakázka", "{pocet} zakázky", "{pocet} zakázek", { pocet: cisloText(p.zakazky) }) : null,
+    sFakturami && p.faktury ? trN(p.faktury, "{pocet} faktura", "{pocet} faktury", "{pocet} faktur", { pocet: cisloText(p.faktury) }) : null,
+    p.reklamace ? trN(p.reklamace, "{pocet} reklamace", "{pocet} reklamace", "{pocet} reklamací", { pocet: cisloText(p.reklamace) }) : null,
+    p.zadosti_o_recenzi ? trN(p.zadosti_o_recenzi, "{pocet} žádost o recenzi", "{pocet} žádosti o recenzi", "{pocet} žádostí o recenzi", { pocet: cisloText(p.zadosti_o_recenzi) }) : null,
+    p.historie ? trN(p.historie, "{pocet} záznam historie", "{pocet} záznamy historie", "{pocet} záznamů historie", { pocet: cisloText(p.historie) }) : null,
+    p.stitky ? trN(p.stitky, "{pocet} štítek", "{pocet} štítky", "{pocet} štítků", { pocet: cisloText(p.stitky) }) : null,
   ].filter((x): x is string => !!x);
-  if (casti.length === 0) return "Zdrojová karta nemá žádné zakázky ani jiné záznamy.";
-  if (casti.length === 1) return casti[0];
-  return `${casti.slice(0, -1).join(", ")} a ${casti[casti.length - 1]}`;
+  if (casti.length === 0) return tr("Zdrojová karta nemá žádné zakázky ani jiné záznamy.");
+  return vyctemText(casti);
 }
 
 /** Ze zdrojové karty nepřejde nic (žádné zakázky, faktury, historie…). */
@@ -200,6 +196,7 @@ export type RadekExportu = {
   celkem: number | string | null;
 };
 
+// bez-prekladu-od: hlavička souboru, podle ní ho pozná import i účetní
 const SLOUPCE_CSV: { klic: keyof RadekExportu; nazev: string }[] = [
   { klic: "jmeno", nazev: "Jméno" },
   { klic: "telefon", nazev: "Telefon" },
@@ -217,6 +214,7 @@ const SLOUPCE_CSV: { klic: keyof RadekExportu; nazev: string }[] = [
   { klic: "posledni_zakazka", nazev: "Poslední zakázka" },
   { klic: "zalozeno", nazev: "Založeno" },
 ];
+// bez-prekladu-do
 
 const datumCsv = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
 

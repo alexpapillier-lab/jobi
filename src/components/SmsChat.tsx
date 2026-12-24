@@ -1,3 +1,4 @@
+import { klicKonceptuSms, nactiKonceptSms, ulozKonceptSms } from "../lib/konceptSms";
 import { rozborSms, hlaskaPrilisDlouha, useSmsNastaveni } from "../lib/smsNahled";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
@@ -9,9 +10,12 @@ import { popisStavuSms, poradiStavu, smiPrepsatStav } from "../../supabase/funct
 import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
 import { vlozitText } from "../lib/rychleOdpovedi";
 import { klicDne, nazevDne } from "../lib/smsPrehled";
+import { odebirejZmeny } from "../lib/zivyOdber";
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { moznostOdeslani, textZbyva, upozorneniSouhlasu, UDALOST_SMS_SOUHLAS, type StavSouhlasu, type ZbyvaSms } from "../lib/smsPredOdeslanim";
 import { Znak } from "./Znak";
 import { SendIcon } from "./icons";
+import { Button } from "./ui";
 
 /** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
 const STRANKA_ZPRAV = 200;
@@ -118,11 +122,24 @@ export function SmsChat({
   const [active, setActive] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<SmsMessage[]>([]);
-  const [input, setInput] = useState("");
+  const phoneNorm = customerPhone ? normalizeE164(customerPhone) : "";
+  /* Rozepsaný text přežije zavření zakázky i přepnutí konverzace (lib/konceptSms). */
+  const klicKonceptu = klicKonceptuSms(serviceId, phoneNorm, ticketId);
+  const [input, setInputStav] = useState(() => nactiKonceptSms(klicKonceptu));
+  const setInput = useCallback((text: string) => {
+    setInputStav(text);
+    ulozKonceptSms(klicKonceptu, text);
+  }, [klicKonceptu]);
   /** Místa z rychlé odpovědi, která nešlo doplnit („[Celková cena]“) – upozornění pod polem. */
-  const [chybiUdaje, setChybiUdaje] = useState<string[]>([]);
+  // U obnoveného konceptu se poznají podle hranatých závorek, upozornění se jinam neukládá.
+  const [chybiUdaje, setChybiUdaje] = useState<string[]>(() => input.match(/\[[^\]\n]+\]/g) ?? []);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
+  /** Konverzace se nenačetla. Bez toho výpadek vypadal jako „SMS nejsou aktivované“ nebo prázdné vlákno. */
+  const [chybaNacteni, setChybaNacteni] = useState(false);
+  const [pokus, setPokus] = useState(0);
+  const zkusZnovu = useCallback(() => setPokus((n) => n + 1), []);
+  useObnovaPoVypadku("sms-chat", chybaNacteni, zkusZnovu);
   /** První zpráva, která byla při otevření chatu nepřečtená – nad ní čára „Nové zprávy“. */
   const [prvniNovaId, setPrvniNovaId] = useState<string | null>(null);
   /** Jsou v databázi starší zprávy, než je načteno? */
@@ -137,8 +154,6 @@ export function SmsChat({
   // zprávě a skutečný počet segmentů. Příliš dlouhá zpráva se neodešle.
   const smsNastaveni = useSmsNastaveni(serviceId);
   const nazevServisu = smsNastaveni?.nazev ?? null;
-
-  const phoneNorm = customerPhone ? normalizeE164(customerPhone) : "";
 
   const scrollToBottom = useCallback((smooth = true) => {
     messagesEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
@@ -166,6 +181,11 @@ export function SmsChat({
     onInboundMarkedReadRef.current?.();
   }, []);
 
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  });
+
   useEffect(() => {
     const client = getTypedSupabaseClient();
     if (!client || !serviceId) {
@@ -181,15 +201,23 @@ export function SmsChat({
     }
     let cancelled = false;
     setLoading(true);
+    const selhalo = (error: unknown): boolean => {
+      if (!error || cancelled) return false;
+      console.warn("[SmsChat] načtení selhalo", error);
+      setChybaNacteni(true);
+      setLoading(false);
+      return true;
+    };
     (async () => {
-      const { data: phoneRow } = await client
+      const { data: phoneRow, error: chybaCisla } = await client
         .from("service_phone_numbers")
         .select("id")
         .eq("service_id", serviceId)
         .eq("active", true)
         .maybeSingle();
-      if (cancelled) return;
+      if (cancelled || selhalo(chybaCisla)) return;
       if (!phoneRow) {
+        setChybaNacteni(false);
         setActive(false);
         setLoading(false);
         return;
@@ -200,26 +228,28 @@ export function SmsChat({
       if (hasConversationId) {
         convId = conversationIdProp;
       } else {
-        const { data: conv } = await client
+        const { data: conv, error: chybaKonverzace } = await client
           .from("sms_conversations")
           .select("id")
           .eq("service_id", serviceId)
           .eq("customer_phone", phoneNorm)
           .maybeSingle();
-        if (cancelled) return;
+        if (cancelled || selhalo(chybaKonverzace)) return;
         convId = conv?.id ?? null;
       }
       setConversationId(convId);
 
       if (convId) {
         // Posledních STRANKA_ZPRAV zpráv – dřív se načetla celá historie.
-        const { data: rows } = await client
+        const { data: rows, error: chybaZprav } = await client
           .from("sms_messages")
           .select(SLOUPCE_ZPRAV)
           .eq("conversation_id", convId)
           .order("sent_at", { ascending: false })
           .limit(STRANKA_ZPRAV);
+        if (selhalo(chybaZprav)) return;
         if (!cancelled) {
+          setChybaNacteni(false);
           setJsouStarsi((rows ?? []).length === STRANKA_ZPRAV);
           const nactene = (rows ?? []).reverse().map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
           setMessages(nactene);
@@ -232,6 +262,7 @@ export function SmsChat({
         await oznacPrectene(convId);
       } else {
         if (!cancelled) {
+          setChybaNacteni(false);
           setMessages([]);
           setPrvniNovaId(null);
           setJsouStarsi(false);
@@ -240,14 +271,33 @@ export function SmsChat({
       if (!cancelled) setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [serviceId, phoneNorm, conversationIdProp, oznacPrectene]);
+  }, [serviceId, phoneNorm, conversationIdProp, oznacPrectene, pokus]);
 
   useEffect(() => {
     const client = getTypedSupabaseClient();
     if (!conversationId || !client) return;
-    const topic = `sms_messages:${conversationId}`;
-    const channel = client
-      .channel(topic)
+    let zruseno = false;
+    /** Zprávy, které přišly, když spojení spalo – realtime je znovu nepošle. */
+    const dotahni = async () => {
+      const { data, error } = await client
+        .from("sms_messages")
+        .select(SLOUPCE_ZPRAV)
+        .eq("conversation_id", conversationId)
+        .order("sent_at", { ascending: false })
+        .limit(50);
+      if (zruseno || error || !data) return;
+      const zname = new Set(messagesRef.current.map((m) => m.id));
+      const zmeskane = data.filter((r) => !zname.has(r.id));
+      if (zmeskane.length === 0) return;
+      setMessages((prev) => {
+        const nove = zmeskane
+          .filter((r) => !prev.some((m) => m.id === r.id))
+          .map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
+        return nove.length === 0 ? prev : [...prev, ...nove].sort((a, b) => Date.parse(a.sent_at) - Date.parse(b.sent_at));
+      });
+      if (zmeskane.some((r) => r.direction === "inbound" && !r.read_at) && chatJeVidet()) void oznacPrectene(conversationId);
+    };
+    const odhlasit = odebirejZmeny(`sms_messages:${conversationId}`, (kanal) => kanal
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "sms_messages", filter: `conversation_id=eq.${conversationId}` },
@@ -283,16 +333,11 @@ export function SmsChat({
           const row = payload.new as Record<string, unknown>;
           setMessages((prev) => prev.map((m) => (m.id === row.id ? sloucitStav(m, row.status, row.chyba_kod) : m)));
         }
-      )
-      .subscribe();
-    return () => { client.removeChannel(channel); };
+      ), () => void dotahni());
+    return () => { zruseno = true; odhlasit(); };
   }, [conversationId, scrollToBottom, oznacPrectene]);
 
   // Zpráva, která přišla, když bylo okno na pozadí, se označí po návratu.
-  const messagesRef = useRef(messages);
-  useEffect(() => {
-    messagesRef.current = messages;
-  });
   /** Načte znovu stav odchozích zpráv, u kterých ještě nepřišla konečná doručenka. */
   const obnovStavy = useCallback(async (convId: string) => {
     const client = getTypedSupabaseClient();
@@ -364,7 +409,7 @@ export function SmsChat({
     setNacitamStarsi(true);
     const box = scrollContainerRef.current;
     const vyskaPred = box?.scrollHeight ?? 0;
-    const { data } = await client
+    const { data, error } = await client
       .from("sms_messages")
       .select(SLOUPCE_ZPRAV)
       .eq("conversation_id", conversationId)
@@ -372,6 +417,8 @@ export function SmsChat({
       .order("sent_at", { ascending: false })
       .limit(STRANKA_ZPRAV);
     setNacitamStarsi(false);
+    // Výpadek není konec historie: tlačítko zůstane, ať to jde zkusit znovu.
+    if (error) { showToast("Starší zprávy se nepodařilo načíst. Zkuste to prosím znovu.", "error"); return; }
     const starsi = (data ?? []).reverse().map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
     setJsouStarsi(starsi.length === STRANKA_ZPRAV);
     if (!starsi.length) return;
@@ -496,7 +543,7 @@ export function SmsChat({
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva]);
+  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva, setInput]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -520,6 +567,15 @@ export function SmsChat({
   if (loading) {
     return (
       <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Načítám…</div>
+    );
+  }
+
+  if (chybaNacteni) {
+    return (
+      <div role="alert" style={{ padding: 32, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
+        <p style={{ margin: "0 0 12px" }}>Konverzaci se nepodařilo načíst. Jobi to za chvíli zkusí znovu.</p>
+        <Button size="sm" variant="soft" onClick={zkusZnovu}>Zkusit znovu</Button>
+      </div>
     );
   }
 

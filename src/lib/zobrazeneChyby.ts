@@ -56,9 +56,10 @@ export function ohlasZobrazenouChybu(error: unknown, text: string, oblast: "ui" 
 
 /**
  * Selhání, ne výzva k doplnění („Vyplňte jméno“, „Vyberte pobočku“) – ta je
- * běžnou součástí práce a do přehledu chyb nepatří.
+ * běžnou součástí práce a do přehledu chyb nepatří. Anglická slova patří
+ * k hláškám v angličtině (src/i18n/en.json).
  */
-const SELHANI = /chyba|nepodařil|selhal|server nevrátil|nelze se připojit/i;
+const SELHANI = /chyba|nepodařil|selhal|server nevrátil|nelze se připojit|\berror\b|\bfailed\b|could ?n[o']t|did ?n[o']t|cannot connect/i;
 
 /**
  * Text toastu pro zápis, nebo null, když se zapsat nemá.
@@ -69,7 +70,7 @@ const SELHANI = /chyba|nepodařil|selhal|server nevrátil|nelze se připojit/i;
  */
 export function textToastuKZapisu(zprava: string): string | null {
   if (!SELHANI.test(zprava)) return null;
-  return zprava.replace(/„[^“”"]*[“”"]/g, "„…“").replace(/"[^"]*"/g, '"…"').trim() || null;
+  return zprava.replace(/„[^“”"]*[“”"]/g, "„…“").replace(/“[^“”"]*”/g, "“…”").replace(/"[^"]*"/g, '"…"').trim() || null;
 }
 
 /** Jak dlouho po zápisu přes pomocníky textu se toast bere jako tatáž chyba. */

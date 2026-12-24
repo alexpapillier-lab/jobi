@@ -3,6 +3,7 @@ import type { StatusMeta } from "../../state/StatusesStore";
 import { type TicketCardData } from "./types";
 import { TicketCode, TicketDate, TicketTermin } from "./fields";
 import { DeviceIcon } from "./icons";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   tickets: TicketCardData[];
@@ -60,7 +61,7 @@ function KanbanCard({
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.deviceLabel || "—"}</span>
       </div>
       <div style={{ fontSize: 11, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {t.customerName}
+        {t.customerName || "—"}
       </div>
       {t.termin && <div style={{ display: "flex" }}><TicketTermin stav={t.termin} /></div>}
     </div>
@@ -125,7 +126,7 @@ export function TicketKanban({ tickets, statuses, normalizeStatus, onClickDetail
       {unassigned.length > 0 && (
         <div style={{ minWidth: 260, maxWidth: 320, flex: "0 0 280px", display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ padding: "8px 12px", borderRadius: 10, background: "var(--panel-2)", border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontWeight: 700, fontSize: 13, color: "var(--muted)" }}>Bez statusu</span>
+            <span style={{ fontWeight: 700, fontSize: 13, color: "var(--muted)" }}>{tr("Bez statusu")}</span>
             <span style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", padding: "2px 6px", borderRadius: 6, background: "var(--panel)" }}>{unassigned.length}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
@@ -193,7 +194,7 @@ export function TicketKanban({ tickets, statuses, normalizeStatus, onClickDetail
             <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minHeight: 40 }}>
               {colTickets.length === 0 && (
                 <div style={{ padding: "20px 12px", textAlign: "center", fontSize: 11, color: "var(--muted)", opacity: 0.5 }}>
-                  Přetáhněte sem zakázku
+                  {tr("Přetáhněte sem zakázku")}
                 </div>
               )}
               {colTickets.map((t) => (

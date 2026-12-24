@@ -1,4 +1,6 @@
 import { STORAGE_KEYS } from "../constants/storageKeys";
+import { zahodKonceptySms } from "./konceptSms";
+import { zahodKonceptyChatu } from "./konceptChatu";
 
 // Keys that are not in STORAGE_KEYS but are used in the app
 const ADDITIONAL_KEYS = {
@@ -28,6 +30,8 @@ function clearKeysByPrefix(prefix: string): void {
 }
 
 export function clearOnSignOut(): void {
+  zahodKonceptySms();
+  zahodKonceptyChatu();
   try {
     // Business data and service-scoped data
     localStorage.removeItem(STORAGE_KEYS.COMPANY);

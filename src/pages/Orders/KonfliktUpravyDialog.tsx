@@ -14,6 +14,9 @@ import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { casHodiny, kratkeJmeno, vyctiPole, type PoleZakazky } from "../../lib/editaceZamek";
 import type { AutorKonfliktu } from "./hooks/useEditaceZakazky";
+import { tr } from "../../i18n/preklad";
+import { vyctemText } from "../../i18n/format";
+import { Tr } from "../../i18n/Tr";
 
 function Okno({ nadpisId, onZavrit, ceka, children }: { nadpisId: string; onZavrit: () => void; ceka: boolean; children: ReactNode }) {
   const oknoRef = useRef<HTMLDivElement>(null);
@@ -56,14 +59,14 @@ function Okno({ nadpisId, onZavrit, ceka, children }: { nadpisId: string; onZavr
 
 /** „Kolega Jana N.“, „Kolegové Jana N. a Petr“, bez jména „Někdo jiný“. */
 function ktoZmenil(info: AutorKonfliktu | null): { kdo: string; cas: string; ja: boolean; vice: boolean } {
-  if (!info || info.autor.typ === "neznamy") return { kdo: "Někdo jiný", cas: "", ja: false, vice: false };
-  if (info.autor.typ === "ja") return { kdo: "Vy (v jiném okně nebo zařízení)", cas: casHodiny(info.autor.cas), ja: true, vice: true };
+  if (!info || info.autor.typ === "neznamy") return { kdo: tr("Někdo jiný"), cas: "", ja: false, vice: false };
+  if (info.autor.typ === "ja") return { kdo: tr("Vy (v jiném okně nebo zařízení)"), cas: casHodiny(info.autor.cas), ja: true, vice: true };
   const cas = casHodiny(info.autor.cas);
   // Bez přihlášeného autora: schválení nabídky v portálu, automatika.
-  if (info.jmena.length === 0) return { kdo: "Zákazník nebo automatika", cas, ja: false, vice: false };
+  if (info.jmena.length === 0) return { kdo: tr("Zákazník nebo automatika"), cas, ja: false, vice: false };
   const j = info.jmena;
-  const seznam = j.length === 1 ? j[0] : `${j.slice(0, -1).join(", ")} a ${j[j.length - 1]}`;
-  return { kdo: j.length > 1 ? `Kolegové ${seznam}` : `Kolega ${seznam}`, cas, ja: false, vice: j.length > 1 };
+  const seznam = vyctemText(j);
+  return { kdo: j.length > 1 ? tr("Kolegové {seznam}", { seznam }) : tr("Kolega {seznam}", { seznam }), cas, ja: false, vice: j.length > 1 };
 }
 
 export function KonfliktUpravyDialog({
@@ -99,31 +102,36 @@ export function KonfliktUpravyDialog({
     <Okno nadpisId="konflikt-upravy-nadpis" onZavrit={onZpet} ceka={!!ceka}>
       <div>
         <h2 id="konflikt-upravy-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
-          {ja ? "Zakázku jste mezitím změnili jinde" : "Zakázku mezitím změnil někdo jiný"}
+          {ja ? tr("Zakázku jste mezitím změnili jinde") : tr("Zakázku mezitím změnil někdo jiný")}
         </h2>
         <div style={{ fontSize: 14, marginTop: 8, lineHeight: 1.5 }}>
-          {kdo} mezitím {vice ? "změnili" : "změnil"}: <strong>{vyctiPole(zmeny)}</strong>
-          {cas ? ` (v ${cas})` : ""}.
+          {vice
+            ? cas
+              ? <Tr t="{kdo} mezitím změnili: <strong>{zmeny}</strong> (v {cas})." strong={(o) => <strong>{o}</strong>} kdo={kdo} zmeny={vyctiPole(zmeny)} cas={cas} />
+              : <Tr t="{kdo} mezitím změnili: <strong>{zmeny}</strong>." strong={(o) => <strong>{o}</strong>} kdo={kdo} zmeny={vyctiPole(zmeny)} />
+            : cas
+              ? <Tr t="{kdo} mezitím změnil: <strong>{zmeny}</strong> (v {cas})." strong={(o) => <strong>{o}</strong>} kdo={kdo} zmeny={vyctiPole(zmeny)} cas={cas} />
+              : <Tr t="{kdo} mezitím změnil: <strong>{zmeny}</strong>." strong={(o) => <strong>{o}</strong>} kdo={kdo} zmeny={vyctiPole(zmeny)} />}
         </div>
         {prepise.length > 0 && (
           <div role="note" style={{ fontSize: 13, marginTop: 10, padding: "8px 10px", borderRadius: 10, background: "var(--warning-soft)", color: "var(--warning-text)" }}>
-            Uložením byste přepsali: {vyctiPole(prepise)}.
+            {tr("Uložením byste přepsali: {prepise}.", { prepise: vyctiPole(prepise) })}
           </div>
         )}
         <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 10, lineHeight: 1.5 }}>
-          <strong>Přepsat</strong> uloží vaše úpravy formuláře; ostatní změny (stav, opravy) zůstanou, jak je {ja ? "máte" : "kolega nechal"}.{" "}
-          <strong>Načíst {ja ? "novou" : "jeho"} verzi</strong> zahodí rozepsané úpravy formuláře a vyplní ho znovu z databáze.
-          Neuložené provedené opravy a rozepsaná diagnostika zůstanou v obou případech.
+          {ja
+            ? <Tr t="<strong>Přepsat</strong> uloží vaše úpravy formuláře; ostatní změny (stav, opravy) zůstanou, jak je máte. <strong2>Načíst novou verzi</strong2> zahodí rozepsané úpravy formuláře a vyplní ho znovu z databáze. Neuložené provedené opravy a rozepsaná diagnostika zůstanou v obou případech." strong={(o) => <strong>{o}</strong>} strong2={(o) => <strong>{o}</strong>} />
+            : <Tr t="<strong>Přepsat</strong> uloží vaše úpravy formuláře; ostatní změny (stav, opravy) zůstanou, jak je kolega nechal. <strong2>Načíst jeho verzi</strong2> zahodí rozepsané úpravy formuláře a vyplní ho znovu z databáze. Neuložené provedené opravy a rozepsaná diagnostika zůstanou v obou případech." strong={(o) => <strong>{o}</strong>} strong2={(o) => <strong>{o}</strong>} />}
         </div>
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
         {/* Výchozí je Zpět: Enter zmáčknutý ještě „na uložení“ nesmí nic přepsat ani zahodit. */}
-        <Button variant="ghost" onClick={onZpet} disabled={!!ceka} autoFocus>Zpět k úpravám</Button>
+        <Button variant="ghost" onClick={onZpet} disabled={!!ceka} autoFocus>{tr("Zpět k úpravám")}</Button>
         <Button variant="soft" onClick={() => void proved("nacist")} disabled={!!ceka}>
-          {ceka === "nacist" ? "Načítám…" : ja ? "Načíst novou verzi" : "Načíst jeho verzi"}
+          {ceka === "nacist" ? tr("Načítám…") : ja ? tr("Načíst novou verzi") : tr("Načíst jeho verzi")}
         </Button>
         <Button variant="primary" onClick={() => void proved("prepsat")} disabled={!!ceka}>
-          {ceka === "prepsat" ? "Ukládám…" : "Přepsat"}
+          {ceka === "prepsat" ? tr("Ukládám…") : tr("Přepsat")}
         </Button>
       </div>
     </Okno>
@@ -146,17 +154,19 @@ export function KolegaUpravujeDialog({
   return (
     <Okno nadpisId="kolega-upravuje-nadpis" onZavrit={onZrusit} ceka={false}>
       <div>
-        <h2 id="kolega-upravuje-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Kolega upravuje, pokračovat?</h2>
+        <h2 id="kolega-upravuje-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{tr("Kolega upravuje, pokračovat?")}</h2>
         <div style={{ fontSize: 14, marginTop: 8, lineHeight: 1.5 }}>
-          {kratkeJmeno(jmeno)} má tuhle zakázku otevřenou v úpravách{cas ? ` od ${cas}` : ""}.
+          {cas
+            ? tr("{jmeno} má tuhle zakázku otevřenou v úpravách od {cas}.", { jmeno: kratkeJmeno(jmeno), cas })
+            : tr("{jmeno} má tuhle zakázku otevřenou v úpravách.", { jmeno: kratkeJmeno(jmeno) })}
         </div>
         <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 8, lineHeight: 1.5 }}>
-          Upravovat můžete i tak. Kdo uloží druhý, uvidí, co ten první změnil, a vybere, jestli jeho změny přepíše.
+          {tr("Upravovat můžete i tak. Kdo uloží druhý, uvidí, co ten první změnil, a vybere, jestli jeho změny přepíše.")}
         </div>
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="ghost" onClick={onZrusit}>Zrušit</Button>
-        <Button variant="primary" onClick={onPokracovat} autoFocus>Přesto upravit</Button>
+        <Button variant="ghost" onClick={onZrusit}>{tr("Zrušit")}</Button>
+        <Button variant="primary" onClick={onPokracovat} autoFocus>{tr("Přesto upravit")}</Button>
       </div>
     </Okno>
   );

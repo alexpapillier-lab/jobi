@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { Button, MenuItem } from "../ui";
 import { PinIcon } from "../icons";
 import type { Branch } from "../../lib/branches";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Přesun zakázky na jinou pobočku – seznam poboček v malém dialogu.
@@ -14,7 +15,7 @@ export function BranchPickerDialog({
   currentId,
   onSelect,
   onClose,
-  title = "Přesunout na pobočku",
+  title = tr("Přesunout na pobočku"),
 }: {
   open: boolean;
   branches: Branch[];
@@ -38,7 +39,7 @@ export function BranchPickerDialog({
         <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ color: "var(--accent)", display: "inline-flex" }}><PinIcon size={16} /></span>
           <div style={{ fontWeight: 800, flex: 1 }}>{title}</div>
-          <Button variant="soft" size="sm" onClick={onClose} aria-label="Zavřít">×</Button>
+          <Button variant="soft" size="sm" onClick={onClose} aria-label={tr("Zavřít")}>×</Button>
         </div>
         <div style={{ padding: 8, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
           {branches.map((b) => (

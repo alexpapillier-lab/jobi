@@ -22,6 +22,7 @@
  */
 import { DRUHY_PREDANI, DRUH_PREDANI_LABELS, druhPredani, type DruhPredani } from "../../../supabase/functions/_shared/zpusobPredani";
 import { zakaznikJeB2b } from "../../../supabase/functions/_shared/kategorieZarizeni";
+import { trText } from "../../i18n/preklad";
 
 export type KlicFiltru =
   | "prevzeti"
@@ -42,23 +43,27 @@ export const KLICE_FILTRU: readonly KlicFiltru[] = ["prevzeti", "odevzdani", "st
 export const VYCHOZI_FILTRY: readonly KlicFiltru[] = ["prevzeti", "odevzdani"];
 
 export const POPISY_FILTRU: Record<KlicFiltru, { nazev: string; popis: string }> = {
-  prevzeti: { nazev: "Převzetí", popis: "Jak zařízení přišlo do servisu: osobně, poštou / zásilkou, nebo kurýrem." },
-  odevzdani: { nazev: "Odevzdání", popis: "Jak se zařízení vrací zákazníkovi (na zakázce Způsob předání): osobně, poštou / zásilkou, nebo kurýrem." },
-  stari: { nazev: "Stáří zakázky", popis: "Zakázky přijaté před 7, 14, 30 nebo 60 a více dny." },
-  cekaNaDil: { nazev: "Čeká na díl", popis: "Zakázka ve stavu typu „Čeká na díl“ nebo s objednaným dílem, který ještě nepřišel (jako na stránce Dnes)." },
-  technik: { nazev: "Technik", popis: "Komu je zakázka přidělená. Ukáže se, jen když servis přiděluje zakázky technikům." },
-  typZarizeni: { nazev: "Typ zařízení", popis: "Typ zařízení ze zakázky (Nastavení → Zakázky → Typy zařízení)." },
-  zaruka: { nazev: "Záruka", popis: "Záruční, nebo pozáruční oprava podle zaškrtnutí Záruka při příjmu." },
-  faktura: { nazev: "Faktura", popis: "Vyfakturované zakázky (i souhrnnou fakturou), nebo bez faktury. Záloha se nepočítá. Ukáže se, jen když máte zapnuté Faktury." },
-  firma: { nazev: "Firma", popis: "Na kterou firmu (IČO) zakázka patří. Ukáže se, jen když má servis další firmy." },
-  b2b: { nazev: "B2B zákazník", popis: "Firemní zákazníci (příznak B2B na kartě zákazníka nebo „B2B“ ve jméně či firmě)." },
+  prevzeti: { nazev: trText("Převzetí"), popis: trText("Jak zařízení přišlo do servisu: osobně, poštou / zásilkou, nebo kurýrem.") },
+  odevzdani: { nazev: trText("Odevzdání"), popis: trText("Jak se zařízení vrací zákazníkovi (na zakázce Způsob předání): osobně, poštou / zásilkou, nebo kurýrem.") },
+  stari: { nazev: trText("Stáří zakázky"), popis: trText("Zakázky přijaté před 7, 14, 30 nebo 60 a více dny.") },
+  cekaNaDil: { nazev: trText("Čeká na díl"), popis: trText("Zakázka ve stavu typu „Čeká na díl“ nebo s objednaným dílem, který ještě nepřišel (jako na stránce Dnes).") },
+  technik: { nazev: trText("Technik"), popis: trText("Komu je zakázka přidělená. Ukáže se, jen když servis přiděluje zakázky technikům.") },
+  typZarizeni: { nazev: trText("Typ zařízení"), popis: trText("Typ zařízení ze zakázky (Nastavení → Zakázky → Typy zařízení).") },
+  zaruka: { nazev: trText("Záruka"), popis: trText("Záruční, nebo pozáruční oprava podle zaškrtnutí Záruka při příjmu.") },
+  faktura: { nazev: trText("Faktura"), popis: trText("Vyfakturované zakázky (i souhrnnou fakturou), nebo bez faktury. Záloha se nepočítá. Ukáže se, jen když máte zapnuté Faktury.") },
+  firma: { nazev: trText("Firma"), popis: trText("Na kterou firmu (IČO) zakázka patří. Ukáže se, jen když má servis další firmy.") },
+  b2b: { nazev: trText("B2B zákazník"), popis: trText("Firemní zákazníci (příznak B2B na kartě zákazníka nebo „B2B“ ve jméně či firmě).") },
 };
 
 /** Hodnota „nic“: technik nepřidělen, typ nevyplněn, hlavní firma. */
 export const NIC = "__nic";
 
+// bez-prekladu: uložená hodnota filtru
 export const ANO = "ano";
+
+// bez-prekladu: uložená hodnota filtru
 export const NE = "ne";
+
 /** Zpětná kompatibilita názvů. */
 export const B2B_ANO = ANO;
 export const B2B_NE = NE;
@@ -79,11 +84,16 @@ export const MOZNOSTI_PREDANI: { value: DruhPredani; label: string }[] = DRUHY_P
 export const MOZNOSTI_PEVNE: Partial<Record<KlicFiltru, { value: string; label: string }[]>> = {
   prevzeti: MOZNOSTI_PREDANI,
   odevzdani: MOZNOSTI_PREDANI,
-  stari: DNY_STARI.map((d) => ({ value: d, label: `Starší než ${d} dní` })),
-  cekaNaDil: [{ value: ANO, label: "Čeká na díl" }, { value: NE, label: "Nečeká na díl" }],
-  zaruka: [{ value: ANO, label: "Záruční" }, { value: NE, label: "Pozáruční" }],
-  faktura: [{ value: ANO, label: "Vyfakturováno" }, { value: NE, label: "Bez faktury" }],
-  b2b: [{ value: ANO, label: "Jen B2B" }, { value: NE, label: "Bez B2B" }],
+  stari: [
+    { value: "7", label: trText("Starší než 7 dní") },
+    { value: "14", label: trText("Starší než 14 dní") },
+    { value: "30", label: trText("Starší než 30 dní") },
+    { value: "60", label: trText("Starší než 60 dní") },
+  ],
+  cekaNaDil: [{ value: ANO, label: trText("Čeká na díl") }, { value: NE, label: trText("Nečeká na díl") }],
+  zaruka: [{ value: ANO, label: trText("Záruční") }, { value: NE, label: trText("Pozáruční") }],
+  faktura: [{ value: ANO, label: trText("Vyfakturováno") }, { value: NE, label: trText("Bez faktury") }],
+  b2b: [{ value: ANO, label: trText("Jen B2B") }, { value: NE, label: trText("Bez B2B") }],
 };
 
 /**

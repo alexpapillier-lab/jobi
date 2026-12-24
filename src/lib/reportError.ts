@@ -3,6 +3,7 @@ import { napovedaKChybe, urlNapovedy } from "./napovedaOdkazy";
 import { otevriVProhlizeci } from "./platform";
 import { logError, type ErrorLogContext } from "./errorLog";
 import { normalizeError } from "../utils/errorNormalizer";
+import { tr } from "../i18n/preklad";
 
 /**
  * Ukáže chybu uživateli A ZÁROVEŇ ji nahlásí do centrálních logů.
@@ -35,7 +36,7 @@ export function reportError(opts: {
   const hlaska = userMessage ?? normalizeError(error);
   // Chyba, se kterou si uživatel poradí sám, dostane odkaz na návod.
   const odkaz = napovedaKChybe(code);
-  if (odkaz) showPersistentToast(hlaska, "error", { actionLabel: "Jak na to", onAction: () => void otevriVProhlizeci(urlNapovedy(odkaz)) });
+  if (odkaz) showPersistentToast(hlaska, "error", { actionLabel: tr("Jak na to"), onAction: () => void otevriVProhlizeci(urlNapovedy(odkaz)) });
   else showToast(hlaska, "error");
 
   // Nečeká se – logování nesmí zdržet odezvu rozhraní.

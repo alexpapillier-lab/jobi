@@ -1,3 +1,4 @@
+import { tr } from "../i18n/preklad";
 /**
  * Termín zakázky v seznamu: kdy se má zakázka dokončit a jak moc to hoří.
  *
@@ -63,12 +64,12 @@ export function textTerminu(s: StavTerminu | null): string | null {
   switch (s.druh) {
     case "po": {
       const d = -s.dni;
-      return d === 0 ? "po termínu" : `po termínu · ${d} d`;
+      return d === 0 ? tr("po termínu") : tr("po termínu · {d} d", { d });
     }
     case "dnes":
-      return "termín dnes";
+      return tr("termín dnes");
     case "blizi":
-      return s.dni === 1 ? "termín zítra" : `termín za ${s.dni} dny`;
+      return s.dni === 1 ? tr("termín zítra") : tr("termín za {n} dny", { n: s.dni });
     default:
       return null;
   }

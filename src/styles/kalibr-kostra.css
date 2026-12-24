@@ -26,9 +26,10 @@ html[data-ui="kalibr"] .app-lista__polozka {
   transition: background-color 120ms ease !important;
 }
 html[data-ui="kalibr"] .app-lista__polozka[data-rozbaleno] {
-  padding: 6px 10px !important;
+  /* Výšku řádku stahuje na nízké obrazovce hustotaListy.ts. */
+  padding: calc((var(--radek-listy, 36px) - 24px) / 2) 10px !important;
   gap: 10px !important;
-  min-height: 36px;
+  min-height: var(--radek-listy, 36px);
 }
 html[data-ui="kalibr"] .app-lista__polozka:not([data-rozbaleno]) {
   padding: 8px 4px !important;
@@ -251,7 +252,7 @@ html[data-ui="kalibr"] .app-spodni__odznak {
   html[data-ui="kalibr"] .app-pobocky {
     flex-wrap: nowrap !important;
   }
-  html[data-ui="kalibr"] .app-pobocky > div:first-child {
+  html[data-ui="kalibr"] .app-pobocky > .app-pobocky__popis {
     display: none !important;
   }
   html[data-ui="kalibr"] .app-pobocky .ui-segmented {

@@ -8,6 +8,7 @@ import {
   vyberSablonu,
   zalozKontrolu,
 } from "../../lib/kontrolniSeznamy";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Karta „Kontrola po opravě“ v detailu zakázky.
@@ -39,7 +40,7 @@ export function KontrolaPoOprave({
     return (
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <select
-          aria-label="Šablona kontroly"
+          aria-label={tr("Šablona kontroly")}
           value={vybrana?.id ?? ""}
           onChange={(e) => setVybranaId(e.target.value)}
           style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" }}
@@ -49,9 +50,9 @@ export function KontrolaPoOprave({
           ))}
         </select>
         <Button size="sm" variant="soft" disabled={!vybrana} onClick={() => vybrana && onChange(zalozKontrolu(vybrana))}>
-          Načíst kontrolní seznam
+          {tr("Načíst kontrolní seznam")}
         </Button>
-        <span style={{ fontSize: 12, color: "var(--muted)" }}>Šablony upravíte v Nastavení → Průběh zakázky → Kontrola po opravě.</span>
+        <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Šablony upravíte v Nastavení → Průběh zakázky → Kontrola po opravě.")}</span>
       </div>
     );
   }
@@ -94,17 +95,16 @@ export function KontrolaPoOprave({
     <div style={{ display: "grid", gap: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: 13, color: "var(--muted)" }}>
-          {kontrola.sablonaNazev} · ověřeno {shrnuti.hotovo} z {shrnuti.celkem}
-          {shrnuti.chyb > 0 ? ` · ${shrnuti.chyb} s chybou` : shrnuti.dokonceno ? " · vše v pořádku" : ""}
+          {tr("{sablona} · ověřeno {hotovo} z {celkem}", { sablona: kontrola.sablonaNazev, hotovo: shrnuti.hotovo, celkem: shrnuti.celkem })}{shrnuti.chyb > 0 ? tr(" · {chyb} s chybou", { chyb: shrnuti.chyb }) : shrnuti.dokonceno ? tr(" · vše v pořádku") : ""}
         </span>
         <div style={{ display: "flex", gap: 6 }}>
           {!shrnuti.dokonceno && (
             <Button size="sm" variant="ghost" onClick={() => onChange({ ...kontrola, polozky: kontrola.polozky.map((p) => (p.stav === null ? { ...p, stav: "ok" } : p)), upraveno: new Date().toISOString() })}>
-              Zbytek OK
+              {tr("Zbytek OK")}
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => onChange(null)} title="Odebrat kontrolní seznam ze zakázky">
-            Odebrat
+          <Button size="sm" variant="ghost" onClick={() => onChange(null)} title={tr("Odebrat kontrolní seznam ze zakázky")}>
+            {tr("Odebrat")}
           </Button>
         </div>
       </div>
@@ -114,9 +114,9 @@ export function KontrolaPoOprave({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <span style={{ fontSize: 13, fontWeight: 600, textDecoration: p.stav === "ok" ? "none" : "none", color: p.stav === "neoverovano" ? "var(--muted)" : "var(--text)" }}>{p.text}</span>
               <span style={{ display: "flex", gap: 4 }}>
-                {tlacitko(i, "ok", p.text, "OK", "var(--success-text, #16a34a)")}
-                {tlacitko(i, "chyba", p.text, "Chyba", "#dc2626")}
-                {tlacitko(i, "neoverovano", p.text, "Neověřeno", "var(--muted)")}
+                {tlacitko(i, "ok", p.text, tr("OK"), "var(--success-text, #16a34a)")}
+                {tlacitko(i, "chyba", p.text, tr("Chyba", undefined, "kontrola"), "#dc2626")}
+                {tlacitko(i, "neoverovano", p.text, tr("Neověřeno"), "var(--muted)")}
               </span>
             </div>
             {p.stav === "chyba" && (
@@ -124,8 +124,8 @@ export function KontrolaPoOprave({
                 type="text"
                 value={p.poznamka ?? ""}
                 onChange={(e) => nastav(i, { poznamka: e.target.value })}
-                placeholder="Co je špatně a co s tím (zákazník to uvidí v protokolu)"
-                aria-label={`Poznámka – ${p.text}`}
+                placeholder={tr("Co je špatně a co s tím (zákazník to uvidí v protokolu)")}
+                aria-label={tr("Poznámka – {text}", { text: p.text })}
                 style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%", boxSizing: "border-box" }}
               />
             )}

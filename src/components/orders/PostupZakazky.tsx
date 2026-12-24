@@ -1,5 +1,6 @@
 import { Button } from "../ui";
 import { CheckIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Asistent postupu v detailu zakázky.
@@ -41,7 +42,8 @@ export function PostupZakazky({ kroky, onSkryt }: {
   return (
     <div
       role="group"
-      aria-label={`Postup zakázky, hotovo ${hotovych} z ${kroky.length}`}
+      className="postup-zakazky"
+      aria-label={tr("Postup zakázky, hotovo {hotovych} z {pocet}", { hotovych, pocet: kroky.length })}
       style={{
         display: "flex",
         alignItems: "center",
@@ -54,7 +56,8 @@ export function PostupZakazky({ kroky, onSkryt }: {
         marginBottom: 16,
       }}
     >
-      <ol style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", listStyle: "none", margin: 0, padding: 0, flex: 1, minWidth: 0 }}>
+      {/* Základ `auto`: když se kroky nevejdou na řádek, zaberou celou šířku a další krok jde pod ně. */}
+      <ol style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", listStyle: "none", margin: 0, padding: 0, flex: "1 1 auto", minWidth: 0 }}>
         {kroky.map((k, i) => {
           const jeDalsi = k.id === dalsi.id;
           return (
@@ -78,6 +81,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
                 {k.hotovo ? <CheckIcon size={12} color="#fff" /> : i + 1}
               </span>
               <span
+                className="postup-zakazky__popis"
                 style={{
                   fontSize: 12,
                   fontWeight: jeDalsi ? 800 : 600,
@@ -87,10 +91,10 @@ export function PostupZakazky({ kroky, onSkryt }: {
                 }}
               >
                 {k.label}
-                {k.volitelny && !k.hotovo && <span style={{ fontWeight: 500 }}> · nepovinné</span>}
+                {k.volitelny && !k.hotovo && <span style={{ fontWeight: 500 }}> {tr("· nepovinné")}</span>}
               </span>
               {i < kroky.length - 1 && (
-                <span aria-hidden style={{ width: 14, height: 2, background: "var(--border)", margin: "0 2px", flexShrink: 0 }} />
+                <span aria-hidden className="postup-zakazky__spojka" style={{ width: 14, height: 2, background: "var(--border)", flexShrink: 0 }} />
               )}
             </li>
           );
@@ -98,7 +102,7 @@ export function PostupZakazky({ kroky, onSkryt }: {
       </ol>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <span style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>Další krok</span>
+        <span style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>{tr("Další krok")}</span>
         {dalsi.onAkce && dalsi.akce ? (
           <Button size="sm" variant="primary" onClick={dalsi.onAkce}>{dalsi.akce}</Button>
         ) : (
@@ -108,12 +112,12 @@ export function PostupZakazky({ kroky, onSkryt }: {
           <button
             type="button"
             onClick={onSkryt}
-            aria-label="Skrýt asistenta postupu"
-            title="Skrýt asistenta postupu (znovu zapnete v Nastavení → Rozhraní)"
+            aria-label={tr("Skrýt asistenta postupu")}
+            title={tr("Skrýt asistenta postupu (znovu zapnete v Nastavení → Rozhraní)")}
             style={{
               marginLeft: 4,
-              width: 24,
-              height: 24,
+              width: 28,
+              height: 28,
               borderRadius: 6,
               border: "none",
               background: "transparent",

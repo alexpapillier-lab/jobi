@@ -3,6 +3,7 @@
  * a nabídkou změny zákazníka), zařízení, záruka, převzetí, termín.
  * Vyneseno z Orders.tsx beze změny obsahu; editedTicket drží kontejner.
  */
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
 import { SectionHeading } from "../../components/SectionHeading";
 import { DateTimePicker } from "../../components/DateTimePicker";
@@ -19,6 +20,8 @@ import { chybiPodkladZaruky } from "../../lib/zarizeniHistorie";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
 import type { ModelWithHierarchy, ShodaZakaznika, TicketEx } from "./typy";
 import { card, fieldLabel, fieldMuted, baseFieldInput, baseFieldTextArea } from "./styly";
+import { showToast } from "../../components/Toast";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -55,14 +58,14 @@ export function UpravaZakazky({
   const nabidka = sjednotMoznosti({ deviceConditions: typ?.stavPriPrijmu, deviceAccessories: typ?.prislusenstvi }, moznostiZarizeni);
   return (
     <div style={{ marginTop: 20 }}>
-      <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)", marginBottom: 16 }}>Upravit zakázku</div>
+      <div style={{ fontWeight: 950, fontSize: 16, color: "var(--text)", marginBottom: 16 }}>{tr("Upravit zakázku")}</div>
 
       <div style={{ display: "grid", gap: 16 }}>
         <div style={{ ...card, ...stylSekce("zakaznik") }}>
-          <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>Zákazník</SectionHeading>
+          <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>{tr("Zákazník")}</SectionHeading>
           <div style={{ display: "grid", gap: 12 }}>
             <div>
-              <div style={fieldLabel}>Jméno *</div>
+              <div style={fieldLabel}>{tr("Jméno *")}</div>
               <input
                 type="text"
                 value={editedTicket.customerName || ""}
@@ -75,11 +78,11 @@ export function UpravaZakazky({
                   }
                 }}
                 style={baseFieldInput}
-                placeholder="Jméno zákazníka"
+                placeholder={tr("Jméno zákazníka")}
               />
             </div>
             <div>
-              <div style={fieldLabel}>Telefon{customerPhoneRequired ? " *" : ""}</div>
+              <div style={fieldLabel}>{tr("Telefon")}{customerPhoneRequired ? " *" : ""}</div>
               <input
                 type="text"
                 value={editedTicket.customerPhone || ""}
@@ -117,7 +120,7 @@ export function UpravaZakazky({
                   }
                 }}
                 style={baseFieldInput}
-                placeholder="(+420) xxx xxx xxx"
+                placeholder={tr("(+420) xxx xxx xxx")}
               />
               
               {/* Customer match panel for Edit */}
@@ -132,26 +135,30 @@ export function UpravaZakazky({
                   }}
                 >
                   <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", marginBottom: 8 }}>
-                    Chcete změnit zákazníka této zakázky?
+                    {tr("Chcete změnit zákazníka této zakázky?")}
                   </div>
                   <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>
-                    <div><strong>Jméno:</strong> {matchedCustomerEdit.name}</div>
-                    {matchedCustomerEdit.phone && <div><strong>Telefon:</strong> {matchedCustomerEdit.phone}</div>}
-                    {matchedCustomerEdit.email && <div><strong>E-mail:</strong> {matchedCustomerEdit.email}</div>}
-                    {matchedCustomerEdit.company && <div><strong>Firma:</strong> {matchedCustomerEdit.company}</div>}
+                    <div><strong>{tr("Jméno:")}</strong> {matchedCustomerEdit.name}</div>
+                    {matchedCustomerEdit.phone && <div><strong>{tr("Telefon:")}</strong> {matchedCustomerEdit.phone}</div>}
+                    {matchedCustomerEdit.email && <div><strong>{tr("E-mail:")}</strong> {matchedCustomerEdit.email}</div>}
+                    {matchedCustomerEdit.company && <div><strong>{tr("Firma:")}</strong> {matchedCustomerEdit.company}</div>}
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
                     <button
                       onClick={async () => {
                         // Load full customer data for prefill
                         if (!supabase || !activeServiceId) return;
-                        const { data } = await (supabase
+                        const { data, error } = await (supabase
                           .from("customers") as any)
                           .select("id,name,phone,email,company,ico,address_street,address_city,address_zip,note")
                           .eq("id", matchedCustomerEdit.id)
                           .eq("service_id", activeServiceId)
                           .single();
                         
+                        if (error || !data) {
+                          showToast(tr("Zákazníka se nepodařilo načíst. Zkuste to prosím znovu."), "error");
+                          return;
+                        }
                         if (data) {
                           // Audit: Log customer data loaded from DB
                           devLog("[EditTicket] Customer data loaded from DB:", {
@@ -202,7 +209,7 @@ export function UpravaZakazky({
                         cursor: "pointer",
                       }}
                     >
-                      Změnit zákazníka
+                      {tr("Změnit zákazníka")}
                     </button>
                     <button
                       onClick={() => setMatchedCustomerEdit(null)}
@@ -217,46 +224,46 @@ export function UpravaZakazky({
                         cursor: "pointer",
                       }}
                     >
-                      Ne, ponechat
+                      {tr("Ne, ponechat")}
                     </button>
                   </div>
                 </div>
               )}
             </div>
             <div>
-              <div style={fieldLabel}>E-mail</div>
+              <div style={fieldLabel}>{tr("E-mail")}</div>
               <input
                 type="email"
                 value={editedTicket.customerEmail || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, customerEmail: e.target.value }))}
                 style={baseFieldInput}
-                placeholder="email@example.com"
+                placeholder={tr("email@example.com")}
               />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>
               <div>
-                <div style={fieldLabel}>Ulice</div>
+                <div style={fieldLabel}>{tr("Ulice")}</div>
                 <input
                   type="text"
                   value={editedTicket.customerAddressStreet || ""}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, customerAddressStreet: e.target.value }))}
                   style={baseFieldInput}
-                  placeholder="Ulice a číslo"
+                  placeholder={tr("Ulice a číslo")}
                 />
               </div>
               <div>
-                <div style={fieldLabel}>Město</div>
+                <div style={fieldLabel}>{tr("Město")}</div>
                 <input
                   type="text"
                   value={editedTicket.customerAddressCity || ""}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, customerAddressCity: e.target.value }))}
                   style={baseFieldInput}
-                  placeholder="Město"
+                  placeholder={tr("Město")}
                 />
               </div>
             </div>
             <div>
-              <div style={fieldLabel}>PSČ</div>
+              <div style={fieldLabel}>{tr("PSČ")}</div>
               <input
                 type="text"
                 value={editedTicket.customerAddressZip || ""}
@@ -267,17 +274,17 @@ export function UpravaZakazky({
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>
               <div>
-                <div style={fieldLabel}>Firma</div>
+                <div style={fieldLabel}>{tr("Firma")}</div>
                 <input
                   type="text"
                   value={editedTicket.customerCompany || ""}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, customerCompany: e.target.value }))}
                   style={baseFieldInput}
-                  placeholder="Název firmy"
+                  placeholder={tr("Název firmy")}
                 />
               </div>
               <div>
-                <div style={fieldLabel}>IČO</div>
+                <div style={fieldLabel}>{tr("IČO")}</div>
                 <input
                   type="text"
                   value={editedTicket.customerIco || ""}
@@ -288,22 +295,22 @@ export function UpravaZakazky({
               </div>
             </div>
             <div>
-              <div style={fieldLabel}>Poznámka o zákazníkovi</div>
+              <div style={fieldLabel}>{tr("Poznámka o zákazníkovi")}</div>
               <textarea
                 value={editedTicket.customerInfo || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, customerInfo: e.target.value }))}
                 style={baseFieldTextArea}
-                placeholder="Dodatečné informace o zákazníkovi..."
+                placeholder={tr("Dodatečné informace o zákazníkovi...")}
               />
             </div>
           </div>
         </div>
 
         <div style={{ ...card, ...stylSekce("zarizeni") }}>
-          <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>Zařízení</SectionHeading>
+          <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
           <div style={{ display: "grid", gap: 12 }}>
             <div>
-              <div style={fieldLabel}>Zařízení *</div>
+              <div style={fieldLabel}>{tr("Zařízení *")}</div>
               <DeviceAutocomplete
                 value={editedTicket.deviceLabel || ""}
                 onChange={(value) => setEditedTicket((p) => ({ ...p, deviceLabel: value }))}
@@ -313,13 +320,13 @@ export function UpravaZakazky({
             </div>
             {typyZarizeni.some((t) => !t.archivovano || t.id === typId) && (
               <div>
-                <div style={fieldLabel}>Typ zařízení</div>
+                <div style={fieldLabel}>{tr("Typ zařízení")}</div>
                 <VyberTypuZarizeni
                   typy={typyZarizeni}
                   hodnota={typId}
                   onZmena={(novy) => {
                     if (novy !== typId && Object.keys(hodnotyPoli).length > 0
-                      && !window.confirm("Změnou typu se smažou vyplněné údaje zařízení. Pokračovat?")) return;
+                      && !window.confirm(tr("Změnou typu se smažou vyplněné údaje zařízení. Pokračovat?"))) return;
                     setEditedTicket((p) => ({ ...p, deviceType: novy, deviceFields: {} }));
                   }}
                 />
@@ -332,33 +339,33 @@ export function UpravaZakazky({
               </div>
             )}
             <div>
-              <div style={fieldLabel}>{typ?.serioveCislo ?? "Sériové číslo / IMEI"}</div>
+              <div style={fieldLabel}>{typ?.serioveCislo ?? tr("Sériové číslo / IMEI")}</div>
               <input
                 type="text"
                 value={editedTicket.serialOrImei || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, serialOrImei: e.target.value }))}
                 style={baseFieldInput}
-                placeholder="SN123456789"
+                placeholder={tr("SN123456789")}
               />
             </div>
             <div>
-              <div style={fieldLabel}>Záruka</div>
+              <div style={fieldLabel}>{tr("Záruka")}</div>
               <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer", minHeight: 36 }}>
                 <input
                   type="checkbox"
                   checked={editedTicket.warrantyClaim === true}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, warrantyClaim: e.target.checked }))}
                 />
-                Záruční oprava
+                {tr("Záruční oprava")}
               </label>
             </div>
             {editedTicket.warrantyClaim === true && (
               <>
                 <div>
-                  <div style={fieldLabel}>Datum nákupu</div>
+                  <div style={fieldLabel}>{tr("Datum nákupu")}</div>
                   <input
                     type="date"
-                    aria-label="Datum nákupu"
+                    aria-label={tr("Datum nákupu")}
                     value={editedTicket.purchaseDate || ""}
                     max={new Date().toISOString().slice(0, 10)}
                     onChange={(e) => setEditedTicket((p) => ({ ...p, purchaseDate: e.target.value }))}
@@ -366,20 +373,20 @@ export function UpravaZakazky({
                   />
                 </div>
                 <div>
-                  <div style={fieldLabel}>Doklad o koupi</div>
+                  <div style={fieldLabel}>{tr("Doklad o koupi")}</div>
                   <input
                     type="text"
                     value={editedTicket.purchaseProof || ""}
                     onChange={(e) => setEditedTicket((p) => ({ ...p, purchaseProof: e.target.value }))}
                     style={baseFieldInput}
-                    placeholder="Číslo účtenky, faktura"
+                    placeholder={tr("Číslo účtenky, faktura")}
                   />
-                  {chybiPodkladZaruky(editedTicket) && <div style={fieldMuted}>U záruční opravy vyplňte datum nákupu nebo doklad o koupi.</div>}
+                  {chybiPodkladZaruky(editedTicket) && <div style={fieldMuted}>{tr("U záruční opravy vyplňte datum nákupu nebo doklad o koupi.")}</div>}
                 </div>
               </>
             )}
             <div>
-              <div style={fieldLabel}>Záruka na opravu do</div>
+              <div style={fieldLabel}>{tr("Záruka na opravu do")}</div>
               {/* Doplní se samo při vydání (datum vydání + nejdelší záruka
                   z provedených oprav); tady jde přepsat nebo smazat. */}
               <input
@@ -387,24 +394,23 @@ export function UpravaZakazky({
                 value={(editedTicket.warrantyUntil !== undefined ? editedTicket.warrantyUntil : detailedTicket.warrantyUntil) || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, warrantyUntil: e.target.value || null }))}
                 style={baseFieldInput}
-                aria-label="Záruka na provedenou opravu platí do"
+                aria-label={tr("Záruka na provedenou opravu platí do")}
               />
-              <div style={fieldMuted}>Vyplní se samo při vydání zakázky podle záruky oprav.</div>
+              <div style={fieldMuted}>{tr("Vyplní se samo při vydání zakázky podle záruky oprav.")}</div>
             </div>
             <div>
-              <div style={fieldLabel}>Požadovaná oprava *</div>
+              <div style={fieldLabel}>{tr("Požadovaná oprava *")}</div>
               <input
                 type="text"
                 value={editedTicket.requestedRepair || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, requestedRepair: e.target.value }))}
                 style={baseFieldInput}
-                placeholder="Popis požadované opravy"
+                placeholder={tr("Popis požadované opravy")}
               />
             </div>
             <div>
-              <div style={fieldLabel}>Předpokládaná cena</div>
-              <input
-                type="number"
+              <div style={fieldLabel}>{tr("Předpokládaná cena")}</div>
+              <PoleCastky nezaporna
                 value={editedTicket.estimatedPrice ?? ""}
                 onChange={(e) => {
                   const n = e.target.value.trim() === "" ? undefined : Number(e.target.value);
@@ -412,29 +418,27 @@ export function UpravaZakazky({
                 }}
                 style={baseFieldInput}
                 placeholder="2 500"
-                min="0"
-                step="1"
               />
-              <div style={fieldMuted}>V Kč. Cena, se kterou zákazník při příjmu souhlasil – tiskne se na zakázkový list.</div>
+              <div style={fieldMuted}>{tr("V Kč. Cena, se kterou zákazník při příjmu souhlasil – tiskne se na zakázkový list.")}</div>
             </div>
             <div>
-              <div style={fieldLabel}>Heslo/kód zařízení</div>
+              <div style={fieldLabel}>{tr("Heslo/kód zařízení")}</div>
               <input
                 type="text"
                 value={editedTicket.devicePasscode || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, devicePasscode: e.target.value }))}
                 style={baseFieldInput}
-                placeholder="Heslo nebo kód"
+                placeholder={tr("Heslo nebo kód")}
               />
             </div>
             <div>
-              <div style={fieldLabel}>Popis stavu zařízení</div>
+              <div style={fieldLabel}>{tr("Popis stavu zařízení")}</div>
               <input
                 list="edit-device-condition-list"
                 value={editedTicket.deviceCondition || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, deviceCondition: e.target.value }))}
                 style={baseFieldInput}
-                placeholder="Vyberte nebo napište vlastní..."
+                placeholder={tr("Vyberte nebo napište vlastní...")}
               />
               <datalist id="edit-device-condition-list">
                 {nabidka.deviceConditions.map((c, i) => (
@@ -443,13 +447,13 @@ export function UpravaZakazky({
               </datalist>
             </div>
             <div>
-              <div style={fieldLabel}>Příslušenství</div>
+              <div style={fieldLabel}>{tr("Příslušenství")}</div>
               <input
                 list="edit-device-accessories-list"
                 value={editedTicket.deviceAccessories || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, deviceAccessories: e.target.value }))}
                 style={baseFieldInput}
-                placeholder="Vyberte nebo napište vlastní..."
+                placeholder={tr("Vyberte nebo napište vlastní...")}
               />
               <datalist id="edit-device-accessories-list">
                 {nabidka.deviceAccessories.map((a, i) => (
@@ -458,16 +462,16 @@ export function UpravaZakazky({
               </datalist>
             </div>
             <div>
-              <div style={fieldLabel}>Poznámka k zařízení</div>
+              <div style={fieldLabel}>{tr("Poznámka k zařízení")}</div>
               <textarea
                 value={editedTicket.deviceNote || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, deviceNote: e.target.value }))}
                 style={baseFieldTextArea}
-                placeholder="Dodatečné poznámky k zařízení..."
+                placeholder={tr("Dodatečné poznámky k zařízení...")}
               />
             </div>
             <div>
-              <div style={fieldLabel}>Způsob převzetí</div>
+              <div style={fieldLabel}>{tr("Způsob převzetí")}</div>
               <HandoffMethodSelect
                 options={getHandoffOptions().receiveMethods}
                 value={editedTicket.handoffMethod || ""}
@@ -477,7 +481,7 @@ export function UpravaZakazky({
               />
             </div>
             <div>
-              <div style={fieldLabel}>Způsob předání</div>
+              <div style={fieldLabel}>{tr("Způsob předání")}</div>
               <HandoffMethodSelect
                 options={getHandoffOptions().returnMethods}
                 value={editedTicket.handbackMethod || ""}
@@ -487,17 +491,17 @@ export function UpravaZakazky({
               />
             </div>
             <div>
-              <div style={fieldLabel}>Externí ID</div>
+              <div style={fieldLabel}>{tr("Externí ID")}</div>
               <input
                 type="text"
                 value={editedTicket.externalId || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, externalId: e.target.value }))}
                 style={baseFieldInput}
-                placeholder="Externí identifikátor"
+                placeholder={tr("Externí identifikátor")}
               />
             </div>
             <div>
-              <div style={fieldLabel}>Předpokládané datum/čas dokončení</div>
+              <div style={fieldLabel}>{tr("Předpokládané datum/čas dokončení")}</div>
               <DateTimePicker
                 value={
                   (editedTicket as any).expectedCompletionAt ?? (detailedTicket as any).expected_completion_at ?? null

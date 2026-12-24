@@ -21,6 +21,8 @@
  * Přítomnost v detailu a načtení autora: src/pages/Orders/hooks/useEditaceZakazky.ts.
  */
 import { sloucZakazkuZDb, type EvidenceZapisu, type OkamziteSloupce } from "./slouceniZakazky";
+import { tr, trD, trText } from "../i18n/preklad";
+import { vyctemText } from "../i18n/format";
 
 /** Jeden údaj zakázky, jak ho vidí uživatel (adresa jsou tři sloupce, sleva dva). */
 export type PoleZakazky = {
@@ -40,48 +42,48 @@ export type PoleZakazky = {
  * Popisky odpovídají historii zakázky (HistorieZakazkyModal).
  */
 export const POLE_ZAKAZKY: readonly PoleZakazky[] = [
-  { popisek: "stav", klice: ["status"], sloupce: ["status"] },
-  { popisek: "zařízení", klice: ["deviceLabel"], sloupce: ["title"] },
-  { popisek: "popis závady", klice: ["requestedRepair"], sloupce: ["notes"] },
-  { popisek: "zákazník", klice: ["customerName", "customerId"], sloupce: ["customer_name", "customer_id"] },
-  { popisek: "telefon", klice: ["customerPhone"], sloupce: ["customer_phone"] },
-  { popisek: "e-mail", klice: ["customerEmail"], sloupce: ["customer_email"] },
+  { popisek: trText("stav"), klice: ["status"], sloupce: ["status"] },
+  { popisek: trText("zařízení"), klice: ["deviceLabel"], sloupce: ["title"] },
+  { popisek: trText("popis závady"), klice: ["requestedRepair"], sloupce: ["notes"] },
+  { popisek: trText("zákazník"), klice: ["customerName", "customerId"], sloupce: ["customer_name", "customer_id"] },
+  { popisek: trText("telefon"), klice: ["customerPhone"], sloupce: ["customer_phone"] },
+  { popisek: trText("e-mail"), klice: ["customerEmail"], sloupce: ["customer_email"] },
   {
-    popisek: "adresa",
+    popisek: trText("adresa"),
     klice: ["customerAddressStreet", "customerAddressCity", "customerAddressZip"],
     sloupce: ["customer_address_street", "customer_address_city", "customer_address_zip"],
   },
-  { popisek: "firma", klice: ["customerCompany"], sloupce: ["customer_company"] },
-  { popisek: "IČO", klice: ["customerIco"], sloupce: ["customer_ico"] },
-  { popisek: "poznámka k zákazníkovi", klice: ["customerInfo"], sloupce: ["customer_info"] },
-  { popisek: "sériové číslo / IMEI", klice: ["serialOrImei"], sloupce: ["device_serial"] },
+  { popisek: trText("firma"), klice: ["customerCompany"], sloupce: ["customer_company"] },
+  { popisek: trText("IČO"), klice: ["customerIco"], sloupce: ["customer_ico"] },
+  { popisek: trText("poznámka k zákazníkovi"), klice: ["customerInfo"], sloupce: ["customer_info"] },
+  { popisek: trText("sériové číslo / IMEI"), klice: ["serialOrImei"], sloupce: ["device_serial"] },
   // Kód do historie nepatří (trigger ho vynechává), autor se u něj proto nenajde.
-  { popisek: "kód zařízení", klice: ["devicePasscode"], sloupce: ["device_passcode"] },
-  { popisek: "stav zařízení", klice: ["deviceCondition"], sloupce: ["device_condition"] },
-  { popisek: "příslušenství", klice: ["deviceAccessories"], sloupce: ["device_accessories"] },
-  { popisek: "poznámka k zařízení", klice: ["deviceNote"], sloupce: ["device_note"] },
-  { popisek: "typ a údaje zařízení", klice: ["deviceType", "deviceFields"], sloupce: ["device_type", "device_fields"] },
+  { popisek: trText("kód zařízení"), klice: ["devicePasscode"], sloupce: ["device_passcode"] },
+  { popisek: trText("stav zařízení"), klice: ["deviceCondition"], sloupce: ["device_condition"] },
+  { popisek: trText("příslušenství"), klice: ["deviceAccessories"], sloupce: ["device_accessories"] },
+  { popisek: trText("poznámka k zařízení"), klice: ["deviceNote"], sloupce: ["device_note"] },
+  { popisek: trText("typ a údaje zařízení"), klice: ["deviceType", "deviceFields"], sloupce: ["device_type", "device_fields"] },
   {
-    popisek: "záruka",
+    popisek: trText("záruka"),
     klice: ["warrantyClaim", "purchaseDate", "purchaseProof"],
     sloupce: ["warranty_claim", "purchase_date", "purchase_proof"],
   },
-  { popisek: "Find My", klice: ["findMyOff"], sloupce: ["find_my_off"] },
-  { popisek: "externí číslo", klice: ["externalId"], sloupce: ["external_id"] },
-  { popisek: "převzetí", klice: ["handoffMethod"], sloupce: ["handoff_method"] },
-  { popisek: "předání", klice: ["handbackMethod"], sloupce: ["handback_method"] },
-  { popisek: "předpokládaná cena", klice: ["estimatedPrice"], sloupce: ["estimated_price"] },
-  { popisek: "provedené opravy a ceny", klice: ["performedRepairs"], sloupce: ["performed_repairs"] },
-  { popisek: "sleva", klice: ["discountType", "discountValue"], sloupce: ["discount"] },
-  { popisek: "diagnostika", klice: ["diagnosticText"], sloupce: ["diagnostic_text"] },
+  { popisek: trText("Find My"), klice: ["findMyOff"], sloupce: ["find_my_off"] },
+  { popisek: trText("externí číslo"), klice: ["externalId"], sloupce: ["external_id"] },
+  { popisek: trText("převzetí"), klice: ["handoffMethod"], sloupce: ["handoff_method"] },
+  { popisek: trText("předání"), klice: ["handbackMethod"], sloupce: ["handback_method"] },
+  { popisek: trText("předpokládaná cena"), klice: ["estimatedPrice"], sloupce: ["estimated_price"] },
+  { popisek: trText("provedené opravy a ceny"), klice: ["performedRepairs"], sloupce: ["performed_repairs"] },
+  { popisek: trText("sleva"), klice: ["discountType", "discountValue"], sloupce: ["discount"] },
+  { popisek: trText("diagnostika"), klice: ["diagnosticText"], sloupce: ["diagnostic_text"] },
   {
-    popisek: "fotky",
+    popisek: trText("fotky"),
     klice: ["diagnosticPhotos", "diagnosticPhotosBefore"],
     sloupce: ["diagnostic_photos", "diagnostic_photos_before"],
   },
   // V paměti leží pod jménem sloupce (mapSupabaseTicketToTicketEx), ve formuláři jako expectedCompletionAt.
   {
-    popisek: "předpokládané dokončení",
+    popisek: trText("předpokládané dokončení"),
     klice: ["expected_completion_at"],
     sloupce: ["expected_completion_at"],
     formular: ["expectedCompletionAt"],
@@ -206,9 +208,7 @@ export function poleZFormulare(pole: readonly PoleZakazky[], formular: object): 
 
 /** „stav“, „stav a telefon“, „stav, telefon a adresa“. */
 export function vyctiPole(pole: readonly PoleZakazky[]): string {
-  const popisky = [...new Set(pole.map((p) => p.popisek))];
-  if (popisky.length <= 1) return popisky[0] ?? "";
-  return `${popisky.slice(0, -1).join(", ")} a ${popisky[popisky.length - 1]}`;
+  return vyctemText([...new Set(pole.map((p) => trD(p.popisek)))]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -298,7 +298,7 @@ export function ostatniVDetailu(
     const casy = zdroj.map((z) => z.od).filter((c): c is string => typeof c === "string").sort();
     out.push({
       userId,
-      jmeno: zaznamy.find((z) => z.jmeno?.trim())?.jmeno?.trim() || "Kolega",
+      jmeno: zaznamy.find((z) => z.jmeno?.trim())?.jmeno?.trim() || tr("Kolega"),
       od: casy[0] ?? "",
       upravuje: upravujici.length > 0,
     });
@@ -309,7 +309,7 @@ export function ostatniVDetailu(
 /** „Jana Nováková“ → „Jana N.“; přezdívka z jednoho slova zůstává. */
 export function kratkeJmeno(jmeno: string): string {
   const casti = jmeno.trim().split(/\s+/).filter(Boolean);
-  if (casti.length < 2) return casti[0] ?? "Kolega";
+  if (casti.length < 2) return casti[0] ?? tr("Kolega");
   return `${casti[0]} ${casti[casti.length - 1].charAt(0).toUpperCase()}.`;
 }
 
@@ -325,16 +325,18 @@ export function casHodiny(iso: string | null | undefined): string {
 export function popisKolegu(ostatni: readonly PritomnostVDetailu[]): { text: string; upravuje: boolean } | null {
   if (ostatni.length === 0) return null;
   const upravujici = ostatni.filter((o) => o.upravuje);
-  const zbytek = (n: number) => (n > 0 ? ` a ${n} další` : "");
+  const zbytek = (n: number) => (n > 0 ? tr(" a {n} další", { n }) : "");
   if (upravujici.length > 0) {
     const prvni = upravujici[0];
     const cas = casHodiny(prvni.od);
     return {
-      text: `Upravuje: ${kratkeJmeno(prvni.jmeno)}${cas ? ` (od ${cas})` : ""}${zbytek(upravujici.length - 1)}`,
+      text: (cas
+        ? tr("Upravuje: {jmeno} (od {cas})", { jmeno: kratkeJmeno(prvni.jmeno), cas })
+        : tr("Upravuje: {jmeno}", { jmeno: kratkeJmeno(prvni.jmeno) })) + zbytek(upravujici.length - 1),
       upravuje: true,
     };
   }
-  return { text: `Otevřeno: ${kratkeJmeno(ostatni[0].jmeno)}${zbytek(ostatni.length - 1)}`, upravuje: false };
+  return { text: tr("Otevřeno: {jmeno}", { jmeno: kratkeJmeno(ostatni[0].jmeno) }) + zbytek(ostatni.length - 1), upravuje: false };
 }
 
 /* ------------------------------------------------------------------ */

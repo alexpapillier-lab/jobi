@@ -14,9 +14,12 @@
  * ať se zakázky z druhé pobočky přehodí i bez práva na ně zapisovat.
  * Schéma: supabase/migrations/20260916120000_zasilky_mezi_pobockami.sql.
  */
+import { odebirejZmeny } from "./zivyOdber";
 import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { bezDiakritiky } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
+import { tr, trN } from "../i18n/preklad";
+import { datumText } from "../i18n/format";
 
 export type StavZasilky = "draft" | "sent" | "received" | "cancelled";
 
@@ -97,13 +100,13 @@ export function stitekUmisteni(u: UmisteniZakazky, nazevPobocky: (id: string) =>
 
 /** Delší popis do detailu. */
 export function popisUmisteni(u: UmisteniZakazky, nazevPobocky: (id: string) => string, domaci: string): string {
-  if (u.druh === "doma") return `Na své pobočce (${domaci})`;
-  if (u.druh === "na_ceste") return `Na cestě do pobočky ${nazevPobocky(u.doBranchId)}`;
-  return `Na pobočce ${nazevPobocky(u.branchId)}`;
+  if (u.druh === "doma") return tr("Na své pobočce ({domaci})", { domaci });
+  if (u.druh === "na_ceste") return tr("Na cestě do pobočky {pobocka}", { pobocka: nazevPobocky(u.doBranchId) });
+  return tr("Na pobočce {pobocka}", { pobocka: nazevPobocky(u.branchId) });
 }
 
 export function stavZasilkyText(s: StavZasilky): string {
-  return s === "draft" ? "Koncept" : s === "sent" ? "Na cestě" : s === "cancelled" ? "Stornováno" : "Převzato";
+  return s === "draft" ? tr("Koncept") : s === "sent" ? tr("Na cestě") : s === "cancelled" ? tr("Stornováno") : tr("Převzato");
 }
 
 export function cisloZasilky(z: Pick<Zasilka, "cislo">): string {
@@ -130,7 +133,7 @@ export type PplUdalosti = DpdUdalosti;
 
 export function historieZasilky(z: Zasilka, kodZakazky: (ticketId: string) => string | null | undefined, dpd?: DpdUdalosti | null, ppl?: PplUdalosti | null): UdalostZasilky[] {
   const out: UdalostZasilky[] = [];
-  if (z.createdAt) out.push({ kdy: z.createdAt, text: "Zásilka založena", kdo: z.createdBy });
+  if (z.createdAt) out.push({ kdy: z.createdAt, text: tr("Zásilka založena"), kdo: z.createdBy });
   // Přidání zakázek: dávky stejného člověka v rámci jedné minuty („Přidat vše“
   // vkládá po jedné). Odebrání z konceptu se nezaznamenává.
   const pridani = new Map<string, { kdy: string; kdo: string | null; kody: string[] }>();
@@ -139,16 +142,16 @@ export function historieZasilky(z: Zasilka, kodZakazky: (ticketId: string) => st
     const klic = `${p.addedAt.slice(0, 16)}|${p.addedBy ?? ""}`;
     const d = pridani.get(klic) ?? { kdy: p.addedAt, kdo: p.addedBy, kody: [] };
     if (p.addedAt < d.kdy) d.kdy = p.addedAt;
-    d.kody.push(kodZakazky(p.ticketId) || "zakázka");
+    d.kody.push(kodZakazky(p.ticketId) || tr("zakázka"));
     pridani.set(klic, d);
   }
-  for (const d of pridani.values()) out.push({ kdy: d.kdy, text: `Přidáno: ${d.kody.join(", ")}`, kdo: d.kdo });
+  for (const d of pridani.values()) out.push({ kdy: d.kdy, text: tr("Přidáno: {kody}", { kody: d.kody.join(", ") }), kdo: d.kdo });
   if (z.sentAt) {
     const n = z.polozky.length;
-    out.push({ kdy: z.sentAt, text: n > 0 ? `Odeslána (${n} ${n === 1 ? "zakázka" : n >= 2 && n <= 4 ? "zakázky" : "zakázek"})` : "Odeslána bez zakázek", kdo: z.sentBy });
+    out.push({ kdy: z.sentAt, text: n > 0 ? trN(n, "Odeslána ({n} zakázka)", "Odeslána ({n} zakázky)", "Odeslána ({n} zakázek)") : tr("Odeslána bez zakázek"), kdo: z.sentBy });
   }
-  if (dpd?.createdAt) out.push({ kdy: dpd.createdAt, text: "Přeprava DPD objednána", kdo: dpd.createdBy ?? null });
-  if (ppl?.createdAt) out.push({ kdy: ppl.createdAt, text: "Přeprava PPL založena (štítek)", kdo: ppl.createdBy ?? null });
+  if (dpd?.createdAt) out.push({ kdy: dpd.createdAt, text: tr("Přeprava DPD objednána"), kdo: dpd.createdBy ?? null });
+  if (ppl?.createdAt) out.push({ kdy: ppl.createdAt, text: tr("Přeprava PPL založena (štítek)"), kdo: ppl.createdBy ?? null });
 
   // Dávky převzetí: položky převzaté ve stejný okamžik stejným člověkem.
   const davky = new Map<string, { kdy: string; kdo: string | null; kody: string[] }>();
@@ -156,21 +159,21 @@ export function historieZasilky(z: Zasilka, kodZakazky: (ticketId: string) => st
     if (!p.receivedAt) continue;
     const klic = `${p.receivedAt}|${p.receivedBy ?? ""}`;
     const d = davky.get(klic) ?? { kdy: p.receivedAt, kdo: p.receivedBy, kody: [] };
-    d.kody.push(kodZakazky(p.ticketId) || "zakázka");
+    d.kody.push(kodZakazky(p.ticketId) || tr("zakázka"));
     davky.set(klic, d);
   }
   for (const d of davky.values()) {
     const posledni = z.status === "received" && z.receivedAt === d.kdy;
-    out.push({ kdy: d.kdy, text: `Převzato: ${d.kody.join(", ")}${posledni ? " – zásilka kompletní" : ""}`, kdo: d.kdo ?? (posledni ? z.receivedBy : null) });
+    out.push({ kdy: d.kdy, text: posledni ? tr("Převzato: {kody} – zásilka kompletní", { kody: d.kody.join(", ") }) : tr("Převzato: {kody}", { kody: d.kody.join(", ") }), kdo: d.kdo ?? (posledni ? z.receivedBy : null) });
   }
   // Zásilka bez zakázek se přebírá jedním potvrzením.
-  if (z.status === "received" && z.receivedAt && z.polozky.length === 0) out.push({ kdy: z.receivedAt, text: "Zásilka převzata", kdo: z.receivedBy });
+  if (z.status === "received" && z.receivedAt && z.polozky.length === 0) out.push({ kdy: z.receivedAt, text: tr("Zásilka převzata"), kdo: z.receivedBy });
 
-  if (z.cancelledAt) out.push({ kdy: z.cancelledAt, text: "Zásilka stornována", kdo: z.cancelledBy });
-  if (dpd?.deliveredAt) out.push({ kdy: dpd.deliveredAt, text: "DPD: balík doručen", kdo: null });
-  if (dpd?.cancelledAt) out.push({ kdy: dpd.cancelledAt, text: "Přeprava DPD zrušena", kdo: dpd.cancelledBy ?? null });
-  if (ppl?.deliveredAt) out.push({ kdy: ppl.deliveredAt, text: "PPL: zásilka doručena", kdo: null });
-  if (ppl?.cancelledAt) out.push({ kdy: ppl.cancelledAt, text: "Přeprava PPL zrušena", kdo: ppl.cancelledBy ?? null });
+  if (z.cancelledAt) out.push({ kdy: z.cancelledAt, text: tr("Zásilka stornována"), kdo: z.cancelledBy });
+  if (dpd?.deliveredAt) out.push({ kdy: dpd.deliveredAt, text: tr("DPD: balík doručen"), kdo: null });
+  if (dpd?.cancelledAt) out.push({ kdy: dpd.cancelledAt, text: tr("Přeprava DPD zrušena"), kdo: dpd.cancelledBy ?? null });
+  if (ppl?.deliveredAt) out.push({ kdy: ppl.deliveredAt, text: tr("PPL: zásilka doručena"), kdo: null });
+  if (ppl?.cancelledAt) out.push({ kdy: ppl.cancelledAt, text: tr("Přeprava PPL zrušena"), kdo: ppl.cancelledBy ?? null });
   return out.sort((a, b) => a.kdy.localeCompare(b.kdy));
 }
 
@@ -182,10 +185,10 @@ export function pohybZakazkyVZasilce(z: Zasilka, ticketId: string): UdalostZasil
   const p = z.polozky.find((x) => x.ticketId === ticketId);
   if (!p) return [];
   const out: UdalostZasilky[] = [];
-  if (p.addedAt) out.push({ kdy: p.addedAt, text: "Přidána do zásilky", kdo: p.addedBy });
-  if (z.sentAt) out.push({ kdy: z.sentAt, text: "Odeslána", kdo: z.sentBy });
-  if (p.receivedAt) out.push({ kdy: p.receivedAt, text: "Převzata", kdo: p.receivedBy ?? (z.receivedAt === p.receivedAt ? z.receivedBy : null) });
-  if (z.cancelledAt) out.push({ kdy: z.cancelledAt, text: "Zásilka stornována", kdo: z.cancelledBy });
+  if (p.addedAt) out.push({ kdy: p.addedAt, text: tr("Přidána do zásilky"), kdo: p.addedBy });
+  if (z.sentAt) out.push({ kdy: z.sentAt, text: tr("Odeslána"), kdo: z.sentBy });
+  if (p.receivedAt) out.push({ kdy: p.receivedAt, text: tr("Převzata"), kdo: p.receivedBy ?? (z.receivedAt === p.receivedAt ? z.receivedBy : null) });
+  if (z.cancelledAt) out.push({ kdy: z.cancelledAt, text: tr("Zásilka stornována"), kdo: z.cancelledBy });
   return out.sort((a, b) => a.kdy.localeCompare(b.kdy));
 }
 
@@ -224,7 +227,7 @@ export type PplProHistorii = {
   trackingAt: string | null;
 };
 
-const datumKratce = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" });
+const datumKratce = (d: string) => datumText(new Date(`${d}T12:00:00`), { day: "numeric", month: "numeric" });
 
 /**
  * Přeprava v historii zakázky: pohyb zakázky v zásilkách (přidání, odeslání,
@@ -244,32 +247,32 @@ export function historiePrepravy(
     const trasa = `${cisloZasilky(z)} · ${nazevPobocky(z.fromBranchId)} → ${nazevPobocky(z.toBranchId)}`;
     for (const [i, e] of pohybZakazkyVZasilce(z, ticketId).entries()) {
       const titulek =
-        e.text === "Přidána do zásilky" ? "Přidána do zásilky"
-        : e.text === "Odeslána" ? "Odeslána v zásilce"
-        : e.text === "Převzata" ? `Převzata na pobočce ${nazevPobocky(z.toBranchId)}`
+        e.text === tr("Přidána do zásilky") ? tr("Přidána do zásilky")
+        : e.text === tr("Odeslána") ? tr("Odeslána v zásilce")
+        : e.text === tr("Převzata") ? tr("Převzata na pobočce {pobocka}", { pobocka: nazevPobocky(z.toBranchId) })
         : e.text;
       out.push({ id: `zasilka:${z.id}:${i}`, kdy: e.kdy, titulek, popis: trasa, kdo: e.kdo });
     }
     for (const o of dpd.filter((x) => x.shipmentId === z.id)) {
-      const baliky = o.parcelNumbers.length ? ` · balík ${o.parcelNumbers.join(", ")}` : "";
-      const objednano = o.mode === "courier" ? `DPD: objednán kurýr${o.pickupDate ? ` na ${datumKratce(o.pickupDate)}` : ""}` : "DPD: vytvořen štítek";
+      const baliky = o.parcelNumbers.length ? tr(" · balík {cisla}", { cisla: o.parcelNumbers.join(", ") }) : "";
+      const objednano = o.mode === "courier" ? (o.pickupDate ? tr("DPD: objednán kurýr na {den}", { den: datumKratce(o.pickupDate) }) : tr("DPD: objednán kurýr")) : tr("DPD: vytvořen štítek");
       out.push({ id: `dpd:${o.id}:objednano`, kdy: o.createdAt, titulek: objednano, popis: `${trasa}${baliky}`, kdo: o.createdBy });
-      if (o.cancelledAt) out.push({ id: `dpd:${o.id}:zruseno`, kdy: o.cancelledAt, titulek: "DPD: přeprava zrušena", popis: trasa, kdo: o.cancelledBy });
+      if (o.cancelledAt) out.push({ id: `dpd:${o.id}:zruseno`, kdy: o.cancelledAt, titulek: tr("DPD: přeprava zrušena"), popis: trasa, kdo: o.cancelledBy });
       if (o.deliveredAt) {
-        out.push({ id: `dpd:${o.id}:doruceno`, kdy: o.deliveredAt, titulek: "DPD: doručeno", popis: `${trasa}${baliky}`, kdo: null });
+        out.push({ id: `dpd:${o.id}:doruceno`, kdy: o.deliveredAt, titulek: tr("DPD: doručeno"), popis: `${trasa}${baliky}`, kdo: null });
       } else if (o.trackingAt && o.status === "in_transit") {
-        out.push({ id: `dpd:${o.id}:sledovani`, kdy: o.trackingAt, titulek: "DPD: poslední stav ze sledování", popis: `${o.statusText ?? "na cestě"}${baliky}`, kdo: null });
+        out.push({ id: `dpd:${o.id}:sledovani`, kdy: o.trackingAt, titulek: tr("DPD: poslední stav ze sledování"), popis: `${o.statusText ?? tr("na cestě")}${baliky}`, kdo: null });
       }
     }
     // Odmítnuté pokusy (PPL zásilku nepřijalo) se do historie zakázky nepíšou.
     for (const o of ppl.filter((x) => x.shipmentId === z.id && x.status !== "error")) {
-      const cisla = o.shipmentNumbers.length ? ` · zásilka ${o.shipmentNumbers.join(", ")}` : "";
-      out.push({ id: `ppl:${o.id}:zalozeno`, kdy: o.createdAt, titulek: "PPL: vytvořen štítek", popis: `${trasa}${cisla}`, kdo: o.createdBy });
-      if (o.cancelledAt) out.push({ id: `ppl:${o.id}:zruseno`, kdy: o.cancelledAt, titulek: "PPL: zásilka stornována", popis: trasa, kdo: o.cancelledBy });
+      const cisla = o.shipmentNumbers.length ? tr(" · zásilka {cisla}", { cisla: o.shipmentNumbers.join(", ") }) : "";
+      out.push({ id: `ppl:${o.id}:zalozeno`, kdy: o.createdAt, titulek: tr("PPL: vytvořen štítek"), popis: `${trasa}${cisla}`, kdo: o.createdBy });
+      if (o.cancelledAt) out.push({ id: `ppl:${o.id}:zruseno`, kdy: o.cancelledAt, titulek: tr("PPL: zásilka stornována"), popis: trasa, kdo: o.cancelledBy });
       if (o.deliveredAt) {
-        out.push({ id: `ppl:${o.id}:doruceno`, kdy: o.deliveredAt, titulek: "PPL: doručeno", popis: `${trasa}${cisla}`, kdo: null });
+        out.push({ id: `ppl:${o.id}:doruceno`, kdy: o.deliveredAt, titulek: tr("PPL: doručeno"), popis: `${trasa}${cisla}`, kdo: null });
       } else if (o.trackingAt && o.status === "in_transit") {
-        out.push({ id: `ppl:${o.id}:sledovani`, kdy: o.trackingAt, titulek: "PPL: poslední stav ze sledování", popis: `${o.statusText ?? "na cestě"}${cisla}`, kdo: null });
+        out.push({ id: `ppl:${o.id}:sledovani`, kdy: o.trackingAt, titulek: tr("PPL: poslední stav ze sledování"), popis: `${o.statusText ?? tr("na cestě")}${cisla}`, kdo: null });
       }
     }
   }
@@ -366,7 +369,7 @@ export async function nactiZasilku(id: string): Promise<Zasilka | null> {
 }
 
 export async function vytvorZasilku(vstup: { serviceId: string; fromBranchId: string; toBranchId: string; carrier?: string; trackingNumber?: string; note?: string }): Promise<Zasilka> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { data, error } = await (supabase.from("ticket_shipments") as any)
     .insert({
       service_id: vstup.serviceId,
@@ -383,7 +386,7 @@ export async function vytvorZasilku(vstup: { serviceId: string; fromBranchId: st
 }
 
 export async function ulozHlavickuZasilky(id: string, patch: { carrier?: string; trackingNumber?: string; note?: string }): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const row: Record<string, unknown> = {};
   if (patch.carrier !== undefined) row.carrier = patch.carrier.trim() || null;
   if (patch.trackingNumber !== undefined) row.tracking_number = patch.trackingNumber.trim() || null;
@@ -394,30 +397,30 @@ export async function ulozHlavickuZasilky(id: string, patch: { carrier?: string;
 }
 
 export async function pridejDoZasilky(shipmentId: string, ticketId: string): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { error } = await (supabase.from("ticket_shipment_items") as any).insert({ shipment_id: shipmentId, ticket_id: ticketId });
   if (error) {
-    if (error.code === "23505") throw new Error("Zakázka už v zásilce je, nebo právě cestuje jinou.");
+    if (error.code === "23505") throw new Error(tr("Zakázka už v zásilce je, nebo právě cestuje jinou."));
     throw new Error(error.message);
   }
 }
 
 export async function odeberZeZasilky(shipmentId: string, ticketId: string): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { data, error } = await (supabase.from("ticket_shipment_items") as any).delete().eq("shipment_id", shipmentId).eq("ticket_id", ticketId).select("id");
   if (error) throw new Error(error.message);
   if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
 }
 
 export async function smazKoncept(id: string): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { data, error } = await (supabase.from("ticket_shipments") as any).delete().eq("id", id).eq("status", "draft").select("id");
   if (error) throw new Error(error.message);
   if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
 }
 
 export async function odesliZasilku(id: string): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { error } = await (supabase as any).rpc("zasilka_odeslat", { p_shipment_id: id });
   if (error) throw new Error(error.message);
 }
@@ -434,7 +437,7 @@ export async function stornujZasilku(id: string): Promise<void> {
 }
 
 export async function prevezmiZasilku(id: string, ticketIds: string[]): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { error } = await (supabase as any).rpc("zasilka_prevzit", { p_shipment_id: id, p_ticket_ids: ticketIds });
   if (error) throw new Error(error.message);
 }
@@ -445,12 +448,12 @@ export async function prevezmiZasilku(id: string, ticketIds: string[]): Promise<
  * zásilkou) se nevloží nic a vrátí se srozumitelná chyba.
  */
 export async function pridejDoZasilkyVice(shipmentId: string, ticketIds: string[]): Promise<void> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const ids = [...new Set(ticketIds)];
   if (ids.length === 0) return;
   const { error } = await (supabase.from("ticket_shipment_items") as any).insert(ids.map((ticket_id) => ({ shipment_id: shipmentId, ticket_id })));
   if (error) {
-    if (error.code === "23505") throw new Error("Některá zakázka už v zásilce je, nebo právě cestuje jinou. Obnovte stránku a zkuste to znovu.");
+    if (error.code === "23505") throw new Error(tr("Některá zakázka už v zásilce je, nebo právě cestuje jinou. Obnovte stránku a zkuste to znovu."));
     throw new Error(error.message);
   }
 }
@@ -570,12 +573,10 @@ export async function pocetPrichozichZasilek(serviceId: string, branchId: string
  */
 export function subscribeZasilky(serviceId: string, onChange: () => void, v: { jenHlavicky?: boolean } = {}): () => void {
   if (!supabase) return () => {};
-  let channel = supabase
-    .channel(`ticket_shipments:${serviceId}:${v.jenHlavicky ? "h" : "v"}:${Math.random().toString(36).slice(2, 8)}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipments", filter: `service_id=eq.${serviceId}` }, () => onChange());
-  if (!v.jenHlavicky) channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipment_items" }, () => onChange());
-  channel.subscribe();
-  return () => { void supabase!.removeChannel(channel); };
+  return odebirejZmeny(`ticket_shipments:${serviceId}:${v.jenHlavicky ? "h" : "v"}`, (kanal) => {
+    const k = kanal.on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipments", filter: `service_id=eq.${serviceId}` }, () => onChange());
+    return v.jenHlavicky ? k : k.on("postgres_changes", { event: "*", schema: "public", table: "ticket_shipment_items" }, () => onChange());
+  }, () => onChange());
 }
 
 /**
@@ -597,6 +598,7 @@ export function druhaPobocka(branches: Array<{ id: string }>, odkud: string): st
 }
 
 /** HTML předávacího protokolu do krabice – tiskne se dialogem prohlížeče. */
+// bez-prekladu-od: tištěný předávací protokol
 export function htmlProtokolu(z: Zasilka, ctx: {
   nazevPobocky: (id: string) => string;
   zakazky: Array<{ ticketId: string; code: string; device: string; customer: string; serial?: string }>;
@@ -628,6 +630,7 @@ export function htmlProtokolu(z: Zasilka, ctx: {
 <div class="podpisy"><div>Odeslal (jméno, podpis)</div><div>Převzal (jméno, podpis, datum)</div></div>
 </body></html>`;
 }
+// bez-prekladu-do
 
 // ---------------------------------------------------------------------------
 // Nastavení modulu a odvozené věci (postup zakázky, upozornění)
@@ -789,8 +792,8 @@ export function krokyPresunu(
 
   const polozka = (z: Zasilka | null) => z?.polozky.find((p) => p.ticketId === t.id) ?? null;
   const ciziId = tam?.toBranchId ?? (u.druh === "jinde" ? u.branchId : u.druh === "na_ceste" ? u.doBranchId : null);
-  const cizi = ciziId ? nazevPobocky(ciziId) : "jiné pobočky";
-  const doma = home ? nazevPobocky(home) : "své pobočky";
+  const cizi = ciziId ? nazevPobocky(ciziId) : tr("jiné pobočky");
+  const doma = home ? nazevPobocky(home) : tr("své pobočky");
 
   const odeslano = !!tam && tam.status !== "draft";
   const prevzato = !!polozka(tam)?.receivedAt || u.druh === "jinde" || (!!zpet && zpet.status !== "draft");
@@ -799,30 +802,30 @@ export function krokyPresunu(
   const predOpravou: KrokPresunu[] = [
     {
       id: "odeslano",
-      label: `Odesláno do pobočky ${cizi}`,
+      label: tr("Odesláno do pobočky {cizi}", { cizi }),
       hotovo: odeslano,
-      poznamka: !odeslano && tam?.status === "draft" ? `V konceptu zásilky ${cisloZasilky(tam)}, čeká na odeslání` : undefined,
+      poznamka: !odeslano && tam?.status === "draft" ? tr("V konceptu zásilky {cislo}, čeká na odeslání", { cislo: cisloZasilky(tam) }) : undefined,
     },
     {
       id: "prevzato",
-      label: `Převzato v pobočce ${cizi}`,
+      label: tr("Převzato v pobočce {cizi}", { cizi }),
       hotovo: prevzato,
-      poznamka: odeslano && !prevzato ? "Na cestě" : undefined,
+      poznamka: odeslano && !prevzato ? tr("Na cestě") : undefined,
     },
   ];
   const poOprave: KrokPresunu[] = [
     {
       id: "zpet",
-      label: `Zpět v pobočce ${doma}`,
+      label: tr("Zpět v pobočce {doma}", { doma }),
       hotovo: zpetPrevzato,
       poznamka: zpetPrevzato
         ? undefined
         : zpet?.status === "draft"
-          ? `V konceptu zpáteční zásilky ${cisloZasilky(zpet)}`
+          ? tr("V konceptu zpáteční zásilky {cislo}", { cislo: cisloZasilky(zpet) })
           : zpet?.status === "sent"
-            ? "Na cestě zpět"
+            ? tr("Na cestě zpět")
             : prevzato && hotovaOprava
-              ? "Opraveno – přidejte do zásilky zpět"
+              ? tr("Opraveno – přidejte do zásilky zpět")
               : undefined,
       akce: !zpetPrevzato && !zpet && prevzato && hotovaOprava,
     },

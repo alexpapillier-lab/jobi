@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { reportSilent } from "../../../lib/reportError";
 import { nactiPocty, nactiStranku, nactiVse, type DotazSeznamu, type PoctySeznamu, type RadekStranky, type StrankaSeznamu } from "../serverovySeznam";
+import { tr } from "../../../i18n/preklad";
 
 /** Úhozy při hledání se slévají do jednoho dotazu. */
 const PRODLEVA_MS = 200;
@@ -62,7 +63,7 @@ export function useServerovySeznam(o: {
         if (!jeAktualni()) return;
         reportSilent({ code: "orders.strankovani_chyba", error: e, source: "useServerovySeznam", serviceId: dotaz.serviceId });
         // Předchozí stránka zůstává vidět, jen se ukáže chyba.
-        setVysledek((p) => ({ ...p, nacita: false, chyba: "Seznam zakázek se nepodařilo načíst." }));
+        setVysledek((p) => ({ ...p, nacita: false, chyba: tr("Seznam zakázek se nepodařilo načíst.") }));
       }
     }, PRODLEVA_MS);
     return () => window.clearTimeout(casovac);

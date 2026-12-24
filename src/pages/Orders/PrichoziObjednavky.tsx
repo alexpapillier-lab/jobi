@@ -19,6 +19,9 @@ import {
   type WebObjednavka,
 } from "../../lib/objednavky";
 import { detailSouhlasu, mapujPodpisPrevzeti, nactiPodpisPrevzeti, textSouhlasu, type PodpisPrevzeti, type SouhlasZakazky } from "../../lib/souhlasPrevzeti";
+import { tr, trD } from "../../i18n/preklad";
+import { casText, datumText, datumCasText } from "../../i18n/format";
+import { Tr } from "../../i18n/Tr";
 
 /** Příjem předvyplněný z objednávky – App poslouchá a otevře Novou zakázku. */
 export function zalozitZakazkuZObjednavky(objednavka: WebObjednavka) {
@@ -59,7 +62,7 @@ export function useObjednavky(activeServiceId: string | null, upozornitNaNove = 
     void nacti();
     if (!activeServiceId) return;
     const odhlasit = sledujObjednavky(activeServiceId, (typ) => {
-      if (typ === "INSERT" && upozornitNaNove) showToast("Nová objednávka z webu", "info");
+      if (typ === "INSERT" && upozornitNaNove) showToast(tr("Nová objednávka z webu"), "info");
       void nacti();
     }, () => void nacti());
     const onZmena = () => void nacti();
@@ -117,7 +120,7 @@ export function ZObjednavky({ ticketId, claim }: { ticketId?: string; claim?: { 
     <div data-tour="detail-z-objednavky" style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)", flexBasis: "100%", ...(claim ? { marginTop: 12 } : {}) }}>
       {o && (
         <div>
-          Z objednávky <strong style={{ color: "var(--text)" }}>{o.externi_cislo}</strong>{o.zdroj ? ` (${o.zdroj})` : ""}
+          <Tr t="Z objednávky <strong>{cislo}</strong>{zdroj}" strong={(o) => <strong style={{ color: "var(--text)" }}>{o}</strong>} cislo={o.externi_cislo} zdroj={o.zdroj ? ` (${o.zdroj})` : ""} />
         </div>
       )}
       {zobrazSouhlas && (
@@ -126,11 +129,11 @@ export function ZObjednavky({ ticketId, claim }: { ticketId?: string; claim?: { 
             type="button"
             onClick={() => setOtevreno((v) => !v)}
             aria-expanded={otevreno}
-            title="Zobrazit detail elektronického odsouhlasení"
+            title={tr("Zobrazit detail elektronického odsouhlasení")}
             style={{ border: "none", background: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" }}
           >
             {otevreno ? "▾" : "▸"} {textSouhlasu(zobrazSouhlas)}
-            {zobrazSouhlas.signature_url ? " · s podpisem" : ""}
+            {zobrazSouhlas.signature_url ? tr(" · s podpisem") : ""}
           </button>
           {otevreno && (
             <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 10px", margin: "6px 0 0", padding: 8, borderRadius: 8, background: "var(--panel-2)" }}>
@@ -148,7 +151,7 @@ export function ZObjednavky({ ticketId, claim }: { ticketId?: string; claim?: { 
   );
 }
 
-const casFmt = (iso: string) => new Date(iso).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+const casFmt = (iso: string) => datumCasText(new Date(iso), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Štítek stavu objednávky. */
 export function StitekObjednavky({ stav }: { stav: StavObjednavky }) {
@@ -160,7 +163,7 @@ export function StitekObjednavky({ stav }: { stav: StavObjednavky }) {
     zrusena: { bg: "var(--panel-2)", fg: "var(--muted)" },
   };
   const b = barvy[stav] ?? barvy.nova;
-  return <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: b.bg, color: b.fg, whiteSpace: "nowrap" }}>{POPIS_STAVU[stav] ?? stav}</span>;
+  return <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: b.bg, color: b.fg, whiteSpace: "nowrap" }}>{trD(POPIS_STAVU[stav] ?? stav)}</span>;
 }
 
 /** Sledovací čísla jako odkazy na sledování zásilky (DPD, Zásilkovna…). */
@@ -175,7 +178,7 @@ export function SledovaciCisla({ objednavka }: { objednavka: Pick<WebObjednavka,
             key={i}
             type="button"
             onClick={(e) => { e.stopPropagation(); void otevriVProhlizeci(o.url!); }}
-            title={`Sledovat zásilku${o.smer === "zpet" ? " zpět k zákazníkovi" : o.smer === "tam" ? " do servisu" : ""}`}
+            title={o.smer === "zpet" ? tr("Sledovat zásilku zpět k zákazníkovi") : o.smer === "tam" ? tr("Sledovat zásilku do servisu") : tr("Sledovat zásilku")}
             style={{ border: "none", background: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textDecoration: "underline" }}
           >
             {o.smer === "zpet" ? "↩ " : ""}{o.text}
@@ -218,7 +221,7 @@ export function PrichoziObjednavky({
     void nactiNeshodyFirem(activeServiceId).then((m) => { if (!zruseno) setNeshody(m); });
     return () => { zruseno = true; };
   }, [activeServiceId, maFirmy, pocetObjednavek]);
-  const nazevFirmy = (id: string | null) => (id ? (firmy.find((f) => f.id === id)?.nazev ?? "jiná firma") : "hlavní firma");
+  const nazevFirmy = (id: string | null) => (id ? (firmy.find((f) => f.id === id)?.nazev ?? tr("jiná firma")) : tr("hlavní firma"));
   const { activeBranchId, branches } = useBranches();
   // Objednávka bez pobočky (smazaná pobočka) patří do výchozí, ne do všech.
   const vychoziPobocka = branches.find((b) => b.isDefault)?.id ?? null;
@@ -265,26 +268,28 @@ export function PrichoziObjednavky({
   const ukazane = vse ? seznam : seznam.slice(0, LIMIT);
 
   const volby: SegmentedOption<FiltrObjednavek>[] = [
-    { value: "vse", label: `Vše ${otevrene.length}` },
+    { value: "vse", label: tr("Vše {pocet}", { pocet: otevrene.length }) },
     ...(["dorazilo", "nova", "na_ceste"] as const)
       .filter((st) => pocty[st] > 0)
-      .map((st) => ({ value: st as FiltrObjednavek, label: `${POPIS_STAVU[st]} ${pocty[st]}` })),
-    ...(vyrizene.length > 0 ? [{ value: "vyrizene" as FiltrObjednavek, label: "Vyřízené" }] : []),
+      .map((st) => ({ value: st as FiltrObjednavek, label: `${trD(POPIS_STAVU[st])} ${pocty[st]}` })),
+    ...(vyrizene.length > 0 ? [{ value: "vyrizene" as FiltrObjednavek, label: tr("Vyřízené") }] : []),
   ];
 
   const zmenStav = async (o: WebObjednavka, stav: "na_ceste" | "dorazilo" | "zrusena") => {
-    if (stav === "zrusena" && !window.confirm(`Zrušit objednávku ${o.externi_cislo}? Web dostane oznámení (webhook), pokud ho máte nastavený.`)) return;
+    if (stav === "zrusena" && !window.confirm(tr("Zrušit objednávku {cislo}? Web dostane oznámení (webhook), pokud ho máte nastavený.", { cislo: o.externi_cislo }))) return;
     try {
       const ok = await nastavStavObjednavky(o.id, stav);
       if (!ok) {
-        showToast("Objednávku mezitím vyřídil někdo jiný", "info");
+        showToast(tr("Objednávku mezitím vyřídil někdo jiný"), "info");
         await nacti();
         return;
       }
       setObjednavky((prev) => prev.map((x) => (x.id === o.id ? { ...x, stav } : x)));
     } catch (e) {
       const zprava = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "";
-      showToast(zprava.includes("oprávnění") ? zprava : "Změnu objednávky se nepodařilo uložit", "error");
+      const jdeOPrava = zprava.includes("oprávnění"); // bez-prekladu: hláška serveru
+
+      showToast(jdeOPrava ? trD(zprava) : tr("Změnu objednávky se nepodařilo uložit"), "error");
     }
   };
 
@@ -299,17 +304,17 @@ export function PrichoziObjednavky({
           {maFirmy && neshody.has(o.id) && (
             <span role="alert" data-testid="objednavka-neshoda-firmy" title={textNeshodyFirmy(neshody.get(o.id)!, nazevFirmy)}
               style={{ display: "inline-flex", alignItems: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, border: "1px solid var(--warning)", background: "var(--warning-soft)", color: "var(--warning-text)" }}>
-              Firma podle podpisu, ne podle pravidel
+              {tr("Firma podle podpisu, ne podle pravidel")}
             </span>
           )}
         </div>
         <div className="po-zakaznik">
-          <span className="po-silne po-jeden">{o.zakaznik_jmeno || "Zákazník"}</span>
+          <span className="po-silne po-jeden">{o.zakaznik_jmeno || tr("Zákazník")}</span>
           {o.zakaznik_telefon && <span className="po-tlumene po-jeden">{o.zakaznik_telefon}</span>}
         </div>
         <div className="po-zarizeni">
           <span className="po-jeden">
-            <span className="po-silne">{o.zarizeni || "Zařízení neuvedeno"}</span>
+            <span className="po-silne">{o.zarizeni || tr("Zařízení neuvedeno")}</span>
             {o.sn_imei ? <span className="po-tlumene"> · {o.sn_imei}</span> : null}
           </span>
           {zavada && <span className="po-tlumene po-dva" title={zavada}>{zavada}</span>}
@@ -324,17 +329,17 @@ export function PrichoziObjednavky({
         <div className="po-akce">
           {otevrena && (
             <>
-              <Button size="sm" variant="primary" onClick={() => zalozitZakazkuZObjednavky(o)}>Založit zakázku</Button>
-              <Button size="sm" variant="soft" onClick={() => zalozitReklamaciZObjednavky(o)} title="Zařízení je v záruce – založit reklamaci k původní zakázce">Reklamace</Button>
-              {o.stav !== "dorazilo" && <Button size="sm" variant="soft" onClick={() => void zmenStav(o, "dorazilo")}>Dorazilo</Button>}
-              <Button size="sm" variant="ghost" onClick={() => void zmenStav(o, "zrusena")} title="Zrušit objednávku">Zrušit</Button>
+              <Button size="sm" variant="primary" onClick={() => zalozitZakazkuZObjednavky(o)}>{tr("Založit zakázku")}</Button>
+              <Button size="sm" variant="soft" onClick={() => zalozitReklamaciZObjednavky(o)} title={tr("Zařízení je v záruce – založit reklamaci k původní zakázce")}>{tr("Reklamace")}</Button>
+              {o.stav !== "dorazilo" && <Button size="sm" variant="soft" onClick={() => void zmenStav(o, "dorazilo")}>{tr("Dorazilo")}</Button>}
+              <Button size="sm" variant="ghost" onClick={() => void zmenStav(o, "zrusena")} title={tr("Zrušit objednávku")}>{tr("Zrušit")}</Button>
             </>
           )}
           {o.stav === "prevedeno" && o.ticket_id && (
-            <Button size="sm" variant="soft" onClick={() => onOpenTicket(o.ticket_id!)}>Otevřít zakázku</Button>
+            <Button size="sm" variant="soft" onClick={() => onOpenTicket(o.ticket_id!)}>{tr("Otevřít zakázku")}</Button>
           )}
           {o.stav === "prevedeno" && !o.ticket_id && o.claim_id && onOpenClaim && (
-            <Button size="sm" variant="soft" onClick={() => onOpenClaim(o.claim_id!)}>Otevřít reklamaci</Button>
+            <Button size="sm" variant="soft" onClick={() => onOpenClaim(o.claim_id!)}>{tr("Otevřít reklamaci")}</Button>
           )}
         </div>
       </li>
@@ -342,18 +347,18 @@ export function PrichoziObjednavky({
   };
 
   return (
-    <section data-tour="orders-objednavky" aria-label="Příchozí objednávky z webu" className="po-panel">
+    <section data-tour="orders-objednavky" aria-label={tr("Příchozí objednávky z webu")} className="po-panel">
       <style>{STYL}</style>
       <div className="po-hlavicka">
         <button type="button" className="po-titulek" onClick={prepni} aria-expanded={!zavreno}>
           <span aria-hidden="true" className="po-sipka" style={{ transform: zavreno ? "rotate(-90deg)" : undefined }}>▾</span>
-          <span>Příchozí objednávky</span>
+          <span>{tr("Příchozí objednávky")}</span>
           {otevrene.length > 0 && <span className="po-pocet">{otevrene.length}</span>}
           {jedenZdroj && <span className="po-tlumene po-zdroj">z {jedenZdroj}</span>}
         </button>
         {zavreno ? (
           <span className="po-tlumene po-souhrn">
-            {prazdne ? "Žádná nevyřízená" : (["dorazilo", "nova", "na_ceste"] as const).filter((st) => pocty[st] > 0).map((st) => `${POPIS_STAVU[st]} ${pocty[st]}`).join(" · ")}
+            {prazdne ? tr("Žádná nevyřízená") : (["dorazilo", "nova", "na_ceste"] as const).filter((st) => pocty[st] > 0).map((st) => `${trD(POPIS_STAVU[st])} ${pocty[st]}`).join(" · ")}
           </span>
         ) : (
           <div className="po-ovladani">
@@ -363,13 +368,13 @@ export function PrichoziObjednavky({
               value={hledat}
               onChange={(e) => { setHledat(e.target.value); setVse(false); }}
               onKeyDown={(e) => { if (e.key === "Escape") setHledat(""); }}
-              placeholder="Hledat číslo, jméno, telefon, zařízení…"
-              aria-label="Hledat v příchozích objednávkách"
+              placeholder={tr("Hledat číslo, jméno, telefon, zařízení…")}
+              aria-label={tr("Hledat v příchozích objednávkách")}
             />
             {!hleda && volby.length > 2 && (
               <Segmented
                 size="sm"
-                ariaLabel="Filtr objednávek"
+                ariaLabel={tr("Filtr objednávek")}
                 value={filtr}
                 options={volby}
                 onChange={(v) => { setFiltr(v); setVse(false); }}
@@ -382,14 +387,14 @@ export function PrichoziObjednavky({
         <>
           {seznam.length === 0 ? (
             <div className="po-tlumene" style={{ fontSize: 13, padding: "6px 2px" }}>
-              {hleda ? `Nic neodpovídá „${hledat.trim()}“.` : filtr === "vyrizene" ? "Žádná vyřízená objednávka." : "Žádná nevyřízená objednávka."}
+              {hleda ? tr("Nic neodpovídá „{hledat}“.", { hledat: hledat.trim() }) : filtr === "vyrizene" ? tr("Žádná vyřízená objednávka.") : tr("Žádná nevyřízená objednávka.")}
             </div>
           ) : (
             <ul className="po-seznam">{ukazane.map(radek)}</ul>
           )}
           {seznam.length > LIMIT && (
             <button type="button" className="po-vice" onClick={() => setVse(!vse)}>
-              {vse ? "Zobrazit méně" : `Zobrazit všech ${seznam.length}`}
+              {vse ? tr("Zobrazit méně") : tr("Zobrazit všech {pocet}", { pocet: seznam.length })}
             </button>
           )}
         </>
@@ -413,10 +418,10 @@ const datumFmt = (iso: string) => {
   const d = new Date(iso);
   const dnes = new Date();
   const vcera = new Date(dnes.getFullYear(), dnes.getMonth(), dnes.getDate() - 1);
-  const cas = d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
-  if (d.toDateString() === dnes.toDateString()) return `dnes ${cas}`;
-  if (d.toDateString() === vcera.toDateString()) return `včera ${cas}`;
-  return d.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" });
+  const cas = casText(d);
+  if (d.toDateString() === dnes.toDateString()) return tr("dnes {cas}", { cas });
+  if (d.toDateString() === vcera.toDateString()) return tr("včera {cas}", { cas });
+  return datumText(d, { day: "numeric", month: "numeric" });
 };
 
 /** Řádek je mřížka, aby tlačítka seděla vpravo vždy na stejném místě. */

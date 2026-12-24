@@ -4,6 +4,7 @@
  * a komentáře. Z příjmu reklamace navíc reklamované opravy, poznámka pro
  * technika, způsob převzetí, přijímací fotky a štítek převodu na zakázku.
  */
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -16,8 +17,8 @@ import { FotkaZakazky } from "../../components/FotkaZakazky";
 import { VyberFotek } from "../../components/orders/VyberFotek";
 import { showToast } from "../../components/Toast";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch, resetTauriFetchState } from "../../lib/supabaseClient";
-import { uploadDiagnosticPhotoWithWatermark, deleteDiagnosticPhotoFromStorage, isDiagnosticPhotoStorageUrl } from "../../lib/diagnosticPhotosStorage";
-import { reportSilent } from "../../lib/reportError";
+import type { FotkaKeSmazani, NahrajFotkyZakazky } from "./hooks/useFotkyZakazky";
+import { SmazatFotkuTlacitko } from "./SmazatFotkuTlacitko";
 import { textChyby, normalizeError } from "../../utils/errorNormalizer";
 import { popisDoOdkazu } from "../../lib/diagnosticPhotoWatermark";
 import { BARVA_SEKCE, stylSekce } from "../../lib/sekceDetailu";
@@ -34,6 +35,9 @@ import { ZObjednavky } from "./PrichoziObjednavky";
 import { najdiStejneZarizeni } from "../../lib/zarizeniHistorie";
 import { useDotazeniZakazek } from "./hooks/useDotazeniZakazek";
 import { HistorieZarizeni } from "./HistorieZarizeni";
+import { tr } from "../../i18n/preklad";
+import { nazevPredani } from "../../lib/handoffOptions";
+import { kcText } from "../../i18n/format";
 
 type Props = {
   detailedClaim: WarrantyClaimRow;
@@ -61,7 +65,8 @@ type Props = {
   captureQRLoading: boolean;
   setCaptureQRLoading: React.Dispatch<React.SetStateAction<boolean>>;
   diagnosticPhotosUploading: boolean;
-  setDiagnosticPhotosUploading: React.Dispatch<React.SetStateAction<boolean>>;
+  nahrajFotky: NahrajFotkyZakazky;
+  smazatFotku: (f: FotkaKeSmazani) => void;
   setCaptureQRItems: React.Dispatch<React.SetStateAction<PolozkaQrFoceni[] | null>>;
   commentsFor: (ticketId: string) => TicketComment[];
   commentDraftByTicket: Record<string, string>;
@@ -100,7 +105,8 @@ export function DetailReklamace({
   captureQRLoading,
   setCaptureQRLoading,
   diagnosticPhotosUploading,
-  setDiagnosticPhotosUploading,
+  nahrajFotky,
+  smazatFotku,
   setCaptureQRItems,
   commentsFor,
   commentDraftByTicket,
@@ -145,13 +151,13 @@ export function DetailReklamace({
   {(prevedenaNa || detailedClaim.status === STAV_PREVEDENO) && (
     <div role="status" style={{ ...card, marginTop: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", border: "1px solid color-mix(in srgb, var(--accent) 45%, transparent)", background: "var(--accent-soft)" }}>
       <span style={{ fontSize: 13, color: "var(--text)" }}>
-        <strong>Převedeno na zakázku{prevedenaKod ? ` ${prevedenaKod}` : ""}</strong>
+        <strong>{prevedenaKod ? tr("Převedeno na zakázku {kod}", { kod: prevedenaKod }) : tr("Převedeno na zakázku")}</strong>
         {detailedClaim.converted_at ? <span style={{ color: "var(--muted)" }}> · {formatCZ(detailedClaim.converted_at)}</span> : null}
-        <span style={{ color: "var(--muted)" }}> – nešlo o reklamaci, oprava pokračuje jako zakázka.</span>
+        <span style={{ color: "var(--muted)" }}> {tr("– nešlo o reklamaci, oprava pokračuje jako zakázka.")}</span>
       </span>
       {prevedenaNa && (
-        <Button variant="soft" size="sm" onClick={() => otevritZakazku(prevedenaNa)} title="Otevřít zakázku vzniklou z reklamace">
-          Otevřít zakázku{prevedenaKod ? ` ${prevedenaKod}` : ""}
+        <Button variant="soft" size="sm" onClick={() => otevritZakazku(prevedenaNa)} title={tr("Otevřít zakázku vzniklou z reklamace")}>
+          {prevedenaKod ? tr("Otevřít zakázku {kod}", { kod: prevedenaKod }) : tr("Otevřít zakázku")}
         </Button>
       )}
     </div>
@@ -160,10 +166,10 @@ export function DetailReklamace({
   <ZObjednavky claim={detailedClaim as { id: string; intake_consent?: unknown }} />
   <div style={{ marginTop: 20, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 16 }}>
     <div style={{ ...card, ...stylSekce("zakaznik") }}>
-      <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>Zákazník</SectionHeading>
+      <SectionHeading icon={<UserIcon size={16} />} barva={BARVA_SEKCE.zakaznik}>{tr("Zákazník")}</SectionHeading>
       {!isEditingClaim ? (
         <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>{c.customer_name ?? "—"}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, overflowWrap: "anywhere", color: "var(--text)" }}>{c.customer_name ?? "—"}</div>
           {c.customer_phone && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
               <PhoneIcon size={14} />
@@ -173,43 +179,43 @@ export function DetailReklamace({
           {c.customer_email && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
               <MailIcon size={14} />
-              <span>{c.customer_email}</span>
+              <span style={{ overflowWrap: "anywhere" }}>{c.customer_email}</span>
             </div>
           )}
           {[c.customer_address_street, c.customer_address_city, c.customer_address_zip].filter(Boolean).length > 0 && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
               <PinIcon size={14} />
-              <span>{[c.customer_address_street, c.customer_address_city, c.customer_address_zip].filter(Boolean).join(", ")}</span>
+              <span style={{ overflowWrap: "anywhere" }}>{[c.customer_address_street, c.customer_address_city, c.customer_address_zip].filter(Boolean).join(", ")}</span>
             </div>
           )}
           {(c.customer_company || c.customer_ico) && (
             <div style={{ fontSize: 13, color: "var(--text)", marginTop: 4 }}>{[c.customer_company, c.customer_ico].filter(Boolean).join(" · ")}</div>
           )}
-          {c.customer_info && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, whiteSpace: "pre-wrap" }}>{c.customer_info}</div>}
+          {c.customer_info && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{c.customer_info}</div>}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <input value={c.customer_name ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_name: e.target.value }))} placeholder="Jméno / firma" style={baseFieldInput} />
-          <input value={c.customer_phone ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_phone: e.target.value }))} placeholder="Telefon" style={baseFieldInput} />
-          <input value={c.customer_email ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_email: e.target.value }))} placeholder="E-mail" style={baseFieldInput} />
-          <input value={c.customer_address_street ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_address_street: e.target.value }))} placeholder="Ulice, č.p." style={baseFieldInput} />
-          <input value={c.customer_address_city ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_address_city: e.target.value }))} placeholder="Město" style={baseFieldInput} />
-          <input value={c.customer_address_zip ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_address_zip: e.target.value }))} placeholder="PSČ" style={baseFieldInput} />
-          <input value={c.customer_company ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_company: e.target.value }))} placeholder="Firma" style={baseFieldInput} />
-          <input value={c.customer_ico ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_ico: e.target.value }))} placeholder="IČO" style={baseFieldInput} />
-          <textarea value={c.customer_info ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_info: e.target.value }))} placeholder="Poznámka k zákazníkovi" rows={2} style={{ ...baseFieldInput, minHeight: 60 }} />
+          <input value={c.customer_name ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_name: e.target.value }))} placeholder={tr("Jméno / firma")} style={baseFieldInput} />
+          <input value={c.customer_phone ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_phone: e.target.value }))} placeholder={tr("Telefon")} style={baseFieldInput} />
+          <input value={c.customer_email ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_email: e.target.value }))} placeholder={tr("E-mail")} style={baseFieldInput} />
+          <input value={c.customer_address_street ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_address_street: e.target.value }))} placeholder={tr("Ulice, č.p.")} style={baseFieldInput} />
+          <input value={c.customer_address_city ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_address_city: e.target.value }))} placeholder={tr("Město")} style={baseFieldInput} />
+          <input value={c.customer_address_zip ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_address_zip: e.target.value }))} placeholder={tr("PSČ")} style={baseFieldInput} />
+          <input value={c.customer_company ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_company: e.target.value }))} placeholder={tr("Firma")} style={baseFieldInput} />
+          <input value={c.customer_ico ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_ico: e.target.value }))} placeholder={tr("IČO")} style={baseFieldInput} />
+          <textarea value={c.customer_info ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, customer_info: e.target.value }))} placeholder={tr("Poznámka k zákazníkovi")} rows={2} style={{ ...baseFieldInput, minHeight: 60 }} />
         </div>
       )}
     </div>
     <div style={{ ...card, ...stylSekce("zarizeni") }}>
-      <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>Zařízení</SectionHeading>
+      <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
       {!isEditingClaim ? (
         <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>{c.device_label || c.device_serial || "—"}</div>
+          <div style={{ fontSize: 15, fontWeight: 800, overflowWrap: "anywhere", color: "var(--text)" }}>{c.device_label || c.device_serial || "—"}</div>
           {c.device_serial && (
             <div style={{ fontSize: 13, color: "var(--text)", display: "flex", alignItems: "center", gap: 6 }}>
               <HashIcon size={14} />
-              <span>SN: {c.device_serial}</span>
+              <span>{tr("SN: {device_serial}", { device_serial: c.device_serial })}</span>
             </div>
           )}
           {(c.device_brand || c.device_model) && (
@@ -219,8 +225,8 @@ export function DetailReklamace({
           {(c.device_accessories || c.device_note) && (
             <div style={{ fontSize: 13, color: "var(--text)" }}>{[c.device_accessories, c.device_note].filter(Boolean).join(" · ")}</div>
           )}
-          {c.device_passcode && <div style={{ fontSize: 13, color: "var(--text)" }}>Heslo/kód: {c.device_passcode}</div>}
-          {c.handoff_method && <div style={{ fontSize: 13, color: "var(--muted)" }}>Převzetí: {c.handoff_method}</div>}
+          {c.device_passcode && <div style={{ fontSize: 13, color: "var(--text)" }}>{tr("Heslo/kód: {device_passcode}", { device_passcode: c.device_passcode })}</div>}
+          {c.handoff_method && <div style={{ fontSize: 13, color: "var(--muted)" }}>{tr("Převzetí: {handoffMethod}", { handoffMethod: nazevPredani(c.handoff_method) })}</div>}
           {/* Záruka na opravu napojené zakázky – jestli jde reklamace uznat.
               Rozhoduje den přijetí reklamace, ne dnešek: reklamace přijatá
               v záruce zůstává v záruce, i když se vyřizuje déle. */}
@@ -230,21 +236,21 @@ export function DetailReklamace({
             if (!zaruka) return null;
             return (
               <div style={{ fontSize: 13, fontWeight: 600, color: zaruka.platna ? "var(--success-text)" : "var(--warning-text)" }}>
-                {zaruka.platna ? `V záruce do ${zaruka.datum}` : `Po záruce (skončila ${zaruka.datum})`}
+                {zaruka.platna ? tr("V záruce do {datum}", { datum: zaruka.datum }) : tr("Po záruce (skončila {datum})", { datum: zaruka.datum })}
               </div>
             );
           })()}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <input value={c.device_label ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_label: e.target.value }))} placeholder="Popis zařízení" style={baseFieldInput} />
-          <input value={c.device_serial ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_serial: e.target.value }))} placeholder="SN / IMEI" style={baseFieldInput} />
-          <input value={c.device_condition ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_condition: e.target.value }))} placeholder="Stav zařízení" style={baseFieldInput} />
-          <input value={c.device_accessories ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_accessories: e.target.value }))} placeholder="Příslušenství" style={baseFieldInput} />
-          <input value={c.device_note ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_note: e.target.value }))} placeholder="Poznámka k zařízení" style={baseFieldInput} />
-          <input value={c.device_passcode ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_passcode: e.target.value }))} placeholder="Heslo/kód" style={baseFieldInput} />
+          <input value={c.device_label ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_label: e.target.value }))} placeholder={tr("Popis zařízení")} style={baseFieldInput} />
+          <input value={c.device_serial ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_serial: e.target.value }))} placeholder={tr("SN / IMEI")} style={baseFieldInput} />
+          <input value={c.device_condition ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_condition: e.target.value }))} placeholder={tr("Stav zařízení")} style={baseFieldInput} />
+          <input value={c.device_accessories ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_accessories: e.target.value }))} placeholder={tr("Příslušenství")} style={baseFieldInput} />
+          <input value={c.device_note ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_note: e.target.value }))} placeholder={tr("Poznámka k zařízení")} style={baseFieldInput} />
+          <input value={c.device_passcode ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_passcode: e.target.value }))} placeholder={tr("Heslo/kód")} style={baseFieldInput} />
           <div>
-            <div style={fieldLabel}>Předpokládané datum/čas dokončení</div>
+            <div style={fieldLabel}>{tr("Předpokládané datum/čas dokončení")}</div>
             <DateTimePicker
               value={(c as any).expected_completion_at ?? null}
               onChange={(v) => setEditedClaim((p) => ({ ...p, expected_completion_at: v }))}
@@ -259,44 +265,44 @@ export function DetailReklamace({
       getByKey={getByKey}
       onOtevritZakazku={otevritZakazku}
       zvyraznitId={detailedClaim.source_ticket_id}
-      popisekZvyraznene="reklamovaná zakázka"
+      popisekZvyraznene={tr("reklamovaná zakázka")}
       dataTour="reklamace-historie-zarizeni"
     />
     <div style={{ ...card, gridColumn: "1 / -1" }}>
-      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}><NoteIcon size={14} /> Popis reklamované závady</div>
+      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}><NoteIcon size={14} /> {tr("Popis reklamované závady")}</div>
       {!isEditingClaim ? (
         <div style={{ display: "grid", gap: 10 }}>
-          <div style={{ fontSize: 14, color: "var(--text)", whiteSpace: "pre-wrap" }}>{c.notes || "—"}</div>
+          <div style={{ fontSize: 14, color: "var(--text)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{c.notes || "—"}</div>
           {reklamovane.length > 0 && (
             <div>
-              <div style={fieldLabel}>Reklamované opravy{sourceTicket?.code ? ` ze zakázky ${sourceTicket.code}` : ""}</div>
+              <div style={fieldLabel}>{sourceTicket?.code ? tr("Reklamované opravy ze zakázky {code}", { code: sourceTicket.code }) : tr("Reklamované opravy")}</div>
               <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13, color: "var(--text)" }}>
                 {reklamovane.map((o) => (
-                  <li key={o.id}>{o.name}{typeof o.price === "number" ? <span style={{ color: "var(--muted)" }}> · {o.price.toLocaleString("cs-CZ")} Kč</span> : null}</li>
+                  <li key={o.id}>{o.name}{typeof o.price === "number" ? <span style={{ color: "var(--muted)" }}> · {kcText(o.price)}</span> : null}</li>
                 ))}
               </ul>
             </div>
           )}
           {c.device_note && (
             <div>
-              <div style={fieldLabel}>Poznámka pro technika</div>
-              <div style={{ fontSize: 13, color: "var(--text)", whiteSpace: "pre-wrap" }}>{c.device_note}</div>
+              <div style={fieldLabel}>{tr("Poznámka pro technika")}</div>
+              <div style={{ fontSize: 13, color: "var(--text)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{c.device_note}</div>
             </div>
           )}
         </div>
       ) : (
-        <textarea value={c.notes ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, notes: e.target.value }))} placeholder="Poznámka / důvod reklamace" rows={4} style={{ ...baseFieldInput, minHeight: 100 }} />
+        <textarea value={c.notes ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, notes: e.target.value }))} placeholder={tr("Poznámka / důvod reklamace")} rows={4} style={{ ...baseFieldInput, minHeight: 100 }} />
       )}
     </div>
     {prijimaciFotky.length > 0 && (
       <div style={{ ...card, gridColumn: "1 / -1" }}>
-        <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}>Přijímací fotky</div>
+        <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}>{tr("Přijímací fotky")}</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           {prijimaciFotky.map((url, idx) => (
             <FotkaZakazky
               key={idx}
               url={url}
-              alt={`Přijímací fotka ${idx + 1}`}
+              alt={tr("Přijímací fotka {idx}", { idx: idx + 1 })}
               role="button"
               tabIndex={0}
               onClick={() => setPhotoLightbox({ urls: prijimaciFotky, index: idx, ticketCode: detailedClaim.code })}
@@ -308,14 +314,14 @@ export function DetailReklamace({
       </div>
     )}
     <div style={{ ...card, gridColumn: "1 / -1" }}>
-      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}>Provedené zákroky</div>
+      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12 }}>{tr("Provedené zákroky")}</div>
       {(() => {
         const resolutionItems = claimResolutionDraft ?? parseClaimResolutionItems(detailedClaim?.resolution_summary ?? null);
         const setResolutionItems = zmenZakroky;
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {resolutionItems.length === 0 ? (
-              <div style={{ fontSize: 14, color: "var(--muted)" }}>Zatím nebyly přidány žádné zákroky. Přidejte zákrok nebo opravu a u každého můžete nastavit cenu (0 Kč = zdarma při uznané reklamaci).</div>
+              <div style={{ fontSize: 14, color: "var(--muted)" }}>{tr("Zatím nebyly přidány žádné zákroky. Přidejte zákrok nebo opravu a u každého můžete nastavit cenu (0 Kč = zdarma při uznané reklamaci).")}</div>
             ) : (
               resolutionItems.map((item) => (
                 <div key={item.id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 10, background: "var(--panel)", border: "1px solid var(--border)" }}>
@@ -323,38 +329,34 @@ export function DetailReklamace({
                     <input
                       value={item.name}
                       onChange={(e) => setResolutionItems(resolutionItems.map((x) => (x.id === item.id ? { ...x, name: e.target.value } : x)))}
-                      placeholder="Název zákroku / opravy"
+                      placeholder={tr("Název zákroku / opravy")}
                       style={{ ...baseFieldInput, flex: 1, minWidth: 180 }}
                     />
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>Cena (Kč)</label>
-                      <input
-                        type="number"
-                        min={0}
+                      <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>{tr("Cena (Kč)")}</label>
+                      <PoleCastky nezaporna
                         value={item.price ?? ""}
                         onChange={(e) => {
                           const v = e.target.value;
                           const num = v === "" ? undefined : Number(v);
                           setResolutionItems(resolutionItems.map((x) => (x.id === item.id ? { ...x, price: num } : x)));
                         }}
-                        placeholder="0 = zdarma"
-                        title="Cena pro zákazníka: při uznané reklamaci 0 Kč, při neuznané uveďte cenu opravy"
+                        placeholder={tr("0 = zdarma")}
+                        title={tr("Cena pro zákazníka: při uznané reklamaci 0 Kč, při neuznané uveďte cenu opravy")}
                         style={{ ...baseFieldInput, width: 100, fontWeight: 700 }}
                       />
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>Náklad (Kč)</label>
-                      <input
-                        type="number"
-                        min={0}
+                      <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>{tr("Náklad (Kč)")}</label>
+                      <PoleCastky nezaporna
                         value={item.cost ?? ""}
                         onChange={(e) => {
                           const v = e.target.value;
                           const num = v === "" ? undefined : Number(v);
                           setResolutionItems(resolutionItems.map((x) => (x.id === item.id ? { ...x, cost: num } : x)));
                         }}
-                        placeholder="díly, práce"
-                        title="Interní náklad servisu na zákrok (díly, práce) – nezobrazuje se na dokladech ani zákazníkovi"
+                        placeholder={tr("díly, práce")}
+                        title={tr("Interní náklad servisu na zákrok (díly, práce) – nezobrazuje se na dokladech ani zákazníkovi")}
                         style={{ ...baseFieldInput, width: 100 }}
                         data-zakrok-naklad
                       />
@@ -364,13 +366,13 @@ export function DetailReklamace({
                       onClick={() => setResolutionItems(resolutionItems.filter((x) => x.id !== item.id))}
                       style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontWeight: 600, cursor: "pointer", fontSize: 12 }}
                     >
-                      Odstranit
+                      {tr("Odstranit")}
                     </button>
                   </div>
                   <textarea
                     value={item.description ?? ""}
                     onChange={(e) => setResolutionItems(resolutionItems.map((x) => (x.id === item.id ? { ...x, description: e.target.value || undefined } : x)))}
-                    placeholder="Popis (volitelné)"
+                    placeholder={tr("Popis (volitelné)")}
                     rows={2}
                     style={{ ...baseFieldInput, minHeight: 50, fontSize: 12 }}
                   />
@@ -381,8 +383,8 @@ export function DetailReklamace({
               <Button variant="primary"
                 disabled={resolutionItems.length > 0 && !resolutionItems[resolutionItems.length - 1]?.name?.trim()}
                 onClick={() => setResolutionItems([...resolutionItems, { id: (crypto as any).randomUUID?.() ?? `z-${Date.now()}`, name: "" }])}
-                title={resolutionItems.length > 0 && !resolutionItems[resolutionItems.length - 1]?.name?.trim() ? "Vyplňte název posledního zákroku" : "Přidat zákrok"}>
-                <span>+</span> Přidat zákrok
+                title={resolutionItems.length > 0 && !resolutionItems[resolutionItems.length - 1]?.name?.trim() ? tr("Vyplňte název posledního zákroku") : tr("Přidat zákrok")}>
+                <span>+</span> {tr("Přidat zákrok")}
               </Button>
               {/* Z ceníku jako u zakázky, ale za 0 Kč – reklamace se neúčtuje. */}
               {opravyZCeniku.length > 0 && (
@@ -390,7 +392,7 @@ export function DetailReklamace({
                   <RepairPicker
                     value=""
                     repairs={opravyZCeniku.map((r) => ({ id: r.id, name: r.name, price: r.price || 0 }))}
-                    placeholder="Přidat z ceníku…"
+                    placeholder={tr("Přidat z ceníku…")}
                     onChange={(repairId) => {
                       const oprava = opravyZCeniku.find((r) => r.id === repairId);
                       if (oprava) setResolutionItems([...resolutionItems, zakrokZCeniku(oprava)]);
@@ -402,13 +404,13 @@ export function DetailReklamace({
               {zakrokyNeulozene ? (
                 <Button variant="primary"
                   onClick={() => {
-                    ulozZakrokyHned().then((ok) => ok && showToast("Zákroky uloženy", "success"));
+                    ulozZakrokyHned().then((ok) => ok && showToast(tr("Zákroky uloženy"), "success"));
                   }} style={{ display: "inline-flex", alignItems: "center", gap: 8,  background: "var(--accent)", color: "var(--accent-fg)" }}
                 >
-                  Uložit zákroky
+                  {tr("Uložit zákroky")}
                 </Button>
               ) : claimResolutionDraft !== null ? (
-                <span style={{ fontSize: 12, color: "var(--muted)" }} data-zakroky-ulozeno>Uloženo</span>
+                <span style={{ fontSize: 12, color: "var(--muted)" }} data-zakroky-ulozeno>{tr("Uloženo")}</span>
               ) : null}
             </div>
             {resolutionItems.length > 0 && (() => {
@@ -416,13 +418,13 @@ export function DetailReklamace({
               const naklad = resolutionItems.reduce((sum, r) => sum + (r.cost || 0), 0);
               return (
                 <div style={{ marginTop: 4, paddingTop: 8, borderTop: "1px solid var(--border)", fontSize: 14, fontWeight: 800, color: "var(--text)" }}>
-                  Celkem: {total.toLocaleString("cs-CZ")} Kč
+                  {tr("Celkem: {castka}", { castka: kcText(total) })}
                   {total === 0 && resolutionItems.some((r) => r.price === 0 || r.price === undefined) && (
-                    <span style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>(vše zdarma)</span>
+                    <span style={{ fontSize: 12, fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>{tr("(vše zdarma)")}</span>
                   )}
                   {naklad > 0 && (
                     <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginTop: 4 }} data-zakroky-naklad-celkem>
-                      Náklad servisu: {naklad.toLocaleString("cs-CZ")} Kč (interní, na doklad nejde)
+                      {tr("Náklad servisu: {castka} (interní, na doklad nejde)", { castka: kcText(naklad) })}
                     </div>
                   )}
                 </div>
@@ -433,7 +435,7 @@ export function DetailReklamace({
       })()}
     </div>
     <div style={{ ...card, gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 0 }}>Stav</div>
+      <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 0 }}>{tr("Stav")}</div>
       <div onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
         {/* Mimo úpravy je přepínač stavu v hlavičce; tady zůstává jen pro režim úprav. */}
         {isEditingClaim ? (
@@ -442,19 +444,19 @@ export function DetailReklamace({
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{getByKey(String(c.status ?? ""))?.label ?? (c.status === STAV_PREVEDENO ? META_PREVEDENO.label : "—")}</span>
         )}
       </div>
-      <span style={{ fontSize: 12, color: "var(--muted)" }}>Vytvořeno: {formatCZ(c.created_at)}</span>
-      {c.updated_at && <span style={{ fontSize: 12, color: "var(--muted)" }}>· Upraveno: {formatCZ(c.updated_at)}</span>}
+      <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Vytvořeno: {created_at}", { created_at: formatCZ(c.created_at) })}</span>
+      {c.updated_at && <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("· Upraveno: {updated_at}", { updated_at: formatCZ(c.updated_at) })}</span>}
     </div>
   </div>
 
   {sourceTicket ? (
     <>
       <div style={{ ...card, ...stylSekce("diagnostika"), marginTop: 16 }}>
-        <SectionHeading icon={<SearchIcon size={16} />} barva={BARVA_SEKCE.diagnostika}>Diagnostika</SectionHeading>
-        <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>Údaje napojené zakázky {sourceTicket.code ? `(${sourceTicket.code})` : ""}. Změny se ukládají rovnou do ní.</div>
+        <SectionHeading icon={<SearchIcon size={16} />} barva={BARVA_SEKCE.diagnostika}>{tr("Diagnostika")}</SectionHeading>
+        <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>{tr("Údaje napojené zakázky {x}. Změny se ukládají rovnou do ní.", { x: sourceTicket.code ? `(${sourceTicket.code})` : "" })}</div>
         <div style={{ display: "grid", gap: 12 }}>
           <div>
-            <div style={fieldLabel}>Diagnostický protokol</div>
+            <div style={fieldLabel}>{tr("Diagnostický protokol")}</div>
             <textarea
               value={sourceTicket.diagnosticText || ""}
               onChange={(e) => {
@@ -465,119 +467,46 @@ export function DetailReklamace({
                 ulozDiagnostikuZakazky(sourceTicket.id, { diagnostic_text: text }, false);
               }}
               style={baseFieldTextArea}
-              placeholder="Zadejte výsledky diagnostiky zařízení..."
+              placeholder={tr("Zadejte výsledky diagnostiky zařízení...")}
               rows={6}
             />
           </div>
           {(sourceTicket.diagnosticPhotosBefore?.length ?? 0) > 0 && (
             <div>
-              <div style={fieldLabel}>Fotky před</div>
+              <div style={fieldLabel}>{tr("Fotky před")}</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
                 {(sourceTicket.diagnosticPhotosBefore || []).map((photoUrl, idx) => (
                   <div key={idx} style={{ position: "relative" }}>
                     <FotkaZakazky
                       url={photoUrl}
-                      alt={`Fotka před ${idx + 1}`}
+                      alt={tr("Fotka před {idx}", { idx: idx + 1 })}
                       role="button"
                       tabIndex={0}
                       onClick={() => setPhotoLightbox({ urls: sourceTicket.diagnosticPhotosBefore || [], index: idx, ticketCode: sourceTicket.code })}
                       onKeyDown={(e) => e.key === "Enter" && setPhotoLightbox({ urls: sourceTicket.diagnosticPhotosBefore || [], index: idx, ticketCode: sourceTicket.code })}
                       style={{ width: 120, height: 120, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)", cursor: "pointer" }}
                     />
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        (async () => {
-                          const url = (sourceTicket.diagnosticPhotosBefore || [])[idx];
-                          if (url && isDiagnosticPhotoStorageUrl(url) && supabase) {
-                            try {
-                              await deleteDiagnosticPhotoFromStorage(supabase, url);
-                            } catch (e) {
-                              // Fotka zůstane v úložišti jako sirotek – uživateli
-                              // to nevadí, ale hromadí se to a nikdo by si toho
-                              // nevšiml. Proto se to aspoň zaloguje.
-                              reportSilent({ code: "orders.photo_delete_failed", error: e, source: "Orders.deleteDiagnosticPhoto" });
-                            }
-                          }
-                          const zbyva = (sourceTicket.diagnosticPhotosBefore || []).filter((_, i) => i !== idx);
-                          ulozDiagnostikuZakazky(sourceTicket.id, { diagnostic_photos_before: zbyva }, true);
-                          setCloudTickets((prev) =>
-                            prev.map((t) =>
-                              t.id === sourceTicket.id
-                                ? { ...t, diagnosticPhotosBefore: (t.diagnosticPhotosBefore || []).filter((_, i) => i !== idx) }
-                                : t
-                            )
-                          );
-                        })();
-                      }}
-                      style={{
-                        position: "absolute", top: 4, right: 4, width: 24, height: 24, borderRadius: "50%",
-                        background: "rgba(239, 68, 68, 0.9)", color: "white", border: "none", cursor: "pointer",
-                        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700,
-                      }}
-                    >
-                      ×
-                    </button>
+                    <SmazatFotkuTlacitko onClick={() => smazatFotku({ zakazka: sourceTicket, pole: "diagnosticPhotosBefore", url: photoUrl })} />
                   </div>
                 ))}
               </div>
             </div>
           )}
           <div>
-            <div style={fieldLabel}>Diagnostické fotografie</div>
+            <div style={fieldLabel}>{tr("Diagnostické fotografie")}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 8 }}>
               {(sourceTicket.diagnosticPhotos || []).map((photoUrl, idx) => (
                 <div key={idx} style={{ position: "relative" }}>
                   <FotkaZakazky
                     url={photoUrl}
-                    alt={`Diagnostika ${idx + 1}`}
+                    alt={tr("Diagnostika {idx}", { idx: idx + 1 })}
                     role="button"
                     tabIndex={0}
                     onClick={() => setPhotoLightbox({ urls: sourceTicket.diagnosticPhotos || [], index: idx, ticketCode: sourceTicket.code })}
                     onKeyDown={(e) => e.key === "Enter" && setPhotoLightbox({ urls: sourceTicket.diagnosticPhotos || [], index: idx, ticketCode: sourceTicket.code })}
                     style={{ width: 120, height: 120, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)", cursor: "pointer" }}
                   />
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      (async () => {
-                      const url = (sourceTicket.diagnosticPhotos || [])[idx];
-                      if (url && isDiagnosticPhotoStorageUrl(url) && supabase) {
-                        try {
-                          await deleteDiagnosticPhotoFromStorage(supabase, url);
-                        } catch (e) {
-                          reportSilent({ code: "orders.photo_delete_failed", error: e, source: "Orders.deleteDiagnosticPhoto" });
-                        }
-                      }
-                      const zbyva = (sourceTicket.diagnosticPhotos || []).filter((_, i) => i !== idx);
-                      ulozDiagnostikuZakazky(sourceTicket.id, { diagnostic_photos: zbyva }, true);
-                      setCloudTickets((prev) =>
-                        prev.map((t) =>
-                          t.id === sourceTicket.id ? { ...t, diagnosticPhotos: (t.diagnosticPhotos || []).filter((_, i) => i !== idx) } : t
-                        )
-                      );
-                    })();
-                    }}
-                    style={{
-                      position: "absolute",
-                      top: 4,
-                      right: 4,
-                      width: 24,
-                      height: 24,
-                      borderRadius: "50%",
-                      background: "rgba(239, 68, 68, 0.9)",
-                      color: "white",
-                      border: "none",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 14,
-                      fontWeight: 700,
-                    }}
-                  >
-                    ×
-                  </button>
+                  <SmazatFotkuTlacitko onClick={() => smazatFotku({ zakazka: sourceTicket, pole: "diagnosticPhotos", url: photoUrl })} />
                 </div>
               ))}
             </div>
@@ -595,11 +524,11 @@ export function DetailReklamace({
                       const doRequest = async (retry = false): Promise<Response> => {
                         const { data: refreshData, error: refreshErr } = await client.auth.refreshSession();
                         if (refreshErr && !retry) {
-                          throw new Error("Session vypršela. Odhlaste se a přihlaste znovu.");
+                          throw new Error(tr("Session vypršela. Odhlaste se a přihlaste znovu."));
                         }
                         const token = refreshData?.session?.access_token ?? (await client.auth.getSession()).data?.session?.access_token;
                         if (!token) {
-                          throw new Error("Nejste přihlášeni.");
+                          throw new Error(tr("Nejste přihlášeni."));
                         }
                         return supabaseFetch(`${supabaseUrl}/functions/v1/capture-create-token`, {
                           method: "POST",
@@ -615,16 +544,17 @@ export function DetailReklamace({
                       let data: { url?: string; error?: string; detail?: string } = {};
                       try { if (raw) data = JSON.parse(raw); } catch {}
                       if (!res.ok) {
-                        if (res.status === 401) throw new Error("Přihlášení vypršelo. Odhlaste se a přihlaste znovu.");
-                        throw new Error(data?.error || data?.detail || res.statusText || "Chyba serveru");
+                        if (res.status === 401) throw new Error(tr("Přihlášení vypršelo. Odhlaste se a přihlaste znovu."));
+                        throw new Error(data?.error || data?.detail || res.statusText || tr("Chyba serveru"));
                       }
                       if (data?.error) throw new Error(data.error);
-                      if (!data?.url) throw new Error("Chybí URL v odpovědi");
-                      setCaptureQRItems([{ deviceLabel: sourceTicket.deviceLabel || c.device_label || "Zakázka", url: popisDoOdkazu(data.url, { cislo: sourceTicket.code, servis: serviceName }) }]);
+                      if (!data?.url) throw new Error(tr("Chybí URL v odpovědi"));
+                      setCaptureQRItems([{ deviceLabel: sourceTicket.deviceLabel || c.device_label || tr("Zakázka"), url: popisDoOdkazu(data.url, { cislo: sourceTicket.code, servis: serviceName }) }]);
                       return;
                     } catch (err) {
                       lastErr = err;
                       const msg = textChyby(err);
+                      // bez-prekladu: podle znění chyby se pozná výpadek
                       if (attempt === 0 && (msg.includes("síťový modul") || msg.includes("Nelze načíst"))) {
                         resetTauriFetchState();
                         continue;
@@ -632,17 +562,17 @@ export function DetailReklamace({
                       break;
                     }
                   }
-                    showToast(normalizeError(lastErr) || "Nepodařilo vytvořit QR odkaz.", "error");
+                    showToast(normalizeError(lastErr) || tr("Nepodařilo vytvořit QR odkaz."), "error");
                   } finally {
                     setCaptureQRLoading(false);
                   }
                 }}
                 disabled={!supabase || !activeServiceId || !sourceTicket?.id || diagnosticPhotosUploading || captureQRLoading} style={{ fontSize: 13 }}
               >
-                {captureQRLoading ? "Vytvářím…" : "Vyfotit z telefonu"}
+                {captureQRLoading ? tr("Vytvářím…") : tr("Vyfotit z telefonu")}
               </Button>
               )}
-              <VyberFotek popisek="Nahrát soubory" disabled={diagnosticPhotosUploading} style={{ ...baseFieldInput, padding: "8px 12px", margin: 0 }}>
+              <VyberFotek popisek={tr("Nahrát soubory")} disabled={diagnosticPhotosUploading} style={{ ...baseFieldInput, padding: "8px 12px", margin: 0 }}>
                 <input
                   type="file"
                   accept="image/*"
@@ -655,31 +585,13 @@ export function DetailReklamace({
                     if (!files.length) return;
                     const hasId = !!(activeServiceId && sourceTicket.id);
                     if (hasId && supabase) {
-                      setDiagnosticPhotosUploading(true);
-                      try {
-                        const urls: string[] = [];
-                        for (const file of files) {
-                          const url = await uploadDiagnosticPhotoWithWatermark(supabase, activeServiceId!, sourceTicket.id!, file, { cislo: sourceTicket.code, servis: serviceName });
-                          urls.push(url);
-                        }
-                        const vsechny = [...(sourceTicket.diagnosticPhotos || []), ...urls];
-                        ulozDiagnostikuZakazky(sourceTicket.id, { diagnostic_photos: vsechny }, true);
-                        setCloudTickets((prev) =>
-                          prev.map((t) =>
-                            t.id === sourceTicket.id ? { ...t, diagnosticPhotos: [...(t.diagnosticPhotos || []), ...urls] } : t
-                          )
-                        );
-                      } catch (err) {
-                        showToast(`Nahrání fotky se nezdařilo: ${normalizeError(err) || "neznámá chyba"}`, "error");
-                      } finally {
-                        setDiagnosticPhotosUploading(false);
-                      }
+                      await nahrajFotky(sourceTicket, "diagnosticPhotos", files);
                     } else {
                       const reader = (file: File) =>
                         new Promise<string>((resolve, reject) => {
                           const r = new FileReader();
                           r.onload = () => resolve(r.result as string);
-                          r.onerror = () => reject(new Error("Načtení souboru selhalo"));
+                          r.onerror = () => reject(new Error(tr("Načtení souboru selhalo")));
                           r.readAsDataURL(file);
                         });
                       try {
@@ -692,14 +604,14 @@ export function DetailReklamace({
                           )
                         );
                       } catch (_) {
-                        showToast("Nepodařilo se načíst vybrané soubory.", "error");
+                        showToast(tr("Nepodařilo se načíst vybrané soubory."), "error");
                       }
                     }
                   }}
                 />
               </VyberFotek>
               {diagnosticPhotosUploading && (
-                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Nahrávám…</span>
+                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{tr("Nahrávám…")}</span>
               )}
             </div>
           </div>
@@ -722,11 +634,11 @@ export function DetailReklamace({
     </>
   ) : zdrojSeNacita ? (
     <div data-detail-nacita style={{ ...card, marginTop: 16, color: "var(--muted)", fontSize: 13 }}>
-      Načítám zakázku…
+      {tr("Načítám zakázku…")}
     </div>
   ) : (
     <div style={{ ...card, marginTop: 16, color: "var(--muted)", fontSize: 13 }}>
-      Reklamace není napojená na zakázku. Diagnostiku a komentáře lze přidat u navázané zakázky.
+      {tr("Reklamace není napojená na zakázku. Diagnostiku a komentáře lze přidat u navázané zakázky.")}
     </div>
   )}
   </>

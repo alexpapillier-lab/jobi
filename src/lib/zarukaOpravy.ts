@@ -11,6 +11,9 @@
  * nastaví v Nastavení → Průběh zakázky → Reklamace a záruka, jednotlivá oprava z ceníku
  * může mít vlastní délku (repairs.warranty_months; 0 = bez záruky).
  */
+import { tr } from "../i18n/preklad";
+import { jazyk } from "../i18n/jazyk";
+import { datumText } from "../i18n/format";
 
 export const VYCHOZI_ZARUKA_SPOTREBITEL = 24;
 export const VYCHOZI_ZARUKA_FIRMA = 12;
@@ -109,10 +112,13 @@ export function stavZarukyOpravy(warrantyUntil: string | null | undefined, dnes:
   const konec = denZIso(warrantyUntil);
   if (!konec) return null;
   const dnesDen = new Date(dnes.getFullYear(), dnes.getMonth(), dnes.getDate());
-  return { platna: dnesDen.getTime() <= konec.getTime(), datum: formatDatumZaruky(warrantyUntil) };
+  return {
+    platna: dnesDen.getTime() <= konec.getTime(),
+    datum: jazyk() === "cs" ? formatDatumZaruky(warrantyUntil) : datumText(konec, { day: "numeric", month: "short", year: "numeric" }),
+  };
 }
 
 /** Text řádku v detailu zakázky. */
 export function textZarukyOpravy(stav: StavZarukyOpravy): string {
-  return stav.platna ? `Záruka na opravu do ${stav.datum}` : `Záruka na opravu do ${stav.datum} – prošla`;
+  return stav.platna ? tr("Záruka na opravu do {datum}", { datum: stav.datum }) : tr("Záruka na opravu do {datum} – prošla", { datum: stav.datum });
 }

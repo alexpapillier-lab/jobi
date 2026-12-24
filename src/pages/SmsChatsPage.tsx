@@ -1,3 +1,5 @@
+import { odebirejZmeny } from "../lib/zivyOdber";
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "../components/Toast";
@@ -58,6 +60,9 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
   const [vybranyZaloha, setVybranyZaloha] = useState<SmsPrehledRadek | null>(null);
   const [novaSms, setNovaSms] = useState(false);
 
+  /** Poslední načtení selhalo – prázdno pak neznamená „žádné SMS“. */
+  const [nenacteno, setNenacteno] = useState(false);
+
   const zalozkaRef = useRef(zalozka);
   useEffect(() => {
     zalozkaRef.current = zalozka;
@@ -73,15 +78,18 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
     try {
       const radky = await nactiSmsPrehled(c, activeServiceId, false);
       setAktivni(radky);
+      setNenacteno(false);
       if (!jenAktivni && zalozkaRef.current === "archiv") setArchiv(await nactiSmsPrehled(c, activeServiceId, true));
       return radky;
     } catch (error) {
+      setNenacteno(true);
       reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.nacist" });
       return [];
     } finally {
       setLoading(false);
     }
   }, [activeServiceId]);
+  useObnovaPoVypadku("sms", nenacteno, () => void nacist());
 
   useEffect(() => {
     setLoading(true);
@@ -97,8 +105,11 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
     if (zalozka !== "archiv" || !activeServiceId || !c) return;
     let zruseno = false;
     void nactiSmsPrehled(c, activeServiceId, true)
-      .then((r) => { if (!zruseno) setArchiv(r); })
-      .catch((error) => reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.archiv" }));
+      .then((r) => { if (!zruseno) { setArchiv(r); setNenacteno(false); } })
+      .catch((error) => {
+        if (!zruseno) { setArchiv((p) => p ?? []); setNenacteno(true); }
+        reportSilent({ code: "sms.prehled_failed", error, source: "SmsChatsPage.archiv" });
+      });
     return () => { zruseno = true; };
   }, [zalozka, activeServiceId]);
 
@@ -136,18 +147,16 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
       setAktivni((prev) => prev.map((r) => (r.id === conversationId && r.neprectene ? { ...r, neprectene: 0 } : r)));
       nacistZnovu();
     });
-    const channel = c
-      .channel(`sms_chats_list:${activeServiceId}`)
+    const odhlasit = odebirejZmeny(`sms_chats_list:${activeServiceId}`, (kanal) => kanal
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "sms_messages" }, nacistZnovu)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sms_messages" }, (p) => {
         // Doručenka může změnit ⚠ Nedoručeno u poslední zprávy.
         if ((p.new as { status?: string | null })?.status) nacistZnovu();
-      })
-      .subscribe();
+      }), nacistZnovu);
     return () => {
       if (timer) clearTimeout(timer);
       odhlasPrecteni();
-      void c.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 
@@ -343,6 +352,12 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
               )}
               {nacitaSe ? (
                 <>{[0, 1, 2, 3].map((i) => <div key={i} className="sms-kostra" />)}</>
+              ) : nenacteno && zobrazene.length === 0 && !hledani.trim() ? (
+                <div className="sms-prazdne" role="alert">
+                  <strong>SMS se nepodařilo načíst</strong>
+                  Zprávy nezmizely, jen se k nim teď aplikace nedostala. Zkontrolujte připojení.
+                  <Button size="sm" onClick={() => { setLoading(true); void nacist(); }}>Zkusit znovu</Button>
+                </div>
               ) : zobrazene.length === 0 && !(syntheticVSeznamu && zalozka !== "archiv") ? (
                 <PrazdnySeznam zalozka={zalozka} hledani={hledani} zadneChaty={aktivni.length === 0} onZrusitHledani={() => setHledani("")} onVse={() => setZalozka("vse")} />
               ) : (
@@ -360,7 +375,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                       className={["sms-radek", r.id === vybranyId ? "sms-radek--vybrany" : "", r.neprectene > 0 ? "sms-radek--neprectene" : ""].filter(Boolean).join(" ")}
                       onClick={() => vybrat(r)}
                     >
-                      <span className="sms-kolecko" style={{ background: r.zobrazene_jmeno ? barvaKolecka(r.id) : "var(--muted)" }} aria-hidden>
+                      <span className="sms-kolecko" style={{ background: r.zobrazene_jmeno ? barvaKolecka(r.id) : "#5b6672" }} aria-hidden>
                         {inicialy(r.zobrazene_jmeno)}
                       </span>
                       <span className="sms-radek__tx">
@@ -371,7 +386,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                         <span className="sms-radek__text">
                           <span className="sms-radek__nahled">{nahledZpravy(r) || telefonKratce(r.customer_phone)}</span>
                           {r.neprectene > 0 && (
-                            <span className="sms-odznak" aria-label={`${r.neprectene} nepřečtené`}>{r.neprectene > 99 ? "99+" : r.neprectene}</span>
+                            <span className="sms-odznak" aria-label={`Nepřečteno: ${r.neprectene}`}>{r.neprectene > 99 ? "99+" : r.neprectene}</span>
                           )}
                         </span>
                         {(r.ticket_code || nedor) && (
@@ -492,9 +507,9 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
     <>
       <div className="sms-chat__hlava">
         {isNarrow ? (
-          <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
+          <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} data-zpet="" aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
         ) : (
-          <span className="sms-kolecko" style={{ background: zobrazeneJmeno && radek ? barvaKolecka(radek.id) : "var(--muted)" }} aria-hidden>{inicialy(zobrazeneJmeno)}</span>
+          <span className="sms-kolecko" style={{ background: zobrazeneJmeno && radek ? barvaKolecka(radek.id) : "#5b6672" }} aria-hidden>{inicialy(zobrazeneJmeno)}</span>
         )}
         <div className="sms-chat__kdo">
           <div className="sms-chat__jmeno" data-testid="sms-chat-jmeno">{jmeno}</div>

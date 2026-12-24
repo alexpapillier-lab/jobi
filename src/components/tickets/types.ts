@@ -1,11 +1,13 @@
 import type { StatusMeta } from "../../state/StatusesStore";
 import { hrubaCena, konecnaCena } from "../../lib/slevaZakazky";
 import type { StavTerminu } from "../../lib/terminZakazky";
+import { datumCasText, denMesicRok } from "../../i18n/format";
+import { jazyk } from "../../i18n/jazyk";
 
 /**
  * Formát částky na kartě zakázky – tentýž jako na dokladu.
  *
- * Karty dřív psaly `finalPrice.toLocaleString("cs-CZ")`, což u ceny
+ * Karty dřív psaly částku přes `toLocaleString`, což u ceny
  * s haléři vyrobilo „1 234,5 Kč“ (jedno desetinné místo), zatímco doklad,
  * portál i e-mail říkaly „1 234,50 Kč“. Re-export drží karty na společném
  * formátovači, aby se to znovu nerozešlo.
@@ -67,7 +69,7 @@ export type StatusHelpers = {
 export function formatCZDate(dtIso: string): string {
   const d = new Date(dtIso);
   if (Number.isNaN(d.getTime())) return dtIso;
-  return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+  return jazyk() === "cs" ? `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}` : denMesicRok(d);
 }
 
 export function formatPhone(value: string): string {
@@ -99,7 +101,7 @@ export type TicketComment = {
 
 export function formatCZ(dtIso: string) {
   const d = new Date(dtIso);
-  return d.toLocaleString("cs-CZ", {
+  return datumCasText(d, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

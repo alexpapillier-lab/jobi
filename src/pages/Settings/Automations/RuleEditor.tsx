@@ -166,6 +166,7 @@ export function TemplateArea({
             key={v.key}
             type="button"
             title={`${v.label} – např. ${v.sample}`}
+            className="ui-dotyk"
             onClick={() => insert(v.key)}
             style={{
               padding: "3px 8px",

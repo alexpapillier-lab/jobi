@@ -1,4 +1,7 @@
+import { PoleCastky } from "../components/ui/PoleCastky";
+import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState, useRef } from "react";
+import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
 import { createPortal } from "react-dom";
 import { Button, Field, Input, PageHeader, Segmented, Select, Textarea } from "../components/ui";
 import { BoxIcon, CameraIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon, WarningIcon, XIcon } from "../components/icons";
@@ -339,7 +342,7 @@ function sklonuj(n: number, tvary: [string, string, string]) {
 /** Počet za popiskem volby ve filtru – tlumeně, aby nesoupeřil s textem. */
 function Pocet({ n }: { n: number }) {
   return (
-    <span style={{ marginLeft: "var(--space-1)", opacity: 0.7, fontVariantNumeric: "tabular-nums" }}>
+    <span style={{ marginLeft: "var(--space-1)", fontVariantNumeric: "tabular-nums" }}>
       {n}
     </span>
   );
@@ -410,11 +413,12 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   /* Do kterého skladu se ukládá nový produkt a import. Prázdné = výchozí sklad. */
   const [newProductWarehouseId, setNewProductWarehouseId] = useState<string>("");
   /* Který sklad je vidět v seznamu. "all" = všechny, se součtem. */
-  const [warehouseFilter, setWarehouseFilter] = useState<string>("all");
+  const [volbaSkladu, setWarehouseFilter] = useState<string>("all");
   const [newWarehouseName, setNewWarehouseName] = useState("");
   const [editingWarehouse, setEditingWarehouse] = useState<string | null>(null);
   const [editWarehouseName, setEditWarehouseName] = useState("");
   /* Mazání skladu, ve kterém ještě něco leží – kusy by zmizely, tak se ptáme. */
+  const [kategorieKeSmazani, setKategorieKeSmazani] = useState<{ id: string; name: string } | null>(null);
   const [deleteWarehouseInfo, setDeleteWarehouseInfo] = useState<{ id: string; kusy: number; onConfirm: () => void } | null>(null);
   /* Produkt čekající na potvrzení smazání. Smazání v DB kaskádou odnese i
      zásobu, rezervace zakázek a řádky objednávek – bez dotazu to bylo na jeden klik. */
@@ -838,6 +842,29 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
      objednávka. Návrh vznikl na jiné stránce, proto se objednávky
      přenačtou – jinak by v seznamu ještě nebyl. */
   const [otevritObjednavkuId, setOtevritObjednavkuId] = useState<string | null>(null);
+  usePriPrepnutiServisu(activeServiceId, () => {
+    setWarehouseFilter("all");
+    setSelectedProductCategoryId(null);
+    setSelectedBrandId(null);
+    setSelectedCategoryId(null);
+    setSelectedModelId(null);
+    setProductSearchQuery("");
+    setProductStockFilter("all");
+    setVybranyDilId(null);
+    setPohyb(null);
+    setRestockOpen(false);
+    setNewProductOpen(false);
+    setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
+    setNewProductWarehouseId("");
+    setNewProductUnassigned(false);
+    setEditingProduct(null);
+    setEditingProductCategory(null);
+    setEditingWarehouse(null);
+    setDeleteProductInfo(null);
+    setDeleteWarehouseInfo(null);
+    setDodavatelPro(null);
+    setOtevritObjednavkuId(null);
+  });
   useEffect(() => {
     const onNav = (e: Event) => {
       const d = (e as CustomEvent<{ page?: string; subsection?: string; openOrderId?: string }>).detail;
@@ -1029,8 +1056,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           {v.purchasePrice !== undefined && (
             <div>
               <label style={popisek}>Nákupní cena (Kč)</label>
-              <input
-                type="number"
+              <PoleCastky nezaporna
                 placeholder="0"
                 title="Za kolik díl nakupujete. Nepovinné. Do veřejného API se neposílá, dokud si to nezapnete."
                 value={v.purchasePrice}
@@ -1144,8 +1170,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         void loadDevicesFromDb(activeServiceId).then((r) => { if (!r.error) setDevicesData(r.data); });
       }, 800);
     };
-    const channel = supabase
-      .channel(topic)
+    const odhlasit = odebirejZmeny(topic, (kanal) => kanal
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "inventory_products", filter: `service_id=eq.${activeServiceId}` },
@@ -1175,12 +1200,11 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         "postgres_changes",
         { event: "*", schema: "public", table: "repairs", filter: `service_id=eq.${activeServiceId}` },
         reloadDevices
-      )
-      .subscribe();
+      ), jenPoVypadku(() => { reloadInventory(); reloadDevices(); }));
     return () => {
       if (reloadTimer) clearTimeout(reloadTimer);
       if (devicesReloadTimer) clearTimeout(devicesReloadTimer);
-      if (supabase) supabase.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 
@@ -1285,8 +1309,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     }));
   };
 
-  const addProduct = () => {
-    if (!newProduct.name.trim()) return;
+  /** Vrací, jestli je díl přidaný; `false` = ještě se čeká na odpověď na dotaz. */
+  const addProduct = (): boolean => {
+    if (!newProduct.name.trim()) return false;
     const modelIds = newProductUnassigned ? [] : (selectedModelId ? [selectedModelId] : []);
     const stock = parseInt(newProduct.stock) || 0;
     /*
@@ -1342,9 +1367,10 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         }));
         setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
         cekaHlaska.current = "Díl přidán";
+        setNewProductOpen(false);
       });
       setLowStockDialogOpen(true);
-      return;
+      return false;
     }
 
     const product: Product = {
@@ -1373,6 +1399,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     }));
     setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
     cekaHlaska.current = "Díl přidán";
+    return true;
   };
 
   // Brands, categories and models are managed in Devices page - no delete functions needed
@@ -1526,7 +1553,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           }),
         };
       });
-      if (warehouseFilter === id) setWarehouseFilter("all");
+      if (volbaSkladu === id) setWarehouseFilter("all");
       showToast("Sklad smazán", "success");
     };
     if (kusy > 0) {
@@ -1716,6 +1743,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     () => (activeBranchId ? data.warehouses.filter((w) => !w.branchId || w.branchId === activeBranchId) : data.warehouses),
     [data.warehouses, activeBranchId],
   );
+  /* Vybraný sklad platí, jen když ho aktivní servis a pobočka mají. Po přepnutí
+     by jinak filtr mířil na cizí sklad a všechny díly by ukazovaly nula kusů. */
+  const warehouseFilter = skladyPobocky.some((w) => w.id === volbaSkladu) ? volbaSkladu : "all";
   /* Které sklady se sčítají: vybraný, jinak sklady pobočky (null = všechny). */
   const zobrazeneSklady = useMemo<string[] | null>(() => {
     if (warehouseFilter !== "all") return [warehouseFilter];
@@ -3103,7 +3133,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                deleteProductCategory(c.id);
+                                setKategorieKeSmazani({ id: c.id, name: c.name });
                               }}
                               style={{ ...arrowBtn(false), color: "var(--danger-text)" }}
                               title="Smazat"
@@ -3219,8 +3249,8 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
           onSubmit={(e) => {
             e.preventDefault();
             if (!newProduct.name.trim()) return;
-            addProduct();
-            setNewProductOpen(false);
+            // S dotazem na nulovou zásobu se formulář zavře až po potvrzení, „Zrušit“ se do něj vrátí.
+            if (addProduct()) setNewProductOpen(false);
           }}
         >
           <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
@@ -3237,7 +3267,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
               {({ id }) => <Input id={id} type="number" inputMode="numeric" min={0} value={newProduct.stock} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, stock: e.target.value }))} />}
             </Field>
             <Field label="Prodejní cena (Kč)">
-              {({ id }) => <Input id={id} type="number" inputMode="decimal" min={0} value={newProduct.price} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, price: e.target.value }))} />}
+              {({ id }) => <PoleCastky nezaporna className="ui-input" id={id} value={newProduct.price} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, price: e.target.value }))} />}
             </Field>
           </div>
           {data.warehouses.length > 1 && (
@@ -3294,7 +3324,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
               {({ id }) => <Input id={id} value={editProductData.name} onChange={(e) => setEditProductData((d) => ({ ...d, name: e.target.value }))} />}
             </Field>
             <Field label="Prodejní cena (Kč)">
-              {({ id }) => <Input id={id} type="number" inputMode="decimal" min={0} value={editProductData.price} onChange={(e) => setEditProductData((d) => ({ ...d, price: e.target.value }))} />}
+              {({ id }) => <PoleCastky nezaporna className="ui-input" id={id} value={editProductData.price} onChange={(e) => setEditProductData((d) => ({ ...d, price: e.target.value }))} />}
             </Field>
             <Field label="Modely zařízení" optional hint={editProductData.modelIds.length === 0 ? "Bez modelu se díl nenabídne u oprav konkrétního zařízení." : undefined}>
               {({ id }) => (
@@ -3383,6 +3413,23 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
           />
         )}
       </InventoryDialog>
+
+      {/* Smazání kategorie sebere zařazení všem jejím dílům. */}
+      <ConfirmDialog
+        open={kategorieKeSmazani !== null}
+        title={kategorieKeSmazani ? `Smazat kategorii „${kategorieKeSmazani.name}“?` : ""}
+        message={(() => {
+          const dilu = data.products.filter((p) => p.categoryId === kategorieKeSmazani?.id).length;
+          return dilu > 0 ? `Díly zůstanou, ale přijdou o zařazení (počet dílů: ${dilu}). Zpátky ho půjde vrátit jen ručně.` : "V kategorii není žádný díl.";
+        })()}
+        confirmLabel="Smazat kategorii"
+        variant="danger"
+        onConfirm={() => {
+          if (kategorieKeSmazani) deleteProductCategory(kategorieKeSmazani.id);
+          setKategorieKeSmazani(null);
+        }}
+        onCancel={() => setKategorieKeSmazani(null)}
+      />
 
       {/* Smazání skladu, ve kterém ještě něco leží – kusy by se ztratily. */}
       <ConfirmDialog

@@ -24,6 +24,7 @@ import { ACTION_LABELS, loadRules, runAutomations, type ActionType, type Automat
 import { loadDocumentsConfigRawFromDB } from "../../../lib/documentSettings";
 import { reportSilent } from "../../../lib/reportError";
 import { showToast } from "../../../components/Toast";
+import { tr, trD, trText } from "../../../i18n/preklad";
 
 /** Interval pravidelného obnovení nápovědy stavů (5 minut). */
 const REFRESH_MS = 5 * 60 * 1000;
@@ -33,17 +34,17 @@ const REFRESH_MS = 5 * 60 * 1000;
  * `ACTION_LABELS` jsou infinitivy pro editor pravidel; sem patří budoucí čas.
  */
 const STATUS_HINT_LABELS: Record<ActionType, string> = {
-  sms: "Odešle se SMS zákazníkovi",
-  email: "Odešle se e-mail zákazníkovi",
-  set_status: "Přepne se stav zakázky",
-  add_fee: "Připíše se poplatek do oprav",
-  notify: "Zapíše se poznámka technikovi",
+  sms: trText("Odešle se SMS zákazníkovi"),
+  email: trText("Odešle se e-mail zákazníkovi"),
+  set_status: trText("Přepne se stav zakázky"),
+  add_fee: trText("Připíše se poplatek do oprav"),
+  notify: trText("Zapíše se poznámka technikovi"),
 };
 
 function hintForRule(rule: AutomationRule, statusLabel?: (key: string) => string): string {
   const a = rule.action;
-  if (a.type === "set_status" && statusLabel) return `Přepne se stav na „${statusLabel(a.status_key)}“`;
-  return STATUS_HINT_LABELS[a.type] ?? ACTION_LABELS[a.type] ?? rule.name;
+  if (a.type === "set_status" && statusLabel) return tr("Přepne se stav na „{status_key}“", { status_key: statusLabel(a.status_key) });
+  return (STATUS_HINT_LABELS[a.type] && trD(STATUS_HINT_LABELS[a.type])) ?? ACTION_LABELS[a.type] ?? rule.name;
 }
 
 export type StatusActionsState = {
@@ -98,10 +99,10 @@ export function useStatusActionsMap(
       try {
         const raw = await loadDocumentsConfigRawFromDB(activeServiceId);
         const ap = raw?.config?.autoPrint ?? {};
-        add(ap.ticketListOnStatusKey, "Vytiskne se zakázkový list");
-        add(ap.warrantyOnStatusKey, "Vytiskne se záruční list");
-        add(ap.prijetiReklamaceOnStatusKey, "Vytiskne se přijetí reklamace");
-        add(ap.vydaniReklamaceOnStatusKey, "Vytiskne se vydání reklamace");
+        add(ap.ticketListOnStatusKey, tr("Vytiskne se zakázkový list"));
+        add(ap.warrantyOnStatusKey, tr("Vytiskne se záruční list"));
+        add(ap.prijetiReklamaceOnStatusKey, tr("Vytiskne se přijetí reklamace"));
+        add(ap.vydaniReklamaceOnStatusKey, tr("Vytiskne se vydání reklamace"));
       } catch {
         // bez nastavení dokumentů se nic netiskne
       }
@@ -156,9 +157,9 @@ export async function runStatusChangeAutomations(input: { serviceId: string; tic
   try {
     const res = await runAutomations({ serviceId: input.serviceId, ticketId: input.ticketId, event: "status_change", statusKey: input.statusKey });
     if (res.ok) return;
-    const message = res.error || "Neznámá chyba";
+    const message = res.error || tr("Neznámá chyba");
     reportSilent({ code: "automations.status_change_failed", error: new Error(message), source: "Orders.setTicketStatus", serviceId: input.serviceId, context: { ticketId: input.ticketId, statusKey: input.statusKey } });
-    if (input.hasRules) showToast(`Automatizace se nespustila: ${message}`, "info");
+    if (input.hasRules) showToast(tr("Automatizace se nespustila: {message}", { message }), "info");
   } catch (error) {
     reportSilent({ code: "automations.status_change_failed", error, source: "Orders.setTicketStatus", serviceId: input.serviceId, context: { ticketId: input.ticketId, statusKey: input.statusKey } });
   }
@@ -169,7 +170,7 @@ export async function runTicketCreatedAutomations(serviceId: string, ticketId: s
   try {
     const res = await runAutomations({ serviceId, ticketId, event: "ticket_created" });
     if (res.ok || isNotDeployed(res.error)) return;
-    reportSilent({ code: "automations.ticket_created_failed", error: new Error(res.error || "Neznámá chyba"), source: "Orders.createTicket", serviceId, context: { ticketId } });
+    reportSilent({ code: "automations.ticket_created_failed", error: new Error(res.error || tr("Neznámá chyba")), source: "Orders.createTicket", serviceId, context: { ticketId } });
   } catch (error) {
     reportSilent({ code: "automations.ticket_created_failed", error, source: "Orders.createTicket", serviceId, context: { ticketId } });
   }

@@ -1,3 +1,4 @@
+import { obnovBezDotazu } from "./rozdelano";
 import type { Session } from "@supabase/supabase-js";
 import { docasnyAuthKlient, klicRelace, supabase, vZamkuRelace } from "./supabaseClient";
 import { authStorage } from "./authStorage";
@@ -383,7 +384,7 @@ function vycistiProNovehoCloveka(): void {
 
 function vycistiProNovehoClovekaAZnovuNacti(): void {
   vycistiProNovehoCloveka();
-  window.location.reload();
+  obnovBezDotazu();
 }
 
 /**
@@ -471,7 +472,7 @@ export async function pridejUcetHeslem(
      visel do timeoutu). Načtením hned je stránka od začátku nového člověka
      a žádné další znovunačtení už nepřijde. */
   nastavCekaNaPin(novy);
-  window.location.reload();
+  obnovBezDotazu();
   return { potrebujePin: true };
 }
 

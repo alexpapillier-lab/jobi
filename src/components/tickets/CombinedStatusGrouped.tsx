@@ -9,6 +9,7 @@ import { TicketCode, TicketCustomer, TicketDate, TicketDevice, TicketStitky } fr
 import { seraditSkupinu, useTahRadku, type RucniPoradiSkupin } from "./RucniPoradi";
 import { DalsiVeSkupine, useLimitSkupin } from "./limitSkupin";
 import { promenneOvladani, promenneRadku, stylStavu, type StylStavu, type ZvyrazneniStavu } from "../../lib/zvyrazneniStavu";
+import { tr } from "../../i18n/preklad";
 
 export type ClaimLike = {
   id: string;
@@ -41,7 +42,7 @@ type Props = {
 
 const smsBadge = (n: number) =>
   n > 0 ? (
-    <span style={{ marginLeft: 6, minWidth: 18, height: 18, borderRadius: 9, background: "#FF3B30", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>
+    <span style={{ marginLeft: 6, minWidth: 18, height: 18, borderRadius: 9, background: "var(--danger-strong)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>
       {n > 99 ? "99+" : n}
     </span>
   ) : null;
@@ -218,7 +219,7 @@ export function CombinedStatusGrouped({
     if (unassigned.length > 0) {
       unassigned.sort((a, b) => itemCreatedAtMs(b) - itemCreatedAtMs(a));
       result.unshift({
-        status: { key: "__unassigned__", label: "Bez statusu", bg: "var(--muted)", isFinal: false },
+        status: { key: "__unassigned__", label: tr("Bez statusu"), bg: "var(--muted)", isFinal: false },
         items: unassigned,
       });
     }
@@ -288,7 +289,7 @@ export function CombinedStatusGrouped({
         );
       })}
       {groups.length === 0 && (
-        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>Žádné zakázky ani reklamace</div>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>{tr("Žádné zakázky ani reklamace")}</div>
       )}
     </div>
   );

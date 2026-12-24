@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon } from "./icons";
 import { zkopirovat } from "../lib/schranka";
+import { tr } from "../i18n/preklad";
 
 /** Malé tlačítko „zkopírovat“ vedle údaje. Po zkopírování na chvíli ukáže fajfku. */
 export function CopyButton({ value, label, size = 13 }: { value: string | null | undefined; label: string; size?: number }) {
@@ -18,8 +19,8 @@ export function CopyButton({ value, label, size = 13 }: { value: string | null |
     <button
       type="button"
       className="copy-btn"
-      aria-label={hotovo ? `${label} – zkopírováno` : `Zkopírovat ${label}`}
-      title={hotovo ? "Zkopírováno" : `Zkopírovat ${label}`}
+      aria-label={hotovo ? tr("{co} – zkopírováno", { co: label }) : tr("Zkopírovat {co}", { co: label })}
+      title={hotovo ? tr("Zkopírováno") : tr("Zkopírovat {co}", { co: label })}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={async (e) => {
         e.stopPropagation();

@@ -33,6 +33,11 @@ import { zapniZapisNeosetrenychChyb } from "./lib/neosetreneChyby";
 import { zapniHlaseniCsp } from "./lib/cspHlaseni";
 import { oznacProstredi } from "./lib/prostredi";
 import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
+import { hlidejDvojklik } from "./lib/dvojklik";
+import { hlidejZavreniKarty } from "./lib/rozdelano";
+import { isWeb } from "./lib/platform";
+import { jazyk } from "./i18n/jazyk";
+import { nactiSlovnik } from "./i18n/preklad";
 
 // Stará záložka po vydání nové verze webu: chybějící modul = jedno obnovení.
 zapniObnovuPoChybeModulu();
@@ -43,8 +48,12 @@ zapniHlaseniCsp();
 oznacProstredi();
 // Kolečko myši nesmí měnit hodnotu číselných polí (cena, sleva, počet kusů).
 zapniOchranuCiselnychPoli(document);
+// Druhá půlka dvojkliku nesmí zavřít okno, které první otevřela.
+hlidejDvojklik();
+// Zavření karty s rozepsaným formulářem: prohlížeč se zeptá (v desktopu okno řídí aplikace).
+if (isWeb()) hlidejZavreniKarty();
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const vykresli = () => ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <AuthProvider>
@@ -55,3 +64,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </ErrorBoundary>
   </React.StrictMode>
 );
+
+// Česky se nic nenačítá a vykreslí se hned jako dřív. V jiném jazyce se napřed
+// stáhne slovník; když se to nepovede, zůstane čeština.
+if (jazyk() === "cs") vykresli();
+else {
+  document.documentElement.lang = jazyk();
+  void nactiSlovnik().finally(vykresli);
+}

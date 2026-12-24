@@ -7,11 +7,13 @@ import { normalizeE164 } from "../../../../supabase/functions/_shared/sms";
 import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
+import { nahratFotky } from "../../../lib/nahratFotky";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "../../Orders";
 import { zkratkaZConfigu } from "../../../lib/servisy";
 import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
 import { jeNasZapis, konfliktniPole, normalizuj, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
 import { dokladSouhlasu, souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
+import { tr, trN } from "../../../i18n/preklad";
 
 function pamatovanaZkratka(klic: string): string {
   try {
@@ -203,7 +205,7 @@ export async function ensureCustomerIdForTicketSnapshot(
 
   const payload = {
     service_id: activeServiceId,
-    name: snapshot.customer_name ?? "Zákazník",
+    name: snapshot.customer_name ?? "Zákazník", // bez-prekladu: ukládá se do karty zákazníka
     phone: snapshot.customer_phone ?? null,
     phone_norm: phoneNorm,
     email: snapshot.customer_email ?? null,
@@ -333,17 +335,17 @@ function zaradDoFronty(
     id: ticket.id,
     // Verzi řídí databáze sama; poslat ji znovu by zápis zablokovalo napořád.
     data: Object.fromEntries(Object.entries(payload).filter(([k]) => k !== "version")),
-    popis: `Zakázka · ${ticket.code || ticket.customerName || "detail"}`,
+    popis: tr("Zakázka · {code}", { code: ticket.code || ticket.customerName || "detail" }),
     serviceId,
     chyba,
   });
-  showToast("Spojení vypadlo – zakázka se uloží sama, jakmile bude připojení. Změny se neztratí.", "info");
+  showToast(tr("Spojení vypadlo – zakázka se uloží sama, jakmile bude připojení. Změny se neztratí."), "info");
 }
 
 /** Sloupce, které uložení detailu zapisuje, složené ze zakázky v paměti. */
 function radekDetailu(t: TicketEx, zakaznikId: string | null, ocekavano: unknown): Record<string, unknown> {
   return {
-    title: t.deviceLabel || "Nová zakázka",
+    title: t.deviceLabel || "Nová zakázka", // bez-prekladu: ukládá se k zakázce
     status: t.status,
     notes: t.requestedRepair || t.issueShort || "",
     customer_id: zakaznikId ?? null,
@@ -423,7 +425,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
     const { newDraft, branch, customerMatchDecision, onSuccess, draftCaptureToken, pravidlaFiremZapnuta } = params;
 
     if (!activeServiceId || !supabase) {
-      showToast("Vytváření zakázek vyžaduje přihlášení a aktivní službu", "error");
+      showToast(tr("Vytváření zakázek vyžaduje přihlášení a aktivní službu"), "error");
       return false;
     }
 
@@ -431,7 +433,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
 
     // Ensure statuses are loaded before creating ticket
     if (!statusesReady || statuses.length === 0) {
-      showToast("Statusy se ještě načítají. Zkuste to prosím za chvíli.", "error");
+      showToast(tr("Statusy se ještě načítají. Zkuste to prosím za chvíli."), "error");
       return false;
     }
 
@@ -439,16 +441,16 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
       // Use first available status if "received" doesn't exist, otherwise use "received"
       const preferredStatus = statusKeysSet.has("received") ? "received" : statuses[0]?.key;
       if (!preferredStatus) {
-        showToast("Chyba: žádné statusy nejsou k dispozici. Kontaktujte administrátora.", "error");
+        showToast(tr("Chyba: žádné statusy nejsou k dispozici. Kontaktujte administrátora."), "error");
         return false;
       }
       const statusKey = normalizeStatus(preferredStatus);
       if (statusKey === null) {
-        showToast("Načítání statusů... Zkuste to prosím znovu za chvíli.", "error");
+        showToast(tr("Načítání statusů... Zkuste to prosím znovu za chvíli."), "error");
         return false;
       }
 
-      const customerName = newDraft.customerName.trim() || "Anonymní zákazník";
+      const customerName = newDraft.customerName.trim() || "Anonymní zákazník"; // bez-prekladu: ukládá se k zakázce
       let customerId: string | null = null;
       if (customerMatchDecision === "rejected" && !newDraft.customerId) {
         customerId = null;
@@ -497,7 +499,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
           ...(newDraft.firmaId ? { firma_id: newDraft.firmaId } : {}),
           ...(newDraft.firmaId === null && pravidlaFiremZapnuta ? { firma_rucne: true } : {}),
           code,
-          title: (dev.deviceLabel || "").trim() || "Nová zakázka",
+          title: (dev.deviceLabel || "").trim() || "Nová zakázka", // bez-prekladu: ukládá se k zakázce
           status: statusKey,
           notes: issueShort,
           customer_id: customerId ?? newDraft.customerId ?? null,
@@ -551,21 +553,18 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
 
         if (error) {
           console.error("[SaveTicket] create error", error);
-          showToast(`Chyba při vytváření zakázky: ${error.message}`, "error");
+          showToast(tr("Chyba při vytváření zakázky: {message}", { message: error.message }), "error");
           return false;
         }
 
         let ticket = mapSupabaseTicketToTicketEx(data);
         if (i === 0 && photosBefore?.length && supabase && activeServiceId) {
           try {
-            const urls: string[] = [];
-            for (const dataUrl of photosBefore) {
-              if (!dataUrl || typeof dataUrl !== "string") continue;
+            const { urls, chyb } = await nahratFotky(photosBefore.filter((x) => x && typeof x === "string"), async (dataUrl) => {
               const blob = await addWatermarkToImageBlob(dataUrl, { cislo: ticket.code, servis: serviceName });
-              const file = new File([blob], "photo.jpg", { type: "image/jpeg" });
-              const url = await uploadDiagnosticPhoto(supabase, activeServiceId, ticket.id!, file);
-              urls.push(url);
-            }
+              return uploadDiagnosticPhoto(supabase!, activeServiceId, ticket.id!, new File([blob], "photo.jpg", { type: "image/jpeg" }));
+            });
+            if (chyb > 0) showToast(trN(chyb, "{n} fotka při příjmu se nenahrála. Přidejte ji v detailu zakázky.", "{n} fotky při příjmu se nenahrály. Přidejte je v detailu zakázky.", "{n} fotek při příjmu se nenahrálo. Přidejte je v detailu zakázky."), "error");
             if (urls.length > 0) {
               const { data: updated, error: updErr } = await (supabase.from("tickets") as any)
                 .update({ diagnostic_photos_before: [...hotoveFotkyPred, ...urls] })
@@ -576,7 +575,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
             }
           } catch (err) {
             console.error("[SaveTicket] upload photos before failed", err);
-            showToast("Fotky při příjmu se nepodařilo nahrát.", "error");
+            showToast(tr("Fotky při příjmu se nepodařilo nahrát."), "error");
           }
         }
 
@@ -603,7 +602,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
           });
           if (souhlasErr) chyb += 1;
         }
-        if (chyb > 0) showToast("Souhlasy se SMS se nepodařilo uložit – zaznamenejte je prosím v SMS panelu zakázky.", "error");
+        if (chyb > 0) showToast(tr("Souhlasy se SMS se nepodařilo uložit – zaznamenejte je prosím v SMS panelu zakázky."), "error");
       }
 
       onSuccess(createdTickets);
@@ -628,12 +627,12 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         }
       }
 
-      showToast(createdTickets.length === 1 ? "Zakázka vytvořena" : `Vytvořeno ${createdTickets.length} zakázek`, "success");
+      showToast(createdTickets.length === 1 ? tr("Zakázka vytvořena") : tr("Vytvořeno {pocet} zakázek", { pocet: createdTickets.length }), "success");
       return true;
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Neznámá chyba";
+      const errorMessage = err instanceof Error ? err.message : tr("Neznámá chyba");
       console.error("[SaveTicket] create exception", err);
-      showToast(`Chyba při vytváření zakázky: ${errorMessage}`, "error");
+      showToast(tr("Chyba při vytváření zakázky: {errorMessage}", { errorMessage }), "error");
       return false;
     }
   }, [activeServiceId, userId, cloudTickets, setCloudTickets, setStatusById, statusesReady, statuses, statusKeysSet, normalizeStatus]);
@@ -649,7 +648,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
   const [zakladaSe, setZakladaSe] = useState(false);
   const createTicket = useCallback(async (params: CreateTicketParams): Promise<boolean> => {
     if (zakladaSeRef.current) {
-      showToast("Zakázka se už zakládá – počkejte na dokončení.", "info");
+      showToast(tr("Zakázka se už zakládá – počkejte na dokončení."), "info");
       return false;
     }
     zakladaSeRef.current = true;
@@ -676,7 +675,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
     if (zadanaZakazka && zadanaZakazka.uplna !== true && zadanaZakazka.id) {
       const plna = await refetchTicketById(zadanaZakazka.id);
       if (!plna?.uplna) {
-        showToast("Zakázka se ještě načítá, zkuste uložit za chvíli.", "error");
+        showToast(tr("Zakázka se ještě načítá, zkuste uložit za chvíli."), "error");
         devLog("[SaveTicket] END (neúplná zakázka)");
         return false;
       }
@@ -705,7 +704,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
 
     if (!activeServiceId || !supabase || !detailedTicket.id) {
       // Missing requirements
-      showToast("Úpravy nejsou k dispozici - chybí požadavky na cloud", "info");
+      showToast(tr("Úpravy nejsou k dispozici - chybí požadavky na cloud"), "info");
       devLog("[SaveTicket] END");
       return false;
     }
@@ -876,6 +875,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
               const zapisujeme = mapSupabaseTicketToTicketEx({ ...radek, ...payload });
               const konflikty = konfliktniPole(soubeh.zaklad, zDb, zapisujeme, soubeh.vynechat);
               if (konflikty.length > 0) {
+                // bez-prekladu: záznam pro vývojáře
                 devWarn("[SaveTicket] souběžná úprava", konflikty.map((p) => p.popisek));
                 soubeh.onKonflikt({ zDb, zmeny: zmenenaPole(soubeh.zaklad, zDb, soubeh.vynechat), konflikty });
                 devLog("[SaveTicket] END (souběh)");
@@ -890,6 +890,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
             if (typeof zDb.version === "number") expectedVersion = zDb.version;
           }
         } catch (err) {
+          // bez-prekladu: záznam pro vývojáře
           devWarn("[SaveTicket] kontrola souběhu se nepovedla, ukládám bez ní", err);
         }
       }
@@ -933,7 +934,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
           devLog("[SaveTicket] END (do fronty)");
           return doFrontyAHotovo(payload, error);
         }
-        showToast(`Chyba při ukládání zakázky: ${error.message}`, "error");
+        showToast(tr("Chyba při ukládání zakázky: {message}", { message: error.message }), "error");
         devLog("[SaveTicket] END (error)");
         return false;
       }
@@ -941,7 +942,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
       // Detect conflict: no error but no data returned (0 rows updated due to version mismatch)
       if (!data && expectedVersion !== undefined) {
         devWarn("[SaveTicket] CONFLICT DETECTED - no data returned, version mismatch likely");
-        showToast("Zakázku mezitím upravil někdo jiný. Vaše rozepsané změny jsem nechal v okně – zkontrolujte je a uložte znovu.", "error");
+        showToast(tr("Zakázku mezitím upravil někdo jiný. Vaše rozepsané změny jsem nechal v okně – zkontrolujte je a uložte znovu."), "error");
         
         // Re-fetch the ticket from DB
         try {
@@ -969,7 +970,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
 
       if (!data) {
         console.error("[SaveTicket] update returned no data (and no version check was used)");
-        showToast("Chyba: server nevrátil data", "error");
+        showToast(tr("Chyba: server nevrátil data"), "error");
         devLog("[SaveTicket] END (no data)");
         return false;
       }
@@ -999,13 +1000,13 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
       devLog("[SaveTicket] END");
       return true;
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Neznámá chyba";
+      const errorMessage = err instanceof Error ? err.message : tr("Neznámá chyba");
       console.error("[SaveTicket] update exception", err);
       if (!jeTrvalaChyba(err) && poslednPayload) {
         devLog("[SaveTicket] END (do fronty)");
         return doFrontyAHotovo(poslednPayload, err);
       }
-      showToast(`Chyba při ukládání zakázky: ${errorMessage}`, "error");
+      showToast(tr("Chyba při ukládání zakázky: {errorMessage}", { errorMessage }), "error");
       devLog("[SaveTicket] END");
       return false;
     }

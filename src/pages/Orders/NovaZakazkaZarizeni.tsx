@@ -5,6 +5,7 @@
  *
  * Vyneseno z Orders.tsx beze změny obsahu; stav konceptu drží kontejner.
  */
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -30,6 +31,8 @@ import { FormularPoliZarizeni, VyberTypuZarizeni } from "../../components/PoleZa
 import { defaultDeviceRow } from "./koncept";
 import { textNavrhu, type NavrhTerminu } from "../../lib/navrhTerminu";
 import { border, card, fieldLabel, fieldHint, fieldMuted, subHeading, baseFieldInput, baseFieldTextArea } from "./styly";
+import { tr, trN } from "../../i18n/preklad";
+import { kcText } from "../../i18n/format";
 
 type Props = {
   newDraft: NewOrderDraft;
@@ -99,12 +102,12 @@ export function NovaZakazkaZarizeni({
   const aktivniTypy = typyZarizeni.filter((t) => !t.archivovano);
   return (
     <div data-tour="nova-zarizeni" style={{ ...card, ...stylSekce("zarizeni") }}>
-      <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.zarizeni}>Zařízení</SectionHeading>
+      <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
       <div style={{ display: "grid", gap: 8 }}>
         {newDraft.devices.map((dev, idx) => {
           const multi = newDraft.devices.length > 1;
           const expanded = !multi || idx === expandedDeviceIdx;
-          const summary = [dev.deviceLabel.trim(), dev.requestedRepair.trim().split("\n")[0]].filter(Boolean).join(" · ") || `Zařízení ${idx + 1}`;
+          const summary = [dev.deviceLabel.trim(), dev.requestedRepair.trim().split("\n")[0]].filter(Boolean).join(" · ") || tr("Zařízení {n}", { n: idx + 1 });
           const typ = dev.deviceType ? typyZarizeni.find((t) => t.id === dev.deviceType) : undefined;
           const nabidkaStavu = sjednotMoznosti({ deviceConditions: typ?.stavPriPrijmu, deviceAccessories: typ?.prislusenstvi }, moznostiZarizeni);
           return (
@@ -124,15 +127,15 @@ export function NovaZakazkaZarizeni({
                     <span style={{ display: "inline-flex", color: "var(--muted)", transform: expanded ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }}><ChevronDownIcon size={14} /></span>
                     <span style={{ color: "var(--muted)", fontWeight: 600, fontSize: 12, flex: "0 0 auto" }}>{idx + 1}.</span>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{summary}</span>
-                    {!expanded && showDeviceError(idx) && <span style={{ color: "rgba(239,68,68,0.95)", fontSize: 12, fontWeight: 600, flex: "0 0 auto" }}>chybí zařízení</span>}
+                    {!expanded && showDeviceError(idx) && <span style={{ color: "rgba(239,68,68,0.95)", fontSize: 12, fontWeight: 600, flex: "0 0 auto" }}>{tr("chybí zařízení")}</span>}
                   </button>
                   <Button
                     variant="ghost"
                     size="sm"
                     iconOnly
                     icon={<XIcon size={14} />}
-                    aria-label="Odebrat zařízení"
-                    title="Odebrat zařízení"
+                    aria-label={tr("Odebrat zařízení")}
+                    title={tr("Odebrat zařízení")}
                     onClick={() => setNewDraft((p) => ({ ...p, devices: p.devices.filter((_, i) => i !== idx) }))}
                   />
                 </div>
@@ -141,7 +144,7 @@ export function NovaZakazkaZarizeni({
                 <div style={{ marginTop: multi ? 8 : 0 }}>
                   {aktivniTypy.length > 0 && (
                     <>
-                      <div style={{ ...fieldLabel, marginTop: 0 }}>Typ zařízení</div>
+                      <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Typ zařízení")}</div>
                       <VyberTypuZarizeni
                         typy={typyZarizeni}
                         hodnota={dev.deviceType}
@@ -155,7 +158,7 @@ export function NovaZakazkaZarizeni({
                       />
                     </>
                   )}
-                  <div style={{ ...fieldLabel, marginTop: 0 }}>Zařízení *</div>
+                  <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Zařízení", undefined, "jedno")} *</div>
                   <DeviceAutocomplete
                     value={dev.deviceLabel}
                     onChange={(value) =>
@@ -187,7 +190,7 @@ export function NovaZakazkaZarizeni({
 
                   <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 260px", gap: 10 }}>
                     <div data-tour="nova-pozadovana-oprava">
-                      <div style={fieldLabel}>Požadovaná oprava</div>
+                      <div style={fieldLabel}>{tr("Požadovaná oprava")}</div>
                       <textarea
                         value={dev.requestedRepair}
                         onChange={(e) =>
@@ -197,7 +200,7 @@ export function NovaZakazkaZarizeni({
                           }))
                         }
                         style={{ ...baseFieldTextArea, minHeight: 64 }}
-                        placeholder={typ?.napovedaOprava ?? (aktivniTypy.length > 0 && !typyZarizeni.some((t) => t.id === "telefon") ? "Co je potřeba opravit" : "Výměna displeje, výměna baterie, diagnostika")}
+                        placeholder={typ?.napovedaOprava ?? (aktivniTypy.length > 0 && !typyZarizeni.some((t) => t.id === "telefon") ? tr("Co je potřeba opravit") : tr("Výměna displeje, výměna baterie, diagnostika"))}
                       />
                       {(() => {
                         const catalog = repairsForDeviceLabel(dev.deviceLabel);
@@ -217,7 +220,7 @@ export function NovaZakazkaZarizeni({
                             {catalog.length > 0 && (
                             <>
                             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>
-                              Z ceníku
+                              {tr("Z ceníku")}
                             </div>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                               {visible.map((r) => {
@@ -228,7 +231,7 @@ export function NovaZakazkaZarizeni({
                                     type="button"
                                     aria-pressed={on}
                                     onClick={() => togglePlannedRepair(idx, r)}
-                                    title={on ? "Odebrat z požadované opravy" : "Přidat do požadované opravy"}
+                                    title={on ? tr("Odebrat z požadované opravy") : tr("Přidat do požadované opravy")}
                                     style={{
                                       display: "inline-flex",
                                       alignItems: "center",
@@ -247,7 +250,7 @@ export function NovaZakazkaZarizeni({
                                     <span>{r.name}</span>
                                     {r.price > 0 && (
                                       <span style={{ color: on ? "var(--accent)" : "var(--muted)", fontWeight: 500 }}>
-                                        {r.price.toLocaleString("cs-CZ")} Kč
+                                        {kcText(r.price)}
                                       </span>
                                     )}
                                   </button>
@@ -259,7 +262,7 @@ export function NovaZakazkaZarizeni({
                                   onClick={() => setCatalogShowAll((p) => ({ ...p, [idx]: !showAll }))}
                                   style={{ padding: "5px 10px", borderRadius: 999, border: "1px dashed var(--border)", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                                 >
-                                  {showAll ? "Méně" : `Dalších ${sorted.length - 8}`}
+                                  {showAll ? tr("Méně") : tr("Dalších {pocet}", { pocet: sorted.length - 8 })}
                                 </button>
                               )}
                             </div>
@@ -269,28 +272,28 @@ export function NovaZakazkaZarizeni({
                                 se počítá do součtu i do slevy. Dřív se psala jen do textu
                                 a sleva se na ni musela dopočítat ručně. */}
                             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)", marginTop: catalog.length > 0 ? 4 : 0 }}>
-                              Další oprava mimo ceník
+                              {tr("Další oprava mimo ceník")}
                             </div>
                             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                               <input
                                 value={rozepsana.name}
                                 onChange={(e) => setDalsiOprava((p) => ({ ...p, [idx]: { ...rozepsana, name: e.target.value } }))}
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pridejDalsi(); } }}
-                                placeholder="Název opravy"
-                                aria-label="Název další opravy"
+                                placeholder={tr("Název opravy")}
+                                aria-label={tr("Název další opravy")}
                                 style={{ ...baseFieldInput, flex: "1 1 180px", minWidth: 0, width: "auto" }}
                               />
                               <input
                                 value={rozepsana.price}
                                 onChange={(e) => setDalsiOprava((p) => ({ ...p, [idx]: { ...rozepsana, price: e.target.value } }))}
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pridejDalsi(); } }}
-                                placeholder="Cena Kč"
-                                aria-label="Cena další opravy"
+                                placeholder={tr("Cena Kč")}
+                                aria-label={tr("Cena další opravy")}
                                 inputMode="decimal"
                                 style={{ ...baseFieldInput, flex: "0 0 110px", width: 110 }}
                               />
-                              <Button onClick={pridejDalsi} disabled={!rozepsana.name.trim()} title="Přidat opravu k zakázce">
-                                Přidat
+                              <Button onClick={pridejDalsi} disabled={!rozepsana.name.trim()} title={tr("Přidat opravu k zakázce")}>
+                                {tr("Přidat")}
                               </Button>
                             </div>
                             {mimoCenik.length > 0 && (
@@ -302,12 +305,12 @@ export function NovaZakazkaZarizeni({
                                   >
                                     <CheckIcon size={12} />
                                     <span>{r.name}</span>
-                                    <span style={{ fontWeight: 500 }}>{(r.price || 0).toLocaleString("cs-CZ")} Kč</span>
+                                    <span style={{ fontWeight: 500 }}>{kcText(r.price || 0)}</span>
                                     <button
                                       type="button"
                                       onClick={() => removePlannedRepair(idx, r.id)}
-                                      aria-label={`Odebrat opravu ${r.name}`}
-                                      title="Odebrat"
+                                      aria-label={tr("Odebrat opravu {name}", { name: r.name })}
+                                      title={tr("Odebrat")}
                                       style={{ display: "inline-grid", placeItems: "center", width: 18, height: 18, padding: 0, border: "none", borderRadius: 999, background: "transparent", color: "inherit", cursor: "pointer" }}
                                     >
                                       <XIcon size={12} />
@@ -320,9 +323,9 @@ export function NovaZakazkaZarizeni({
                             {planned.some((r) => najdiPravidlo(pravidlaOdmen, r.name)) && (
                               <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 12, color: "var(--muted)" }}>
                                 {planned.filter((r) => najdiPravidlo(pravidlaOdmen, r.name)).map((r) => (
-                                  <label key={`nab-${r.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }} title="Prémie za nabídnutou opravu vzniká jen tehdy, když ji zákazník neměl v požadavku a přijal ji.">
+                                  <label key={`nab-${r.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }} title={tr("Prémie za nabídnutou opravu vzniká jen tehdy, když ji zákazník neměl v požadavku a přijal ji.")}>
                                     <input type="checkbox" checked={!!r.nabidnuto} onChange={(e) => nastavPlannedNabidnuto(idx, r.id, e.target.checked)} />
-                                    <span>Nabídnuto navíc: <b>{r.name}</b></span>
+                                    <span>{tr("Nabídnuto navíc:")} <b>{r.name}</b></span>
                                   </label>
                                 ))}
                                 {/* Kdy odměna přibude – bez toho to po zaškrtnutí vypadalo, že se nic nestalo, a odměny se zadávaly ještě ručně. */}
@@ -333,8 +336,8 @@ export function NovaZakazkaZarizeni({
                             )}
                             {planned.length > 0 && (
                               <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                                {planned.length === 1 ? "1 oprava" : planned.length < 5 ? `${planned.length} opravy` : `${planned.length} oprav`}
-                                {sum > 0 ? ` · ${sum.toLocaleString("cs-CZ")} Kč` : ""} · přidají se do zakázky s touto cenou, v detailu je upravíte.
+                                {trN(planned.length, "{n} oprava", "{n} opravy", "{n} oprav")}
+                                {sum > 0 ? ` · ${kcText(sum)}` : ""} · {tr("přidají se do zakázky s touto cenou, v detailu je upravíte.")}
                               </div>
                             )}
                           </div>
@@ -351,7 +354,7 @@ export function NovaZakazkaZarizeni({
                         return (
                           <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
                             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>
-                              Sleva
+                              {tr("Sleva")}
                             </div>
                             <SlevaNovaZakazka
                               slevy={prednastaveneSlevy}
@@ -368,8 +371,8 @@ export function NovaZakazkaZarizeni({
                             {typ && hodnota > 0 && (
                               <div style={{ fontSize: 12, color: "var(--muted)" }}>
                                 {zaklad > 0
-                                  ? `Sleva −${formatCurrency(sleva)} z ${formatCurrency(zaklad)} · předpokládaná cena ${formatCurrency(konecnaCena(zaklad, typ, hodnota))}`
-                                  : "Sleva se odečte z ceny oprav v zakázce. Zadejte předpokládanou cenu nebo vyberte opravy z ceníku a propíše se hned."}
+                                  ? tr("Sleva −{sleva} z {zaklad} · předpokládaná cena {cena}", { sleva: formatCurrency(sleva), zaklad: formatCurrency(zaklad), cena: formatCurrency(konecnaCena(zaklad, typ, hodnota)) })
+                                  : tr("Sleva se odečte z ceny oprav v zakázce. Zadejte předpokládanou cenu nebo vyberte opravy z ceníku a propíše se hned.")}
                               </div>
                             )}
                           </div>
@@ -377,7 +380,7 @@ export function NovaZakazkaZarizeni({
                       })()}
                     </div>
                     <div>
-                      <div style={fieldLabel}>Předpokládaný termín dokončení</div>
+                      <div style={fieldLabel}>{tr("Předpokládaný termín dokončení")}</div>
                       {(() => {
                         const nastavTermin = (v: string | null) => {
                           setNewDraft((p) => {
@@ -400,7 +403,7 @@ export function NovaZakazkaZarizeni({
                               <div
                                 data-testid={`navrh-terminu-${idx}`}
                                 style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 8px", marginTop: 4, fontSize: 12, color: "var(--muted)" }}
-                                title="Medián doby od přijetí do dokončení u podobných zakázek vašeho servisu za posledních 6 měsíců, bez extrémů. Vypnete v Nastavení → Průběh zakázky → Návrh termínu."
+                                title={tr("Medián doby od přijetí do dokončení u podobných zakázek vašeho servisu za posledních 6 měsíců, bez extrémů. Vypnete v Nastavení → Průběh zakázky → Návrh termínu.")}
                               >
                                 <span>{textNavrhu(navrh)}</span>
                                 <button
@@ -408,14 +411,14 @@ export function NovaZakazkaZarizeni({
                                   onClick={() => nastavTermin(navrh.termin)}
                                   style={{ padding: "2px 8px", borderRadius: 999, border: "1px solid var(--border)", background: "transparent", color: "var(--accent-citelny, var(--accent))", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                                 >
-                                  Použít
+                                  {tr("Použít")}
                                 </button>
                               </div>
                             )}
                           </>
                         );
                       })()}
-                      {multi && idx === 0 && <div style={fieldMuted}>Termín prvního zařízení se přenese na ostatní.</div>}
+                      {multi && idx === 0 && <div style={fieldMuted}>{tr("Termín prvního zařízení se přenese na ostatní.")}</div>}
                     </div>
                   </div>
 
@@ -434,17 +437,17 @@ export function NovaZakazkaZarizeni({
                           }))
                         }
                       />
-                      <span>Záruční oprava</span>
-                      <span style={{ color: "var(--muted)", fontSize: 12 }}>(nezaškrtnuto = pozáruční)</span>
+                      <span>{tr("Záruční oprava")}</span>
+                      <span style={{ color: "var(--muted)", fontSize: 12 }}>{tr("(nezaškrtnuto = pozáruční)")}</span>
                     </label>
                     {dev.warrantyClaim && (
                       <div>
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                           <div>
-                            <div style={{ ...fieldLabel, marginTop: 0 }}>Datum nákupu</div>
+                            <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Datum nákupu")}</div>
                             <input
                               type="date"
-                              aria-label="Datum nákupu"
+                              aria-label={tr("Datum nákupu")}
                               value={dev.purchaseDate}
                               max={new Date().toISOString().slice(0, 10)}
                               onChange={(e) =>
@@ -458,7 +461,7 @@ export function NovaZakazkaZarizeni({
                             />
                           </div>
                           <div>
-                            <div style={{ ...fieldLabel, marginTop: 0 }}>Doklad o koupi</div>
+                            <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Doklad o koupi")}</div>
                             <input
                               value={dev.purchaseProof}
                               onChange={(e) =>
@@ -468,12 +471,12 @@ export function NovaZakazkaZarizeni({
                                 }))
                               }
                               style={baseFieldInput}
-                              placeholder="Číslo účtenky, faktura, „má v e-mailu“"
+                              placeholder={tr("Číslo účtenky, faktura, „má v e-mailu“")}
                             />
                           </div>
                         </div>
                         {chybiPodkladZaruky(dev) && (
-                          <div style={showError(`zaruka_${idx}`) ? fieldHint : fieldMuted}>U záruční opravy vyplňte datum nákupu nebo doklad o koupi.</div>
+                          <div style={showError(`zaruka_${idx}`) ? fieldHint : fieldMuted}>{tr("U záruční opravy vyplňte datum nákupu nebo doklad o koupi.")}</div>
                         )}
                       </div>
                     )}
@@ -490,13 +493,14 @@ export function NovaZakazkaZarizeni({
                       onClick={() => setNewOrderDeviceMoreOpen((v) => !v)}
                       aria-expanded={newOrderDeviceMoreOpen}
                       aria-controls={`new-order-device-more-${idx}`}
+              className="prijem-rozbalit"
                       style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "6px 0", background: "none", border: "none", cursor: "pointer", color: "var(--text)", textAlign: "left" }}
                     >
                       <span style={{ display: "inline-flex", color: "var(--muted)", transform: newOrderDeviceMoreOpen ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }}><ChevronDownIcon size={14} /></span>
-                      <span style={{ ...subHeading, marginBottom: 0 }}>Další údaje zařízení</span>
+                      <span style={{ ...subHeading, marginBottom: 0 }}>{tr("Další údaje zařízení")}</span>
                       {!newOrderDeviceMoreOpen && (
                         <span style={{ color: "var(--muted)", fontSize: 12, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {[typ?.serioveCislo ?? "IMEI", typ?.skrytHeslo ? null : "heslo", "stav, příslušenství, převzetí, cena"].filter(Boolean).join(", ")}
+                          {[typ?.serioveCislo ?? "IMEI", typ?.skrytHeslo ? null : tr("heslo"), tr("stav, příslušenství, převzetí, cena")].filter(Boolean).join(", ")}
                         </span>
                       )}
                     </button>
@@ -504,7 +508,7 @@ export function NovaZakazkaZarizeni({
                       <div id={`new-order-device-more-${idx}`}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
-                  <div style={{ ...fieldLabel, marginTop: 0 }}>{typ?.serioveCislo ?? "IMEI / SN"}</div>
+                  <div style={{ ...fieldLabel, marginTop: 0 }}>{typ?.serioveCislo ?? tr("IMEI / SN")}</div>
                   {/* Překlep v IMEI, tvar Apple sériového čísla a „tenhle telefon už tu byl“ –
                       všechno chce servis vědět hned při příjmu, ne až u stolu. */}
                   {(() => {
@@ -534,15 +538,15 @@ export function NovaZakazkaZarizeni({
                           <div role={stav.platne ? undefined : "alert"} style={{ color: barva, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                             <span>{stav.hlaska}</span>
                             {odkaz && (
-                              <Button variant="soft" size="sm" onClick={() => void otevriVProhlizeci(odkaz)} title="Otevře imei.info v prohlížeči (model, blacklist)">
-                                Zkontrolovat IMEI
+                              <Button variant="soft" size="sm" onClick={() => void otevriVProhlizeci(odkaz)} title={tr("Otevře imei.info v prohlížeči (model, blacklist)")}>
+                                {tr("Zkontrolovat IMEI")}
                               </Button>
                             )}
                           </div>
                         )}
                         {drive.length > 0 && (
                           <div role="note" style={{ color: "var(--accent-citelny, var(--accent))", background: "var(--accent-soft)", borderRadius: 8, padding: "6px 8px" }}>
-                            Zařízení už u vás bylo ({drive.length}×):{" "}
+                            {tr("Zařízení už u vás bylo ({pocet}×):", { pocet: drive.length })}{" "}
                             {drive
                               .slice(0, 3)
                               .map((t) => `${t.code ?? "—"} · ${formatCZ(t.createdAt)}${t.issueShort || t.requestedRepair ? ` · ${t.issueShort || t.requestedRepair}` : ""}`)
@@ -557,7 +561,7 @@ export function NovaZakazkaZarizeni({
                   })()}
                 </div>
                 {(!typ?.skrytHeslo || !!dev.devicePasscode) && <div>
-                  <div style={{ ...fieldLabel, marginTop: 0 }}>Heslo / kód</div>
+                  <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Heslo / kód")}</div>
                   <input
                     value={dev.devicePasscode}
                     onChange={(e) =>
@@ -574,7 +578,7 @@ export function NovaZakazkaZarizeni({
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
-                  <div style={fieldLabel}>Popis stavu</div>
+                  <div style={fieldLabel}>{tr("Popis stavu")}</div>
                   <input
                     list="new-order-device-condition-list"
                     value={dev.deviceCondition}
@@ -585,14 +589,14 @@ export function NovaZakazkaZarizeni({
                       }))
                     }
                     style={baseFieldInput}
-                    placeholder={typ?.napovedaStav ?? "Rozbitý displej, oděrky"}
+                    placeholder={typ?.napovedaStav ?? tr("Rozbitý displej, oděrky")}
                   />
                   <datalist id="new-order-device-condition-list">
                     {nabidkaStavu.deviceConditions.map((c) => <option key={c} value={c} />)}
                   </datalist>
                 </div>
                 <div>
-                  <div style={fieldLabel}>Příslušenství</div>
+                  <div style={fieldLabel}>{tr("Příslušenství")}</div>
                   <input
                     list="new-order-device-accessories-list"
                     value={dev.deviceAccessories}
@@ -603,7 +607,7 @@ export function NovaZakazkaZarizeni({
                       }))
                     }
                     style={baseFieldInput}
-                    placeholder={typ?.prislusenstvi?.slice(0, 2).join(", ") ?? "Nabíječka, pouzdro"}
+                    placeholder={typ?.prislusenstvi?.slice(0, 2).join(", ") ?? tr("Nabíječka, pouzdro")}
                   />
                   <datalist id="new-order-device-accessories-list">
                     {nabidkaStavu.deviceAccessories.map((a) => <option key={a} value={a} />)}
@@ -613,7 +617,7 @@ export function NovaZakazkaZarizeni({
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
-                  <div style={fieldLabel}>Způsob převzetí</div>
+                  <div style={fieldLabel}>{tr("Způsob převzetí")}</div>
                   <HandoffMethodSelect
                     options={getHandoffOptions().receiveMethods}
                     value={dev.handoffMethod}
@@ -627,7 +631,7 @@ export function NovaZakazkaZarizeni({
                   />
                 </div>
                 <div>
-                  <div style={fieldLabel}>Způsob předání</div>
+                  <div style={fieldLabel}>{tr("Způsob předání")}</div>
                   <HandoffMethodSelect
                     options={getHandoffOptions().returnMethods}
                     value={dev.handbackMethod}
@@ -644,7 +648,7 @@ export function NovaZakazkaZarizeni({
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                 <div>
-                  <div style={fieldLabel}>Externí identifikace</div>
+                  <div style={fieldLabel}>{tr("Externí identifikace")}</div>
                   <input
                     value={dev.externalId}
                     onChange={(e) =>
@@ -654,13 +658,12 @@ export function NovaZakazkaZarizeni({
                       }))
                     }
                     style={baseFieldInput}
-                    placeholder="Číslo zakázky partnera"
+                    placeholder={tr("Číslo zakázky partnera")}
                   />
                 </div>
                 <div>
-                  <div style={fieldLabel}>Předpokládaná cena</div>
-                  <input
-                    type="number"
+                  <div style={fieldLabel}>{tr("Předpokládaná cena")}</div>
+                  <PoleCastky nezaporna
                     value={dev.estimatedPrice ?? ""}
                     onChange={(e) =>
                       setNewDraft((p) => ({
@@ -671,19 +674,17 @@ export function NovaZakazkaZarizeni({
                     }
                     style={baseFieldInput}
                     placeholder="2 500"
-                    min="0"
-                    step="1"
                   />
                   <div style={fieldMuted}>
-                    V Kč. Cena, se kterou zákazník předem souhlasí – už po slevě.
+                    {tr("V Kč. Cena, se kterou zákazník předem souhlasí – už po slevě.")}
                     {dev.discountType && (dev.discountValue ?? 0) > 0 && (dev.cenaPredSlevou ?? soucetOprav(dev.plannedRepairs)) > 0
-                      ? ` Bez slevy ${formatCurrency(dev.cenaPredSlevou ?? soucetOprav(dev.plannedRepairs))}.`
+                      ? " " + tr("Bez slevy {castka}.", { castka: formatCurrency(dev.cenaPredSlevou ?? soucetOprav(dev.plannedRepairs)) })
                       : ""}
                   </div>
                 </div>
               </div>
 
-              <div style={fieldLabel}>Poznámka pro technika</div>
+              <div style={fieldLabel}>{tr("Poznámka pro technika")}</div>
               <textarea
                 value={dev.deviceNote}
                 onChange={(e) =>
@@ -693,7 +694,7 @@ export function NovaZakazkaZarizeni({
                   }))
                 }
                 style={{ ...baseFieldTextArea, minHeight: 64 }}
-                placeholder="Zákazník si přeje zachovat data"
+                placeholder={tr("Zákazník si přeje zachovat data")}
               />
                       </div>
                     )}
@@ -720,9 +721,9 @@ export function NovaZakazkaZarizeni({
           }));
           setExpandedDeviceIdx(newDraft.devices.length);
         }}
-        title={!newDraft.devices[newDraft.devices.length - 1]?.deviceLabel?.trim() ? "Nejdřív vyplňte název posledního zařízení" : "Přidat další zařízení"}
+        title={!newDraft.devices[newDraft.devices.length - 1]?.deviceLabel?.trim() ? tr("Nejdřív vyplňte název posledního zařízení") : tr("Přidat další zařízení")}
       >
-        Přidat další zařízení
+        {tr("Přidat další zařízení")}
       </Button>
     </div>
   );

@@ -20,6 +20,7 @@ import type { Product as SkladProdukt } from "../../lib/inventoryDb";
 import type { NovaProvedenaOprava, TicketEx } from "./typy";
 import { card } from "./styly";
 import { jeRootOwnerId } from "../../lib/rootOwner";
+import { tr } from "../../i18n/preklad";
 
 type Props = {
   detailedTicket: TicketEx;
@@ -79,7 +80,7 @@ export function DetailOpravy({
 }: Props) {
   return (
     <div id="detail-opravy" data-tour="detail-opravy" style={{ ...card, ...stylSekce("opravy"), marginTop: 16 }}>
-      <SectionHeading icon={<WrenchIcon size={16} />} barva={BARVA_SEKCE.opravy}>Provedené opravy</SectionHeading>
+      <SectionHeading icon={<WrenchIcon size={16} />} barva={BARVA_SEKCE.opravy}>{tr("Provedené opravy")}</SectionHeading>
 
       <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
         {(detailedTicket.performedRepairs ?? []).map((repair) => {
@@ -99,8 +100,8 @@ export function DetailOpravy({
                 onUpdateFields={(repairId, fields) => updatePerformedRepairFields(detailedTicket.id, repairId, fields)}
                 onUlozDoCeniku={activeServiceId ? async (id, h) => {
                   const { error } = await upravOpravuVCeniku(activeServiceId, id, h);
-                  if (error) showToast(`Na zakázce uloženo, do ceníku ne: ${error}`, "error");
-                  else showToast("Uloženo na zakázce i v ceníku", "success");
+                  if (error) showToast(tr("Na zakázce uloženo, do ceníku ne: {error}", { error }), "error");
+                  else showToast(tr("Uloženo na zakázce i v ceníku"), "success");
                 } : undefined}
                 devicesData={devicesData}
                 inventoryData={inventoryData}
@@ -121,7 +122,7 @@ export function DetailOpravy({
         })}
         {(detailedTicket.performedRepairs ?? []).length === 0 && (
           <div style={{ color: "var(--muted)", fontSize: 13, padding: 12, textAlign: "center" }}>
-            Zatím nebyly přidány žádné opravy
+            {tr("Zatím nebyly přidány žádné opravy")}
           </div>
         )}
         {(detailedTicket.performedRepairs ?? []).length > 0 && (() => {
@@ -146,7 +147,7 @@ export function DetailOpravy({
             }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>Celková cena oprav:</span>
+                  <span style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>{tr("Celková cena oprav:")}</span>
                   <span style={{ fontWeight: 950, fontSize: 16, color: "var(--accent-citelny, var(--accent))" }}>
                     {formatCurrency(totalPrice)}
                   </span>
@@ -173,7 +174,7 @@ export function DetailOpravy({
                   {discountAmount > 0 && (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                        Sleva {discountType === "percentage" ? `(${discountValue}%)` : ""}:
+                        {discountType === "percentage" ? tr("Sleva ({procent}%):", { procent: discountValue ?? 0 }) : tr("Sleva :")}
                       </span>
                       <span style={{ fontSize: 13, color: "var(--accent-citelny, var(--accent))", fontWeight: 700 }}>
                         −{formatCurrency(discountAmount)}
@@ -183,7 +184,7 @@ export function DetailOpravy({
                   
                   {discountAmount > 0 && (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 4, borderTop: "1px solid var(--border)" }}>
-                      <span style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>Finální cena:</span>
+                      <span style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>{tr("Finální cena:")}</span>
                       <span style={{ fontWeight: 950, fontSize: 18, color: "var(--accent-citelny, var(--accent))" }}>
                         {formatCurrency(finalPrice)}
                       </span>
@@ -196,7 +197,9 @@ export function DetailOpravy({
         })()}
       </div>
 
-      <PerformedRepairAdder 
+      <PerformedRepairAdder
+        // Rozepsaná oprava patří téhle zakázce – po přechodu rovnou na další se nesmí přidat k ní.
+        key={detailedTicket.id}
         availableRepairs={availableRepairs} 
         onAdd={(repair) => addPerformedRepair(detailedTicket.id, repair)}
         deviceLabel={detailedTicket.deviceLabel}
@@ -216,8 +219,8 @@ export function DetailOpravy({
             name: r.name, type: res.id ? "selected" : "manual", repairId: res.id,
             price: r.price, costs: r.costs, estimatedTime: r.estimatedTime, productIds: r.productIds,
           });
-          if (res.id) showToast(`Oprava „${r.name}“ je na zakázce i v ceníku.`, "success");
-          else showToast(`Oprava je na zakázce, do ceníku se neuložila: ${res.error}`, "error");
+          if (res.id) showToast(tr("Oprava „{name}“ je na zakázce i v ceníku.", { name: r.name }), "success");
+          else showToast(tr("Oprava je na zakázce, do ceníku se neuložila: {error}", { error: res.error ?? "" }), "error");
         }}
       />
     </div>

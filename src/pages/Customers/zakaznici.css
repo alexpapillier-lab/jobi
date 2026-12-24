@@ -75,12 +75,12 @@
   font-weight: 700; font-size: 13px; color: #fff; user-select: none;
 }
 .zk-avatar--velky { width: 56px; height: 56px; font-size: 19px; }
-.zk-avatar[data-barva="1"] { background: #5b7cf0; }
-.zk-avatar[data-barva="2"] { background: #2e9e78; }
-.zk-avatar[data-barva="3"] { background: #d9822b; }
-.zk-avatar[data-barva="4"] { background: #8a63d2; }
-.zk-avatar[data-barva="5"] { background: #d0567a; }
-.zk-avatar[data-barva="6"] { background: #4a9bc1; }
+.zk-avatar[data-barva="1"] { background: #4167ee; }
+.zk-avatar[data-barva="2"] { background: #268262; }
+.zk-avatar[data-barva="3"] { background: #a7621e; }
+.zk-avatar[data-barva="4"] { background: #845bd0; }
+.zk-avatar[data-barva="5"] { background: #ca4068; }
+.zk-avatar[data-barva="6"] { background: #357a9b; }
 
 .zk-stitek { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
 .zk-stitek--otevrena { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
@@ -109,12 +109,17 @@
 .zk-pruh--poznamka { background: var(--warning-soft); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); color: var(--text); }
 .zk-pruh--duplicita { background: var(--warning-soft); color: var(--text); justify-content: space-between; align-items: center; flex-wrap: wrap; white-space: normal; }
 
-.zk-cisla { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 14px 18px 4px; }
-.zk-cislo { background: var(--panel-2); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+/* Šířka podle obsahu: čtyři stejné sloupce usekly útratu na „1 …“. V úzké kartě dva a dva. */
+.zk-cisla-obal { container-type: inline-size; }
+.zk-cisla { display: flex; gap: 10px; padding: 14px 18px 4px; }
+.zk-cislo { flex: 1 1 auto; background: var(--panel-2); border-radius: 12px; padding: 10px 12px; min-width: 0; }
 .zk-cislo__k { font-size: 12px; color: var(--muted); font-weight: 600; }
 .zk-cislo__v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zk-cislo__v small { font-size: 12px; color: var(--muted); font-weight: 600; }
 .zk-cislo--zvyraznene .zk-cislo__v { color: var(--accent); }
+@container (max-width: 500px) {
+  .zk-cisla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .zk-sekce { padding: 6px 18px 14px; }
 .zk-sekce__nadpis { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 10px 0 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
@@ -265,6 +270,8 @@
   .zk-hlavicka { flex-wrap: nowrap; }
   .zk-podnadpis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .zk-hlavicka .zk-akce { flex-wrap: nowrap; flex: none; }
+  .zk-cip { padding: 9px 13px; }
+  .zk-tag--pridat { padding: 6px 12px; }
   .zk-cip__cele { display: none; }
   .zk-cip__kratce { display: inline; }
   .zk-rozlozeni { grid-template-columns: minmax(0, 1fr); }
@@ -276,7 +283,7 @@
   .zk-karta-hlava > .zk-akce { display: none; }
   .zk-rychle { display: none; }
   .zk-pruh { margin: 10px 0 0; }
-  .zk-cisla { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 0 4px; }
+  .zk-cisla { padding: 12px 0 4px; }
   .zk-sekce { padding: 6px 0 12px; }
   /* Místo pro lepivý pruh akcí, ať nezakryje poslední sekci. */
   .zk-karta { padding-bottom: 84px; }
@@ -298,4 +305,10 @@
   .zk-slouceni-karty { grid-template-columns: minmax(0, 1fr); }
   .zk-slouceni-karty > .ui-btn { justify-self: center; }
   .zk-slouceni-radek { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+
+/* Angličtina je místy delší: v užším panelu o něco menší hodnota, na telefonu podnadpis i na dva řádky. */
+html[lang="en"] .zk-cislo__v { font-size: 16px; }
+@media (max-width: 900px) {
+  html[lang="en"] .zk-podnadpis { white-space: normal; }
 }

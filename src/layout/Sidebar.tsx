@@ -18,7 +18,9 @@ import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PaletaPrikazu, UDALOST_OTEVRIT_PALETU } from "../components/PaletaPrikazu";
 import { KLIC_HLEDANI, pozadejHledaniVZakazkach, type Prikaz } from "../lib/paletaPrikazu";
 import { BellIcon, SearchIcon } from "../components/icons";
+import { hustotaListy, hustotaNovehoVzhledu } from "./hustotaListy";
 import { useHistorieHlasek } from "../lib/historieHlasek";
+import { tr, trD, trN, trText } from "../i18n/preklad";
 
 export type NavKey = "dnes" | "orders" | "sms" | "calendar" | "inventory" | "devices" | "customers" | "invoices" | "zasilky" | "pokladna" | "statistics" | "provize" | "odmeny" | "settings";
 
@@ -132,8 +134,8 @@ function PolozkaOznameni({ expanded }: { expanded: boolean }) {
       className="app-lista__polozka"
       data-rozbaleno={expanded ? "" : undefined}
       onClick={() => window.dispatchEvent(new CustomEvent("jobi:oznameni"))}
-      aria-label={neprectene > 0 ? `Oznámení, ${neprectene} nepřečtených` : "Oznámení"}
-      title={expanded ? undefined : "Oznámení"}
+      aria-label={neprectene > 0 ? tr("Oznámení, {pocet} nepřečtených", { pocet: neprectene }) : tr("Oznámení")}
+      title={expanded ? undefined : tr("Oznámení")}
       style={{ position: "relative", width: "100%", border: "none", background: "transparent", color: "var(--text)", padding: expanded ? "10px 12px" : "12px 4px", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: expanded ? "flex-start" : "center", gap: expanded ? 12 : 0, cursor: "pointer", textAlign: "left", outline: "none", minWidth: 0, fontFamily: "inherit" }}
     >
       <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
@@ -144,22 +146,22 @@ function PolozkaOznameni({ expanded }: { expanded: boolean }) {
           </span>
         )}
       </span>
-      {expanded && <span style={{ fontSize: 14, fontWeight: 600 }}>Oznámení</span>}
+      {expanded && <span style={{ fontSize: 14, fontWeight: 600 }}>{tr("Oznámení")}</span>}
     </button>
   );
 }
 
-/** Původní vzhled: malý zvonek v řádku Průvodce. Otevírá stejné centrum oznámení. */
-function ZvonekOznameni({ vpravo }: { vpravo: number }) {
+/** Malý zvonek: v řádku Průvodce (`vpravo` = odsazení od kraje) nebo v menu dole (bez `vpravo`). */
+function ZvonekOznameni({ vpravo }: { vpravo?: number }) {
   const { neprectene } = useHistorieHlasek();
   return (
     <button
       type="button"
       data-oznameni-tlacitko=""
       onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("jobi:oznameni")); }}
-      aria-label={neprectene > 0 ? `Oznámení, ${neprectene} nepřečtených` : "Oznámení"}
-      title="Oznámení – chyby, novinky a rozdělaný průvodce"
-      style={{ position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
+      aria-label={neprectene > 0 ? tr("Oznámení, {pocet} nepřečtených", { pocet: neprectene }) : tr("Oznámení")}
+      title={tr("Oznámení – chyby, novinky a rozdělaný průvodce")}
+      style={{ ...(vpravo === undefined ? { flexShrink: 0, width: 32, height: 32 } : { position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26 }), display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
       onMouseEnter={(e) => { e.currentTarget.style.background = "var(--panel-2)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
     >
@@ -282,10 +284,10 @@ function navShortcutLabel(key: NavKey): string | null {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  owner: "Majitel",
-  admin: "Správce",
-  member: "Člen",
-  technician: "Technik",
+  owner: trText("Majitel"),
+  admin: trText("Správce"),
+  member: trText("Člen"),
+  technician: trText("Technik"),
 };
 
 function PinIcon({ size = 16, pinned = false }: { size?: number; pinned?: boolean }) {
@@ -347,7 +349,7 @@ function SmsIcon({ size = 20 }: { size?: number }) {
 }
 
 
-const SETTINGS_ITEM: NavItem = { key: "settings", label: "Nastavení", icon: SettingsIcon };
+const SETTINGS_ITEM: NavItem = { key: "settings", label: trText("Nastavení"), icon: SettingsIcon };
 
 export function Sidebar({
   expanded,
@@ -402,24 +404,24 @@ export function Sidebar({
   /* Pořadí a skupiny: Práce / Katalog / Statistiky. Nastavení bydlí dole u účtu. */
   const navGroups = useMemo<NavItem[][]>(() => {
     const prace: NavItem[] = [
-      ...(dnesEnabled ? [{ key: "dnes" as const, label: "Dnes", icon: DnesIcon }] : []),
-      { key: "orders", label: "Zakázky", icon: OrdersIcon },
-      { key: "calendar", label: "Kalendář", icon: CalendarIcon },
-      { key: "customers", label: "Zákazníci", icon: UsersIcon },
-      ...(smsEnabled ? [{ key: "sms" as const, label: "SMS chaty", icon: SmsIcon }] : []),
-      ...(invoicingEnabled ? [{ key: "invoices" as const, label: "Faktury", icon: InvoicesIcon }] : []),
-      ...(zasilkyEnabled ? [{ key: "zasilky" as const, label: "Zásilky", icon: ZasilkyIcon }] : []),
-      ...(pokladnaEnabled ? [{ key: "pokladna" as const, label: "Pokladna", icon: PokladnaIcon }] : []),
+      ...(dnesEnabled ? [{ key: "dnes" as const, label: trText("Dnes"), icon: DnesIcon }] : []),
+      { key: "orders", label: trText("Zakázky"), icon: OrdersIcon },
+      { key: "calendar", label: trText("Kalendář"), icon: CalendarIcon },
+      { key: "customers", label: trText("Zákazníci"), icon: UsersIcon },
+      ...(smsEnabled ? [{ key: "sms" as const, label: trText("SMS chaty"), icon: SmsIcon }] : []),
+      ...(invoicingEnabled ? [{ key: "invoices" as const, label: trText("Faktury"), icon: InvoicesIcon }] : []),
+      ...(zasilkyEnabled ? [{ key: "zasilky" as const, label: trText("Zásilky"), icon: ZasilkyIcon }] : []),
+      ...(pokladnaEnabled ? [{ key: "pokladna" as const, label: trText("Pokladna"), icon: PokladnaIcon }] : []),
     ];
     const katalog: NavItem[] = [
-      { key: "inventory", label: "Sklad", icon: BoxIcon },
-      { key: "devices", label: "Zařízení", icon: DevicesIcon },
+      { key: "inventory", label: trText("Sklad"), icon: BoxIcon },
+      { key: "devices", label: trText("Zařízení"), icon: DevicesIcon },
     ];
     /* Bez práva na statistiky skupina zmizí celá – prázdná by nechala jen oddělovač. */
     const ostatni: NavItem[] = [
-      ...(statisticsEnabled ? [{ key: "statistics" as const, label: "Statistiky", icon: StatisticsIcon }] : []),
-      ...(provizeEnabled ? [{ key: "provize" as const, label: "Provize", icon: ProvizeIcon }] : []),
-      ...(odmenyEnabled ? [{ key: "odmeny" as const, label: "Odměny", icon: OdmenyIcon }] : []),
+      ...(statisticsEnabled ? [{ key: "statistics" as const, label: trText("Statistiky"), icon: StatisticsIcon }] : []),
+      ...(provizeEnabled ? [{ key: "provize" as const, label: trText("Provize"), icon: ProvizeIcon }] : []),
+      ...(odmenyEnabled ? [{ key: "odmeny" as const, label: trText("Odměny"), icon: OdmenyIcon }] : []),
     ];
     return ostatni.length > 0 ? [prace, katalog, ostatni] : [prace, katalog];
   }, [smsEnabled, invoicingEnabled, statisticsEnabled, zasilkyEnabled, pokladnaEnabled, provizeEnabled, odmenyEnabled, dnesEnabled]);
@@ -526,7 +528,7 @@ export function Sidebar({
   const appUpdate = useAppUpdate();
   const updateAvailable = !!(appUpdate?.update);
   const activeService = services.find(s => s.service_id === activeServiceId);
-  const serviceName = activeService?.service_name || "Service desk";
+  const serviceName = activeService?.service_name || "Service desk"; // bez-prekladu: anglicky i v češtině
   /* Přepínač se ukazuje i tomu, kdo má jediný servis: je v něm položka
      „Nový servis“, a bez ní se druhá provozovna nedá v aplikaci vůbec
      založit. */
@@ -536,8 +538,8 @@ export function Sidebar({
   const ukazPrepinacServisu = maPrepinacServisu({ pocetServisu: services.length, majitelAplikace: isRootOwner });
   const displayName = (userProfile?.nickname?.trim() || userEmail?.split("@")[0] || "Admin").trim() || "Admin";
   const avatarUrl = userProfile?.avatarUrl?.trim() || null;
-  const roleLabel = activeService?.role ? ROLE_LABELS[activeService.role] ?? null : null;
-  const activeBranchName = branchCtx.isMulti ? (branchCtx.activeBranch?.name ?? "Všechny pobočky") : null;
+  const roleLabel = activeService?.role ? trD(ROLE_LABELS[activeService.role] ?? "") || null : null;
+  const activeBranchName = branchCtx.isMulti ? (branchCtx.activeBranch?.name ?? tr("Všechny pobočky")) : null;
   const profileSubtitle = [serviceName, activeBranchName, roleLabel].filter(Boolean).join(" · ");
   /*
    * Založení dalšího servisu. Formulář je v Nastavení → Moje aplikace → Můj účet vedle
@@ -650,6 +652,44 @@ export function Sidebar({
       document.removeEventListener("mousedown", handleClickOutside, true);
     };
   }, [serviceMenuOpen]);
+  /* Původní vzhled: když se položky na výšku nevejdou, stáhnou se tak, aby byly
+     vidět všechny (hustotaListy.ts). Nový vzhled má řádky nízké, tam se stáhnou hlavně mezery. */
+  const navOblastRef = useRef<HTMLDivElement>(null);
+  const jobiDocsRef = useRef<HTMLDivElement>(null);
+  /* Řádek Nastavení je dole mimo navigaci, ale v původním vzhledu se stahuje s ní.
+     Kdyby se do místa nepočítal, každá změna výšky by změnila i místo pro navigaci
+     a lišta by se přepočítávala pořád dokola (poskakovala). Součet je stálý. */
+  const nastaveniRef = useRef<HTMLDivElement>(null);
+  const [mistoNavigace, setMistoNavigace] = useState(0);
+  useEffect(() => {
+    const el = navOblastRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const vyska = (e: HTMLElement | null) => e?.getBoundingClientRect().height ?? 0;
+    const zmer = () => setMistoNavigace(Math.round(
+      vyska(el) + (novyVzhled ? 0 : vyska(nastaveniRef.current)) - (jobiDocsRef.current ? vyska(jobiDocsRef.current) + 6 : 0),
+    ));
+    zmer();
+    const ro = new ResizeObserver(zmer);
+    ro.observe(el);
+    if (jobiDocsRef.current) ro.observe(jobiDocsRef.current);
+    return () => ro.disconnect();
+  }, [horizontal, novyVzhled]);
+  const pocetPolozek = navGroups.reduce((n, g) => n + g.length, 0);
+  const hustota = novyVzhled
+    ? hustotaNovehoVzhledu(mistoNavigace, pocetPolozek, navGroups.length - 1)
+    : hustotaListy(mistoNavigace, pocetPolozek + 1, navGroups.length - 1);
+
+  // Aktivní stránka (třeba otevřená zkratkou) má být v liště vidět i tam, kde se posouvá.
+  useEffect(() => {
+    const oblast = navOblastRef.current;
+    const aktivni = oblast?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!oblast || !aktivni) return;
+    const o = oblast.getBoundingClientRect();
+    const a = aktivni.getBoundingClientRect();
+    if (a.top < o.top) oblast.scrollTop -= o.top - a.top + 6;
+    else if (a.bottom > o.bottom) oblast.scrollTop += a.bottom - o.bottom + 6;
+  }, [active, hustota.radek]);
+
   const renderAvatar = (size: number) => (
     <>
       {avatarUrl ? (
@@ -723,8 +763,8 @@ export function Sidebar({
   /* Hledání a rychlý skok ⌘K / Ctrl+K – v obou vzhledech. */
   const zkratkaPalety = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
   const prikazyPalety: Prikaz[] = [
-    { klic: "akce:nova-zakazka", nazev: "Nová zakázka", druh: "Akce" },
-    ...[...navGroups.flat(), SETTINGS_ITEM].map((n): Prikaz => ({ klic: `nav:${n.key}`, nazev: n.label, druh: "Stránka", zkratka: shortcuts[n.key] ?? null })),
+    { klic: "akce:nova-zakazka", nazev: tr("Nová zakázka"), druh: trText("Akce") },
+    ...[...navGroups.flat(), SETTINGS_ITEM].map((n): Prikaz => ({ klic: `nav:${n.key}`, nazev: trD(n.label), druh: trText("Stránka"), zkratka: shortcuts[n.key] ?? null })),
   ];
   const paleta = (
     <PaletaPrikazu
@@ -738,6 +778,7 @@ export function Sidebar({
   );
 
   if (horizontal) {
+    const tlacitkoDole: React.CSSProperties = { flexShrink: 0, width: 32, height: 32, display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 0 };
     const horizontalItems: NavItem[] = [...navGroups.flat(), SETTINGS_ITEM];
     return (
       <div
@@ -758,7 +799,7 @@ export function Sidebar({
       >
         {paleta}
         {/* Nav items in a row – horizontální scroll při větším počtu položek */}
-        <nav aria-label="Hlavní navigace" style={{ display: "flex", flexDirection: "row", gap: 12, alignItems: "center", flex: "1 1 0", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: "2px 4px" }}>
+        <nav aria-label={tr("Hlavní navigace")} style={{ display: "flex", flexDirection: "row", gap: 12, alignItems: "center", flex: "1 1 0", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: "2px 4px" }}>
           {horizontalItems.map((item) => {
             const isActive = item.key === active;
             const IconComponent = item.icon;
@@ -769,9 +810,9 @@ export function Sidebar({
                 type="button"
                 data-tour={`sidebar-nav-${item.key}`}
                 onClick={() => onNavigate(item.key)}
-                aria-label={item.label}
+                aria-label={trD(item.label)}
                 aria-current={isActive ? "page" : undefined}
-                title={shortcut ? `${item.label} · ${shortcut}` : item.label}
+                title={shortcut ? `${trD(item.label)} · ${shortcut}` : trD(item.label)}
                 style={{
                   border: "none",
                   background: isActive ? "var(--accent-soft)" : "transparent",
@@ -802,13 +843,33 @@ export function Sidebar({
 
         <div style={{ width: 1, height: 20, background: "var(--border)", margin: "0 10px", flexShrink: 0 }} />
 
+        {/* Hledání, Průvodce a Oznámení: ve svislé liště mají svá místa, menu dole je dřív nemělo. */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
+          aria-label={tr("Hledat a přejít")}
+          title={tr("Hledat a přejít · {zkratka}", { zkratka: zkratkaPalety })}
+          style={tlacitkoDole}
+        >
+          <SearchIcon size={16} />
+        </button>
+        {onHelp && (
+          <button type="button" data-tour="sidebar-help" onClick={onHelp} aria-label={tr("Průvodce a novinky")} title={helpBadge > 0 ? `${tr("Průvodce")} · ${trN(helpBadge, "{n} novinka", "{n} novinky", "{n} novinky")}` : tr("Průvodce touto stránkou")} style={tlacitkoDole}>
+            <span style={{ position: "relative", display: "inline-flex" }}>
+              <HelpIcon size={16} />
+              {helpBadge > 0 && <span aria-hidden style={{ position: "absolute", top: -3, right: -4, width: 7, height: 7, borderRadius: 999, background: "var(--accent)" }} />}
+            </span>
+          </button>
+        )}
+        <ZvonekOznameni />
+
         {/* User avatar */}
         <div style={{ flexShrink: 0 }} ref={userMenuRef}>
           <button
             type="button"
             onClick={() => setUserMenuOpen(!userMenuOpen)}
             title={`${displayName} · ${profileSubtitle}`}
-            aria-label="Účet"
+            aria-label={tr("Účet")}
             aria-haspopup="menu"
             aria-expanded={userMenuOpen}
             style={{
@@ -849,10 +910,10 @@ export function Sidebar({
               {showServiceDropdown && (
                 <div style={{ borderBottom: "1px solid var(--border)" }}>
                   <div style={{ padding: "6px 14px", fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                    Servis
+                    {tr("Servis")}
                   </div>
                   {services.length === 0 ? (
-                    <div style={{ padding: "6px 14px", color: "var(--muted)", fontSize: "var(--text-sm)" }}>Zatím žádné servisy</div>
+                    <div style={{ padding: "6px 14px", color: "var(--muted)", fontSize: "var(--text-sm)" }}>{tr("Zatím žádné servisy")}</div>
                   ) : (
                     services.map((service) => (
                       <MenuItem
@@ -882,7 +943,7 @@ export function Sidebar({
                       otevriZalozeniServisu();
                     }}
                   >
-                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>+ Nový servis</span>
+                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{tr("+ Nový servis")}</span>
                   </MenuItem>
                 </div>
               )}
@@ -898,7 +959,7 @@ export function Sidebar({
                   });
                 }}
               >
-                Odhlásit se
+                {tr("Odhlásit se")}
               </MenuItem>
             </div>,
             document.body
@@ -929,16 +990,16 @@ export function Sidebar({
         className="app-lista__polozka"
         data-rozbaleno={expanded ? "" : undefined}
         onClick={() => onNavigate(item.key)}
-        aria-label={item.label}
+        aria-label={trD(item.label)}
         aria-current={isActive ? "page" : undefined}
-        title={expanded ? undefined : shortcut ? `${item.label} · ${shortcut}` : item.label}
+        title={expanded ? undefined : shortcut ? `${trD(item.label)} · ${shortcut}` : trD(item.label)}
         style={{
           position: "relative",
           width: "100%",
           border: "none",
           background: isActive ? "var(--accent-soft)" : "transparent",
           color: isActive ? "var(--accent)" : "var(--text)",
-          padding: expanded ? "10px 12px" : "12px 4px",
+          padding: expanded ? `${(hustota.radek - hustota.ikona) / 2}px 12px` : `${Math.min(12, Math.max(3, (hustota.radek - 28) / 2))}px 4px`,
           borderRadius: 16,
           display: "flex",
           alignItems: "center",
@@ -981,7 +1042,7 @@ export function Sidebar({
           />
         )}
         <span style={{ position: "relative", display: "flex", flexShrink: 0 }}>
-          <IconBox size={expanded ? 40 : 28}>
+          <IconBox size={expanded ? hustota.ikona : Math.min(28, hustota.ikona)}>
             <IconComponent size={iconSize} />
           </IconBox>
           {renderBadge(badgeCountFor(item.key), !expanded)}
@@ -1005,7 +1066,7 @@ export function Sidebar({
           }}
         >
           <span className="app-lista__popis" style={{ fontWeight: 600, fontSize: "var(--text-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isActive ? "var(--accent-citelny, var(--accent))" : "var(--text)" }}>
-            {item.label}
+            {trD(item.label)}
           </span>
           {shortcut && (
             <kbd
@@ -1024,7 +1085,8 @@ export function Sidebar({
                 whiteSpace: "nowrap",
               }}
             >
-              {shortcut}
+              {/* „⌘2“ místo „⌘+2“: delší zkratka ukrajovala z názvu („Statist…“). */}
+              {shortcut.replace(/⌘\+/g, "⌘")}
             </kbd>
           )}
         </div>
@@ -1044,7 +1106,7 @@ export function Sidebar({
               type="button"
               aria-haspopup="listbox"
               aria-expanded={serviceMenuOpen}
-              aria-label={`Servis: ${serviceName}`}
+              aria-label={tr("Servis: {nazev}", { nazev: serviceName })}
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
@@ -1111,7 +1173,7 @@ export function Sidebar({
               >
                 {services.length === 0 ? (
                   <div style={{ padding: "12px 12px", color: "var(--muted)", fontSize: "var(--text-sm)" }}>
-                    Zatím žádné servisy
+                    {tr("Zatím žádné servisy")}
                   </div>
                 ) : (
                   services.map((service) => (
@@ -1147,7 +1209,7 @@ export function Sidebar({
                     otevriZalozeniServisu();
                   }}
                 >
-                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>+ Nový servis</span>
+                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{tr("+ Nový servis")}</span>
                 </MenuItem>
               </div>,
               document.body
@@ -1163,8 +1225,8 @@ export function Sidebar({
               type="button"
               aria-haspopup="listbox"
               aria-expanded={branchMenuOpen}
-              aria-label={`Pobočka: ${activeBranchName ?? ""}`}
-              title="Pobočka – filtr zakázek, kalendáře, skladu a statistik"
+              aria-label={tr("Pobočka: {nazev}", { nazev: activeBranchName ?? "" })}
+              title={tr("Pobočka – filtr zakázek, kalendáře, skladu a statistik")}
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
@@ -1221,7 +1283,7 @@ export function Sidebar({
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                {[{ id: null as string | null, name: "Všechny pobočky" }, ...branchCtx.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((opt) => (
+                {[{ id: null as string | null, name: tr("Všechny pobočky") }, ...branchCtx.branches.map((b) => ({ id: b.id as string | null, name: b.name }))].map((opt) => (
                   <MenuItem
                     layout="row"
                     selected={opt.id === branchCtx.activeBranchId}
@@ -1331,7 +1393,7 @@ export function Sidebar({
                   letterSpacing: "-0.02em",
                   textShadow: isLogoBgLight ? "none" : "0 2px 8px rgba(0,0,0,0.1)",
                 }}>
-                  jobi
+                  {/* bez-prekladu: název */ "jobi"}
                 </span>
               )}
             </div>
@@ -1371,8 +1433,8 @@ export function Sidebar({
             type="button"
             data-hledat-v-liste=""
             onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
-            aria-label="Hledat nebo skočit"
-            title={`Hledat nebo skočit · ${zkratkaPalety}`}
+            aria-label={tr("Hledat nebo skočit")}
+            title={tr("Hledat nebo skočit · {zkratka}", { zkratka: zkratkaPalety })}
             style={{
               width: 32,
               height: 32,
@@ -1396,9 +1458,9 @@ export function Sidebar({
           <button
             type="button"
             onClick={onTogglePin}
-            aria-label={pinned ? "Odepnout lištu" : "Připnout lištu"}
+            aria-label={pinned ? tr("Odepnout lištu") : tr("Připnout lištu")}
             aria-pressed={pinned}
-            title={pinned ? "Odepnout lištu – rozbalí se jen po najetí myší" : "Připnout lištu – zůstane rozbalená"}
+            title={pinned ? tr("Odepnout lištu – rozbalí se jen po najetí myší") : tr("Připnout lištu – zůstane rozbalená")}
             style={{
               width: 32,
               height: 32,
@@ -1428,12 +1490,12 @@ export function Sidebar({
             type="button"
             className="app-lista__hledat"
             data-rozbaleno={expanded ? "" : undefined}
-            aria-label="Hledat nebo skočit"
-            title={expanded ? undefined : `Hledat nebo skočit · ${zkratkaPalety}`}
+            aria-label={tr("Hledat nebo skočit")}
+            title={expanded ? undefined : tr("Hledat nebo skočit · {zkratka}", { zkratka: zkratkaPalety })}
             onClick={() => window.dispatchEvent(new CustomEvent(UDALOST_OTEVRIT_PALETU))}
           >
             <SearchIcon size={16} />
-            {expanded && <span>Hledat…</span>}
+            {expanded && <span>{tr("Hledat…")}</span>}
             {expanded && <kbd aria-hidden>{zkratkaPalety}</kbd>}
           </button>
           {prepinace}
@@ -1454,8 +1516,8 @@ export function Sidebar({
           když je lišta rozbalená – ve sbalené je container na hraně
           použitelné šířky (36px na 28px ikonu) a odsazení by ikony
           zmáčklo. */}
-      <div style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: expanded ? "6px 10px" : 0 }}>
-        <nav aria-label="Hlavní navigace" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div ref={navOblastRef} style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: expanded ? "6px 10px" : 0 }}>
+        <nav aria-label={tr("Hlavní navigace")} style={{ display: "flex", flexDirection: "column", gap: hustota.mezera, ["--radek-listy" as string]: `${hustota.radek}px` }}>
           {navGroups.map((group, gi) => (
             <React.Fragment key={gi}>
               {gi > 0 && (
@@ -1471,7 +1533,7 @@ export function Sidebar({
 
         {/* JobiDocs je desktopový doplněk – ve webu se tiskne přímo z prohlížeče. */}
         {isDesktop() && (
-          <div style={{ marginTop: 6, flexShrink: 0 }}>
+          <div ref={jobiDocsRef} style={{ marginTop: 6, flexShrink: 0 }}>
             <JobiDocsStatus onFirstConnect={onJobiDocsFirstConnect} compact={!expanded} />
           </div>
         )}
@@ -1501,8 +1563,8 @@ export function Sidebar({
             className="app-lista__polozka app-lista__polozka--pruvodce"
             data-rozbaleno={expanded ? "" : undefined}
             onClick={onHelp}
-            aria-label="Průvodce a novinky"
-            title={expanded ? undefined : helpBadge > 0 ? `Průvodce · ${helpBadge} ${helpBadge === 1 ? "novinka" : "novinky"}` : "Průvodce touto stránkou"}
+            aria-label={tr("Průvodce a novinky")}
+            title={expanded ? undefined : helpBadge > 0 ? `${tr("Průvodce")} · ${trN(helpBadge, "{n} novinka", "{n} novinky", "{n} novinky")}` : tr("Průvodce touto stránkou")}
             style={{
               position: "relative",
               width: "100%",
@@ -1534,7 +1596,7 @@ export function Sidebar({
             </span>
             {expanded && (
               <span style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: (helpBadge > 0 && onZavritNovinky ? 28 : 0) + (novyVzhled ? 0 : 30) }}>
-                Průvodce{helpBadge > 0 ? ` · ${helpBadge} ${helpBadge === 1 ? "novinka" : "novinky"}` : ""}
+                {tr("Průvodce")}{helpBadge > 0 ? ` · ${trN(helpBadge, "{n} novinka", "{n} novinky", "{n} novinky")}` : ""}
               </span>
             )}
           </button>
@@ -1542,8 +1604,8 @@ export function Sidebar({
           {expanded && helpBadge > 0 && onZavritNovinky && (
             <button
               type="button"
-              aria-label="Zavřít novinky"
-              title="Zavřít novinky – průvodci zůstanou v Nápovědě"
+              aria-label={tr("Zavřít novinky")}
+              title={tr("Zavřít novinky – průvodci zůstanou v Nápovědě")}
               onClick={(e) => {
                 e.stopPropagation();
                 onZavritNovinky();
@@ -1574,14 +1636,14 @@ export function Sidebar({
           )}
           </div>
         )}
-        {renderNavButton(SETTINGS_ITEM)}
+        <div ref={nastaveniRef} style={{ display: "flex", flexDirection: "column" }}>{renderNavButton(SETTINGS_ITEM)}</div>
 
         {/* Účet */}
         <div ref={userMenuRef} style={{ position: "relative" }}>
           <button
             type="button"
             onClick={() => setUserMenuOpen(!userMenuOpen)}
-            aria-label="Účet"
+            aria-label={tr("Účet")}
             aria-haspopup="menu"
             aria-expanded={userMenuOpen}
             title={expanded ? undefined : `${displayName} · ${profileSubtitle}`}
@@ -1670,7 +1732,7 @@ export function Sidebar({
                   window.dispatchEvent(new CustomEvent("jobi:prepnout-ucet"));
                 }}
               >
-                Přepnout účet…
+                {tr("Přepnout účet…")}
               </MenuItem>
               <MenuItem
                 size="md"
@@ -1681,7 +1743,7 @@ export function Sidebar({
                   window.dispatchEvent(new CustomEvent("jobi:zamknout"));
                 }}
               >
-                Zamknout obrazovku
+                {tr("Zamknout obrazovku")}
               </MenuItem>
               <MenuItem
                 size="md"
@@ -1703,7 +1765,7 @@ export function Sidebar({
                     });
                 }}
               >
-                Odhlásit se
+                {tr("Odhlásit se")}
               </MenuItem>
             </div>
           )}

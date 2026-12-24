@@ -49,8 +49,9 @@ export function mapSupabaseTicketToTicketEx(supabaseTicket: any): TicketEx {
     id: supabaseTicket.id || "",
     code: (typeof supabaseTicket.code === "string" ? supabaseTicket.code : null),
     customerId: supabaseTicket.customer_id || undefined,
-    customerName: supabaseTicket.customer_name || "Cloud Customer",
+    customerName: supabaseTicket.customer_name || "",
     customerPhone: supabaseTicket.customer_phone || undefined,
+    // bez-prekladu: stejný název, jaký se ukládá do databáze
     deviceLabel: supabaseTicket.title || "Nová zakázka",
     // Jedno pole "Sériové číslo / IMEI": importované zakázky (zakazkovylist)
     // mají u telefonů jen device_imei, bez fallbacku by pole zůstalo prázdné.

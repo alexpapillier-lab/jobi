@@ -1,6 +1,7 @@
 import { hledac } from "../../lib/bezDiakritiky";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent } from "react";
 import { nahrajPrilohu, najdiRozepsanouZminku, napovezZminky, nahledZpravy, vlozZminku, zminkyVTextu, type NapovedaZminky, type PrilohaChatu, type RozepsanaZminka, type Zminka, type ZpravaChatu } from "../../lib/chat";
+import { klicKonceptuChatu, useKonceptChatu, zmenKonceptChatu } from "../../lib/konceptChatu";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { showToast } from "../Toast";
 import { PaperclipIcon, XIcon } from "../icons";
@@ -21,6 +22,8 @@ type Polozka = NapovedaZminky;
 
 export type ChatPsaniProps = {
   serviceId: string;
+  /** Konverzace, do které se píše – rozepsaná zpráva patří jen jí. */
+  kanal: string;
   clenove: ClenServisu[];
   predvyplneni: Predvyplneni;
   onPredvyplneniPouzito: () => void;
@@ -35,11 +38,22 @@ export type ChatPsaniProps = {
   onUpravitPosledni?: () => void;
 };
 
-export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouzito, onOdeslat, fokus, uprava, onUlozitUpravu, onZrusitUpravu, onUpravitPosledni }: ChatPsaniProps) {
-  const [text, setText] = useState("");
-  const [mentions, setMentions] = useState<Zminka[]>([]);
-  const [prilohy, setPrilohy] = useState<PrilohaChatu[]>([]);
-  const [nahravam, setNahravam] = useState(0);
+export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvyplneniPouzito, onOdeslat, fokus, uprava, onUlozitUpravu, onZrusitUpravu, onUpravitPosledni }: ChatPsaniProps) {
+  const klic = klicKonceptuChatu(serviceId, kanal);
+  const koncept = useKonceptChatu(klic);
+  const { prilohy, nahravam } = koncept;
+  /* Text upravované zprávy je zvlášť, rozepsaný koncept pod ním zůstává. */
+  const [upravaTextu, setUpravaTextu] = useState<{ id: string; text: string; mentions: Zminka[] } | null>(null);
+  const upravaId = uprava?.id ?? null;
+  const { text, mentions } = uprava ? (upravaTextu?.id === uprava.id ? upravaTextu : uprava) : koncept;
+  const setText = useCallback(
+    (novy: string, pridat?: Zminka) => {
+      const sZminkou = (m: Zminka[]) => (pridat ? [...m.filter((x) => !(x.typ === pridat.typ && x.id === pridat.id)), pridat] : m);
+      if (upravaId) setUpravaTextu({ id: upravaId, text: novy, mentions: sZminkou(mentions) });
+      else zmenKonceptChatu(klic, (k) => ({ text: novy, mentions: sZminkou(k.mentions) }));
+    },
+    [klic, upravaId, mentions]
+  );
   const [rozepsana, setRozepsana] = useState<RozepsanaZminka | null>(null);
   const [polozky, setPolozky] = useState<Polozka[]>([]);
   const [vybrano, setVybrano] = useState(0);
@@ -53,42 +67,26 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
   // Předvyplnění z jiného místa aplikace („Sdílet do chatu“).
   useEffect(() => {
     if (!predvyplneni) return;
-    if (predvyplneni.text) {
-      setText((t) => (t.trim() ? `${t.replace(/\s+$/, "")}\n${predvyplneni.text}` : predvyplneni.text ?? ""));
-    }
-    if (predvyplneni.zminka) setMentions((m) => [...m.filter((x) => !(x.typ === predvyplneni.zminka!.typ && x.id === predvyplneni.zminka!.id)), predvyplneni.zminka!]);
+    const { text: pridany, zminka } = predvyplneni;
+    zmenKonceptChatu(klic, (k) => ({
+      text: pridany ? (k.text.trim() ? `${k.text.replace(/\s+$/, "")}\n${pridany}` : pridany) : k.text,
+      mentions: zminka ? [...k.mentions.filter((x) => !(x.typ === zminka.typ && x.id === zminka.id)), zminka] : k.mentions,
+    }));
     onPredvyplneniPouzito();
     // Kurzor na konec, ať se hned píše dál.
     kurzorPoVlozeni.current = -1;
-  }, [predvyplneni, onPredvyplneniPouzito]);
+  }, [predvyplneni, onPredvyplneniPouzito, klic]);
 
   useEffect(() => {
     if (fokus) pole.current?.focus();
   }, [fokus]);
 
-  /* Začátek úpravy: rozepsaný text se odloží a po zrušení/uložení vrátí. */
-  const odlozeno = useRef<{ text: string; mentions: Zminka[] } | null>(null);
-  const textRef = useRef(text);
-  const mentionsRef = useRef(mentions);
-  textRef.current = text;
-  mentionsRef.current = mentions;
-  const upravaId = uprava?.id ?? null;
+  /* Začátek úpravy: kurzor na konec převzatého textu. */
   useEffect(() => {
-    if (!uprava) return;
-    if (!odlozeno.current) odlozeno.current = { text: textRef.current, mentions: mentionsRef.current };
-    setText(uprava.text);
-    setMentions(uprava.mentions);
-    kurzorPoVlozeni.current = -1;
-    // Jen při změně upravované zprávy, ne při každém novém objektu z realtime.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (upravaId) kurzorPoVlozeni.current = -1;
   }, [upravaId]);
 
-  const ukonciUpravu = useCallback(() => {
-    const o = odlozeno.current;
-    odlozeno.current = null;
-    setText(o?.text ?? "");
-    setMentions(o?.mentions ?? []);
-  }, []);
+  const ukonciUpravu = useCallback(() => setUpravaTextu(null), []);
 
   const zrusUpravu = useCallback(() => {
     ukonciUpravu();
@@ -147,13 +145,12 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
       const kurzor = pole.current.selectionStart ?? text.length;
       const zminka: Zminka = { typ: p.typ, id: p.id, popis: p.popis };
       const v = vlozZminku(text, rozepsana, zminka, kurzor);
-      setText(v.text);
-      setMentions((m) => [...m.filter((x) => !(x.typ === zminka.typ && x.id === zminka.id)), zminka]);
+      setText(v.text, zminka);
       kurzorPoVlozeni.current = v.kurzor;
       potlacenoOd.current = null;
       zavriNapovedu();
     },
-    [rozepsana, text, zavriNapovedu]
+    [rozepsana, text, setText, zavriNapovedu]
   );
 
   const odesli = useCallback(() => {
@@ -168,12 +165,10 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
     }
     if ((!t && prilohy.length === 0) || nahravam > 0) return;
     onOdeslat({ text: t, mentions: zminkyVTextu(t, mentions), attachments: prilohy });
-    setText("");
-    setMentions([]);
-    setPrilohy([]);
+    zmenKonceptChatu(klic, () => ({ text: "", mentions: [], prilohy: [] }));
     zavriNapovedu();
     potlacenoOd.current = null;
-  }, [text, prilohy, nahravam, mentions, onOdeslat, zavriNapovedu, uprava, onUlozitUpravu, onZrusitUpravu, ukonciUpravu]);
+  }, [klic, text, prilohy, nahravam, mentions, onOdeslat, zavriNapovedu, uprava, onUlozitUpravu, onZrusitUpravu, ukonciUpravu]);
 
   const naKlavesu = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const otevreno = rozepsana !== null && polozky.length > 0;
@@ -219,18 +214,18 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
   const nahraj = useCallback(
     async (soubory: File[]) => {
       for (const f of soubory) {
-        setNahravam((n) => n + 1);
+        zmenKonceptChatu(klic, (k) => ({ nahravam: k.nahravam + 1 }));
         try {
           const p = await nahrajPrilohu(serviceId, f);
-          setPrilohy((prev) => [...prev, p]);
+          zmenKonceptChatu(klic, (k) => ({ prilohy: [...k.prilohy, p] }));
         } catch (e) {
           showToast(e instanceof Error ? e.message : "Přílohu se nepodařilo nahrát", "error");
         } finally {
-          setNahravam((n) => n - 1);
+          zmenKonceptChatu(klic, (k) => ({ nahravam: k.nahravam - 1 }));
         }
       }
     },
-    [serviceId]
+    [serviceId, klic]
   );
 
   const naVlozeni = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -330,7 +325,7 @@ export function ChatPsani({ serviceId, clenove, predvyplneni, onPredvyplneniPouz
           {prilohy.map((p) => (
             <span key={p.path} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border)", borderRadius: 999, padding: "3px 6px 3px 10px", fontSize: "var(--text-xs)", color: "var(--text)", background: "var(--panel-2, var(--panel))", maxWidth: "100%" }}>
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
-              <button type="button" aria-label={`Odebrat přílohu ${p.name}`} onClick={() => setPrilohy((prev) => prev.filter((x) => x.path !== p.path))} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
+              <button type="button" aria-label={`Odebrat přílohu ${p.name}`} onClick={() => zmenKonceptChatu(klic, (k) => ({ prilohy: k.prilohy.filter((x) => x.path !== p.path) }))} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
                 <XIcon size={12} />
               </button>
             </span>

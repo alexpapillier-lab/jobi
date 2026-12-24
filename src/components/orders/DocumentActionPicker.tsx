@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "re
 import { MenuItem } from "../ui";
 import { PrintIcon, DownloadIcon } from "../icons";
 import { createPortal } from "react-dom";
+import { tr } from "../../i18n/preklad";
 
 export function DocumentActionPicker({
   label,
@@ -48,8 +49,8 @@ export function DocumentActionPicker({
   }, [open]);
 
   const actions = [
-    { value: "print" as const, label: <><PrintIcon size={14} /> Tisk</> },
-    { value: "export" as const, label: <><DownloadIcon size={14} /> Export</> },
+    { value: "print" as const, label: <><PrintIcon size={14} /> {tr("Tisk")}</> },
+    { value: "export" as const, label: <><DownloadIcon size={14} /> {tr("Export")}</> },
   ];
 
   const menu = open ? (

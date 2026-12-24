@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
-import { loadServiceConfig, UDALOST_ZMENY_CONFIGU } from "./serviceSettingsSync";
+import { nactiServiceConfig, UDALOST_ZMENY_CONFIGU } from "./serviceSettingsSync";
 import { doplnkySmsZConfigu, type DoplnkySms } from "../../supabase/functions/_shared/sms";
 export {
   rozborSms,
@@ -26,7 +26,12 @@ export {
   type UcelSms,
 } from "../../supabase/functions/_shared/sms";
 
-export type SmsNastaveni = { nazev: string; doplnky: DoplnkySms };
+export type SmsNastaveni = {
+  nazev: string;
+  doplnky: DoplnkySms;
+  /** Nastavení servisu se nenačetlo: `doplnky` jsou výchozí, stačí na náhled, ale nesmí se uložit. */
+  nenacteno: boolean;
+};
 
 /**
  * Název servisu do SMS (obchodní název z údajů firmy, jinak název servisu)
@@ -49,14 +54,15 @@ export function useSmsNastaveni(serviceId: string | null | undefined): SmsNastav
     let zruseno = false;
     const client = supabase;
     void (async () => {
-      const [config, servis] = await Promise.all([
-        loadServiceConfig(serviceId).catch(() => null),
+      const [nactene, servis] = await Promise.all([
+        nactiServiceConfig(serviceId),
         client.from("services").select("name").eq("id", serviceId).maybeSingle(),
       ]);
+      const config = nactene.stav === "ok" ? nactene.config : null;
       const zFirmy = typeof config?.companyData?.name === "string" ? config.companyData.name.trim() : "";
       const jmeno = (servis.data as { name?: unknown } | null)?.name;
       const zeServisu = typeof jmeno === "string" ? jmeno.trim() : "";
-      if (!zruseno) setStav({ nazev: zFirmy || zeServisu, doplnky: doplnkySmsZConfigu(config as Record<string, unknown> | null) });
+      if (!zruseno) setStav({ nazev: zFirmy || zeServisu, doplnky: doplnkySmsZConfigu(config as Record<string, unknown> | null), nenacteno: nactene.stav === "chyba" });
     })();
     return () => { zruseno = true; };
   }, [serviceId, verze]);

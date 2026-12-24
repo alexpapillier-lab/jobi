@@ -151,7 +151,8 @@ export function DetailZasilky({
       if (vZasilce) return { ok: true, text: `${vZasilce.code} už v zásilce je.` };
       let t = najdiPodleKodu(kod, kandidati);
       if (!t && serviceId) {
-        const nalezena = await nactiZakazkuPodleKodu(serviceId, kod).catch(() => null);
+        const nalezena = await nactiZakazkuPodleKodu(serviceId, kod).catch(() => "vypadek" as const);
+        if (nalezena === "vypadek") return { ok: false, text: `Zakázku „${kod}“ se nepodařilo ověřit. Zkontrolujte připojení a načtěte ji znovu.` };
         if (!nalezena) return { ok: false, text: `Zakázku „${kod}“ jsme nenašli.` };
         const u = umisteniZakazky(nalezena);
         if (u.druh === "na_ceste") return { ok: false, text: `${nalezena.code} právě cestuje v jiné zásilce.` };
@@ -217,7 +218,7 @@ export function DetailZasilky({
     <div className="zs-panel" data-tour="zasilky-detail">
       <div className="zs-detail__hlava">
         <div style={{ minWidth: 0 }}>
-          {onZpet && <button type="button" className="zs-zpet" onClick={onZpet}>‹ Zásilky</button>}
+          {onZpet && <button type="button" data-zpet className="zs-zpet" onClick={onZpet}>‹ Zásilky</button>}
           <div className="zs-detail__nazev">
             {cisloZasilky(z)} · {nazevPobocky(z.fromBranchId)} → {nazevPobocky(z.toBranchId)} <StitekStavu z={z} />
           </div>

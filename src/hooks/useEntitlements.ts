@@ -77,6 +77,16 @@ export function zbyvaDni(konec: string | null, ted: number): number | null {
   return Math.ceil((new Date(konec).getTime() - ted) / 86_400_000);
 }
 
+/**
+ * Naposledy načtené nároky servisu – jen v paměti, do odhlášení.
+ *
+ * Hook běží na víc místech najednou. Bez paměti začínalo každé z nich od
+ * prázdna, takže třeba navigace Nastavení po chvíli doplnila placené položky
+ * a zbytek poskočil pod kurzorem. `loading` zůstává pravda, dokud odpověď
+ * nepřijde: rozhodnutí o zamčení aplikace na paměti nestojí.
+ */
+const naposledy = new Map<string, ReturnType<typeof vyhodnotNaroky>>();
+
 export function useEntitlements(activeServiceId: string | null): State & {
   has: (m: ModuleName) => boolean;
   /** Konec zkušebního období (ISO), nebo null u servisu bez časového omezení. */
@@ -92,8 +102,8 @@ export function useEntitlements(activeServiceId: string | null): State & {
   nacteniSelhalo: boolean;
   refresh: () => void;
 } {
-  const [modules, setModules] = useState<Set<ModuleName>>(new Set());
-  const [quotas, setQuotas] = useState<Quotas>({});
+  const [modules, setModules] = useState<Set<ModuleName>>(() => (activeServiceId && naposledy.get(activeServiceId)?.modules) || new Set());
+  const [quotas, setQuotas] = useState<Quotas>(() => (activeServiceId && naposledy.get(activeServiceId)?.quotas) || {});
   /** Konec zkušebního období = platnost nároku „access“. */
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -159,12 +169,14 @@ export function useEntitlements(activeServiceId: string | null): State & {
          */
         setNacteniSelhalo(true);
         if (nactenoPro !== activeServiceId) {
-          setModules((prev) => (prev.size === 0 ? prev : new Set()));
-          setQuotas({});
-          setTrialEndsAt(null);
+          const znamy = naposledy.get(activeServiceId);
+          setModules((prev) => znamy?.modules ?? (prev.size === 0 ? prev : new Set()));
+          setQuotas(znamy?.quotas ?? {});
+          setTrialEndsAt(znamy?.trialEndsAt ?? null);
         }
       } else {
         const vysledek = vyhodnotNaroky(data);
+        naposledy.set(activeServiceId, vysledek);
         setModules(vysledek.modules);
         setQuotas(vysledek.quotas);
         setTrialEndsAt(vysledek.trialEndsAt);
@@ -186,6 +198,7 @@ export function useEntitlements(activeServiceId: string | null): State & {
   useEffect(() => {
     if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") naposledy.clear();
       if (event === "SIGNED_IN" || event === "SIGNED_OUT") setTick((t) => t + 1);
     });
     return () => data.subscription.unsubscribe();
