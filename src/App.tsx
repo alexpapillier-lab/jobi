@@ -63,6 +63,7 @@ import { clearOnServiceChange } from "./lib/storageInvalidation";
 import { pushContextToJobiDocs, openJobiDocsDownload, isJobiDocsRunning, launchJobiDocsApp } from "./lib/jobidocs";
 import { zahodKonceptyChatu } from "./lib/konceptChatu";
 import { zahodKonceptySms } from "./lib/konceptSms";
+import { useTlacitkoZpet } from "./hooks/useTlacitkoZpet";
 import { isWeb } from "./lib/platform";
 
 /**
@@ -280,6 +281,7 @@ export default function App() {
     return { stranka: safeLoadUIConfig().app.startPage === "dnes" ? "dnes" : "orders", obnovena: false };
   });
   const [activePage, setActivePage] = useState<NavKey>(startovni.stranka);
+  useTlacitkoZpet(isWeb() && !!session, activePage, setActivePage);
   /* Nová verze webu: v klidné chvíli se záložka obnoví sama, jinak lišta dole. */
   const aktualizaceWebu = useAktualizaceWebu(() => activePage);
   /* Majitel aplikace: po přihlášení jednou denně připomenout servisy, které

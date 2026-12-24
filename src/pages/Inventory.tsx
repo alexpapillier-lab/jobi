@@ -1,4 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState, useRef } from "react";
+import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
 import { createPortal } from "react-dom";
 import { Button, Field, Input, PageHeader, Segmented, Select, Textarea } from "../components/ui";
 import { BoxIcon, CameraIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon, WarningIcon, XIcon } from "../components/icons";
@@ -410,7 +411,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   /* Do kterého skladu se ukládá nový produkt a import. Prázdné = výchozí sklad. */
   const [newProductWarehouseId, setNewProductWarehouseId] = useState<string>("");
   /* Který sklad je vidět v seznamu. "all" = všechny, se součtem. */
-  const [warehouseFilter, setWarehouseFilter] = useState<string>("all");
+  const [volbaSkladu, setWarehouseFilter] = useState<string>("all");
   const [newWarehouseName, setNewWarehouseName] = useState("");
   const [editingWarehouse, setEditingWarehouse] = useState<string | null>(null);
   const [editWarehouseName, setEditWarehouseName] = useState("");
@@ -839,6 +840,29 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
      objednávka. Návrh vznikl na jiné stránce, proto se objednávky
      přenačtou – jinak by v seznamu ještě nebyl. */
   const [otevritObjednavkuId, setOtevritObjednavkuId] = useState<string | null>(null);
+  usePriPrepnutiServisu(activeServiceId, () => {
+    setWarehouseFilter("all");
+    setSelectedProductCategoryId(null);
+    setSelectedBrandId(null);
+    setSelectedCategoryId(null);
+    setSelectedModelId(null);
+    setProductSearchQuery("");
+    setProductStockFilter("all");
+    setVybranyDilId(null);
+    setPohyb(null);
+    setRestockOpen(false);
+    setNewProductOpen(false);
+    setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
+    setNewProductWarehouseId("");
+    setNewProductUnassigned(false);
+    setEditingProduct(null);
+    setEditingProductCategory(null);
+    setEditingWarehouse(null);
+    setDeleteProductInfo(null);
+    setDeleteWarehouseInfo(null);
+    setDodavatelPro(null);
+    setOtevritObjednavkuId(null);
+  });
   useEffect(() => {
     const onNav = (e: Event) => {
       const d = (e as CustomEvent<{ page?: string; subsection?: string; openOrderId?: string }>).detail;
@@ -1527,7 +1551,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           }),
         };
       });
-      if (warehouseFilter === id) setWarehouseFilter("all");
+      if (volbaSkladu === id) setWarehouseFilter("all");
       showToast("Sklad smazán", "success");
     };
     if (kusy > 0) {
@@ -1717,6 +1741,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     () => (activeBranchId ? data.warehouses.filter((w) => !w.branchId || w.branchId === activeBranchId) : data.warehouses),
     [data.warehouses, activeBranchId],
   );
+  /* Vybraný sklad platí, jen když ho aktivní servis a pobočka mají. Po přepnutí
+     by jinak filtr mířil na cizí sklad a všechny díly by ukazovaly nula kusů. */
+  const warehouseFilter = skladyPobocky.some((w) => w.id === volbaSkladu) ? volbaSkladu : "all";
   /* Které sklady se sčítají: vybraný, jinak sklady pobočky (null = všechny). */
   const zobrazeneSklady = useMemo<string[] | null>(() => {
     if (warehouseFilter !== "all") return [warehouseFilter];

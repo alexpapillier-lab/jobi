@@ -279,7 +279,7 @@ export function CustomerDetail({
     <>
       {isNarrow && (
         <div className="zk-zpet">
-          <button type="button" className="zk-zpet__tlacitko" onClick={onZpet}>{tr("‹ Zákazníci")}</button>
+          <button type="button" data-zpet className="zk-zpet__tlacitko" onClick={onZpet}>{tr("‹ Zákazníci")}</button>
           <div className="zk-akce">
             {smiUpravovat && <Button size="sm" data-tour="customers-upravit" onClick={onUpravit}>{tr("Upravit")}</Button>}
             {menu}

@@ -508,7 +508,7 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
     <>
       <div className="sms-chat__hlava">
         {isNarrow ? (
-          <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
+          <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} data-zpet="" aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
         ) : (
           <span className="sms-kolecko" style={{ background: zobrazeneJmeno && radek ? barvaKolecka(radek.id) : "#5b6672" }} aria-hidden>{inicialy(zobrazeneJmeno)}</span>
         )}
