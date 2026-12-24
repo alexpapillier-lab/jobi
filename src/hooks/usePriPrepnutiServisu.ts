@@ -11,7 +11,7 @@ import { useEffect, useRef } from "react";
 export function usePriPrepnutiServisu(serviceId: string | null, uklid: () => void): void {
   const predchozi = useRef(serviceId);
   const uklidRef = useRef(uklid);
-  uklidRef.current = uklid;
+  useEffect(() => { uklidRef.current = uklid; });
   useEffect(() => {
     if (!serviceId || predchozi.current === serviceId) return;
     const bylJiny = predchozi.current !== null;
