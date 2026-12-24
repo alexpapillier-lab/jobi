@@ -59,6 +59,8 @@ import { textChyby } from "../utils/errorNormalizer";
 import { fetchAllPages } from "../lib/fetchAllPages";
 import { stahnoutSoubor } from "../lib/stahnoutSoubor";
 import { csvPolozky, csvRozpisDph, nazevSouboru, pohodaXml, type PolozkyDokladu } from "./Invoices/exportUcetni";
+import { doplneniZKarty, nactiKartuOdberatele, odberatelNoveFaktury } from "./Invoices/odberatelZeZakazky";
+import type { OdberatelNaZakazce } from "../../supabase/functions/_shared/fakturyAutomaticky";
 import { VYCHOZI_FILTR, VYCHOZI_RAZENI, exportCsv, nazevExportu, vraceniUhrady, type FiltrFaktur, type Razeni } from "./Invoices/prehled";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { druhDokladu, jinaNezZakaznik, predmetFaktury, textFaktury } from "../../supabase/functions/_shared/fakturaMail";
@@ -86,6 +88,8 @@ type Props = {
     customerIco?: string;
     customerDic?: string;
     customerAddress?: string;
+    /** Odběratel tak, jak je na zakázce; editor k němu doplní DIČ a firmu z karty zákazníka. */
+    odberatelZakazky?: OdberatelNaZakazce;
     /** Pobočka zakázky – faktura zůstane na stejné pobočce. */
     branchId?: string | null;
     /** Firma (IČO) zakázky – faktura vyjde na ni a z její řady. */
@@ -418,6 +422,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const novyDokladTokenRef = useRef(0);
   /** Běžící dohledání dodavatele pro nový doklad – Vystavit na něj počká. */
   const dodavatelNacitaniRef = useRef<Promise<Partial<Invoice>> | null>(null);
+  /** Běžící čtení karty zákazníka (DIČ, firma) pro fakturu ze zakázky – Vystavit na ně počká. */
+  const kartaNacitaniRef = useRef<Promise<(rozepsana: Partial<Invoice>) => Partial<Invoice>> | null>(null);
 
   const openNewInvoice = useCallback(
     (prefill?: NovyDokladPrefill | null, souhrn?: SouhrnEditoru & { poznamka?: string }) => {
@@ -455,6 +461,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         customer_ico: prefill?.customerIco || "",
         customer_dic: prefill?.customerDic || "",
         customer_address: prefill?.customerAddress || "",
+        ...(prefill?.odberatelZakazky ? odberatelNoveFaktury(prefill.odberatelZakazky) : {}),
         ticket_id: prefill?.ticketId || null,
         customer_id: prefill?.customerId || null,
         branch_id: prefill?.branchId ?? branchForNew?.id ?? null,
@@ -471,6 +478,36 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       setEditingId(null);
       setShowDetail(false);
       setView("editor");
+
+      kartaNacitaniRef.current = null;
+      const naZakazce = prefill?.odberatelZakazky;
+      if (naZakazce && prefill?.customerId) {
+        const nacitani = nactiKartuOdberatele(activeServiceId, prefill.customerId).then(
+          (karta) => (rozepsana: Partial<Invoice>) => (karta ? doplneniZKarty(rozepsana, naZakazce, karta) : {}),
+        );
+        kartaNacitaniRef.current = nacitani;
+        nacitani.then(
+          (doplneni) => {
+            if (novyDokladTokenRef.current !== token) return;
+            kartaNacitaniRef.current = null;
+            setEditorInvoice((prev) => ({ ...prev, ...doplneni(prev) }));
+            setEditorBaseline((prev) => {
+              try {
+                const z = JSON.parse(prev) as [Partial<Invoice>, EditorLineItem[]];
+                return Array.isArray(z) && z[0] ? snapshot({ ...z[0], ...doplneni(z[0]) }, z[1] ?? []) : prev;
+              } catch {
+                return prev;
+              }
+            });
+          },
+          (e) => {
+            if (novyDokladTokenRef.current !== token) return;
+            kartaNacitaniRef.current = null;
+            reportSilent({ code: "invoices.customer_card_failed", error: e, source: "Invoices.openNewInvoice" });
+            if (inv.customer_ico) showToast("DIČ odběratele se z karty zákazníka nepodařilo načíst. Před vystavením ho zkontrolujte.", "error");
+          },
+        );
+      }
 
       dodavatelNacitaniRef.current = null;
       if (!(cd.name && companyCacheBelongsTo(activeServiceId))) {
@@ -508,6 +545,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       // Rozpracované dohledání dodavatele pro nový doklad se do cizího editoru nesmí dostat.
       novyDokladTokenRef.current++;
       dodavatelNacitaniRef.current = null;
+      kartaNacitaniRef.current = null;
       const [{ data: rows, error: rowsErr }, zakazkyFaktury] = await Promise.all([
         typedSupabase.from("invoice_items").select("*").eq("invoice_id", inv.id).order("sort_order", { ascending: true }),
         // Jednotlivá faktura má vazbu jen jako zrcadlo ticket_id; souhrnná ticket_id nemá.
@@ -690,6 +728,20 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           editorInvoice = { ...editorInvoice, ...(await dodavatelNacitaniRef.current) };
         } catch {
           /* validace níž řekne, co chybí */
+        }
+      }
+
+      // DIČ a firma z karty zákazníka: kdo klikne dřív, než dorazí, vystavil by doklad bez nich.
+      if (kartaNacitaniRef.current) {
+        try {
+          const doplneni = await kartaNacitaniRef.current;
+          editorInvoice = { ...editorInvoice, ...doplneni(editorInvoice) };
+        } catch {
+          // Hlášku ukázalo samo čtení karty; ať se člověk podívá, než doklad firmě vystaví.
+          if (editorInvoice.customer_ico) {
+            setSaving(false);
+            return;
+          }
         }
       }
 
@@ -897,6 +949,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const leaveEditor = useCallback(() => {
     novyDokladTokenRef.current++;
     dodavatelNacitaniRef.current = null;
+    kartaNacitaniRef.current = null;
     if (!editorDirty) {
       setView("list");
       return;

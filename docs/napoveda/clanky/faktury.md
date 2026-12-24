@@ -13,6 +13,8 @@ overeno: 2026-12-24
 
 Fakturu vystavíte přímo ze zakázky, položky se převezmou z provedených oprav.
 
+**Odběratel** se vyplní ze zakázky a z karty zákazníka. Když má zákazník IČO, vystaví se faktura na název firmy, ne na kontaktní osobu, a doplní se i DIČ z karty. Všechno můžete před vystavením přepsat.
+
 **Čísla faktur** přiděluje jobi samo, v řadě podle druhu a roku: FV2026-0001 pro fakturu, ZF pro zálohovou fakturu a DB pro dobropis. Nová řada začíná každý rok od 0001. Když máte víc firem (IČO), dostane každá vlastní řadu s kódem firmy, například FVB2026-0001 – kód nastavíte v **{{nastaveni:service_firmy}}**. Ruční nastavení řady jobi nemá.
 
 **Splatnost** je u nové faktury 14 dní; datum splatnosti změníte přímo ve faktuře. Plátcovství DPH a výchozí sazbu nastavíte v **{{nastaveni:service_billing}}**, číslo účtu pro QR platbu v **{{nastaveni:service_basic}}**.

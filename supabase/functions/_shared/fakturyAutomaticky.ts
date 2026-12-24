@@ -105,18 +105,33 @@ const t = (v: string | null | undefined): string | null => {
   return s ? s : null;
 };
 
+/** Údaje odběratele, které jsou přímo na zakázce. */
+export type OdberatelNaZakazce = Pick<
+  ZakazkaProFakturu,
+  "customer_name" | "customer_company" | "customer_ico" | "customer_email" | "customer_phone" | "customer_address_street" | "customer_address_city" | "customer_address_zip"
+>;
+
 /**
- * Odběratel ze zakázky – jako předvyplnění ruční faktury z detailu zakázky
- * (jméno, nebo firma; adresa „ulice, město, PSČ“). Co zakázka nemá, doplní
- * karta zákazníka (DIČ ze zakázky není vůbec).
+ * Odběratel ze zakázky – stejně pro automatickou i ruční fakturu z detailu
+ * zakázky (adresa „ulice, město, PSČ“). Co zakázka nemá, doplní karta
+ * zákazníka (DIČ ze zakázky není vůbec).
+ *
+ * S IČO je odběratelem firma, ne kontaktní osoba – jméno člověka s IČO firmy
+ * na daňovém dokladu nesedí. Karta s jiným IČO, než má zakázka, je jiný
+ * subjekt: její firma ani DIČ se nepoužijí.
  */
-export function odberatelZeZakazky(z: ZakazkaProFakturu, karta: KartaZakaznika | null): Odberatel {
+export function odberatelZeZakazky(z: OdberatelNaZakazce, karta: KartaZakaznika | null): Odberatel {
+  const icoZakazky = normalizujIco(z.customer_ico);
+  const icoKarty = normalizujIco(karta?.ico);
+  const kartaSedi = !icoZakazky || icoZakazky === icoKarty;
+  const ico = icoZakazky ?? icoKarty;
+  const firma = ico ? t(z.customer_company) ?? (kartaSedi ? t(karta?.company) : null) : null;
   const adresaZakazky = [z.customer_address_street, z.customer_address_city, z.customer_address_zip].map(t).filter(Boolean).join(", ");
   const adresaKarty = karta ? [karta.address_street, karta.address_city, karta.address_zip].map(t).filter(Boolean).join(", ") : "";
   return {
-    customer_name: t(z.customer_name) ?? t(z.customer_company) ?? t(karta?.name) ?? t(karta?.company),
-    customer_ico: normalizujIco(z.customer_ico) ?? normalizujIco(karta?.ico),
-    customer_dic: t(karta?.dic),
+    customer_name: firma ?? t(z.customer_name) ?? t(z.customer_company) ?? t(karta?.name) ?? t(karta?.company),
+    customer_ico: ico,
+    customer_dic: kartaSedi ? t(karta?.dic) : null,
     customer_address: adresaZakazky || adresaKarty || null,
     customer_email: t(z.customer_email) ?? t(karta?.email),
     customer_phone: t(z.customer_phone) ?? t(karta?.phone),

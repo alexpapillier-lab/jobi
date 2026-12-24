@@ -1,3 +1,4 @@
+import type { OdberatelNaZakazce } from "../../../supabase/functions/_shared/fakturyAutomaticky";
 import type { HodnotyPoli } from "../../../supabase/functions/_shared/obory";
 /**
  * Typy stránky Zakázky – sdílené kontejnerem (Orders.tsx), panely, detailem i hooky.
@@ -54,12 +55,8 @@ export type OrdersProps = {
   onCreateInvoice?: (prefill: {
     ticketId: string;
     customerId?: string;
-    customerName?: string;
-    customerEmail?: string;
-    customerPhone?: string;
-    customerIco?: string;
-    customerDic?: string;
-    customerAddress?: string;
+    /** Odběratel tak, jak je na zakázce; editor k němu doplní DIČ a firmu z karty zákazníka. */
+    odberatelZakazky?: OdberatelNaZakazce;
     branchId?: string | null;
     /** Firma (IČO) zakázky – faktura vyjde na ni. */
     firmaId?: string | null;

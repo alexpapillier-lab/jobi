@@ -113,6 +113,17 @@ describe("složení automatické faktury", () => {
     expect(o.customer_ico).toBe("27082440");
   });
 
+  it("s IČO je odběratelem firma, ne kontaktní osoba; bez IČO člověk", () => {
+    const karta = { id: "c", name: "Jan Ukázka", company: "Ukázka s.r.o.", ico: "27082440", dic: "CZ27082440" };
+    expect(odberatelZeZakazky(zakazka({ customer_name: "Jan Ukázka", customer_company: null, customer_ico: "27082440" }), karta)).toMatchObject({ customer_name: "Ukázka s.r.o.", customer_dic: "CZ27082440" });
+    expect(odberatelZeZakazky(zakazka({ customer_name: "Jan Ukázka", customer_company: "Ukázka s.r.o.", customer_ico: null }), null).customer_name).toBe("Jan Ukázka");
+  });
+
+  it("karta s jiným IČO než zakázka: její firma ani DIČ se nepoužijí", () => {
+    const karta = { id: "c", name: "Jan Ukázka", company: "Jiná s.r.o.", ico: "22222222", dic: "CZ22222222" };
+    expect(odberatelZeZakazky(zakazka({ customer_name: "Jan Ukázka", customer_company: null, customer_ico: "27082440" }), karta)).toMatchObject({ customer_name: "Jan Ukázka", customer_ico: "27082440", customer_dic: null });
+  });
+
   it("bez firmy zakázky je dodavatel firma servisu (přepsaná pobočkou)", () => {
     const f = slozFakturuZakazky(zakazka({ firma_id: null }), null, kontext({ firma: null, pobocka: { company_name: "Pobočka Praha", ico: "33333333" } }));
     expect(f.faktura.supplier_name).toBe("Pobočka Praha");
