@@ -511,6 +511,8 @@ export default function Zasilky({
             ].filter(Boolean).join(" ")
           : ""}
         confirmLabel={tr("Stornovat")}
+        // Anglicky by vedle sebe stálo dvakrát „Cancel“.
+        cancelLabel={tr("Zrušit", undefined, "zpět")}
         onCancel={() => setPotvrditStorno(false)}
         onConfirm={async () => {
           setPotvrditStorno(false);
