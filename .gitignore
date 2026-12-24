@@ -94,3 +94,4 @@ dist-admin
 
 # Mezipaměť wrangleru (ID a název účtu Cloudflare) – nikdy do veřejného repa
 .wrangler/
+dist-web-safari/

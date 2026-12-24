@@ -119,12 +119,15 @@
   --info-strong: #075985;     /* bílý text 7,44:1 */
 
   --danger-text: #b91c1c;   /* 6,04:1 */
-  --warning-text: #c2410c;  /* 4,83:1 */
-  --success-text: #15803d;  /* 4,68:1 */
+  --warning-text: #9a3412;  /* i na barevném štítku přes 6:1 (#c2410c tam měla 4,0) */
+  --success-text: #166534;  /* i na barevném štítku přes 6:1 (#15803d tam měla 4,2) */
   --info-text: #0369a1;     /* 5,54:1 */
 
   /* Accent */
   --accent: #2563eb;
+  /* Text na zvýrazněné ploše – v každém motivu ten s vyšším kontrastem. Bez něj
+     (do 24. 12. 2026) dědily bubliny SMS a hlášky barvu okolního textu. */
+  --accent-fg: #ffffff;
   --accent-soft: rgba(37, 99, 235, 0.15);
   --accent-hover: #1d4ed8;
   --accent-glow: rgba(37, 99, 235, 0.4);
@@ -187,6 +190,7 @@
   --glow: 0 0 30px rgba(96, 165, 250, 0.4);
 
   --accent: #60a5fa;
+  --accent-fg: #111827;
   --accent-soft: rgba(96, 165, 250, 0.2);
   --accent-hover: #3b82f6;
   --accent-glow: rgba(96, 165, 250, 0.5);
@@ -210,6 +214,7 @@
   --glow: 0 0 30px rgba(14, 165, 233, 0.5);
 
   --accent: #0ea5e9;
+  --accent-fg: #111827;
   --accent-soft: rgba(14, 165, 233, 0.25);
   --accent-hover: #0284c7;
   --accent-glow: rgba(14, 165, 233, 0.6);
@@ -232,6 +237,7 @@
   --glow: 0 0 30px rgba(34, 197, 94, 0.5);
 
   --accent: #22c55e;
+  --accent-fg: #111827;
   --accent-soft: rgba(34, 197, 94, 0.25);
   --accent-hover: #16a34a;
   --accent-glow: rgba(34, 197, 94, 0.6);
@@ -254,6 +260,7 @@
   --glow: 0 0 30px rgba(249, 115, 22, 0.5);
 
   --accent: #f97316;
+  --accent-fg: #111827;
   --accent-soft: rgba(249, 115, 22, 0.25);
   --accent-hover: #ea580c;
   --accent-glow: rgba(249, 115, 22, 0.6);
@@ -276,6 +283,7 @@
   --glow: 0 0 30px rgba(139, 92, 246, 0.5);
 
   --accent: #8b5cf6;
+  --accent-fg: #111827;
   --accent-soft: rgba(139, 92, 246, 0.25);
   --accent-hover: #7c3aed;
   --accent-glow: rgba(139, 92, 246, 0.6);
@@ -298,6 +306,7 @@
   --glow: 0 0 30px rgba(236, 72, 153, 0.5);
 
   --accent: #ec4899;
+  --accent-fg: #111827;
   --accent-soft: rgba(236, 72, 153, 0.25);
   --accent-hover: #db2777;
   --accent-glow: rgba(236, 72, 153, 0.6);
@@ -321,6 +330,7 @@
   --glow: 0 0 25px rgba(14, 165, 233, 0.3);
 
   --accent: #0ea5e9;
+  --accent-fg: #111827;
   --accent-soft: rgba(14, 165, 233, 0.2);
   --accent-hover: #0284c7;
   --accent-glow: rgba(14, 165, 233, 0.4);
@@ -343,6 +353,7 @@
   --glow: 0 0 25px rgba(34, 197, 94, 0.3);
 
   --accent: #22c55e;
+  --accent-fg: #111827;
   --accent-soft: rgba(34, 197, 94, 0.2);
   --accent-hover: #16a34a;
   --accent-glow: rgba(34, 197, 94, 0.4);
@@ -365,6 +376,7 @@
   --glow: 0 0 25px rgba(249, 115, 22, 0.3);
 
   --accent: #f97316;
+  --accent-fg: #111827;
   --accent-soft: rgba(249, 115, 22, 0.2);
   --accent-hover: #ea580c;
   --accent-glow: rgba(249, 115, 22, 0.4);
@@ -387,6 +399,7 @@
   --glow: 0 0 25px rgba(139, 92, 246, 0.3);
 
   --accent: #8b5cf6;
+  --accent-fg: #111827;
   --accent-soft: rgba(139, 92, 246, 0.2);
   --accent-hover: #7c3aed;
   --accent-glow: rgba(139, 92, 246, 0.4);
@@ -409,6 +422,7 @@
   --glow: 0 0 25px rgba(236, 72, 153, 0.3);
 
   --accent: #ec4899;
+  --accent-fg: #111827;
   --accent-soft: rgba(236, 72, 153, 0.2);
   --accent-hover: #db2777;
   --accent-glow: rgba(236, 72, 153, 0.4);
@@ -436,6 +450,7 @@
   --glow: 0 0 20px rgba(94, 234, 212, 0.25);
 
   --accent: #14B8A6;
+  --accent-fg: #111827;
   --accent-soft: rgba(20, 184, 166, 0.15);
   --accent-hover: #0EA5A4;
   --accent-glow: rgba(94, 234, 212, 0.35);
@@ -460,6 +475,7 @@
   --glow: 0 0 20px rgba(252, 211, 77, 0.25);
 
   --accent: #F59E0B;
+  --accent-fg: #111827;
   --accent-soft: rgba(245, 158, 11, 0.15);
   --accent-hover: #D97706;
   --accent-glow: rgba(252, 211, 77, 0.35);
@@ -484,6 +500,7 @@
   --glow: 0 0 20px rgba(147, 197, 253, 0.3);
 
   --accent: #2563EB;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(37, 99, 235, 0.15);
   --accent-hover: #1D4ED8;
   --accent-glow: rgba(147, 197, 253, 0.4);
@@ -508,6 +525,7 @@
   --glow: 0 0 20px rgba(196, 181, 253, 0.3);
 
   --accent: #7C3AED;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(124, 58, 237, 0.15);
   --accent-hover: #6D28D9;
   --accent-glow: rgba(196, 181, 253, 0.4);
@@ -546,6 +564,7 @@
   --glow: none;
 
   --accent: #1d6ff2;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(29, 111, 242, 0.12);
   --accent-hover: #1558c8;
   --accent-glow: rgba(29, 111, 242, 0.22);
@@ -655,6 +674,7 @@ html[data-theme="zl"] .ui-card {
   --glow: 0 0 30px rgba(126, 249, 255, 0.45);
 
   --accent: #ff2bd6;
+  --accent-fg: #111827;
   --accent-soft: rgba(255, 43, 214, 0.22);
   --accent-hover: #ff5ce0;
   --accent-glow: rgba(255, 43, 214, 0.6);

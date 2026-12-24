@@ -138,7 +138,7 @@ export function ConfirmDialog({
               padding: "10px 20px",
               borderRadius: 10,
               border: "none",
-              background: variant === "danger" ? "rgba(239,68,68,0.9)" : "var(--accent)",
+              background: variant === "danger" ? "var(--danger-strong)" : "var(--accent)",
               color: "white",
               fontSize: 14,
               fontWeight: 900,

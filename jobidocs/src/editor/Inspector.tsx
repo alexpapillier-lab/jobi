@@ -3,7 +3,7 @@
  * nastavení stránky. Každá změna jde rovnou do šablony a hned se
  * vykreslí na ploše.
  */
-import { useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { DOC_TYPE_LABELS, SLOT_LABELS, SLOT_NAMES, type Block, type BlockWhen, type FieldRow, type ItemsColumn, type SlotItem, type SlotName, type Template, type TitleSize } from "../../core/index";
 import { newId } from "../../core/index";
 import { klavesaJakoKlik } from "../components/klavesy";
@@ -39,9 +39,22 @@ function CloseBtn({ onClose }: { onClose?: () => void }) {
 }
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  const popisek = useRef<HTMLLabelElement>(null);
+  const id = useId();
+  // Popisek se spojí s polem pod sebou (klik dá fokus, odečítač pole pojmenuje).
+  // Skupina víc polí nebo přepínač zůstává bez spojení.
+  useEffect(() => {
+    const dalsi = popisek.current?.nextElementSibling;
+    if (!popisek.current || !dalsi) return;
+    const vyber = 'input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea';
+    const pole = dalsi.matches(vyber) ? [dalsi] : [...dalsi.querySelectorAll(vyber)];
+    if (pole.length !== 1) return popisek.current.removeAttribute("for");
+    if (!pole[0].id) pole[0].id = `vlastnost-${id}`;
+    popisek.current.htmlFor = pole[0].id;
+  });
   return (
     <div className="in-row">
-      <label>{label}</label>
+      <label ref={popisek}>{label}</label>
       {children}
       {hint && <span className="hint">{hint}</span>}
     </div>

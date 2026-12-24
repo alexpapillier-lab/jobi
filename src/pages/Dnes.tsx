@@ -29,7 +29,7 @@ import { useDnesData, usePridelovaniTechnika } from "./Dnes/useDnesData";
 import { nactiRozsahDnes, ulozRozsahDnes } from "./Dnes/predvolby";
 import { useObjednavky, zalozitZakazkuZObjednavky, StitekObjednavky } from "./Orders/PrichoziObjednavky";
 import { jeOtevrena, popisDopravy, sledovaciOdkazy } from "../lib/objednavky";
-import { pocetDni, pozadejFiltrDlouho, spoctiZapomenute } from "../lib/dniVeStavu";
+import { mesicBezeZmeny, pocetDni, pozadejFiltrDlouho, spoctiZapomenute, VYPNUTO_DNI_VE_STAVU } from "../lib/dniVeStavu";
 
 /**
  * Dnes – jedna obrazovka pro technika bez klikání.
@@ -170,6 +170,9 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
     () => spoctiZapomenute(zakazky, nastaveniDniVeStavu, statuses.map((s) => s.key), ted),
     [zakazky, nastaveniDniVeStavu, statuses, ted],
   );
+  // Servis bez nastaveného hlídání: aspoň to, na co měsíc nikdo nesáhl.
+  // Výchozí konstanta = nastavení se ještě nenačetlo, karta by jen problikla.
+  const bezeZmeny = useMemo(() => nastaveniDniVeStavu === VYPNUTO_DNI_VE_STAVU ? [] : mesicBezeZmeny(zakazky, nastaveniDniVeStavu, ted), [zakazky, nastaveniDniVeStavu, ted]);
   const pocetZapomenutych = zapomenute.reduce((a, z) => a + z.pocet, 0);
   const nazevPripraveno = useMemo(() => {
     const k = [...role.kPrevzeti][0];
@@ -298,7 +301,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                   onClick={() => pozadejFiltrDlouho(z.stav)}
                   titulek={m?.label ?? z.stav}
                   podtitulek={`limit ${pocetDni(limit)} · nejdéle ${pocetDni(z.nejdeleDni)}`}
-                  vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{z.pocet}</span>}
+                  vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger-strong)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{z.pocet}</span>}
                   title={`Zobrazit zakázky ve stavu „${m?.label ?? z.stav}“ po limitu`}
                 />
               );
@@ -505,6 +508,20 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           </SekceKarta>
         )}
 
+        {!nacitam && bezeZmeny.length > 0 && (
+          <SekceKarta
+            dataTour="dnes-beze-zmeny"
+            titulek="Měsíc beze změny"
+            popis="Rozpracované zakázky, které 30 dní nikdo nepřepnul do jiného stavu. Nejstarší jsou první."
+            pocet={bezeZmeny.length}
+            ton="warning"
+            prazdno=""
+            akce={<Button variant="ghost" size="sm" title="Nastavit, po kolika dnech v kterém stavu upozornit" onClick={() => otevriStranku("settings", "orders_dni_ve_stavu")}>Nastavit hlídání</Button>}
+          >
+            {bezeZmeny.map(({ zakazka, dni }) => radek(zakazka, pocetDni(dni), "warning"))}
+          </SekceKarta>
+        )}
+
         {mimoPobocku.length > 0 && (
           <SekceKarta
             dataTour="dnes-mimo-pobocku"
@@ -535,7 +552,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 onClick={() => otevriChat({ kanal: k.kanal })}
                 titulek={k.nazev}
                 podtitulek={k.kanal.startsWith("dm:") ? "Soukromá zpráva" : k.kanal.startsWith("pobocka:") ? "Pobočka" : "Celý servis"}
-                vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{k.pocet > 99 ? "99+" : k.pocet}</span>}
+                vpravo={<span style={{ minWidth: 22, padding: "1px var(--space-2)", borderRadius: "var(--radius-pill)", background: "var(--danger-strong)", color: "#fff", fontSize: "var(--text-xs)", fontWeight: 800, textAlign: "center" }}>{k.pocet > 99 ? "99+" : k.pocet}</span>}
                 title="Otevřít kanál v chatu"
               />
             ))}

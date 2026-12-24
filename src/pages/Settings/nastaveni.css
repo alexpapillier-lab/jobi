@@ -95,7 +95,7 @@
   min-width: 18px;
   height: 18px;
   border-radius: var(--radius-pill);
-  background: var(--danger);
+  background: var(--danger-strong);
   color: white;
   font-size: var(--text-xs);
   font-weight: 800;

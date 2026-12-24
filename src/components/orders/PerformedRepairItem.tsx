@@ -189,6 +189,7 @@ export function PerformedRepairItem({
             <input
               type="text"
               inputMode="decimal"
+              aria-label="Cena (Kč)"
               onKeyDown={naEnter}
               value={priceValue}
               onChange={(e) => setPriceValue(e.target.value)}
@@ -209,6 +210,7 @@ export function PerformedRepairItem({
             <input
               type="text"
               inputMode="decimal"
+              aria-label="Náklady (Kč)"
               onKeyDown={naEnter}
               value={costsValue}
               onChange={(e) => setCostsValue(e.target.value)}
@@ -229,6 +231,7 @@ export function PerformedRepairItem({
             <input
               type="text"
               inputMode="numeric"
+              aria-label="Čas (min)"
               onKeyDown={naEnter}
               value={timeValue}
               onChange={(e) => setTimeValue(e.target.value)}

@@ -163,6 +163,29 @@ export function spoctiZapomenute(
   return [...podle.values()].sort((a, b) => (poradi.get(a.stav) ?? 1e9) - (poradi.get(b.stav) ?? 1e9) || a.stav.localeCompare(b.stav));
 }
 
+/** Od kolika dní beze změny stavu se zakázka ukáže servisu, který hlídání nemá zapnuté. */
+export const MESIC_BEZ_ZMENY = 30;
+
+/**
+ * Karta „Měsíc beze změny“ na Dnes pro servis, který si hlídání po stavech
+ * nenastavil: zakázky, které 30 dní nikdo nepřepnul, nejstarší první.
+ * Se zapnutým hlídáním prázdné – o tom, co je dlouho, rozhodl servis sám.
+ */
+export function mesicBezeZmeny<T extends { status?: string | null; statusChangedAt?: string | null }>(
+  zakazky: readonly T[],
+  nastaveni: NastaveniDniVeStavu,
+  ted: Date = new Date(),
+): { zakazka: T; dni: number }[] {
+  if (jeHlidaniZapnute(nastaveni)) return [];
+  return zakazky
+    .flatMap((zakazka) => {
+      const od = zakazka.status && zakazka.statusChangedAt ? new Date(zakazka.statusChangedAt).getTime() : NaN;
+      const dni = Math.floor((ted.getTime() - od) / DEN_MS);
+      return dni >= MESIC_BEZ_ZMENY ? [{ zakazka, dni }] : [];
+    })
+    .sort((a, b) => b.dni - a.dni);
+}
+
 /**
  * Proklik z karty na Dnes do seznamu zakázek s filtrem „Dlouho ve stavu“.
  *

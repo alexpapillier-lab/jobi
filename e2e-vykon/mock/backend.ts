@@ -323,7 +323,17 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
     // Režim seznamu přijde pomaleji než první dávka zakázek – jako na
     // pomalém spojení. Zbytek seznamu na něj musí počkat (useNacitaniZakazek).
     if (tabulka === "serverove_strankovani") await new Promise((r) => setTimeout(r, 1_000));
-    if (req.method() !== "GET" && req.method() !== "HEAD") return odpovez(route, [], {}, 201);
+    if (req.method() !== "GET" && req.method() !== "HEAD") {
+      // Zápis se neukládá, ale kdo si řekl o uložený řádek, dostane ho v podobě,
+      // jakou poslal (s id a časem) – prázdná odpověď by v aplikaci vypadala jako
+      // záznam bez názvu, který skutečná databáze nikdy nevrátí.
+      if (!(req.headers()["prefer"] ?? "").includes("return=representation")) return odpovez(route, [], {}, 201);
+      const telo = (() => { try { return req.postDataJSON() as Radek | Radek[] | null; } catch { return null; } })();
+      const ted = new Date().toISOString();
+      const ulozene = (Array.isArray(telo) ? telo : [telo ?? {}]).map((r) => ({ id: crypto.randomUUID(), service_id: SERVIS, created_at: ted, updated_at: ted, ...r }));
+      const jeden = (req.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+      return odpovez(route, jeden ? ulozene[0] : ulozene, {}, 201);
+    }
     let radky = data[tabulka] ?? [];
     if (rls) radky = radky.filter((r) => rls!(tabulka, r));
     let select: string | null = null;

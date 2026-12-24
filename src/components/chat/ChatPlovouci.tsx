@@ -137,7 +137,7 @@ function Odznak({ pocet, maly }: { pocet: number; maly?: boolean }) {
         height: maly ? 16 : 20,
         padding: "0 5px",
         borderRadius: 999,
-        background: "var(--danger)",
+        background: "var(--danger-strong)",
         color: "#fff",
         fontSize: maly ? 10 : 11,
         fontWeight: 800,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dniVeStavu,
   jeHlidaniZapnute,
+  mesicBezeZmeny,
   normalizujDniVeStavu,
   pocetDni,
   serializujDniVeStavu,
@@ -98,5 +99,15 @@ describe("dniVeStavu – text", () => {
     expect(pocetDni(5)).toBe("5 dní");
     expect(pocetDni(22)).toBe("22 dní");
     expect(textDniVeStavu(3)).toBe("V tomto stavu 3 dny");
+  });
+});
+
+describe("mesicBezeZmeny – servis bez nastaveného hlídání", () => {
+  const z = (id: string, dni: number | null) => ({ id, status: "received", statusChangedAt: dni === null ? null : new Date(ted.getTime() - dni * 86_400_000).toISOString() });
+  it("vrátí jen zakázky od 30 dní, nejstarší první", () => {
+    expect(mesicBezeZmeny([z("a", 29), z("b", 30), z("c", 90), z("d", null)], { dniPodleStavu: {} }, ted).map((x) => [x.zakazka.id, x.dni])).toEqual([["c", 90], ["b", 30]]);
+  });
+  it("se zapnutým hlídáním nevrací nic", () => {
+    expect(mesicBezeZmeny([z("c", 90)], nastaveni, ted)).toEqual([]);
   });
 });

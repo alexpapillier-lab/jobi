@@ -1280,6 +1280,7 @@ DETALY: Výměna opotřebované baterie
           </div>
           <input
             type="file"
+            aria-label="Soubor k importu"
             accept=".txt"
             onChange={handleFileSelect}
             style={{ ...inputStyle, padding: "8px 12px", cursor: "pointer" }}

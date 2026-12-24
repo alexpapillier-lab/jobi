@@ -500,7 +500,9 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       } catch (err: any) {
         const step = err?.__step ?? lastStep;
         // Podrobné logování pro diagnostiku (Tauri / Edge Function)
-        const res = err?.context as Response | undefined;
+        // Při výpadku sítě je v `context` chyba, ne odpověď serveru – čtení těla by
+        // shodilo i tohle ošetření a tým by zůstal prázdný bez vysvětlení.
+        const res = typeof err?.context?.clone === "function" ? (err.context as Response) : undefined;
         console.error("[TeamSettings] Error loading team data (raw):", {
           step,
           name: err?.name,

@@ -231,17 +231,18 @@ test("faktura ze zakázky firmy: odběratel je firma a DIČ se vezme z karty", a
   await expect(karta.getByRole("heading", { name: osoba })).toBeVisible({ timeout: 20_000 });
 
   await karta.getByRole("button", { name: "+ Nová zakázka" }).click();
-  await expect(page.getByPlaceholder("Jan Novák")).toHaveValue(osoba, { timeout: 20_000 });
+  // Známý zákazník se ukáže jako karta, ne jako políčko se jménem.
+  await expect(page.getByTitle("Vybrat jiného zákazníka nebo zadat nového")).toBeVisible({ timeout: 20_000 });
   await page.getByPlaceholder("Název nebo typ zařízení…").first().fill("MacBook (firma)");
   await page.getByPlaceholder("Výměna displeje, výměna baterie, diagnostika").first().fill("Zakázka z automatického testu");
   await page.getByRole("button", { name: "Vytvořit zakázku" }).click();
   await page.getByRole("button", { name: /Vystavit fakturu/ }).first().click({ timeout: 30_000 });
 
   await expect(page.getByText("Nová faktura")).toBeVisible({ timeout: 30_000 });
-  const pole = () => page.locator('[data-tour="page-invoices"] input').evaluateAll((v) => v.map((i) => (i as HTMLInputElement).value));
-  await expect.poll(pole, { timeout: 20_000 }).toContain("CZ12345679");
-  expect(await pole()).toContain(firma);
-  expect(await pole()).toContain("12345679");
+  // Vyplněného odběratele editor ukazuje jako souhrn, ne jako políčka.
+  const editor = page.locator('[data-tour="page-invoices"]');
+  await expect(editor.getByText(/IČO 12345679 · DIČ CZ12345679/)).toBeVisible({ timeout: 20_000 });
+  await expect(editor.getByText(firma).first()).toBeVisible();
 });
 
 test("víc faktur jde označit zaplacené najednou", async ({ page }) => {

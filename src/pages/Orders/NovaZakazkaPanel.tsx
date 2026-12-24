@@ -269,7 +269,8 @@ export function NovaZakazkaPanel({
     if (!maTelefon || !predemKlic || nazevSms === null) return;
     const druhy = predemKlic.split(",") as typeof predemDruhy;
     setNewDraft((p) => sPredvyplnenymiSouhlasy(p, druhy, (d) => zneniPredvyplnene(d, nazevSms)));
-  }, [maTelefon, predemKlic, nazevSms, setNewDraft]);
+    // Příznak se ruší při výběru zákazníka s jiným číslem – pak se předvyplní znovu.
+  }, [maTelefon, predemKlic, nazevSms, setNewDraft, newDraft.smsSouhlasyPredvyplneno]);
   const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
   /* Nový vzhled (Nastavení → Rozhraní): pruh kroků pod hlavičkou. */
   const novyVzhled = useNovyVzhled();
