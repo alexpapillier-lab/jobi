@@ -159,7 +159,7 @@ export function EetSettingsSection({ activeServiceId }: { activeServiceId: strin
             <span style={{ fontSize: 13, color: "var(--muted)", flex: "1 1 220px", minWidth: 0 }}>Hned, nebo od zvoleného dne – třeba od 1. 1. 2027. Před zapnutím se zeptáme.</span>
           </div>
         ) : null}
-        {nacteno && ostraTyka && odesilani === false ? (
+        {nacteno && (ostraTyka || pripraveni.length > 0) && odesilani === false ? (
           <div role="status" data-testid="eet-odesilani-nepovoleno" style={{ marginTop: 12, padding: "8px 12px", border: "1px solid var(--border)", borderRadius: "var(--radius-md, 10px)", background: "var(--panel-2)", fontSize: 13, color: "var(--muted)" }}>
             {TEXT_ODESILANI_NEPOVOLENO}
           </div>

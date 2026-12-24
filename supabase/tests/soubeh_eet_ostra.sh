@@ -1,6 +1,6 @@
 #!/bin/bash
 # Naplánované zapnutí ostré evidence EET a souběh (migrace
-# 20270214100020_eet_zapnuti_ostre.sql): víc plateb naráz těsně po čase
+# 20270217100000_eet_zapnuti_ostre.sql): víc plateb naráz těsně po čase
 # zapnutí a do toho minutový tik. Poplatník se přepne právě jednou, každá
 # platba dostane ostrou tržbu s vlastním pořadovým číslem, žádná zkušební.
 # Spouští se proti LOKÁLNÍ testovací DB se všemi migracemi, nikdy proti produkci:

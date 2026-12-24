@@ -1,5 +1,5 @@
 -- EET: zapnutí ostré evidence z aplikace – hned, nebo od zadaného času
--- (migrace 20270214100020_eet_zapnuti_ostre.sql).
+-- (migrace 20270217100000_eet_zapnuti_ostre.sql).
 --
 -- Běží proti LOKÁLNÍ databázi se všemi migracemi, NIKDY proti produkci
 -- (v CI: scripts/test-migrace-na-cisto.sh se SQL_TESTY=1). Vše v transakci
