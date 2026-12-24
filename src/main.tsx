@@ -29,6 +29,7 @@ import "./styles/mobile.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { zapniObnovuPoChybeModulu } from "./lib/aktualizaceWebu";
 import { zapniZapisNeosetrenychChyb } from "./lib/neosetreneChyby";
+import { zapniHlaseniCsp } from "./lib/cspHlaseni";
 import { oznacProstredi } from "./lib/prostredi";
 import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
 
@@ -36,6 +37,7 @@ import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
 zapniObnovuPoChybeModulu();
 // Výjimky a odmítnuté sliby, které nikdo nezachytil, do přehledu chyb.
 zapniZapisNeosetrenychChyb();
+zapniHlaseniCsp();
 // Proti stagingu (npm run dev:staging…) štítek STAGING, ať se nesplete s produkcí.
 oznacProstredi();
 // Kolečko myši nesmí měnit hodnotu číselných polí (cena, sleva, počet kusů).
