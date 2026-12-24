@@ -49,6 +49,7 @@
     "napoveda": "node scripts/napoveda/sestav.ts",
     "preklad:export": "node scripts/preklad/export.ts",
     "preklad:import": "node scripts/preklad/import.ts",
+    "preklad:navrhy": "node scripts/preklad/navrhy.ts",
     "preklad:kontrola": "node scripts/preklad/kontrola.ts",
     "build:web": "npm run typecheck && vite build --config vite.config.web.ts",
     "db:migrate": "npx supabase db push",

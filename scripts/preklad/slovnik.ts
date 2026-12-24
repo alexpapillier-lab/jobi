@@ -45,8 +45,10 @@ export const POCET_TVARU_EN = 2;
 /** Co je na překladu špatně; prázdné pole = v pořádku. */
 export function chybyPrekladu(klic: string, en: string): string[] {
   const chyby: string[] = [];
-  const cs = klic.replace(/§[^§]*$/, "").split("|");
-  const mnozne = cs.length === 3;
+  // Svislítko s mezerami („Cena | Sklad“) je obyčejný text, ne tvary čísla.
+  const holy = klic.replace(/§[^§]*$/, "");
+  const mnozne = holy.split("|").length === 3 && !/\s\||\|\s/.test(holy);
+  const cs = mnozne ? holy.split("|") : [holy];
   const tvary = mnozne ? en.split("|") : [en];
   if (!en.trim()) return ["překlad chybí"];
   if (mnozne && tvary.length !== POCET_TVARU_EN) return [`množné číslo musí mít ${POCET_TVARU_EN} tvary oddělené svislítkem (jeden | víc)`];
@@ -56,7 +58,7 @@ export function chybyPrekladu(klic: string, en: string): string[] {
   tvary.forEach((t, i) => {
     // V jednotném čísle smí počet chybět („1 day“ i „one day“), jinde ne.
     const ma = vlozky(t);
-    if (ma.join(" ") === vzor || (mnozne && i === 0 && [...ma, "{n}"].sort().join(" ") === vzor)) return;
+    if (ma.join(" ") === vzor || (mnozne && i === 0 && ma.join(" ") === vlozky(cs[0]).join(" ")) || (mnozne && i === 0 && [...ma, "{n}"].sort().join(" ") === vzor)) return;
     const chybi = [...chce].filter((v) => !ma.includes(v)), navic = ma.filter((v) => !chce.has(v));
     chyby.push(`nesedí proměnné nebo značky${chybi.length ? `, chybí ${chybi.join(" ")}` : ""}${navic.length ? `, navíc ${navic.join(" ")}` : ""}${!chybi.length && !navic.length ? ", jiný počet" : ""}`);
   });

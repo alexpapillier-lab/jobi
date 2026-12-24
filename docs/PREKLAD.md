@@ -56,6 +56,9 @@ Kdo změní český text v převedené části, změní i klíč: kontrola si ř
 
 - `npm run preklad:export` uloží texty bez překladu do `~/Downloads/jobi-preklad-en` (soubory JSON, zadání pro ChatGPT se slovníčkem, návod).
 - `npm run preklad:import` načte odpovědi ze složky `2-hotove`. Překlad se ztracenou proměnnou, značkou nebo tvarem čísla odmítne, dlouhé a podezřelé vypíše. `--zkouska` nic nezapíše.
+- Texty, jejichž obrazovka ještě není převedená, jdou do zásoby `scripts/preklad/navrhy-en.json`. Ta se do aplikace nebalí, takže nezvětšuje stahování a nikdo neuvidí překlad, který člověk nečetl. Vložené skripty a stránky se nepřebírají vůbec.
+- Při převodu obrazovky vypíše `npm run preklad:navrhy` návrhy pro chybějící texty a `-- --zapis` je přesune do slovníku. Potom je přečtěte v diffu a slaďte se slovníkem: ChatGPT píše „Could not“ a „Handover method“, slovník „Couldn’t“ a „Return method“.
+- Přebírá se jen část `aplikace`. Části `pravni` (souhlasy, GDPR, záruky, daně, EET), `zakaznikum` (SMS, e-maily, portál, doklady, výchozí hodnoty servisu) a `strojove` (hledaná slova, hodnoty pro program) čekají na rozhodnutí. Česká hledaná slova musí fungovat dál, anglická se k nim jen přidají.
 - Klíč `k_…` se počítá z českého textu, takže vydrží přesun souboru i převod na `tr()`. Export jde spustit i nad nepřevedenými částmi; překlad pak čeká ve slovníku. Výjimkou jsou věty, které se při převodu spojí nebo rozdělí. Ty se objeví v dalším exportu.
 
 ## Mapa: kolik čeho je
