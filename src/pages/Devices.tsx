@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { bezDiakritiky } from "../lib/bezDiakritiky";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -207,6 +208,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [devicesLoadError, setDevicesLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  useObnovaPoVypadku("zarizeni", !!devicesLoadError, () => setRetryKey((k) => k + 1));
 
   /** Po dokončení prvního načtení z DB povolí ukládání. */
   const initialLoadDoneRef = useRef(false);

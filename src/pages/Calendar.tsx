@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -709,6 +710,8 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   const ukazatTechniky = pridelovani && technici.length > 0;
 
   /* ---------- Stavy stránky ---------- */
+
+  useObnovaPoVypadku("kalendar", !!error, () => { setError(null); obnov(); });
 
   if (!activeServiceId) {
     return <div style={{ padding: 24, color: "var(--muted)", textAlign: "center" }}>{tr("Vyberte službu v postranním panelu.")}</div>;

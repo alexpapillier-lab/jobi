@@ -1,3 +1,4 @@
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, PageHeader } from "../components/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -314,6 +315,8 @@ export default function Zasilky({
   const pplZive = pplOtevrene && jeZiva(pplOtevrene) ? pplOtevrene : null;
   const vychoziOdkud = activeBranchId ?? branchForNew?.id ?? branches[0]?.id ?? "";
   const malo = branches.length < 2;
+
+  useObnovaPoVypadku("zasilky", nenacteno && zasilky.length === 0, () => void nacti());
 
   const prazdnySeznam = (() => {
     if (nenacteno && zasilky.length === 0) {
