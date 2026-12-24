@@ -35,7 +35,6 @@ import { useBranches } from "../context/BranchContext";
 import { exportInvoice, loadActiveProviders, type IntegrationProvider } from "../lib/integrations";
 import { InvoiceEditor, type InvoiceCustomerMatch } from "./Invoices/InvoiceEditor";
 import { InvoiceDetail } from "./Invoices/InvoiceDetail";
-import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { sousedniZaznam } from "../lib/sousedniZaznam";
 import { SouhrnnaFakturaDialog, type SouhrnnaFakturaPrefill } from "./Invoices/SouhrnnaFakturaDialog";
 import {
@@ -328,7 +327,6 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const [detailSouhrn, setDetailSouhrn] = useState<ZakazkaFaktury[]>([]);
   const detailIdRef = useRef<string | null>(null);
   /* Nový vzhled: doklady v pořadí ze seznamu, aby šlo v detailu listovat šipkami. */
-  const novyVzhled = useNovyVzhled();
   const [poradiDokladu, setPoradiDokladu] = useState<Invoice[]>([]);
   const [showDetail, setShowDetail] = useState(false);
 
@@ -1802,7 +1800,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         onExportDalsi={(druh, doklady) => void exportDalsi(druh, doklady)}
         onNew={() => openNewInvoice()}
         onOpen={openDetail}
-        onPoradi={novyVzhled ? setPoradiDokladu : undefined}
+        onPoradi={setPoradiDokladu}
         upozorneni={<AutoFakturyLista activeServiceId={activeServiceId} invoices={invoices} obnova={invoices.length} onOpen={openDetail} onOpenTicket={onOpenTicket} />}
       />
 
@@ -1813,11 +1811,11 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           items={detailItems}
           events={detailEvents}
           related={detailRelated}
-          navigace={novyVzhled ? (() => {
+          navigace={(() => {
             const s = sousedniZaznam(poradiDokladu.map((d) => d.id), detailInvoice.id);
             const jdi = (id: string | null) => { const d = id ? poradiDokladu.find((x) => x.id === id) : null; return d ? () => void openDetail(d) : undefined; };
             return { pozice: s.pozice, celkem: poradiDokladu.length, onPredchozi: jdi(s.predchozi), onDalsi: jdi(s.dalsi) };
-          })() : undefined}
+          })()}
           onOpenRelated={(r) => void openDetail(r)}
           onVystavitDobropis={() => vystavitDobropis(detailInvoice)}
           onVyuctovatZalohu={() => vyuctovatZalohu(detailInvoice)}

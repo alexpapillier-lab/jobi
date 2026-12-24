@@ -1,0 +1,43 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Funkce nesmí zůstat jen v jednom vzhledu.
+ *
+ * Vzhledy se mají lišit podobou, ne tím, co jde udělat. Tenhle test drží
+ * seznam souborů, kde už funkce na vzhledu záviset nesmí, a hlídá, že styly
+ * sdílených prvků nejsou zamčené pod `html[data-ui="kalibr"]`.
+ *
+ * Když sem přibude další sjednocená oblast, připište ji do seznamu.
+ */
+const src = join(__dirname, "..");
+const cti = (cesta: string) => readFileSync(join(src, cesta), "utf-8");
+
+describe("funkce jsou v původním i novém vzhledu", () => {
+  it.each([
+    ["pages/Orders.tsx", "šipky předchozí / další zakázka"],
+    ["pages/Invoices.tsx", "šipky předchozí / další doklad"],
+    ["layout/prepinacServisu.ts", "přepínač servisu jen při více servisech"],
+  ])("%s se neptá na vzhled (%s)", (soubor) => {
+    expect(cti(soubor)).not.toMatch(/useNovyVzhled|novyVzhled\b/);
+  });
+
+  it("šipky a pořadí mají styly společné, ne jen pro nový vzhled", () => {
+    const spolecne = cti("styles/theme.css");
+    for (const trida of [".zaz-panel__tl {", ".zaz-panel__poradi {", ".zak-okno__poradi {", ".zk-karta:focus-visible {"]) {
+      expect(spolecne, trida).toContain(`\n${trida}`);
+    }
+    const kalibr = readdirSync(join(src, "styles")).filter((f) => f.startsWith("kalibr")).map((f) => cti(`styles/${f}`)).join("\n");
+    expect(kalibr).not.toMatch(/html\[data-ui="kalibr"\] \.zaz-panel__tl\s*\{/);
+    expect(kalibr).not.toMatch(/html\[data-ui="kalibr"\] \.zak-okno__poradi\s*\{/);
+  });
+
+  it("karty zakázek původního vzhledu jdou otevřít z klávesnice jako řádek tabulky", () => {
+    for (const soubor of ["TicketCardList", "TicketCardCompact", "TicketCardCompactExtra", "TicketCardGrid", "ClaimCard", "TabulkaZakazek"]) {
+      const zdroj = cti(`components/tickets/${soubor}.tsx`);
+      expect(zdroj, soubor).toContain("tabIndex={0}");
+      expect(zdroj, soubor).toMatch(/e\.key === "Enter"/);
+    }
+  });
+});

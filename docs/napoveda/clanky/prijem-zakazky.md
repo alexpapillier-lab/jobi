@@ -6,7 +6,7 @@ shrnuti: Nová zakázka, filtry v seznamu zakázek, zařízení, řádek kroků,
 obrazovky: [orders, calendar, settings:orders_prace, settings:orders_kontrola, settings:orders_nahradni, settings:orders_required_fields, settings:orders_navrh_terminu, settings:orders_filters]
 pruvodci: [nova-zakazka, detail-zakazky, kalendar, nastaveni-prace, nastaveni-kontrola, nastaveni-nahradni, nastaveni-povinna-pole]
 klicova_slova: [nová zakázka, příjem, zařízení, fotky, stopky, kauce, zápůjčka, checklist, termín dokončení, hotovo do, odhad termínu, kalendář, agenda, po termínu, změnit termín, vytížení, filtr zakázek, další filtry, převzetí, odevzdání, poštou, osobně, kurýrem, filtr podle technika, filtr podle firmy, b2b, stáří zakázky, čeká na díl, záruční oprava, pozáruční, bez faktury, vyfakturováno]
-overeno: 2026-12-14
+overeno: 2026-12-24
 ---
 
 ## Nová zakázka
@@ -63,6 +63,8 @@ Nahoře v detailu zakázky je **řádek kroků** od přijetí po předání se z
 
 Když už zařízení se stejným sériovým číslem nebo IMEI u vás dřív bylo, ukáže detail zakázky kartu **Historie zařízení**: dřívější zakázky i reklamace, nejnovější nahoře, s datem, stavem a tím, co se opravovalo. Klepnutím zakázku nebo reklamaci otevřete.
 
+
+Mezi zakázkami se dá listovat bez zavírání okna: vpravo nahoře v okně zakázky je pořadí v seznamu (například „3 z 25“) a šipky na **předchozí** a **další zakázku**. Jdou v tom pořadí, v jakém je seznam právě seřazený a vyfiltrovaný. Řádek v seznamu otevřete i z klávesnice – tabulátorem na něj dojdete a potvrdíte klávesou Enter. Funguje to stejně v původním i novém vzhledu.
 
 ## Interní komentáře
 

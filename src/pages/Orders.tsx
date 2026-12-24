@@ -125,7 +125,6 @@ import { stitekFaktury } from "../lib/fakturyZakazek";
 import { SeznamZakazek } from "./Orders/SeznamZakazek";
 import { NovaZakazkaPanel } from "./Orders/NovaZakazkaPanel";
 import { DetailZakazky } from "./Orders/DetailZakazky";
-import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { sousedniZaznam } from "../lib/sousedniZaznam";
 import { DetailHlavicka } from "./Orders/DetailHlavicka";
 import { DetailReklamace } from "./Orders/DetailReklamace";
@@ -1262,13 +1261,13 @@ export default function Orders({
   const detailSeNacita = !!otevrenaZeSeznamu && !detailedTicket;
 
   /* Pořadí řádků, jak je seznam právě ukazuje (každý režim zobrazení řadí jinak,
-     proto se čte z obrazovky podle data-zakazka-id). Jen pro šipky v novém vzhledu. */
-  const novyVzhledZakazek = useNovyVzhled();
+     proto se čte z obrazovky podle data-zakazka-id). Pro šipky předchozí / další
+     v okně zakázky – v obou vzhledech. */
   useEffect(() => {
-    if (!novyVzhledZakazek || !detailId) return;
+    if (!detailId) return;
     const ids = [...new Set([...document.querySelectorAll<HTMLElement>("[data-zakazka-id]")].map((el) => el.dataset.zakazkaId ?? "").filter(Boolean))];
     setPoradiVSeznamu((p) => (p.length === ids.length && p.every((x, i) => x === ids[i]) ? p : ids));
-  }, [novyVzhledZakazek, detailId]);
+  }, [detailId]);
   const sousedeZakazky = useMemo(() => sousedniZaznam(poradiVSeznamu, detailId), [poradiVSeznamu, detailId]);
   const prejdiNaZakazku = useCallback((id: string | null) => {
     if (!id) return;
@@ -2666,7 +2665,7 @@ export default function Orders({
             pokladna={pokladna}
             detailedClaim={detailedClaim}
             otevrenaZeSeznamu={otevrenaZeSeznamu}
-            navigace={novyVzhledZakazek && detailId && !detailClaimId && sousedeZakazky.pozice > 0 ? { pozice: sousedeZakazky.pozice, celkem: poradiVSeznamu.length, onPredchozi: sousedeZakazky.predchozi ? () => prejdiNaZakazku(sousedeZakazky.predchozi) : undefined, onDalsi: sousedeZakazky.dalsi ? () => prejdiNaZakazku(sousedeZakazky.dalsi) : undefined } : undefined}
+            navigace={detailId && !detailClaimId && sousedeZakazky.pozice > 0 ? { pozice: sousedeZakazky.pozice, celkem: poradiVSeznamu.length, onPredchozi: sousedeZakazky.predchozi ? () => prejdiNaZakazku(sousedeZakazky.predchozi) : undefined, onDalsi: sousedeZakazky.dalsi ? () => prejdiNaZakazku(sousedeZakazky.dalsi) : undefined } : undefined}
             detailedTicket={detailedTicket}
             isEditing={isEditing}
             isEditingClaim={isEditingClaim}
