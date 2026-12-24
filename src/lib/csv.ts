@@ -70,6 +70,12 @@ export function parseCsv(text: string, oddelovac?: string): CsvTabulka {
   return { hlavicka, radky: radky.map((r) => r.map((b) => b.trim())), oddelovac: sep };
 }
 
+/**
+ * Dlouhé číslo, které Excel při uložení zkrátil („4,20777E+11“, IMEI „3,56789E+14“).
+ * Poslední číslice jsou nenávratně pryč, takže se takový údaj nesmí uložit.
+ */
+export const ZKRACENE_CISLO = /^\d([.,]\d+)?E\+\d+$/i;
+
 /** Pole zákazníka, do kterých se sloupce mapují. */
 export type PoleZakaznika = "name" | "phone" | "email" | "company" | "ico" | "dic" | "address_street" | "address_city" | "address_zip" | "note";
 

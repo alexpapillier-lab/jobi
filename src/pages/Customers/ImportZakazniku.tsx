@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { supabase } from "../../lib/supabaseClient";
 import { normalizePhone } from "../../lib/phone";
-import { POPIS_POLE, odhadniMapovani, type CsvTabulka, type PoleZakaznika } from "../../lib/csv";
+import { POPIS_POLE, ZKRACENE_CISLO, odhadniMapovani, type CsvTabulka, type PoleZakaznika } from "../../lib/csv";
 import { nactiTabulku, spojJmenoAPrijmeni } from "../../lib/tabulkaZeSouboru";
 
 /**
@@ -15,9 +15,6 @@ import { nactiTabulku, spojJmenoAPrijmeni } from "../../lib/tabulkaZeSouboru";
 type Vysledek = { novych: number; preskoceno: number; bezTelefonu: number; chyb: number };
 
 const POLE: PoleZakaznika[] = ["name", "phone", "email", "company", "ico", "dic", "address_street", "address_city", "address_zip", "note"];
-
-/** Dlouhé číslo, které Excel zapsal zkráceně („4,20777E+11“). */
-const ZKRACENE_CISLO = /^\d([.,]\d+)?E\+?\d+$/i;
 
 export function ImportZakazniku({
   open,

@@ -12,7 +12,7 @@
  * 3 500 zakázek (klíče detailu zakázky), pro MyRepair z běžných českých
  * názvů.
  */
-import type { CsvTabulka } from "./csv";
+import { ZKRACENE_CISLO, type CsvTabulka } from "./csv";
 export { parseCsv } from "./csv";
 
 /** Pole zakázky, do kterých se sloupce CSV mapují. */
@@ -487,6 +487,8 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
       const v = j >= 0 ? (r[j] ?? "").trim() : "";
       return jePrazdne(v) ? "" : v;
     };
+    // Zkrácený telefon nebo IMEI by vypadal platně, ale patřil by někomu jinému.
+    const cele = (pole: PoleZakazky) => (ZKRACENE_CISLO.test(hodnota(pole)) ? null : hodnota(pole) || null);
     const jeMapovano = (pole: PoleZakazky) => idx(pole) >= 0;
     const vsePrazdne = mapovani.every((m, j) => m === null || (r[j] ?? "").trim() === "");
     if (vsePrazdne) { zaznamy.push({ radek, stav: "prazdny" }); return; }
@@ -495,6 +497,7 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
 
     const code = hodnota("code");
     if (!code) return chyba("chybí číslo zakázky");
+    if (ZKRACENE_CISLO.test(code)) return chyba(`číslo zakázky zkrátil Excel (${code}) – nastavte sloupci formát Text a uložte soubor znovu`);
     if (volby.existujiciKody.has(code) || videneKody.has(code)) {
       zaznamy.push({ radek, stav: "duplicita", kod: code });
       return;
@@ -559,13 +562,13 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
         title: device_label ?? "Importovaná zakázka",
         notes: hodnota("notes") || "—",
         customer_name: hodnota("customer_name") || hodnota("customer_company") || null,
-        customer_phone: hodnota("customer_phone") || null,
+        customer_phone: cele("customer_phone"),
         customer_email: hodnota("customer_email") || null,
         customer_company: hodnota("customer_company") || null,
         device_label,
         device_brand: hodnota("device_brand") || null,
-        device_serial: hodnota("device_serial") || null,
-        device_imei: hodnota("device_imei") || null,
+        device_serial: cele("device_serial"),
+        device_imei: cele("device_imei"),
         device_passcode: hodnota("device_passcode") || null,
         device_condition: hodnota("device_condition") || null,
         estimated_price,

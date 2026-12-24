@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseCsv } from "./csv";
-import { parsujCastku, parsujDatum } from "./importZakazek";
+import { parsujCastku, parsujDatum, pripravZakazky } from "./importZakazek";
 import { dekodujText, nactiTabulku, spojJmenoAPrijmeni } from "./tabulkaZeSouboru";
 import { vytvorXlsx } from "./xlsx";
 
@@ -52,5 +52,13 @@ describe("soubor z importu", () => {
   it("datum jako číslo ze sešitu", () => {
     const d = new Date(parsujDatum("44903.4104166667")!);
     expect([d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()]).toEqual([2022, 12, 8, 9, 51]);
+  });
+
+  it("čísla zkrácená Excelem se do zakázky neuloží a zkrácené číslo zakázky je chyba", () => {
+    const t = parseCsv("Číslo zakázky;Telefon;IMEI;Sériové číslo\nA1;4,20601E+11;3,56789E+14;5E10\n1,2E+10;;;\n");
+    const p = pripravZakazky(t, ["code", "customer_phone", "device_imei", "device_serial"], { stavy: [{ key: "received", label: "Přijato", isFinal: false }], fallbackKey: "received", existujiciKody: new Set() });
+    const [prvni, druhy] = p.zaznamy;
+    expect(prvni.stav === "novy" && [prvni.data.customer_phone, prvni.data.device_imei, prvni.data.device_serial]).toEqual([null, null, "5E10"]);
+    expect(druhy.stav).toBe("chyba");
   });
 });
