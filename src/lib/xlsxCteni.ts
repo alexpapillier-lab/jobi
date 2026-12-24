@@ -10,6 +10,7 @@
  * XML se neparsuje DOMParserem (v testech pod Node není), ale jednoduchým
  * průchodem – sešit z Excelu, Numbers i LibreOffice je dost pravidelný.
  */
+import { tr } from "../i18n/preklad";
 
 export type HodnotaBunky = string | number;
 
@@ -17,7 +18,7 @@ export type HodnotaBunky = string | number;
 
 async function inflate(data: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined") {
-    throw new Error("Prohlížeč neumí rozbalit komprimovaný sešit. Zkuste novější prohlížeč nebo soubor uložte bez komprese.");
+    throw new Error(tr("Prohlížeč neumí rozbalit komprimovaný sešit. Zkuste novější prohlížeč nebo soubor uložte bez komprese."));
   }
   const proud = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
   return new Uint8Array(await new Response(proud).arrayBuffer());
@@ -33,13 +34,13 @@ export async function rozbalZip(bajty: Uint8Array): Promise<Map<string, Uint8Arr
   for (let p = bajty.length - 22; p >= Math.max(0, bajty.length - 22 - 65535); p--) {
     if (dv.getUint32(p, true) === 0x06054b50) { konec = p; break; }
   }
-  if (konec < 0) throw new Error("Soubor není sešit .xlsx (chybí konec ZIP archivu).");
+  if (konec < 0) throw new Error(tr("Soubor není sešit .xlsx (chybí konec ZIP archivu)."));
   const pocet = dv.getUint16(konec + 10, true);
   let p = dv.getUint32(konec + 16, true);
 
   const out = new Map<string, Uint8Array>();
   for (let i = 0; i < pocet; i++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("Poškozený ZIP archiv (centrální adresář).");
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error(tr("Poškozený ZIP archiv (centrální adresář)."));
     const metoda = dv.getUint16(p + 10, true);
     const komprimovano = dv.getUint32(p + 20, true);
     const delkaJmena = dv.getUint16(p + 28, true);
@@ -48,12 +49,12 @@ export async function rozbalZip(bajty: Uint8Array): Promise<Map<string, Uint8Arr
     const posunLokalni = dv.getUint32(p + 42, true);
     const jmeno = dec.decode(bajty.subarray(p + 46, p + 46 + delkaJmena));
 
-    if (dv.getUint32(posunLokalni, true) !== 0x04034b50) throw new Error("Poškozený ZIP archiv (lokální hlavička).");
+    if (dv.getUint32(posunLokalni, true) !== 0x04034b50) throw new Error(tr("Poškozený ZIP archiv (lokální hlavička)."));
     const zacatek = posunLokalni + 30 + dv.getUint16(posunLokalni + 26, true) + dv.getUint16(posunLokalni + 28, true);
     const data = bajty.subarray(zacatek, zacatek + komprimovano);
     if (metoda === 0) out.set(jmeno, data);
     else if (metoda === 8) out.set(jmeno, await inflate(data));
-    else throw new Error(`Nepodporovaná komprese v ZIP archivu (metoda ${metoda}).`);
+    else throw new Error(tr("Nepodporovaná komprese v ZIP archivu (metoda {metoda}).", { metoda }));
 
     p += 46 + delkaJmena + delkaExtra + delkaKomentare;
   }
@@ -109,7 +110,7 @@ function cestaPrvnihoListu(soubory: Map<string, Uint8Array>): string {
   const dec = new TextDecoder();
   const workbook = dec.decode(soubory.get("xl/workbook.xml") ?? new Uint8Array());
   const prvni = /<sheet\s[^>]*\/?>/.exec(workbook)?.[0];
-  if (!prvni) throw new Error("Sešit nemá žádný list.");
+  if (!prvni) throw new Error(tr("Sešit nemá žádný list."));
   const rId = atribut(prvni, "r:id");
   const rels = dec.decode(soubory.get("xl/_rels/workbook.xml.rels") ?? new Uint8Array());
   let cil: string | null = null;
@@ -144,7 +145,7 @@ function hodnotyListu(xml: string, sdilene: string[]): HodnotaBunky[][] {
       if (typ === "s") hodnota = sdilene[Number(v)] ?? "";
       else if (typ === "inlineStr") hodnota = textyT(telo);
       else if (typ === "str" || typ === "e") hodnota = odEntit(v ?? "");
-      else if (typ === "b") hodnota = v === "1" ? "ano" : "ne";
+      else if (typ === "b") hodnota = v === "1" ? "ano" : "ne"; // bez-prekladu: hodnota v souboru
       else if (v !== undefined && v !== "") {
         const n = Number(v);
         hodnota = Number.isFinite(n) ? n : odEntit(v);
@@ -161,10 +162,10 @@ function hodnotyListu(xml: string, sdilene: string[]): HodnotaBunky[][] {
 /** Hodnoty prvního listu po řádcích; prázdné buňky jsou "". */
 export async function prectiXlsx(bajty: Uint8Array): Promise<HodnotaBunky[][]> {
   const soubory = await rozbalZip(bajty);
-  if (!soubory.has("xl/workbook.xml")) throw new Error("Soubor není sešit .xlsx.");
+  if (!soubory.has("xl/workbook.xml")) throw new Error(tr("Soubor není sešit .xlsx."));
   const dec = new TextDecoder();
   const sdilene = sdileneRetezce(soubory.has("xl/sharedStrings.xml") ? dec.decode(soubory.get("xl/sharedStrings.xml")) : undefined);
   const list = soubory.get(cestaPrvnihoListu(soubory));
-  if (!list) throw new Error("V sešitu chybí první list.");
+  if (!list) throw new Error(tr("V sešitu chybí první list."));
   return hodnotyListu(dec.decode(list), sdilene);
 }

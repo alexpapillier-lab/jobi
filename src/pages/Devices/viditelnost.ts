@@ -12,6 +12,7 @@
  * a filtr oprav) – jen to vrací důvod pro titulek štítku.
  */
 import type { DevicesData, Repair, Selection } from "./types";
+import { tr } from "../../i18n/preklad";
 
 /** modelId → proč se model neposílá (název nadřazené položky, nebo null když je skrytý sám). */
 export type SkryteModely = Map<string, string | null>;
@@ -23,7 +24,7 @@ export type SkryteModely = Map<string, string | null>;
  * štítek přímo.
  */
 export function zdedeneSkrytiStromu(data: DevicesData): { kategorie: Map<string, string>; modely: Map<string, string> } {
-  const skryteZnacky = new Map(data.brands.filter((b) => b.publicVisible === false).map((b) => [b.id, `značka ${b.name}`]));
+  const skryteZnacky = new Map(data.brands.filter((b) => b.publicVisible === false).map((b) => [b.id, tr("značka {nazev}", { nazev: b.name })]));
   const kategorie = new Map<string, string>();
   const skryteKategorie = new Map<string, string>();
   for (const c of data.categories) {
@@ -32,7 +33,7 @@ export function zdedeneSkrytiStromu(data: DevicesData): { kategorie: Map<string,
       kategorie.set(c.id, zdedeno);
       skryteKategorie.set(c.id, zdedeno);
     } else if (c.publicVisible === false) {
-      skryteKategorie.set(c.id, `kategorie ${c.name}`);
+      skryteKategorie.set(c.id, tr("kategorie {nazev}", { nazev: c.name }));
     }
   }
   const modely = new Map<string, string>();
@@ -66,8 +67,8 @@ export function duvodZdedenehoSkryti(data: DevicesData, sel: Selection): string 
     : data.categories.find((c) => c.id === data.models.find((m) => m.id === sel.id)?.categoryId);
   if (!kategorie) return null;
   const znacka = data.brands.find((b) => b.id === kategorie.brandId);
-  if (znacka?.publicVisible === false) return `značka ${znacka.name}`;
-  if (sel.kind === "model" && kategorie.publicVisible === false) return `kategorie ${kategorie.name}`;
+  if (znacka?.publicVisible === false) return tr("značka {nazev}", { nazev: znacka.name });
+  if (sel.kind === "model" && kategorie.publicVisible === false) return tr("kategorie {nazev}", { nazev: kategorie.name });
   return null;
 }
 
@@ -84,11 +85,11 @@ export function duvodSkrytiOpravy(
 ): string | null {
   const vyjimky = new Set(r.publicHiddenModelIds ?? []);
   if (selection?.kind === "model" && vyjimky.has(selection.id)) {
-    return `u modelu ${nazvyModelu.get(selection.id) ?? ""} je nastavená výjimka`.replace("  ", " ");
+    return tr("u modelu {model} je nastavená výjimka", { model: nazvyModelu.get(selection.id) ?? "" }).replace("  ", " ");
   }
   const modely = r.modelIds ?? [];
   if (modely.length === 0) return null;
   if (modely.some((id) => !skryteModely.has(id) && !vyjimky.has(id))) return null;
-  if (modely.every((id) => vyjimky.has(id))) return "má výjimku u všech svých modelů";
-  return "všechny její modely jsou skryté";
+  if (modely.every((id) => vyjimky.has(id))) return tr("má výjimku u všech svých modelů");
+  return tr("všechny její modely jsou skryté");
 }

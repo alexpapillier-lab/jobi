@@ -11,9 +11,10 @@ import {
   TrashIcon,
   XIcon,
 } from "../../components/icons";
-import { ApiPill, IconButton, plural } from "./shared";
+import { ApiPill, IconButton } from "./shared";
 import { KIND_LABEL, type DevicesData, type NodeKind, type Selection } from "./types";
 import { zdedeneSkrytiStromu } from "./viditelnost";
+import { tr, trD, trN } from "../../i18n/preklad";
 
 /** Rozbalené uzly přežijí obnovení stránky. */
 export const TREE_OPEN_KEY = "jobsheet_devices_tree_open";
@@ -392,8 +393,8 @@ export function DeviceTree({
         </span>
         <Input
           type="search"
-          placeholder="Hledat značku, kategorii, model…"
-          aria-label="Hledat ve stromu zařízení"
+          placeholder={tr("Hledat značku, kategorii, model…")}
+          aria-label={tr("Hledat ve stromu zařízení")}
           data-tour="devices-strom-hledat"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -411,27 +412,27 @@ export function DeviceTree({
         ref={containerRef}
         className="devtree"
         role="tree"
-        aria-label="Značky, kategorie a modely"
+        aria-label={tr("Značky, kategorie a modely")}
         data-tour="devices-strom"
         tabIndex={0}
         onKeyDown={onKeyDown}
         style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, paddingBottom: "var(--space-2)" }}
       >
         {isEmpty && nenacteno && (
-          <div style={{ padding: "var(--space-4) var(--space-2)", color: "var(--muted)", fontSize: "var(--text-base)", textAlign: "center" }}>Značky se nepodařilo načíst.</div>
+          <div style={{ padding: "var(--space-4) var(--space-2)", color: "var(--muted)", fontSize: "var(--text-base)", textAlign: "center" }}>{tr("Značky se nepodařilo načíst.")}</div>
         )}
         {isEmpty && !nenacteno && !searching && (
           <div style={{ padding: "var(--space-4) var(--space-2) var(--space-2)", color: "var(--muted)", fontSize: "var(--text-base)", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-2)" }}>
-            <span>Zatím žádné značky. Ceník začíná značkou, pod ní jsou kategorie a modely.</span>
+            <span>{tr("Zatím žádné značky. Ceník začíná značkou, pod ní jsou kategorie a modely.")}</span>
             {/* Otevře pole „Přidat značku“ hned pod textem – stejné, jako kliknout na řádek. */}
             <Button variant="primary" size="sm" icon={<PlusIcon size={14} />} onClick={() => startAdd("brand", null)}>
-              Přidat značku
+              {tr("Přidat značku")}
             </Button>
           </div>
         )}
         {searching && nodeRows.length === 0 && !isEmpty && (
           <div style={{ padding: "var(--space-4) var(--space-2)", color: "var(--muted)", fontSize: "var(--text-base)", textAlign: "center" }}>
-            Nic neodpovídá hledání.
+            {tr("Nic neodpovídá hledání.")}
           </div>
         )}
         {rows.map((row) => {
@@ -516,7 +517,7 @@ export function DeviceTree({
                   type="button"
                   className="devtree-chevron"
                   data-open={expanded}
-                  aria-label={expanded ? "Sbalit" : "Rozbalit"}
+                  aria-label={expanded ? tr("Sbalit") : tr("Rozbalit")}
                   tabIndex={-1}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -559,22 +560,22 @@ export function DeviceTree({
                     className="devtree-meta"
                     title={
                       node.kind === "model"
-                        ? `${node.repairCount} ${plural(node.repairCount, ["oprava", "opravy", "oprav"])}`
-                        : `${node.modelCount} ${plural(node.modelCount, ["model", "modely", "modelů"])} · ${node.repairCount} ${plural(node.repairCount, ["oprava", "opravy", "oprav"])}`
+                        ? trN(node.repairCount, "{n} oprava", "{n} opravy", "{n} oprav")
+                        : `${trN(node.modelCount, "{n} model", "{n} modely", "{n} modelů")} · ${trN(node.repairCount, "{n} oprava", "{n} opravy", "{n} oprav")}`
                     }
                   >
                     {node.kind === "model" ? node.repairCount : `${node.modelCount} / ${node.repairCount}`}
                   </span>
                   <span className="devtree-actions">
                     {!searching && (
-                      <span className="devtree-drag" title="Přetažením změníte pořadí" aria-hidden="true">
+                      <span className="devtree-drag" title={tr("Přetažením změníte pořadí")} aria-hidden="true">
                         <DragIcon size={14} />
                       </span>
                     )}
-                    <IconButton label="Přejmenovat" icon={<EditIcon size={14} />} onClick={() => onStartRename(sel)} />
-                    <IconButton label="Smazat" icon={<TrashIcon size={14} />} danger onClick={() => onDelete(sel)} />
+                    <IconButton label={tr("Přejmenovat")} icon={<EditIcon size={14} />} onClick={() => onStartRename(sel)} />
+                    <IconButton label={tr("Smazat")} icon={<TrashIcon size={14} />} danger onClick={() => onDelete(sel)} />
                     <IconButton
-                      label="Další akce"
+                      label={tr("Další akce")}
                       icon={<MoreIcon size={14} />}
                       onClick={() => setMenuFor((cur) => (cur === node.id ? null : node.id))}
                     />
@@ -588,7 +589,7 @@ export function DeviceTree({
                           setMenuFor(null);
                         }}
                       >
-                        Posunout nahoru
+                        {tr("Posunout nahoru")}
                       </MenuItem>
                       <MenuItem
                         disabled={index === siblings - 1 || searching}
@@ -598,11 +599,11 @@ export function DeviceTree({
                           setMenuFor(null);
                         }}
                       >
-                        Posunout dolů
+                        {tr("Posunout dolů")}
                       </MenuItem>
                       {childKind && (
                         <MenuItem onClick={() => startAdd(childKind, node.id)}>
-                          Přidat {childKind === "category" ? "kategorii" : "model"}
+                          {childKind === "category" ? tr("Přidat kategorii") : tr("Přidat model")}
                         </MenuItem>
                       )}
                       <MenuItem
@@ -611,7 +612,7 @@ export function DeviceTree({
                           onStartRename(sel);
                         }}
                       >
-                        Přejmenovat
+                        {tr("Přejmenovat")}
                       </MenuItem>
                       <MenuItem
                         variant="danger"
@@ -620,7 +621,7 @@ export function DeviceTree({
                           onDelete(sel);
                         }}
                       >
-                        Smazat {KIND_LABEL[node.kind].toLowerCase()}
+                        {tr("Smazat {uzel}", { uzel: trD(KIND_LABEL[node.kind], undefined, "jedna").toLowerCase() })}
                       </MenuItem>
                     </div>
                   )}
@@ -651,8 +652,8 @@ function AddRow({
   onAdd: (name: string) => void;
 }) {
   const [value, setValue] = useState("");
-  const label = kind === "brand" ? "Přidat značku" : kind === "category" ? "Přidat kategorii" : "Přidat model";
-  const placeholder = kind === "brand" ? "Název značky…" : kind === "category" ? "Název kategorie…" : "Název modelu…";
+  const label = kind === "brand" ? tr("Přidat značku") : kind === "category" ? tr("Přidat kategorii") : tr("Přidat model");
+  const placeholder = kind === "brand" ? tr("Název značky…") : kind === "category" ? tr("Název kategorie…") : tr("Název modelu…");
   const indent = 4 + depth * 16 + 22;
 
   const commit = () => {
@@ -692,7 +693,7 @@ function AddRow({
         style={{ padding: "5px 8px", boxShadow: "none", fontSize: "var(--text-base)" }}
       />
       <IconButton
-        label="Zrušit"
+        label={tr("Zrušit")}
         icon={<XIcon size={14} />}
         onClick={() => {
           setValue("");
@@ -726,7 +727,7 @@ function RenameInput({
     <Input
       autoFocus
       value={value}
-      aria-label="Nový název"
+      aria-label={tr("Nový název")}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setValue(e.target.value)}
       onClick={(e) => e.stopPropagation()}
@@ -794,7 +795,7 @@ export function DeviceTreeSheet({ open, onClose, children }: { open: boolean; on
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Zařízení"
+        aria-label={tr("Zařízení")}
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%",
@@ -813,9 +814,9 @@ export function DeviceTreeSheet({ open, onClose, children }: { open: boolean; on
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)" }}>
-          <div style={{ fontWeight: 800, fontSize: "var(--text-lg)", color: "var(--text)" }}>Zařízení</div>
+          <div style={{ fontWeight: 800, fontSize: "var(--text-lg)", color: "var(--text)" }}>{tr("Zařízení")}</div>
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Hotovo
+            {tr("Hotovo")}
           </Button>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{children}</div>

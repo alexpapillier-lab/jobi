@@ -6,6 +6,7 @@
  * vůči lib/devicesDb.ts – stránka si drží vlastní tvar kvůli migraci
  * z localStorage (`modelId` → `modelIds`).
  */
+import { trText } from "../../i18n/preklad";
 
 export type Brand = {
   id: string;
@@ -113,7 +114,7 @@ export const KIND_KEY: Record<NodeKind, "brands" | "categories" | "models"> = {
 };
 
 export const KIND_LABEL: Record<NodeKind, string> = {
-  brand: "Značka",
-  category: "Kategorie",
-  model: "Model",
+  brand: trText("Značka"),
+  category: trText("Kategorie", "jedna"),
+  model: trText("Model"),
 };

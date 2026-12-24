@@ -25,7 +25,6 @@ import { supabase, resetTauriFetchState } from "../lib/supabaseClient";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { DeviceTree, DeviceTreeSheet, TreeTriggerButton } from "./Devices/DeviceTree";
 import { RepairsPane } from "./Devices/RepairsPane";
-import { plural } from "./Devices/shared";
 import {
   EMPTY_REPAIR_DRAFT,
   KIND_KEY,
@@ -41,6 +40,8 @@ import {
 } from "./Devices/types";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { tr, trD, trN, trText } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 /**
  * Zařízení a opravy.
  *
@@ -52,6 +53,18 @@ import { textChyby } from "../utils/errorNormalizer";
 function uuid() {
   return crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random()}`;
 }
+
+/* bez-prekladu-od: klíčová slova souboru TXT (anglický vzor je má anglicky, čtou se obojí) */
+const KLICE_TXT: Record<string, string> = {
+  BRAND: "ZNAČKA", CATEGORY: "KATEGORIE", REPAIR: "OPRAVA", PRICE: "CENA", TIME: "ČAS", COSTS: "NÁKLADY", PRODUCTS: "PRODUKTY", DETAILS: "DETALY",
+};
+/* bez-prekladu-do */
+/** Oprava ze souboru v náhledu importu. */
+const radekNahledu = (r: { name: string; price: number; time: number; costs?: number }) => {
+  const naklady = r.costs ? tr(", náklady: {castka}", { castka: `${r.costs} Kč` /* bez-prekladu: měna servisu */ }) : "";
+  return `${r.name} (${r.price} Kč, ${r.time} min${naklady})`; // bez-prekladu: měna servisu
+};
+const ceskyKlic = (radek: string) => radek.replace(/^([A-Z]+):/, (cele, k: string) => (KLICE_TXT[k] ? `${KLICE_TXT[k]}:` : cele));
 
 function loadDevicesFromKey(key: string): DevicesData {
   try {
@@ -78,7 +91,7 @@ function loadDevicesFromKey(key: string): DevicesData {
 const EMPTY_DEVICES: DevicesData = { brands: [], categories: [], models: [], repairs: [] };
 
 /** Čtvrtý pád pro titulky dialogů („Smazat značku …“). */
-const KIND_ACCUSATIVE: Record<NodeKind, string> = { brand: "značku", category: "kategorii", model: "model" };
+const KIND_ACCUSATIVE: Record<NodeKind, string> = { brand: trText("značku"), category: trText("kategorii"), model: trText("model") };
 
 /** Přeskládá sourozence podle `order`; ostatní položky pole zůstanou, kde byly. */
 function reorderWithin<T extends { id: string }>(list: T[], siblingIds: Set<string>, order: string[]): T[] {
@@ -360,8 +373,8 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       justLoadedRef.current = false;
       saveDevicesToDb(activeServiceId, data, snimek ?? undefined).then((r) => {
         if (r.error) {
-          showToast("Chyba uložení ceníku: " + r.error + " Zkouším dál, změny se neztratí.", "error");
-          nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
+          showToast(tr("Chyba uložení ceníku: {chyba} Zkouším dál, změny se neztratí.", { chyba: r.error }), "error");
+          nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
           // Chybu, kterou opakování nespraví, nemá smysl zkoušet donekonečna.
           if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
           return;
@@ -402,7 +415,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       const ukladana = dataRef.current;
       void saveDevicesToDb(activeServiceId, ukladana, snimekZarizeni.data).then((r) => {
         if (r.error) {
-          nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
+          nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
           // Chybu, kterou opakování nespraví, nemá smysl zkoušet donekonečna.
           if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
           return;
@@ -526,17 +539,17 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     if (kind === "brand") {
       const brand: Brand = { id, name: trimmed, createdAt: now() };
       setData((d) => ({ ...d, brands: [...d.brands, brand] }));
-      showToast("Značka přidána", "success");
+      showToast(tr("Značka přidána"), "success");
     } else if (kind === "category") {
       if (!parentId) return;
       const cat: Category = { id, brandId: parentId, name: trimmed, createdAt: now() };
       setData((d) => ({ ...d, categories: [...d.categories, cat] }));
-      showToast("Kategorie přidána", "success");
+      showToast(tr("Kategorie přidána"), "success");
     } else {
       if (!parentId) return;
       const model: DeviceModel = { id, categoryId: parentId, name: trimmed, createdAt: now() };
       setData((d) => ({ ...d, models: [...d.models, model] }));
-      showToast("Model přidán", "success");
+      showToast(tr("Model přidán"), "success");
     }
     setSelection({ kind, id });
   };
@@ -552,7 +565,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     );
     setRenaming(null);
     showToast(
-      sel.kind === "brand" ? "Značka přejmenována" : sel.kind === "category" ? "Kategorie přejmenována" : "Model přejmenován",
+      sel.kind === "brand" ? tr("Značka přejmenována") : sel.kind === "category" ? tr("Kategorie přejmenována") : tr("Model přejmenován"),
       "success",
     );
   };
@@ -600,20 +613,20 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     const gone = new Set([sel.id, ...catIds, ...modelSet]);
     if (selection && gone.has(selection.id)) setSelection(parentOf(sel));
     if (renaming && gone.has(renaming.id)) setRenaming(null);
-    showToast(sel.kind === "brand" ? "Značka smazána" : sel.kind === "category" ? "Kategorie smazána" : "Model smazán", "success");
+    showToast(sel.kind === "brand" ? tr("Značka smazána") : sel.kind === "category" ? tr("Kategorie smazána") : tr("Model smazán"), "success");
   };
 
   const askDeleteNode = (sel: Selection) => {
     const { catIds, modelIds, repairCount } = subtreeOf(sel);
     const parts: string[] = [];
-    if (sel.kind === "brand" && catIds.length) parts.push(`${catIds.length} ${plural(catIds.length, ["kategorie", "kategorie", "kategorií"])}`);
-    if (sel.kind !== "model" && modelIds.length) parts.push(`${modelIds.length} ${plural(modelIds.length, ["model", "modely", "modelů"])}`);
-    if (repairCount) parts.push(`${repairCount} ${plural(repairCount, ["oprava", "opravy", "oprav"])}`);
+    if (sel.kind === "brand" && catIds.length) parts.push(trN(catIds.length, "{n} kategorie", "{n} kategorie", "{n} kategorií"));
+    if (sel.kind !== "model" && modelIds.length) parts.push(trN(modelIds.length, "{n} model", "{n} modely", "{n} modelů"));
+    if (repairCount) parts.push(trN(repairCount, "{n} oprava", "{n} opravy", "{n} oprav"));
     setConfirm({
-      title: `Smazat ${KIND_ACCUSATIVE[sel.kind]} „${nodeName(sel)}“?`,
+      title: tr("Smazat {uzel} „{nazev}“?", { uzel: trD(KIND_ACCUSATIVE[sel.kind]), nazev: nodeName(sel) }),
       message: parts.length
-        ? `Spolu s tím zmizí ${parts.join(", ")}. Opravy sdílené s dalšími modely u nich zůstanou. Akci nelze vrátit zpět.`
-        : "Akci nelze vrátit zpět.",
+        ? tr("Spolu s tím zmizí {parts}. Opravy sdílené s dalšími modely u nich zůstanou. Akci nelze vrátit zpět.", { parts: parts.join(", ") })
+        : tr("Akci nelze vrátit zpět."),
       onConfirm: () => deleteNode(sel),
     });
   };
@@ -693,7 +706,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     setData((d) => ({ ...d, repairs: [...d.repairs, repair] }));
     setNewRepair(EMPTY_REPAIR_DRAFT);
     setAddingRepair(false);
-    showToast("Oprava přidána", "success");
+    showToast(tr("Oprava přidána"), "success");
   };
 
   const startEditRepair = (r: Repair) => {
@@ -717,16 +730,16 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const deleteRepair = (id: string) => {
     setData((d) => ({ ...d, repairs: d.repairs.filter((r) => r.id !== id) }));
     if (editingRepair === id) setEditingRepair(null);
-    showToast("Oprava smazána", "success");
+    showToast(tr("Oprava smazána"), "success");
   };
 
   const askDeleteRepair = (r: Repair) => {
     setConfirm({
-      title: `Smazat opravu „${r.name}“?`,
+      title: tr("Smazat opravu „{name}“?", { name: r.name }),
       message:
         r.modelIds.length > 1
-          ? `Oprava zmizí u všech ${r.modelIds.length} modelů, ke kterým patří. Akci nelze vrátit zpět.`
-          : "Akci nelze vrátit zpět.",
+          ? tr("Oprava zmizí u všech {pocet} modelů, ke kterým patří. Akci nelze vrátit zpět.", { pocet: r.modelIds.length })
+          : tr("Akci nelze vrátit zpět."),
       onConfirm: () => deleteRepair(r.id),
     });
   };
@@ -756,7 +769,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     };
     setData(next);
     setEditingRepair(null);
-    showToast("Oprava upravena", "success");
+    showToast(tr("Oprava upravena"), "success");
   };
 
   /* ---------- výběr → opravy vpravo ---------- */
@@ -825,7 +838,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
 
   const parseImportFile = (text: string) => {
-    const lines = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+    const lines = text.split('\n').map(l => ceskyKlic(l.trim())).filter(l => l && !l.startsWith('#'));
     const preview = {
       brands: [] as string[],
       categories: [] as { name: string; brand: string }[],
@@ -845,6 +858,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       currentRepair = null;
     };
 
+    // bez-prekladu-od: klíčová slova souboru
     for (const line of lines) {
       if (/^(ZNAČKA|KATEGORIE|MODEL|OPRAVA):/.test(line)) flushRepair();
       if (line.startsWith('ZNAČKA:')) {
@@ -856,7 +870,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
           }
           // Check for duplicates
           if (data.brands.some(b => b.name.toLowerCase() === brandName.toLowerCase())) {
-            preview.duplicates.push({ type: 'Značka', name: brandName });
+            preview.duplicates.push({ type: tr("Značka"), name: brandName });
           }
         }
         currentCategory = "";
@@ -872,7 +886,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
           // Check for duplicates
           const brand = data.brands.find(b => b.name.toLowerCase() === currentBrand.toLowerCase());
           if (brand && data.categories.some(c => c.brandId === brand.id && c.name.toLowerCase() === categoryName.toLowerCase())) {
-            preview.duplicates.push({ type: 'Kategorie', name: `${currentBrand} > ${categoryName}` });
+            preview.duplicates.push({ type: tr("Kategorie", undefined, "jedna"), name: `${currentBrand} > ${categoryName}` });
           }
         }
         currentModel = "";
@@ -889,7 +903,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
           if (brand) {
             const category = data.categories.find(c => c.brandId === brand.id && c.name.toLowerCase() === currentCategory.toLowerCase());
             if (category && data.models.some(m => m.categoryId === category.id && m.name.toLowerCase() === modelName.toLowerCase())) {
-              preview.duplicates.push({ type: 'Model', name: `${currentBrand} > ${currentCategory} > ${modelName}` });
+              preview.duplicates.push({ type: tr("Model"), name: `${currentBrand} > ${currentCategory} > ${modelName}` });
             }
           }
         }
@@ -912,7 +926,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
             if (category) {
               const model = data.models.find(m => m.categoryId === category.id && m.name.toLowerCase() === currentModel.toLowerCase());
               if (model && data.repairs.some(r => r.modelIds.includes(model.id) && r.name.toLowerCase() === repairName.toLowerCase())) {
-                preview.duplicates.push({ type: 'Oprava', name: `${currentBrand} > ${currentCategory} > ${currentModel} > ${repairName}` });
+                preview.duplicates.push({ type: tr("Oprava"), name: `${currentBrand} > ${currentCategory} > ${currentModel} > ${repairName}` });
               }
             }
           }
@@ -935,6 +949,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
         flushRepair();
       }
     }
+    // bez-prekladu-do
     flushRepair();
     return preview;
   };
@@ -948,93 +963,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   };
 
   const downloadTemplate = () => {
-    const template = `# Vzorový soubor pro import zařízení a oprav
-# Řádky začínající # jsou komentáře a budou ignorovány
-# Struktura: ZNAČKA > KATEGORIE > MODEL > OPRAVA
-# Mezi opravami použijte oddělovač ---
-# Pro více oprav u jednoho modelu jednoduše přidejte další blok OPRAVA: s oddělovačem ---
-
-ZNAČKA: Apple
-KATEGORIE: Telefony
-MODEL: iPhone 15
-OPRAVA: Výměna displeje
-CENA: 2500
-ČAS: 60
-NÁKLADY: 1500
-PRODUKTY: displej-iphone-15, lepidlo
-DETALY: Výměna poškozeného displeje
----
-# Další oprava pro stejný model (iPhone 15)
-# Model se nemusí opakovat, systém si pamatuje poslední zadaný MODEL
-OPRAVA: Výměna baterie
-CENA: 1200
-ČAS: 45
-NÁKLADY: 800
-PRODUKTY: baterie-iphone-15
-DETALY: Výměna opotřebované baterie
----
-# Ještě jedna oprava pro iPhone 15
-OPRAVA: Oprava tlačítka napájení
-CENA: 500
-ČAS: 20
-NÁKLADY: 200
-PRODUKTY: tlacitko-napajeni-iphone-15
-DETALY: Oprava nebo výměna tlačítka napájení
----
-# Nový model ve stejné kategorii
-MODEL: iPhone 15 Pro
-OPRAVA: Výměna zadního skla
-CENA: 1800
-ČAS: 50
-NÁKLADY: 1000
-PRODUKTY: zadni-sklo-iphone-15-pro
-DETALY: Výměna poškozeného zadního skla
----
-# Další oprava pro iPhone 15 Pro
-OPRAVA: Výměna baterie
-CENA: 1300
-ČAS: 45
-NÁKLADY: 850
-PRODUKTY: baterie-iphone-15-pro
-DETALY: Výměna opotřebované baterie
----
-# Nová kategorie pro stejnou značku
-KATEGORIE: Tablety
-MODEL: iPad Pro
-OPRAVA: Oprava konektoru
-CENA: 800
-ČAS: 30
-NÁKLADY: 200
-PRODUKTY: konektor-ipad-pro
-DETALY: Oprava poškozeného konektoru
----
-# Další oprava pro iPad Pro
-OPRAVA: Výměna displeje
-CENA: 3500
-ČAS: 90
-NÁKLADY: 2000
-PRODUKTY: displej-ipad-pro
-DETALY: Výměna poškozeného displeje
----
-# Nová značka
-ZNAČKA: Samsung
-KATEGORIE: Telefony
-MODEL: Galaxy S24
-OPRAVA: Výměna zadního krytu
-CENA: 1500
-ČAS: 40
-NÁKLADY: 900
-PRODUKTY: kryt-galaxy-s24
-DETALY: Výměna poškozeného zadního krytu
----
-# Další oprava pro Galaxy S24
-OPRAVA: Výměna baterie
-CENA: 1100
-ČAS: 40
-NÁKLADY: 700
-PRODUKTY: baterie-galaxy-s24
-DETALY: Výměna opotřebované baterie
----`;
+    const template = tr("# Vzorový soubor pro import zařízení a oprav\n# Řádky začínající # jsou komentáře a budou ignorovány\n# Struktura: ZNAČKA > KATEGORIE > MODEL > OPRAVA\n# Mezi opravami použijte oddělovač ---\n# Pro více oprav u jednoho modelu jednoduše přidejte další blok OPRAVA: s oddělovačem ---\n\nZNAČKA: Apple\nKATEGORIE: Telefony\nMODEL: iPhone 15\nOPRAVA: Výměna displeje\nCENA: 2500\nČAS: 60\nNÁKLADY: 1500\nPRODUKTY: displej-iphone-15, lepidlo\nDETALY: Výměna poškozeného displeje\n---\n# Další oprava pro stejný model (iPhone 15)\n# Model se nemusí opakovat, systém si pamatuje poslední zadaný MODEL\nOPRAVA: Výměna baterie\nCENA: 1200\nČAS: 45\nNÁKLADY: 800\nPRODUKTY: baterie-iphone-15\nDETALY: Výměna opotřebované baterie\n---\n# Ještě jedna oprava pro iPhone 15\nOPRAVA: Oprava tlačítka napájení\nCENA: 500\nČAS: 20\nNÁKLADY: 200\nPRODUKTY: tlacitko-napajeni-iphone-15\nDETALY: Oprava nebo výměna tlačítka napájení\n---\n# Nový model ve stejné kategorii\nMODEL: iPhone 15 Pro\nOPRAVA: Výměna zadního skla\nCENA: 1800\nČAS: 50\nNÁKLADY: 1000\nPRODUKTY: zadni-sklo-iphone-15-pro\nDETALY: Výměna poškozeného zadního skla\n---\n# Další oprava pro iPhone 15 Pro\nOPRAVA: Výměna baterie\nCENA: 1300\nČAS: 45\nNÁKLADY: 850\nPRODUKTY: baterie-iphone-15-pro\nDETALY: Výměna opotřebované baterie\n---\n# Nová kategorie pro stejnou značku\nKATEGORIE: Tablety\nMODEL: iPad Pro\nOPRAVA: Oprava konektoru\nCENA: 800\nČAS: 30\nNÁKLADY: 200\nPRODUKTY: konektor-ipad-pro\nDETALY: Oprava poškozeného konektoru\n---\n# Další oprava pro iPad Pro\nOPRAVA: Výměna displeje\nCENA: 3500\nČAS: 90\nNÁKLADY: 2000\nPRODUKTY: displej-ipad-pro\nDETALY: Výměna poškozeného displeje\n---\n# Nová značka\nZNAČKA: Samsung\nKATEGORIE: Telefony\nMODEL: Galaxy S24\nOPRAVA: Výměna zadního krytu\nCENA: 1500\nČAS: 40\nNÁKLADY: 900\nPRODUKTY: kryt-galaxy-s24\nDETALY: Výměna poškozeného zadního krytu\n---\n# Další oprava pro Galaxy S24\nOPRAVA: Výměna baterie\nCENA: 1100\nČAS: 40\nNÁKLADY: 700\nPRODUKTY: baterie-galaxy-s24\nDETALY: Výměna opotřebované baterie\n---");
 
     const blob = new Blob([template], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1128,12 +1057,12 @@ DETALY: Výměna opotřebované baterie
     // Okamžitě uložit do DB – nečekat na debounce (uživatel může rychle reloadnout)
     saveDevicesToDb(activeServiceId, newData).then((r) => {
       if (!r.error) return;
-      showToast("Chyba uložení ceníku: " + r.error + " Zkouším dál.", "error");
-      nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
+      showToast(tr("Chyba uložení ceníku: {chyba} Zkouším dál.", { chyba: r.error }), "error");
+      nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
       if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
     });
 
-    showToast("Import dokončen", "success");
+    showToast(tr("Import dokončen"), "success");
     setShowImport(false);
     setImportPreview(null);
   };
@@ -1144,9 +1073,9 @@ DETALY: Výměna opotřebované baterie
   const exportovatCenik = () => {
     try {
       stahnoutSoubor(vytvorXlsx(listCeniku(data)), nazevSouboruCeniku(), XLSX_MIME);
-      showToast(`Ceník exportován: ${data.repairs.length} ${plural(data.repairs.length, ["oprava", "opravy", "oprav"])}`, "success");
+      showToast(tr("Ceník exportován: {opravy}", { opravy: trN(data.repairs.length, "{n} oprava", "{n} opravy", "{n} oprav") }), "success");
     } catch (e) {
-      showToast("Export se nepodařil: " + (textChyby(e)), "error");
+      showToast(tr("Export se nepodařil: {chyba}", { chyba: textChyby(e) }), "error");
     }
   };
 
@@ -1158,11 +1087,11 @@ DETALY: Výměna opotřebované baterie
     loadedEmptyRef.current = false;
     saveDevicesToDb(activeServiceId, nova).then((r) => {
       if (!r.error) return;
-      showToast("Chyba uložení ceníku: " + r.error + " Zkouším dál.", "error");
-      nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
+      showToast(tr("Chyba uložení ceníku: {chyba} Zkouším dál.", { chyba: r.error }), "error");
+      nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
       if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
     });
-    showToast(`Ceník aktualizován: ${pocetOprav} ${plural(pocetOprav, ["oprava", "opravy", "oprav"])}`, "success");
+    showToast(tr("Ceník aktualizován: {opravy}", { opravy: trN(pocetOprav, "{n} oprava", "{n} opravy", "{n} oprav") }), "success");
     setShowImport(false);
   };
 
@@ -1181,12 +1110,12 @@ DETALY: Výměna opotřebované baterie
     setData(nova);
     saveDevicesToDb(activeServiceId, nova).then((r) => {
       if (r.error) {
-        showToast("Změnu viditelnosti se nepodařilo uložit: " + r.error + " Zkouším dál.", "error");
-        nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
+        showToast(tr("Změnu viditelnosti se nepodařilo uložit: {chyba} Zkouším dál.", { chyba: r.error }), "error");
+        nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
         naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
       }
       else showToast(
-        `${zverejnit ? "Posílá se do API" : "Vyřazeno z API"}: ${dotcene.size} ${dotcene.size === 1 ? "oprava" : dotcene.size < 5 ? "opravy" : "oprav"}`,
+        `${zverejnit ? tr("Posílá se do API") : tr("Vyřazeno z API")}: ${trN(dotcene.size, "{n} oprava", "{n} opravy", "{n} oprav")}`,
         "success",
       );
     });
@@ -1212,8 +1141,8 @@ DETALY: Výměna opotřebované baterie
     setData(nova);
     saveDevicesToDb(activeServiceId, nova).then((r) => {
       if (!r.error) return;
-      showToast("Změnu viditelnosti se nepodařilo uložit: " + r.error + " Zkouším dál.", "error");
-      nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
+      showToast(tr("Změnu viditelnosti se nepodařilo uložit: {chyba} Zkouším dál.", { chyba: r.error }), "error");
+      nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
       if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
     });
   };
@@ -1235,53 +1164,53 @@ DETALY: Výměna opotřebované baterie
 
   if (showImport) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+      <div data-zarizeni-import="" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         <PageHeader
-          title="Import zařízení a oprav"
-          subtitle="Nový ceník z TXT souboru, nebo aktualizace cen a nákladů z upraveného XLSX."
+          title={tr("Import zařízení a oprav")}
+          subtitle={tr("Nový ceník z TXT souboru, nebo aktualizace cen a nákladů z upraveného XLSX.")}
           actions={
             <Button variant="soft" onClick={() => setShowImport(false)}>
-              Zpět na správu
+              {tr("Zpět na správu")}
             </Button>
           }
         />
 
         <div style={card}>
           <div style={{ fontWeight: 950, fontSize: "var(--text-lg)", marginBottom: 16, color: "var(--text)" }}>
-            Návod k použití
+            {tr("Návod k použití")}
           </div>
           <div style={{ fontSize: "var(--text-sm)", color: "var(--text)", lineHeight: 1.6, marginBottom: 20 }}>
             <p style={{ marginBottom: 12 }}>
-              <strong>Struktura souboru:</strong> Soubor musí obsahovat hierarchii ZNAČKA › KATEGORIE › MODEL › OPRAVA.
+              <Tr t="<strong>Struktura souboru:</strong> Soubor musí obsahovat hierarchii ZNAČKA › KATEGORIE › MODEL › OPRAVA." strong={(o) => <strong>{o}</strong>} />
             </p>
             <p style={{ marginBottom: 12 }}>
-              <strong>Formát:</strong> Každý řádek začíná klíčovým slovem (ZNAČKA:, KATEGORIE:, MODEL:, OPRAVA:, CENA:, ČAS:, NÁKLADY:, PRODUKTY:, DETALY:).
+              <Tr t="<strong>Formát:</strong> Každý řádek začíná klíčovým slovem (ZNAČKA:, KATEGORIE:, MODEL:, OPRAVA:, CENA:, ČAS:, NÁKLADY:, PRODUKTY:, DETALY:)." strong={(o) => <strong>{o}</strong>} />
             </p>
             <p style={{ marginBottom: 12 }}>
-              <strong>Více oprav u jednoho modelu:</strong> Pro přidání více oprav k jednomu modelu jednoduše přidejte další blok OPRAVA: s jeho parametry. Mezi jednotlivými opravami použijte oddělovač <code style={{ background: "var(--panel-2)", padding: "2px 6px", borderRadius: 4 }}>---</code>. Model a kategorie se nemusí opakovat - systém si pamatuje poslední zadaný MODEL a KATEGORII.
+              <Tr t="<strong>Více oprav u jednoho modelu:</strong> Pro přidání více oprav k jednomu modelu jednoduše přidejte další blok OPRAVA: s jeho parametry. Mezi jednotlivými opravami použijte oddělovač <code>---</code>. Model a kategorie se nemusí opakovat - systém si pamatuje poslední zadaný MODEL a KATEGORII." strong={(o) => <strong>{o}</strong>} code={(o) => <code style={{ background: "var(--panel-2)", padding: "2px 6px", borderRadius: 4 }}>{o}</code>} />
             </p>
             <p style={{ marginBottom: 12 }}>
-              <strong>Oddělovač:</strong> Mezi jednotlivými opravami použijte řádek s <code style={{ background: "var(--panel-2)", padding: "2px 6px", borderRadius: 4 }}>---</code>.
+              <Tr t="<strong>Oddělovač:</strong> Mezi jednotlivými opravami použijte řádek s <code>---</code>." strong={(o) => <strong>{o}</strong>} code={(o) => <code style={{ background: "var(--panel-2)", padding: "2px 6px", borderRadius: 4 }}>{o}</code>} />
             </p>
             <p style={{ marginBottom: 12 }}>
-              <strong>Komentáře:</strong> Řádky začínající <code style={{ background: "var(--panel-2)", padding: "2px 6px", borderRadius: 4 }}>#</code> jsou ignorovány.
+              <Tr t="<strong>Komentáře:</strong> Řádky začínající <code>#</code> jsou ignorovány." strong={(o) => <strong>{o}</strong>} code={(o) => <code style={{ background: "var(--panel-2)", padding: "2px 6px", borderRadius: 4 }}>{o}</code>} />
             </p>
             <p style={{ marginBottom: 12 }}>
-              <strong>Kontrola duplicit:</strong> Systém automaticky kontroluje, zda se nepokoušíte importovat položky, které již existují. Duplicitní položky budou přeskočeny.
+              <Tr t="<strong>Kontrola duplicit:</strong> Systém automaticky kontroluje, zda se nepokoušíte importovat položky, které již existují. Duplicitní položky budou přeskočeny." strong={(o) => <strong>{o}</strong>} />
             </p>
             <Button variant="primary" onClick={downloadTemplate} style={{ marginTop: 8 }}>
-              Stáhnout vzorový soubor
+              {tr("Stáhnout vzorový soubor")}
             </Button>
           </div>
         </div>
 
         <div style={card}>
           <div style={{ fontWeight: 950, fontSize: "var(--text-lg)", marginBottom: 16, color: "var(--text)" }}>
-            Nahrát soubor
+            {tr("Nahrát soubor")}
           </div>
           <input
             type="file"
-            aria-label="Soubor k importu"
+            aria-label={tr("Soubor k importu")}
             accept=".txt"
             onChange={handleFileSelect}
             style={{ ...inputStyle, padding: "8px 12px", cursor: "pointer" }}
@@ -1291,7 +1220,7 @@ DETALY: Výměna opotřebované baterie
         {importPreview && (
           <div style={card}>
             <div style={{ fontWeight: 950, fontSize: "var(--text-lg)", marginBottom: 16, color: "var(--text)" }}>
-              Náhled importu
+              {tr("Náhled importu")}
             </div>
             
             {/* Summary */}
@@ -1300,25 +1229,25 @@ DETALY: Výměna opotřebované baterie
                 <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
                   {importPreview.brands.length}
                 </div>
-                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>Značky</div>
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Značky")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
                 <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
                   {importPreview.categories.length}
                 </div>
-                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>Kategorie</div>
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Kategorie")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
                 <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
                   {importPreview.models.length}
                 </div>
-                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>Modely</div>
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Modely")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
                 <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
                   {importPreview.repairs.length}
                 </div>
-                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>Opravy</div>
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Opravy")}</div>
               </div>
             </div>
 
@@ -1349,7 +1278,7 @@ DETALY: Výměna opotřebované baterie
                                   <div style={{ marginLeft: 16 }}>
                                     {modelRepairs.map((repair, repairIdx) => (
                                       <div key={repairIdx} style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginBottom: 4, padding: "4px 8px", background: "var(--panel)", borderRadius: 4 }}>
-                                        {repair.name} ({repair.price} Kč, {repair.time} min{repair.costs ? `, náklady: ${repair.costs} Kč` : ""})
+                                        {radekNahledu(repair)}
                                       </div>
                                     ))}
                                   </div>
@@ -1368,7 +1297,7 @@ DETALY: Výměna opotřebované baterie
             {importPreview.duplicates.length > 0 && (
               <div style={{ marginBottom: 16, padding: 12, background: "rgba(239, 68, 68, 0.1)", borderRadius: 8, border: "1px solid rgba(239, 68, 68, 0.3)" }}>
                 <div style={{ fontWeight: 700, color: "rgba(239, 68, 68, 0.9)", marginBottom: 8 }}>
-                  <WarningIcon size={13} /> Nalezené duplicity ({importPreview.duplicates.length}):
+                  <WarningIcon size={13} /> {tr("Nalezené duplicity ({pocet}):", { pocet: importPreview.duplicates.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 150, overflowY: "auto" }}>
                   {importPreview.duplicates.map((dup, idx) => (
@@ -1378,7 +1307,7 @@ DETALY: Výměna opotřebované baterie
                   ))}
                 </div>
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 8 }}>
-                  Duplicitní položky budou přeskočeny při importu.
+                  {tr("Duplicitní položky budou přeskočeny při importu.")}
                 </div>
               </div>
             )}
@@ -1386,7 +1315,7 @@ DETALY: Výměna opotřebované baterie
             <Button variant="primary"
               onClick={executeImport} style={{ marginTop: 16, width: "100%" }}
             >
-              Provést import ({importPreview.brands.length} značek, {importPreview.categories.length} kategorií, {importPreview.models.length} modelů, {importPreview.repairs.length} oprav)
+              {tr("Provést import ({znacek} značek, {kategorii} kategorií, {modelu} modelů, {oprav} oprav)", { znacek: importPreview.brands.length, kategorii: importPreview.categories.length, modelu: importPreview.models.length, oprav: importPreview.repairs.length })}
             </Button>
           </div>
         )}
@@ -1400,11 +1329,11 @@ DETALY: Výměna opotřebované baterie
      Teď stojí na místě obsahu; při obnově už známého ceníku stačí slovo v podtitulku. */
   const prazdnyCenik = data.brands.length + data.categories.length + data.models.length + data.repairs.length === 0;
   const nacitaSe = devicesLoading && !!activeServiceId && !devicesLoadError;
-  const subtitle = nacitaSe && prazdnyCenik ? "Načítám…" : [
-    `${data.brands.length} ${plural(data.brands.length, ["značka", "značky", "značek"])}`,
-    `${data.models.length} ${plural(data.models.length, ["model", "modely", "modelů"])}`,
-    `${data.repairs.length} ${plural(data.repairs.length, ["oprava", "opravy", "oprav"])}`,
-    ...(nacitaSe ? ["načítám…"] : []),
+  const subtitle = nacitaSe && prazdnyCenik ? tr("Načítám…") : [
+    trN(data.brands.length, "{n} značka", "{n} značky", "{n} značek"),
+    trN(data.models.length, "{n} model", "{n} modely", "{n} modelů"),
+    trN(data.repairs.length, "{n} oprava", "{n} opravy", "{n} oprav"),
+    ...(nacitaSe ? [tr("načítám…")] : []),
   ].join(" · ");
 
   const tree = (
@@ -1487,7 +1416,7 @@ DETALY: Výměna opotřebované baterie
             fontSize: "var(--text-base)",
           }}
         >
-          <span title={devicesLoadError}>Ceník se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.</span>
+          <span title={devicesLoadError}>{tr("Ceník se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.")}</span>
           <Button
             variant="primary"
             size="sm"
@@ -1496,14 +1425,14 @@ DETALY: Výměna opotřebované baterie
               setRetryKey((k) => k + 1);
             }}
           >
-            Načíst znovu
+            {tr("Načíst znovu")}
           </Button>
         </div>
       )}
       <style>{`@keyframes devicesSpin { to { transform: rotate(360deg); } }`}</style>
 
       <PageHeader
-        title="Zařízení a opravy"
+        title={tr("Zařízení a opravy")}
         subtitle={subtitle}
         actions={
           <>
@@ -1511,13 +1440,13 @@ DETALY: Výměna opotřebované baterie
               variant="soft"
               icon={<DownloadIcon size={14} />}
               disabled={data.repairs.length === 0}
-              title="Stáhne ceník oprav s cenami a náklady jako sešit Excelu"
+              title={tr("Stáhne ceník oprav s cenami a náklady jako sešit Excelu")}
               onClick={exportovatCenik}
             >
-              Export XLSX
+              {tr("Export XLSX")}
             </Button>
             <Button data-tour="devices-import" variant="primary" onClick={() => setShowImport(true)}>
-              Import
+              {tr("Import")}
             </Button>
           </>
         }
@@ -1536,12 +1465,12 @@ DETALY: Výměna opotřebované baterie
               animation: "devicesSpin 0.7s linear infinite",
             }}
           />
-          <span style={{ color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítání zařízení…</span>
+          <span style={{ color: "var(--muted)", fontSize: "var(--text-base)" }}>{tr("Načítání zařízení…")}</span>
         </Card>
       ) : isNarrow ? (
         <>
           <TreeTriggerButton
-            label={crumbText ?? "Všechna zařízení – klepnutím vyberete značku, kategorii nebo model"}
+            label={crumbText ?? tr("Všechna zařízení – klepnutím vyberete značku, kategorii nebo model")}
             onClick={() => setTreeOpen(true)}
           />
           <DeviceTreeSheet open={treeOpen} onClose={() => setTreeOpen(false)}>
@@ -1576,7 +1505,7 @@ DETALY: Výměna opotřebované baterie
         open={!!confirm}
         title={confirm?.title ?? ""}
         message={confirm?.message ?? ""}
-        confirmLabel="Smazat"
+        confirmLabel={tr("Smazat")}
         variant="danger"
         onConfirm={() => {
           confirm?.onConfirm();

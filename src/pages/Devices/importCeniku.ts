@@ -13,6 +13,8 @@
  */
 import type { DevicesData, Repair } from "./types";
 import type { HodnotaBunky } from "../../lib/xlsxCteni";
+import { tr, trText } from "../../i18n/preklad";
+import { kcText } from "../../i18n/format";
 
 export type PoleOpravy = Pick<Repair, "name" | "price" | "costs" | "estimatedTime" | "warrantyMonths" | "details" | "publicVisible">;
 
@@ -33,16 +35,18 @@ export type PlanAktualizace = {
 };
 
 /** Hlavičky sloupců, které se umí přečíst. Porovnává se bez diakritiky a velikosti písmen. */
+// bez-prekladu-od: hlavičky v souboru, české i anglické
 const SLOUPCE: Record<keyof PoleOpravy | "id", string[]> = {
-  id: ["id opravy", "id"],
-  name: ["oprava", "nazev", "název"],
-  price: ["cena (kc)", "cena"],
-  costs: ["naklady (kc)", "naklady", "náklady"],
-  estimatedTime: ["cas (min)", "cas", "čas"],
-  warrantyMonths: ["zaruka (mes.)", "zaruka", "záruka"],
-  details: ["popis"],
-  publicVisible: ["v api", "api"],
+  id: ["id opravy", "repair id", "id"],
+  name: ["oprava", "nazev", "název", "repair"],
+  price: ["cena (kc)", "cena", "price (kc)", "price"],
+  costs: ["naklady (kc)", "naklady", "náklady", "costs (kc)", "costs"],
+  estimatedTime: ["cas (min)", "cas", "čas", "time (min)", "time"],
+  warrantyMonths: ["zaruka (mes.)", "zaruka", "záruka", "warranty (months)", "warranty"],
+  details: ["popis", "description"],
+  publicVisible: ["v api", "in api", "api"],
 };
+// bez-prekladu-do
 
 function klic(s: unknown): string {
   return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -52,7 +56,7 @@ function klic(s: unknown): string {
 export function prectiCislo(h: HodnotaBunky | undefined): number | null | "chyba" {
   if (h === undefined || h === "") return null;
   if (typeof h === "number") return Number.isFinite(h) ? h : "chyba";
-  const t = String(h).replace(/kč|czk/gi, "").replace(/\s/g, "").replace(",", ".");
+  const t = String(h).replace(/kč|czk/gi /* bez-prekladu: měna v buňce */, "").replace(/\s/g, "").replace(",", ".");
   if (t === "" || t === "-" || t === "—") return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : "chyba";
@@ -61,8 +65,8 @@ export function prectiCislo(h: HodnotaBunky | undefined): number | null | "chyba
 function prectiAnoNe(h: HodnotaBunky | undefined): boolean | null | "chyba" {
   const t = klic(h);
   if (t === "") return null;
-  if (["ano", "a", "yes", "y", "true", "1"].includes(t)) return true;
-  if (["ne", "n", "no", "false", "0"].includes(t)) return false;
+  if (["ano", "a", "yes", "y", "true", "1"].includes(t)) return true; // bez-prekladu: hodnoty v souboru
+  if (["ne", "n", "no", "false", "0"].includes(t)) return false; // bez-prekladu: hodnoty v souboru
   return "chyba";
 }
 
@@ -88,7 +92,7 @@ export function naplanujAktualizaci(data: DevicesData, radky: HodnotaBunky[][]):
   const hlavicka = radky[0] ?? [];
   const s = mapujSloupce(hlavicka);
   if (s.id === undefined) {
-    plan.chyby.push("V prvním řádku chybí sloupec „ID opravy“. Použijte sešit z Exportu XLSX.");
+    plan.chyby.push(tr("V prvním řádku chybí sloupec „ID opravy“. Použijte sešit z Exportu XLSX."));
     return plan;
   }
   const opravy = new Map(data.repairs.map((r) => [r.id, r]));
@@ -113,15 +117,15 @@ export function naplanujAktualizaci(data: DevicesData, radky: HodnotaBunky[][]):
     if (nazev !== undefined && String(nazev).trim() !== "") nastav("name", String(nazev).trim());
 
     for (const [pole, popis, cele, minimum] of [
-      ["price", "cena", false, 0],
-      ["costs", "náklady", false, 0],
-      ["estimatedTime", "čas", true, 0],
-      ["warrantyMonths", "záruka", true, 0],
+      ["price", tr("cena"), false, 0],
+      ["costs", tr("náklady"), false, 0],
+      ["estimatedTime", tr("čas"), true, 0],
+      ["warrantyMonths", tr("záruka"), true, 0],
     ] as Array<[keyof PoleOpravy, string, boolean, number]>) {
       const n = prectiCislo(hodnota(radek, s[pole]));
-      if (n === "chyba") { chybyRadku.push(`${popis} „${String(hodnota(radek, s[pole]))}“ není číslo`); continue; }
+      if (n === "chyba") { chybyRadku.push(tr("{popis} „{hodnota}“ není číslo", { popis, hodnota: String(hodnota(radek, s[pole])) })); continue; }
       if (n === null) continue;
-      if (n < minimum || (cele && !Number.isInteger(n))) { chybyRadku.push(`${popis} ${n} není ${cele ? "celé " : ""}nezáporné číslo`); continue; }
+      if (n < minimum || (cele && !Number.isInteger(n))) { chybyRadku.push(cele ? tr("{popis} {n} není celé nezáporné číslo", { popis, n }) : tr("{popis} {n} není nezáporné číslo", { popis, n })); continue; }
       nastav(pole, n as never);
     }
 
@@ -129,11 +133,11 @@ export function naplanujAktualizaci(data: DevicesData, radky: HodnotaBunky[][]):
     if (popis !== undefined && String(popis).trim() !== "") nastav("details", String(popis).trim());
 
     const api = prectiAnoNe(hodnota(radek, s.publicVisible));
-    if (api === "chyba") chybyRadku.push(`V API „${String(hodnota(radek, s.publicVisible))}“ má být ano nebo ne`);
+    if (api === "chyba") chybyRadku.push(tr("V API „{hodnota}“ má být ano nebo ne", { hodnota: String(hodnota(radek, s.publicVisible)) }));
     else if (api !== null && api !== (r.publicVisible !== false)) { nove.publicVisible = api; puvodni.publicVisible = r.publicVisible !== false; }
 
     if (chybyRadku.length > 0) {
-      plan.chyby.push(`Řádek ${cisloRadku} (${r.name}): ${chybyRadku.join("; ")}`);
+      plan.chyby.push(tr("Řádek {radek} ({nazev}): {chyby}", { radek: cisloRadku, nazev: r.name, chyby: chybyRadku.join("; ") }));
       return;
     }
     if (Object.keys(nove).length === 0) { plan.bezeZmeny += 1; return; }
@@ -155,20 +159,20 @@ export function aplikujAktualizaci(data: DevicesData, zmeny: ZmenaOpravy[]): Dev
 }
 
 export const POPIS_POLE: Record<keyof PoleOpravy, string> = {
-  name: "název",
-  price: "cena",
-  costs: "náklady",
-  estimatedTime: "čas",
-  warrantyMonths: "záruka",
-  details: "popis",
-  publicVisible: "v API",
+  name: trText("název"),
+  price: trText("cena"),
+  costs: trText("náklady"),
+  estimatedTime: trText("čas"),
+  warrantyMonths: trText("záruka"),
+  details: trText("popis"),
+  publicVisible: trText("v API"),
 };
 
 export function popisHodnoty(pole: keyof PoleOpravy, h: unknown): string {
   if (h === undefined || h === null || h === "") return "—";
-  if (pole === "publicVisible") return h === false ? "ne" : "ano";
-  if (pole === "price" || pole === "costs") return `${Number(h).toLocaleString("cs-CZ")} Kč`;
+  if (pole === "publicVisible") return h === false ? tr("ne") : tr("ano");
+  if (pole === "price" || pole === "costs") return kcText(Number(h));
   if (pole === "estimatedTime") return `${h} min`;
-  if (pole === "warrantyMonths") return `${h} měs.`;
+  if (pole === "warrantyMonths") return tr("{n} měs.", { n: Number(h) });
   return String(h);
 }

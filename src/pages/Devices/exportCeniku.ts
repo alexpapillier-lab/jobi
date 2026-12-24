@@ -10,10 +10,11 @@
  */
 import type { DevicesData, Repair } from "./types";
 import type { List } from "../../lib/xlsx";
+import { tr, trD, trText } from "../../i18n/preklad";
 
 export const HLAVICKA_CENIKU = [
-  "ID opravy", "Značka", "Kategorie", "Modely", "Oprava",
-  "Cena (Kč)", "Náklady (Kč)", "Marže (Kč)", "Čas (min)", "Záruka (měs.)", "Popis", "V API",
+  trText("ID opravy"), trText("Značka"), trText("Kategorie", "jedna"), trText("Modely"), trText("Oprava"),
+  trText("Cena (Kč)"), trText("Náklady (Kč)"), trText("Marže (Kč)"), trText("Čas (min)"), trText("Záruka (měs.)"), trText("Popis"), trText("V API"),
 ] as const;
 
 const SIRKY = [38, 14, 16, 36, 32, 11, 13, 11, 10, 13, 40, 7];
@@ -58,8 +59,8 @@ export function radkyCeniku(data: DevicesData): Radek[] {
 /** List sešitu s ceníkem – vstup pro vytvorXlsx. */
 export function listCeniku(data: DevicesData): List {
   return {
-    nazev: "Ceník oprav",
-    hlavicka: [...HLAVICKA_CENIKU],
+    nazev: tr("Ceník oprav"),
+    hlavicka: HLAVICKA_CENIKU.map((h) => trD(h, undefined, "jedna")),
     sirky: SIRKY,
     radky: radkyCeniku(data).map(({ id, znacka, kategorie, modely, oprava: r }) => {
       const naklady = typeof r.costs === "number" ? r.costs : null;
@@ -75,7 +76,7 @@ export function listCeniku(data: DevicesData): List {
         r.estimatedTime,
         r.warrantyMonths ?? null,
         r.details || null,
-        r.publicVisible === false ? "ne" : "ano",
+        r.publicVisible === false ? tr("ne") : tr("ano"),
       ];
     }),
   };
