@@ -1,3 +1,4 @@
+import { hledac } from "../../lib/bezDiakritiky";
 import { useEffect, useState } from "react";
 import { Segmented } from "../ui";
 import { type DevicesData, type InventoryData, type DeviceRepair, safeLoadInventoryData } from "../../lib/catalogStorage";
@@ -331,7 +332,7 @@ export function PerformedRepairAdder({
                       <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 1000, background: "var(--panel)", border, borderRadius: 8, marginTop: 4, maxHeight: 200, overflowY: "auto" }}>
                         {availableProducts
                           .filter((p) =>
-                            p.name.toLowerCase().includes(manualRepairProductSearch.toLowerCase()) &&
+                            hledac(manualRepairProductSearch)(p.name) &&
                             !manualRepairProductIds.includes(p.id)
                           )
                           .slice(0, 10)

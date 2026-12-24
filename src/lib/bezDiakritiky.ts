@@ -13,6 +13,21 @@ export function bezDiakritiky(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+/**
+ * Hledání ve výběrech přímo v aplikaci (zařízení, díly, modely): stačí část
+ * slova, bez háčků a v libovolném pořadí – „displej 13“ najde „iPhone 13
+ * displej“. Prázdný dotaz odpovídá všemu. Dotaz se připraví jednou, seznamy
+ * mají tisíce položek.
+ */
+export function hledac(dotaz: string): (...texty: (string | null | undefined)[]) => boolean {
+  const slova = bezDiakritiky(dotaz).split(/\s+/).filter(Boolean);
+  return (...texty) => {
+    if (!slova.length) return true;
+    const kde = bezDiakritiky(texty.filter(Boolean).join(" "));
+    return slova.every((s) => kde.includes(s));
+  };
+}
+
 /** Písmena, která se v češtině, slovenštině, polštině a němčině píšou i se znaménkem. */
 const VARIANTY: Record<string, string> = {
   a: "aáäąâà",

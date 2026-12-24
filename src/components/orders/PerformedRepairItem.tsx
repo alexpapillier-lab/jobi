@@ -1,3 +1,4 @@
+import { hledac } from "../../lib/bezDiakritiky";
 import { useState, useEffect, useRef } from "react";
 import { ctiCisloZPole } from "../../lib/ciselnaPole";
 import { formatCurrency } from "../../lib/invoiceMath";
@@ -264,7 +265,7 @@ export function PerformedRepairItem({
                 <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 1000, background: "var(--panel)", border, borderRadius: 8, marginTop: 4, maxHeight: 200, overflowY: "auto" }}>
                   {availableProducts
                     .filter((p) =>
-                      p.name.toLowerCase().includes(productSearch.toLowerCase()) &&
+                      hledac(productSearch)(p.name) &&
                       !selectedProductIds.includes(p.id)
                     )
                     .slice(0, 10)
