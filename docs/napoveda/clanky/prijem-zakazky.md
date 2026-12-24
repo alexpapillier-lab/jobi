@@ -102,6 +102,10 @@ Když zákazníkovi půjčíte **náhradní zařízení**, zapíšete ho v detai
 
 **Fotky před opravou** se dají nafotit telefonem: v detailu zakázky vygenerujete odkaz, otevřete ho v mobilu a fotky se objeví v zakázce. Odkaz se otevře v prohlížeči telefonu.
 
+Nahrané fotky se k zakázce uloží hned, zakázku můžete během nahrávání zavřít. Křížek u fotky se před smazáním zeptá, protože smazanou fotku už nejde obnovit.
+
+Když ze zakázky omylem odstraníte provedenou opravu, klikněte v hlášce na **Vzít zpět**. Vrátí se i s upravenou cenou a rezervovanými díly.
+
 
 ## Povinná pole
 

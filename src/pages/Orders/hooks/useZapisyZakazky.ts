@@ -11,7 +11,7 @@
 import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { devLog } from "../../../lib/devLog";
-import { showToast } from "../../../components/Toast";
+import { removeToast, showPersistentToast, showToast } from "../../../components/Toast";
 import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { zacniZapis, ukonciZapis } from "../../../lib/slouceniZakazky";
 import { vychoziNabidnuto, type PravidloOdmeny } from "../../../lib/odmeny";
@@ -526,12 +526,32 @@ export function useZapisyZakazky({
   }, [upravProvedeneOpravy]);
 
   const removePerformedRepair = useCallback((ticketId: string, repairId: string) => {
+    const puvodni = cloudTicketsRef.current.find((t) => t.id === ticketId)?.performedRepairs ?? [];
+    const misto = puvodni.findIndex((r) => r.id === repairId);
+    const odebrana = puvodni[misto];
     upravProvedeneOpravy(ticketId, (repairs) => repairs.filter((r) => r.id !== repairId), true);
     // Odebraná oprava už díly nedrží – rezervace se uvolní (tiché, když RPC chybí).
-    void releaseReservations(ticketId, repairId).then((released) => {
+    const uvolneno = releaseReservations(ticketId, repairId).then((released) => {
       if (released) void refreshTicketReservations(ticketId);
     });
-  }, [refreshTicketReservations, upravProvedeneOpravy]);
+    if (!odebrana) return;
+    // Vrátí se celý řádek i s upravenou cenou, časem a díly – přidat ho znovu by znamenalo přepsat to ručně.
+    const hlaska = showPersistentToast(tr("Oprava „{nazev}“ odstraněna", { nazev: odebrana.name }), "info", {
+      actionLabel: tr("Vzít zpět"),
+      silent: true,
+      onAction: () => {
+        // Zakázka už nemusí být v paměti (přepnutý servis) – pak není kam vracet.
+        if (!cloudTicketsRef.current.some((t) => t.id === ticketId)) return;
+        upravProvedeneOpravy(ticketId, (repairs) =>
+          repairs.some((r) => r.id === repairId) ? repairs : [...repairs.slice(0, misto), odebrana, ...repairs.slice(misto)], true);
+        // Až po uvolnění, jinak by se nová rezervace hned zase zrušila.
+        void uvolneno.then(() => reserveEntryProducts(ticketId, repairId, odebrana.productIds)).then((res) => {
+          if (res) toastReserveShortages(res.shortages);
+        });
+      },
+    });
+    window.setTimeout(() => removeToast(hlaska), 10_000);
+  }, [cloudTicketsRef, refreshTicketReservations, reserveEntryProducts, toastReserveShortages, upravProvedeneOpravy]);
 
   return {
     applyQuoteRepairs,
