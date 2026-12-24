@@ -142,7 +142,11 @@ export function strankaPoObnove(): string | null {
  */
 export function jeOtevrenyDialog(): boolean {
   if (typeof document === "undefined") return false;
-  return !!document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open], [data-jobi-rozdelano]');
+  // Úprava a sloučení zákazníků zůstávají v dokumentu i zavřené (aria-hidden)
+  // a stránka Zákazníci žije na pozadí: bez vynechání by se po její první
+  // návštěvě web už nikdy sám neobnovil.
+  return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open], [data-jobi-rozdelano]')]
+    .some((o) => o.getAttribute("aria-hidden") !== "true");
 }
 
 /**
