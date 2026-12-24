@@ -520,6 +520,21 @@ describe("zapnutí ostré evidence", () => {
     expect(ostraPrekazka({ ...zaklad, rezim: "externi" }, jednotky, null, ted)).toMatch(/neeviduje/);
   });
 
+  it("ostrá evidence bez certifikátu firmy to říká jasně", async () => {
+    const { coChybi, krokyEet, pripravenoNaOstry } = await import("./eet");
+    const ostry = { ...zaklad, prostredi: "produkce" as const, ostryOd: "2026-12-23T23:00:00.000Z" };
+    // certifikát mezi naplánováním a zapnutím někdo smazal
+    const bez = { ...ostry, certCn: null, certPlatnyDo: null };
+    expect(coChybi(bez, jednotky, ted)).toEqual(["certifikát"]);
+    expect(krokyEet(bez, jednotky, 0, ted)[0]).toMatchObject({ hotovo: false, text: "není nahraný" });
+    expect(krokyEet(bez, jednotky, 0, ted)[3].hotovo).toBe(false);
+    expect(pripravenoNaOstry(bez)).toBe(false);
+    // … nebo nahradil testovacím
+    const test = { ...ostry, certCn: "CZ00000019" };
+    expect(coChybi(test, jednotky, ted)[0]).toMatch(/^certifikát pro /);
+    expect(krokyEet(test, jednotky, 0, ted)[3]).toMatchObject({ hotovo: false, text: "chybí certifikát firmy" });
+  });
+
   it("naplánované zapnutí je vidět v přehledu", async () => {
     const { krokyEet, naplanovanaOstra } = await import("./eet");
     const plan = { ...zaklad, ostryOd: "2026-12-31T23:00:00.000Z" };

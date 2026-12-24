@@ -11,7 +11,8 @@
 --      platba přesně v čase zapnutí ano; půlnoc 1. 1. 2027 pražského času,
 --   O4 víc firem na jedné pobočce: každá podle svého stavu,
 --   O5 storno a vratka přes hranici přepnutí,
---   O6 zapnutí hned, hromadné zapnutí, uložení nastavení prostředí nevrací.
+--   O6 zapnutí hned, hromadné zapnutí, uložení nastavení prostředí nevrací,
+--   O7 čas zapnutí nastal, ale certifikát mezitím chybí nebo je testovací.
 
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -192,5 +193,32 @@ reset role;
 select testy.rovno((select stav || '|' || prostredi from public.eet_trzby t where t.pohyb_id = (select id from public.pokladna_pohyby where klic = 'ec000000-0000-4000-8000-000000000911')), 'ceka|produkce', 'O6 platba po zapnutí je ostrá tržba');
 select testy.rovno((select prostredi from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a3'), 'produkce', 'O6 uložení nastavení ostrou evidenci nevrací do zkušební');
 select testy.rovno((select count(*)::int from public.eet_zapnout_ostrou('ec000000-0000-4000-8000-00000000000a')), 1, 'O6 hromadně zbývá jen firma se zkušebním certifikátem');
+
+-- ── O7) Čas zapnutí nastal, ale certifikát mezitím zmizel ────────────────
+-- Firma B měla naplánováno; certifikát pak někdo smazal. Povinnost platí:
+-- přepne se i tak, tržba čeká ve frontě (nejde odeslat, dokud certifikát chybí).
+select public.eet_uloz_certifikat('ec000000-0000-4000-8000-0000000000a2', null, null, null, null, null, null);
+update public.eet_nastaveni set ostry_od = now() - interval '1 minute' where id = 'ec000000-0000-4000-8000-0000000000a2';
+set local role authenticated;
+select testy.prihlas('00000000-0000-0000-0000-0000000eec01');
+select public.pokladna_zapis('ec000000-0000-4000-8000-0000000000c1', 'prijem', 100, 'cash', 'Prodej', null, 'ec000000-0000-4000-8000-000000000912', null, 'ec000000-0000-4000-8000-0000000000f2');
+reset role;
+select testy.rovno((select prostredi || '|' || coalesce(cert_cn, 'bez certifikátu') from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a2'), 'produkce|bez certifikátu',
+  'O7 bez certifikátu se v naplánovaný čas přepne i tak');
+select testy.rovno((select stav || '|' || prostredi || '|' || eic from public.eet_trzby where pohyb_id = (select id from public.pokladna_pohyby where klic = 'ec000000-0000-4000-8000-000000000912')), 'ceka|produkce|CZ33333333',
+  'O7 platba po zapnutí je ostrá tržba a čeká na certifikát');
+select testy.rovno((select stav from public.eet_trzby where pohyb_id = (select id from public.pokladna_pohyby where klic = 'ec000000-0000-4000-8000-000000000907')), 'zruseno', 'O7 čekající zkušební tržba se při přepnutí zrušila');
+-- Místo certifikátu firmy někdo nahraje testovací: evidence zůstává ostrá,
+-- EIČ firmy se nepřepíše a tržba dál čeká na certifikát firmy.
+select public.eet_uloz_certifikat('ec000000-0000-4000-8000-0000000000a2', '{"v":1}', 'CZ00000019', now(), now() + interval '1 year', 'otisk-test', null);
+set local role authenticated;
+select testy.prihlas('00000000-0000-0000-0000-0000000eec01');
+select public.pokladna_zapis('ec000000-0000-4000-8000-0000000000c1', 'prijem', 100, 'cash', 'Prodej', null, 'ec000000-0000-4000-8000-000000000913', null, 'ec000000-0000-4000-8000-0000000000f2');
+reset role;
+select testy.rovno((select prostredi || '|' || eic || '|' || cert_cn from public.eet_nastaveni where id = 'ec000000-0000-4000-8000-0000000000a2'), 'produkce|CZ33333333|CZ00000019',
+  'O7 testovací certifikát ostrou evidenci nevrací a EIČ firmy nemění');
+select testy.rovno((select string_agg(stav || '|' || prostredi || '|' || eic, ',') from public.eet_trzby where pohyb_id in ((select id from public.pokladna_pohyby where klic = 'ec000000-0000-4000-8000-000000000912'), (select id from public.pokladna_pohyby where klic = 'ec000000-0000-4000-8000-000000000913'))),
+  'ceka|produkce|CZ33333333,ceka|produkce|CZ33333333', 'O7 obě tržby čekají v ostré frontě pod EIČ firmy');
+select testy.rovno((select count(*)::int from public.eet_neevidovano('ec000000-0000-4000-8000-00000000000a')), 0, 'O7 nic se neztrácí mimo evidenci');
 
 rollback;
