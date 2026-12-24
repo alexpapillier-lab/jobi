@@ -1,4 +1,5 @@
-import { Select } from "../ui";
+import { useId, useState } from "react";
+import { Button, Select } from "../ui";
 import { POPISY_FILTRU, type KlicFiltru, type VybraneFiltry } from "../../pages/Orders/dalsiFiltry";
 
 export type MoznostFiltru = { value: string; label: string };
@@ -7,6 +8,9 @@ export type MoznostFiltru = { value: string; label: string };
  * Další filtry nad seznamem zakázek (Nastavení → Filtry a stránkování →
  * Další filtry zakázek). U každého zapnutého filtru výběr jedné hodnoty;
  * „Vše“ filtr zruší. Vybraný filtr je zvýrazněný.
+ *
+ * Na telefonu jsou pod tlačítkem „Další filtry“, aby nad seznamem nezabíraly
+ * půl obrazovky; vybraný filtr je vidět vždycky.
  */
 export function DalsiFiltry({
   filtry,
@@ -19,10 +23,19 @@ export function DalsiFiltry({
   onChange: (klic: KlicFiltru, hodnota: string) => void;
   onZrusitVse: () => void;
 }) {
+  const [otevreno, setOtevreno] = useState(false);
+  const id = useId();
   if (filtry.length === 0) return null;
   const nejaky = filtry.some((f) => !!vybrane[f.klic]);
   return (
-    <div data-tour="orders-dalsi-filtry" role="group" aria-label="Další filtry zakázek" style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+    <div data-tour="orders-dalsi-filtry" className="zak-dalsi-filtry" data-otevreno={otevreno || nejaky ? "1" : "0"}>
+      <style>{STYL}</style>
+      {!nejaky && (
+        <Button size="sm" className="zak-dalsi-filtry__tl" aria-expanded={otevreno} aria-controls={id} onClick={() => setOtevreno(!otevreno)}>
+          Další filtry
+        </Button>
+      )}
+      <div id={id} role="group" aria-label="Další filtry zakázek" className="zak-dalsi-filtry__obsah">
       {filtry.map(({ klic, moznosti }) => {
         const hodnota = vybrane[klic] ?? "";
         const nazev = POPISY_FILTRU[klic].nazev;
@@ -59,6 +72,16 @@ export function DalsiFiltry({
           Zrušit filtry
         </button>
       )}
+      </div>
     </div>
   );
 }
+
+const STYL = `
+.zak-dalsi-filtry,.zak-dalsi-filtry__obsah{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.zak-dalsi-filtry .zak-dalsi-filtry__tl{display:none}
+@media (max-width:640px){
+.zak-dalsi-filtry .zak-dalsi-filtry__tl{display:inline-flex}
+.zak-dalsi-filtry[data-otevreno="0"] .zak-dalsi-filtry__obsah{display:none}
+}
+`;

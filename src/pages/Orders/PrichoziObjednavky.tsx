@@ -231,6 +231,9 @@ export function PrichoziObjednavky({
     try { localStorage.setItem(KLIC_SBALENO, v ? "1" : "0"); } catch { /* jen pohodlí */ }
   };
 
+  /** Bez nevyřízené objednávky je panel jen řádek; kdo hledá vyřízenou, si ho otevře. */
+  const [prazdneOtevreno, setPrazdneOtevreno] = useState(false);
+
   const viditelne = useMemo(
     () => objednavky.filter((o) => !activeBranchId || (o.branch_id ?? vychoziPobocka ?? activeBranchId) === activeBranchId),
     [objednavky, activeBranchId, vychoziPobocka],
@@ -244,6 +247,10 @@ export function PrichoziObjednavky({
     [viditelne],
   );
   if (viditelne.length === 0) return null;
+
+  const prazdne = otevrene.length === 0;
+  const zavreno = prazdne ? !prazdneOtevreno : sbaleno;
+  const prepni = () => { if (prazdne) setPrazdneOtevreno(zavreno); else setSbaleno(!sbaleno); };
 
   const pocty = { dorazilo: 0, nova: 0, na_ceste: 0 } as Record<StavObjednavky, number>;
   for (const o of otevrene) pocty[o.stav] = (pocty[o.stav] ?? 0) + 1;
@@ -338,15 +345,15 @@ export function PrichoziObjednavky({
     <section data-tour="orders-objednavky" aria-label="Příchozí objednávky z webu" className="po-panel">
       <style>{STYL}</style>
       <div className="po-hlavicka">
-        <button type="button" className="po-titulek" onClick={() => setSbaleno(!sbaleno)} aria-expanded={!sbaleno}>
-          <span aria-hidden="true" className="po-sipka" style={{ transform: sbaleno ? "rotate(-90deg)" : undefined }}>▾</span>
+        <button type="button" className="po-titulek" onClick={prepni} aria-expanded={!zavreno}>
+          <span aria-hidden="true" className="po-sipka" style={{ transform: zavreno ? "rotate(-90deg)" : undefined }}>▾</span>
           <span>Příchozí objednávky</span>
           {otevrene.length > 0 && <span className="po-pocet">{otevrene.length}</span>}
           {jedenZdroj && <span className="po-tlumene po-zdroj">z {jedenZdroj}</span>}
         </button>
-        {sbaleno ? (
+        {zavreno ? (
           <span className="po-tlumene po-souhrn">
-            {(["dorazilo", "nova", "na_ceste"] as const).filter((st) => pocty[st] > 0).map((st) => `${POPIS_STAVU[st]} ${pocty[st]}`).join(" · ")}
+            {prazdne ? "Žádná nevyřízená" : (["dorazilo", "nova", "na_ceste"] as const).filter((st) => pocty[st] > 0).map((st) => `${POPIS_STAVU[st]} ${pocty[st]}`).join(" · ")}
           </span>
         ) : (
           <div className="po-ovladani">
@@ -371,7 +378,7 @@ export function PrichoziObjednavky({
           </div>
         )}
       </div>
-      {!sbaleno && (
+      {!zavreno && (
         <>
           {seznam.length === 0 ? (
             <div className="po-tlumene" style={{ fontSize: 13, padding: "6px 2px" }}>
