@@ -30,6 +30,28 @@ test("zakázku najde hledání podle jména i podle čísla", async ({ page }) =
   await expect(vidZakazku(page, kod).first()).toBeVisible({ timeout: 20_000 });
 });
 
+test("hledání nerozlišuje háčky a čárky – v zakázkách ani v našeptávači zákazníků", async ({ page }) => {
+  await prihlasSe(page);
+  const znacka = String(Date.now()).slice(-7);
+  const kod = await zalozZakazku(page, { zakaznik: `Dvořáček Šťastný ${znacka}`, zarizeni: "Tablet" });
+  const bez = `dvoracek stastny ${znacka}`;
+
+  const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/);
+  await hledani.fill(bez);
+  await expect(vidZakazku(page, kod).first()).toBeVisible({ timeout: 20_000 });
+  // Slova z různých polí a v jiném pořadí: zařízení + příjmení.
+  await hledani.fill(`tablet ${znacka} stastny`);
+  await expect(vidZakazku(page, kod).first()).toBeVisible({ timeout: 20_000 });
+  await hledani.fill("");
+
+  // Našeptávač v nové zakázce se ptá databáze: ověří i zápis podmínky.
+  const odpoved = page.waitForResponse((r) => r.url().includes("/rest/v1/customers") && r.url().includes("imatch"));
+  await page.getByRole("button", { name: "+ Nová zakázka" }).click();
+  await page.getByPlaceholder("Jan Novák").pressSequentially(bez, { delay: 15 });
+  expect((await odpoved).status()).toBe(200);
+  await expect(page.getByText(`Dvořáček Šťastný ${znacka}`).last()).toBeVisible({ timeout: 20_000 });
+});
+
 test("zakázka bez čísla nesundá hledání", async ({ page }) => {
   /*
    * Zakázka bez `code` vzniká importem i veřejným API. Filtr na ni volal

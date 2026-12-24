@@ -1,3 +1,4 @@
+import { podminkyHledani } from "../../lib/bezDiakritiky";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabaseClient";
@@ -84,14 +85,13 @@ export function PridatOdmenuDialog({
     if (d.length < 2) return;
     let zruseno = false;
     const casovac = window.setTimeout(async () => {
-      const vzor = `%${d.replace(/[%_,()]/g, "")}%`;
       // deno-lint-ignore no-explicit-any
       const { data } = await (supabase as any)
         .from("tickets")
         .select("id, code, customer_name, title")
         .eq("service_id", serviceId)
         .is("deleted_at", null)
-        .or(`code.ilike.${vzor},customer_name.ilike.${vzor}`)
+        .or(podminkyHledani(["code", "customer_name"], d).join(","))
         .order("created_at", { ascending: false })
         .limit(8);
       if (zruseno) return;

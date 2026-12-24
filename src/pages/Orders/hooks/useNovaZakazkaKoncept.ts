@@ -8,6 +8,7 @@
  * zakázky (createTicket) zůstává v kontejneru – spojuje koncept s useOrderActions,
  * pobočkami a rezervací dílů; sem míří přes createTicketRef (⌘/Ctrl+Enter).
  */
+import { podminkyHledani } from "../../../lib/bezDiakritiky";
 import { chybyHodnot, type TypZarizeni } from "../../../../supabase/functions/_shared/obory";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -295,9 +296,8 @@ export function useNovaZakazkaKoncept({
     if (safe.length < 2) return [];
     const digits = q.replace(/\D/g, "");
     const ors = [
-      `name.ilike.*${safe}*`,
+      ...podminkyHledani(["name", "company"], safe),
       `email.ilike.*${safe}*`,
-      `company.ilike.*${safe}*`,
       `phone.ilike.*${safe}*`,
     ];
     if (digits.length >= 3) {

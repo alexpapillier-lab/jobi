@@ -1,3 +1,4 @@
+import { podminkyHledani } from "../lib/bezDiakritiky";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button, Input, Label } from "../components/ui";
@@ -919,7 +920,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       const safe = q.replace(/[,()*%\\]/g, " ").trim();
       if (safe.length < 2) return [];
       const digits = q.replace(/\D/g, "");
-      const ors = [`name.ilike.*${safe}*`, `email.ilike.*${safe}*`, `company.ilike.*${safe}*`, `phone.ilike.*${safe}*`, `ico.ilike.*${safe}*`];
+      const ors = [...podminkyHledani(["name", "company"], safe), `email.ilike.*${safe}*`, `phone.ilike.*${safe}*`, `ico.ilike.*${safe}*`];
       if (digits.length >= 3) {
         ors.push(`phone_norm.ilike.*${digits}*`);
         ors.push(`phone.ilike.*${digits}*`);
