@@ -490,11 +490,14 @@ export async function saveInventoryToDb(
       skladyKeZmene, skladyKeSmazani, stavyKeZmene, stavyKeSmazani,
     } = rozdilSkladu(data, predchozi, serviceId);
 
+    // Nezdařené mazání se musí ohlásit – jinak se smazaný díl po obnovení tiše vrátil.
     if (produktyKeSmazani.length > 0) {
-      await (supabase.from("inventory_products") as any).delete().in("id", produktyKeSmazani);
+      const { error } = await (supabase.from("inventory_products") as any).delete().in("id", produktyKeSmazani);
+      if (error) return { error: error.message };
     }
     if (kategorieKeSmazani.length > 0) {
-      await (supabase.from("inventory_product_categories") as any).delete().in("id", kategorieKeSmazani);
+      const { error } = await (supabase.from("inventory_product_categories") as any).delete().in("id", kategorieKeSmazani);
+      if (error) return { error: error.message };
     }
     // Sklady musí být v databázi dřív než stavy, které na ně ukazují.
     if (skladyKeZmene.length > 0) {
