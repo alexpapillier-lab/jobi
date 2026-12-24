@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, Button } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { loadServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
-import { prehledPripominek, ulozPripominku, zrusPripominku, type Pripominka } from "../../lib/pripominky";
+import { prehledPripominek, ulozPripominku, zarizeniPripominky, zrusPripominku, type Pripominka } from "../../lib/pripominky";
 import {
   INTERVALY_MESICU,
   MAX_DELKA_TEXTU,
@@ -166,7 +166,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
               <div key={p.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13, padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
                 <span style={{ fontWeight: 700, minWidth: 86 }}>{datumCZ(p.datum)}</span>
                 <span style={{ flex: 1, minWidth: 160 }}>
-                  {p.tickets?.device_label || "Zařízení"}
+                  {zarizeniPripominky(p) || "Zařízení"}
                   <span style={{ color: "var(--muted)" }}> · {p.tickets?.customer_name || "bez jména"} · {p.tickets?.code ?? ""} · {p.kanal === "sms" ? "SMS" : "e-mail"}</span>
                 </span>
                 {p.stav === "planovano" && upravaData?.id === p.id ? (
@@ -193,7 +193,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
               <div style={{ display: "grid", gap: 4, fontSize: 13 }}>
                 {prehled.vyrizene.map((p) => (
                   <div key={p.id} style={{ color: "var(--muted)" }}>
-                    <span style={{ color: "var(--text)" }}>{datumCZ(p.datum)} · {p.tickets?.device_label || "Zařízení"}</span>
+                    <span style={{ color: "var(--text)" }}>{datumCZ(p.datum)} · {zarizeniPripominky(p) || "Zařízení"}</span>
                     {" "}· {NAZVY_STAVU[p.stav]}{p.detail ? ` – ${p.detail}` : ""}
                   </div>
                 ))}

@@ -57,7 +57,7 @@ export type ZakazkaProFakturu = RadekZakazky & {
 
 /** Sloupce `tickets`, které automatická faktura čte. */
 export const SLOUPCE_ZAKAZKY_FAKTURY =
-  "id, service_id, code, status, created_at, updated_at, completed_at, customer_id, customer_name, customer_company, customer_ico, customer_email, customer_phone, customer_address_street, customer_address_city, customer_address_zip, device_label, device_brand, device_model, performed_repairs, discount_type, discount_value, branch_id, firma_id";
+  "id, service_id, code, status, created_at, updated_at, completed_at, customer_id, customer_name, customer_company, customer_ico, customer_email, customer_phone, customer_address_street, customer_address_city, customer_address_zip, title, device_label, device_brand, device_model, performed_repairs, discount_type, discount_value, branch_id, firma_id";
 
 /** Karta zákazníka (customers) – doplní, co na zakázce chybí (DIČ, adresa). */
 export type KartaZakaznika = {

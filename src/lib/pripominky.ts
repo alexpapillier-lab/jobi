@@ -2,6 +2,7 @@
  * Připomínky pravidelného servisu (E5) – volání databáze z aplikace.
  * Zápis jen přes RPC (pripominka_ulozit / pripominka_zrusit), čtení přes RLS.
  */
+import { nazevZarizeniZakazky } from "../../supabase/functions/_shared/zarizeniZakazky.ts";
 import { supabase } from "./supabaseClient";
 import { normalizeE164 } from "../../supabase/functions/_shared/sms";
 import { emailProSouhlas, type KanalPripominky, type StavPripominky } from "../../supabase/functions/_shared/pripominky";
@@ -16,8 +17,11 @@ export type Pripominka = {
   detail: string | null;
   odeslano_at: string | null;
   updated_at: string;
-  tickets?: { code: string | null; device_label: string | null; customer_name: string | null } | null;
+  tickets?: { code: string | null; title: string | null; device_label: string | null; customer_name: string | null } | null;
 };
+
+/** Název zařízení připomínky, jak ho servis vidí v zakázce. */
+export const zarizeniPripominky = (p: Pick<Pripominka, "tickets">): string => (p.tickets ? nazevZarizeniZakazky(p.tickets) : "");
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tabulka a RPC nejsou v generovaných typech
 const db = () => supabase as any;
@@ -53,7 +57,7 @@ export async function pripominkaZakazky(ticketId: string): Promise<Pripominka | 
 
 /** Přehled: nadcházející (naplánované) a posledních pár vyřízených. */
 export async function prehledPripominek(serviceId: string): Promise<{ nadchazejici: Pripominka[]; vyrizene: Pripominka[] }> {
-  const sloupce = `${SLOUPCE}, tickets(code, device_label, customer_name)`;
+  const sloupce = `${SLOUPCE}, tickets(code, title, device_label, customer_name)`;
   const [a, b] = await Promise.all([
     db().from("pripominky_servisu").select(sloupce).eq("service_id", serviceId).in("stav", ["planovano", "odesila"]).order("datum", { ascending: true }).limit(500),
     db().from("pripominky_servisu").select(sloupce).eq("service_id", serviceId).in("stav", ["odeslano", "preskoceno", "chyba"]).order("updated_at", { ascending: false }).limit(30),
@@ -127,12 +131,11 @@ export async function podobnePripominky(serviceId: string, ticketId: string, cus
   if (!customerId || !nazev) return [];
   const { data, error } = await db()
     .from("pripominky_servisu")
-    .select(`${SLOUPCE}, tickets!inner(code, device_label, customer_name, customer_id)`)
+    .select(`${SLOUPCE}, tickets!inner(code, title, device_label, customer_name, customer_id)`)
     .eq("service_id", serviceId)
     .eq("stav", "planovano")
     .neq("ticket_id", ticketId)
-    .eq("tickets.customer_id", customerId)
-    .ilike("tickets.device_label", nazev.replace(/[\\%_]/g, (z) => "\\" + z));
+    .eq("tickets.customer_id", customerId);
   if (error) throw new Error(error.message);
-  return (data ?? []) as Pripominka[];
+  return ((data ?? []) as Pripominka[]).filter((p) => zarizeniPripominky(p).toLowerCase() === nazev.toLowerCase());
 }

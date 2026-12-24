@@ -16,6 +16,7 @@
  * Sem se nesmí dostat nic, co sahá na síť nebo na Deno – čtení z databáze
  * zůstává v portal-ticket/index.ts.
  */
+import { nazevZarizeniZakazky } from "./zarizeniZakazky.ts";
 import { buildSpayd } from "./spayd.ts";
 import { cenaZakazky, type TypSlevy } from "./penize.ts";
 import { radkyPoli, typyZarizeniZConfigu, type HodnotyPoli } from "./obory.ts";
@@ -27,7 +28,7 @@ import { stavProPortal } from "./portalStav.ts";
  */
 export const TICKET_COLUMNS_ZAKLAD =
   "id, service_id, code, status, notes, created_at, expected_completion_at, " +
-  "device_label, device_brand, device_model, estimated_price, performed_repairs, " +
+  "title, device_label, device_brand, device_model, estimated_price, performed_repairs, " +
   "diagnostic_photos, diagnostic_photos_before, discount_type, discount_value, " +
   "handoff_method, handback_method, quote_amount, quote_items, quote_note, quote_status, " +
   "quote_sent_at, quote_decided_at, intake_signature_url, intake_signed_at, branch_id, " +
@@ -56,6 +57,8 @@ export type TicketRow = {
   notes: string | null;
   created_at: string;
   expected_completion_at: string | null;
+  /** Název zařízení, jak ho servis vidí v zakázce. Ven jde jen přes deviceLabel(). */
+  title?: string | null;
   device_label: string | null;
   device_brand: string | null;
   device_model: string | null;
@@ -161,8 +164,7 @@ export function computeFinalPrice(repairs: Repair[], discountType: string | null
 }
 
 export function deviceLabel(t: TicketRow): string {
-  if (t.device_label && t.device_label.trim()) return t.device_label.trim();
-  return [t.device_brand, t.device_model].filter((x) => x && x.trim()).join(" ").trim();
+  return nazevZarizeniZakazky(t);
 }
 
 export function strOrNull(v: unknown): string | null {

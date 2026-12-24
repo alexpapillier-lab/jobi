@@ -27,6 +27,7 @@
  *
  * Nasazuje se s --no-verify-jwt (plánovaný běh JWT nemá).
  */
+import { nazevZarizeniZakazky } from "../_shared/zarizeniZakazky.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
@@ -143,6 +144,7 @@ type TicketRow = {
   customer_name: string | null;
   customer_phone: string | null;
   customer_email: string | null;
+  title: string | null;
   device_label: string | null;
   device_brand: string | null;
   device_model: string | null;
@@ -157,7 +159,7 @@ type TicketRow = {
 
 const TICKET_COLUMNS =
   "id, service_id, code, status, notes, created_at, updated_at, deleted_at, expected_completion_at, " +
-  "customer_name, customer_phone, customer_email, device_label, device_brand, device_model, " +
+  "customer_name, customer_phone, customer_email, title, device_label, device_brand, device_model, " +
   "performed_repairs, discount_type, discount_value, portal_token, branch_id, customer_id, handoff_method";
 
 type StatusInfo = { key: string; label: string; is_final: boolean };
@@ -289,8 +291,7 @@ function computeFinalPrice(repairs: Repair[], discountType: string | null, disco
 }
 
 function deviceLabel(t: TicketRow): string {
-  if (t.device_label && t.device_label.trim()) return t.device_label.trim();
-  return [t.device_brand, t.device_model].filter((x) => x && x.trim()).join(" ").trim();
+  return nazevZarizeniZakazky(t);
 }
 
 function hoursBetween(from: Date, to: Date): number {
