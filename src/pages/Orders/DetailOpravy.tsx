@@ -147,7 +147,7 @@ export function DetailOpravy({
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>Celková cena oprav:</span>
-                  <span style={{ fontWeight: 950, fontSize: 16, color: "var(--accent)" }}>
+                  <span style={{ fontWeight: 950, fontSize: 16, color: "var(--accent-citelny, var(--accent))" }}>
                     {formatCurrency(totalPrice)}
                   </span>
                 </div>
@@ -175,7 +175,7 @@ export function DetailOpravy({
                       <span style={{ fontSize: 12, color: "var(--muted)" }}>
                         Sleva {discountType === "percentage" ? `(${discountValue}%)` : ""}:
                       </span>
-                      <span style={{ fontSize: 13, color: "var(--accent)", fontWeight: 700 }}>
+                      <span style={{ fontSize: 13, color: "var(--accent-citelny, var(--accent))", fontWeight: 700 }}>
                         −{formatCurrency(discountAmount)}
                       </span>
                     </div>
@@ -184,7 +184,7 @@ export function DetailOpravy({
                   {discountAmount > 0 && (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 4, borderTop: "1px solid var(--border)" }}>
                       <span style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>Finální cena:</span>
-                      <span style={{ fontWeight: 950, fontSize: 18, color: "var(--accent)" }}>
+                      <span style={{ fontWeight: 950, fontSize: 18, color: "var(--accent-citelny, var(--accent))" }}>
                         {formatCurrency(finalPrice)}
                       </span>
             </div>

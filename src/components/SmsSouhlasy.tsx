@@ -47,7 +47,9 @@ export function SmsSouhlasy({
   const e164 = telefon?.trim() ? normalizeE164(telefon) : null;
   const platny = !!e164 && /^\+[0-9]{8,15}$/.test(e164);
   const nazevServisu = useNazevServisuProSms(serviceId);
-  const [stav, setStav] = useState<Stav | null>(null);
+  // I s číslem, ke kterému patří – souhlasy předchozího zákazníka se nesmí ukázat u dalšího.
+  const [nacteno, setNacteno] = useState<{ telefon: string; stav: Stav } | null>(null);
+  const stav = nacteno && nacteno.telefon === e164 ? nacteno.stav : null;
   const [chyba, setChyba] = useState<string | null>(null);
   const [zaznam, setZaznam] = useState<DruhSouhlasu | null>(null);
   const [doklad, setDoklad] = useState("");
@@ -59,7 +61,7 @@ export function SmsSouhlasy({
     const { data, error } = await rpc("sms_souhlasy_stav", { p_service: serviceId, p_telefon: e164 });
     if (error) { setChyba("Souhlasy se nepodařilo načíst."); return; }
     setChyba(null);
-    setStav(data as Stav);
+    if (e164) setNacteno({ telefon: e164, stav: data as Stav });
   }, [serviceId, e164, platny]);
 
   useEffect(() => { void nacti(); }, [nacti]);
@@ -95,10 +97,12 @@ export function SmsSouhlasy({
   return (
     <div style={{ marginTop: 12, padding: 12, borderRadius: 12, border: "1px solid var(--border)", background: "var(--panel)" }}>
       <div style={{ fontWeight: 900, fontSize: 12, color: "var(--muted)" }}>Souhlasy se SMS</div>
-      {chyba && <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 6 }}>{chyba}</div>}
+      {chyba && !stav && <div style={{ fontSize: 12, color: "var(--danger-text)", marginTop: 6 }}>{chyba} <button type="button" onClick={() => void nacti()} style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "inherit", textDecoration: "underline", cursor: "pointer" }}>Zkusit znovu</button></div>}
       {DRUHY_SOUHLASU.map((druh) => {
         const a = stav?.aktualni?.[druh];
-        const popis = a
+        const popis = !stav
+          ? (chyba ? "Nezjištěno" : "Zjišťuji…")
+          : a
           ? `${a.udelen ? "Udělen" : "Odvolán"} ${datum(a.at)} ${POPIS_ZPUSOBU[a.zpusob] ?? a.zpusob}`
           : druh === "servisni" ? "Bez souhlasu – neposílají se (jen ruční odpověď na zprávu zákazníka do 24 h)" : "Bez souhlasu – neposílají se";
         return (
@@ -109,7 +113,7 @@ export function SmsSouhlasy({
                 <div style={{ fontSize: 12, color: a && !a.udelen ? "var(--danger)" : "var(--muted)" }}>{popis}</div>
               </div>
               <div style={{ display: "flex", gap: 6 }}>
-                {!(a?.udelen) && (
+                {stav && !(a?.udelen) && (
                   <button type="button" disabled={ukladam} onClick={() => setZaznam(zaznam === druh ? null : druh)} className="ui-btn ui-btn--soft ui-btn--sm">
                     Zaznamenat souhlas
                   </button>

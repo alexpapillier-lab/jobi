@@ -127,7 +127,7 @@ export function ZObjednavky({ ticketId, claim }: { ticketId?: string; claim?: { 
             onClick={() => setOtevreno((v) => !v)}
             aria-expanded={otevreno}
             title="Zobrazit detail elektronického odsouhlasení"
-            style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" }}
+            style={{ border: "none", background: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" }}
           >
             {otevreno ? "▾" : "▸"} {textSouhlasu(zobrazSouhlas)}
             {zobrazSouhlas.signature_url ? " · s podpisem" : ""}
@@ -176,7 +176,7 @@ export function SledovaciCisla({ objednavka }: { objednavka: Pick<WebObjednavka,
             type="button"
             onClick={(e) => { e.stopPropagation(); void otevriVProhlizeci(o.url!); }}
             title={`Sledovat zásilku${o.smer === "zpet" ? " zpět k zákazníkovi" : o.smer === "tam" ? " do servisu" : ""}`}
-            style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textDecoration: "underline" }}
+            style={{ border: "none", background: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textDecoration: "underline" }}
           >
             {o.smer === "zpet" ? "↩ " : ""}{o.text}
           </button>

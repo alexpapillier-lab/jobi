@@ -432,7 +432,7 @@ export function NovaZakazkaPanel({
             <div style={{ ...fieldLabel, marginTop: 0 }}>Jméno</div>
             {newDraft.customerId ? (
               <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", border: "1px solid var(--accent)", borderRadius: 12, background: "var(--accent-soft)", minHeight: 40 }}>
-                <span style={{ color: "var(--accent)", display: "inline-flex", flex: "0 0 auto" }}><UserIcon size={15} /></span>
+                <span style={{ color: "var(--accent-citelny, var(--accent))", display: "inline-flex", flex: "0 0 auto" }}><UserIcon size={15} /></span>
                 <div style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   <span style={{ fontWeight: 700 }}>{newDraft.customerName.trim() || "Bez jména"}</span>
                   {newDraft.customerPhone.trim() && <span style={{ color: "var(--muted)" }}> · {formatPhoneNumber(newDraft.customerPhone)}</span>}
@@ -445,7 +445,7 @@ export function NovaZakazkaPanel({
                     setCustomerMatchDecision("undecided");
                     setMatchedCustomer(null);
                   }}
-                  style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, fontSize: 12, cursor: "pointer", flex: "0 0 auto" }}
+                  style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontWeight: 700, fontSize: 12, cursor: "pointer", flex: "0 0 auto" }}
                   title="Vybrat jiného zákazníka nebo zadat nového"
                 >
                   Změnit

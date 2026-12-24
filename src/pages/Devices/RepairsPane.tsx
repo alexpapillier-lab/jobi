@@ -13,6 +13,8 @@ import { duvodSkrytiOpravy, duvodZdedenehoSkryti, ucinneSkryteModely } from "./v
  */
 export type RepairsPaneProps = {
   data: DevicesData;
+  /** Ceník se nepodařilo přečíst – prázdno neznamená „žádné značky“. */
+  nenacteno?: boolean;
   products: InventoryProduct[];
   selection: Selection | null;
   onSelect: (sel: Selection | null) => void;
@@ -102,6 +104,7 @@ export function RepairsPane(p: RepairsPaneProps) {
     // Nový servis nemá v ceníku vůbec nic. „Vyberte značku“ ho posílalo vybrat
     // značku, která neexistuje – místo aby mu někdo řekl, že se první značka
     // zakládá vlevo ve stromu (a že jde ceník i naimportovat).
+    if (data.brands.length === 0 && p.nenacteno) return "Ceník se nepodařilo načíst. Položky nezmizely, zkuste to nahoře znovu.";
     if (data.brands.length === 0) return "Ceník je zatím prázdný. Přidejte vlevo první značku a k jejím modelům opravy s cenou – při příjmu se pak nabídnou jedním klikem. Hotový ceník jde nahrát ze souboru.";
     if (!selection) return data.repairs.length === 0 ? "Vyberte značku nebo hledejte." : "Žádné opravy.";
     if (selection.kind === "model") return "Tento model zatím nemá opravy.";
@@ -345,7 +348,7 @@ export function RepairsPane(p: RepairsPaneProps) {
           <Card style={{ padding: "var(--space-8) var(--space-4)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)" }}>
             <span>{emptyText}</span>
             {/* Prázdný ceník: hromadný import, nebo průvodce (spouští App.tsx přes jobsheet:pruvodce). */}
-            {data.brands.length === 0 && !p.search.trim() && (
+            {data.brands.length === 0 && !p.nenacteno && !p.search.trim() && (
               <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
                 <Button variant="primary" size="sm" onClick={p.onOpenImport}>
                   Import ceníku

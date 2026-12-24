@@ -696,22 +696,28 @@ function mapZakazka(r: Record<string, unknown>): ZakazkaProPokladnu {
   };
 }
 
-/** Faktury k zakázkám (aktivní vazby) a nezaplacené faktury servisu. */
+/**
+ * Faktury k zakázkám (aktivní vazby) a nezaplacené faktury servisu.
+ * Chyba čtení se nesmí spolknout: bez dosavadních plateb by pokladna ukázala
+ * „zbývá celá částka“ a zákazník by mohl zaplatit podruhé.
+ */
 async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplacene: boolean): Promise<FakturaProPokladnu[]> {
   const vazby = new Map<string, string[]>();
   const fakturyIds = new Set<string>();
   if (ticketIds.length) {
-    const { data } = await db().from("invoice_tickets").select("invoice_id, ticket_id").eq("service_id", serviceId).eq("aktivni", true).in("ticket_id", ticketIds);
+    const { data, error } = await db().from("invoice_tickets").select("invoice_id, ticket_id").eq("service_id", serviceId).eq("aktivni", true).in("ticket_id", ticketIds);
+    if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
     for (const r of (data ?? []) as Array<{ invoice_id: string }>) fakturyIds.add(r.invoice_id);
   }
   let q = db().from("invoices").select("id, number, total, status, customer_name, branch_id, kind").eq("service_id", serviceId).is("deleted_at", null);
   q = jenNezaplacene ? q.in("status", ["issued", "sent", "overdue"]).limit(300) : q.in("id", fakturyIds.size ? [...fakturyIds] : ["00000000-0000-0000-0000-000000000000"]);
   const { data: fak, error } = await q;
-  if (error) return [];
+  if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
   const radky = ((fak ?? []) as Array<Record<string, unknown>>).filter((f) => !f.kind || f.kind === "invoice");
   const ids = radky.map((f) => str(f.id));
   if (ids.length) {
-    const { data } = await db().from("invoice_tickets").select("invoice_id, ticket_id").eq("aktivni", true).in("invoice_id", ids);
+    const { data, error } = await db().from("invoice_tickets").select("invoice_id, ticket_id").eq("aktivni", true).in("invoice_id", ids);
+    if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
     for (const r of (data ?? []) as Array<{ invoice_id: string; ticket_id: string }>) {
       vazby.set(r.invoice_id, [...(vazby.get(r.invoice_id) ?? []), r.ticket_id]);
     }
@@ -719,7 +725,8 @@ async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplace
   // Platby zapsané přímo na fakturu bez zakázky (částečné úhrady); storno a vratka odečítají.
   const zaplaceno = new Map<string, number>();
   if (jenNezaplacene && ids.length) {
-    const { data } = await db().from("pokladna_pohyby").select("invoice_id, smer, castka, zaokrouhleni, druh, puvodni_druh").is("ticket_id", null).in("invoice_id", ids);
+    const { data, error } = await db().from("pokladna_pohyby").select("invoice_id, smer, castka, zaokrouhleni, druh, puvodni_druh").is("ticket_id", null).in("invoice_id", ids);
+    if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
     for (const r of (data ?? []) as Array<Record<string, unknown>>) {
       const druh = r.druh === "storno" || r.druh === "vratka" ? r.puvodni_druh : r.druh;
       if (druh !== "zakazka" && druh !== "zaloha" && druh !== "faktura") continue;
@@ -735,7 +742,8 @@ async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplace
 
 async function zaplacenoNaZakazky(ticketIds: string[]): Promise<Map<string, number>> {
   if (!ticketIds.length) return new Map();
-  const { data } = await db().from("pokladna_pohyby").select("ticket_id, smer, castka, zaokrouhleni, druh, puvodni_druh").in("ticket_id", ticketIds);
+  const { data, error } = await db().from("pokladna_pohyby").select("ticket_id, smer, castka, zaokrouhleni, druh, puvodni_druh").in("ticket_id", ticketIds);
+  if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
   return zaplacenoPodleZakazek(((data ?? []) as Record<string, unknown>[]).map(mapPohyb));
 }
 

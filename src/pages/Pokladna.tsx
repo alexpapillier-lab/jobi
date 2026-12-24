@@ -257,7 +257,10 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
   useEffect(() => {
     if (!activeServiceId || hledat.trim().length < 2) { setNalezene(null); return; }
     const id = window.setTimeout(() => {
-      void hledejZakazky(activeServiceId, hledat).then(setNalezene).catch(() => setNalezene([]));
+      void hledejZakazky(activeServiceId, hledat).then(setNalezene).catch((e) => {
+        setNalezene(null);
+        reportError({ code: "pokladna.search_failed", error: e, userMessage: "Hledání se nepovedlo – zkuste to znovu.", source: "Pokladna", serviceId: activeServiceId });
+      });
     }, 280);
     return () => window.clearTimeout(id);
   }, [activeServiceId, hledat]);

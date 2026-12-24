@@ -124,12 +124,14 @@ serve(async (req) => {
   const otiskT = await otiskTela(telo);
 
   if (klic) {
-    const { data: drive } = await svc
+    const { data: drive, error: driveErr } = await svc
       .from("api_idempotency")
       .select("otisk_tela, odpoved")
       .eq("token_id", zaznam.id)
       .eq("klic", klic)
       .maybeSingle();
+    // Nevíme, jestli už požadavek proběhl – provést ho znovu by popřelo smysl klíče.
+    if (driveErr) return json({ error: "Klíč se teď nepodařilo ověřit, zkuste to znovu." }, 503, { "Retry-After": "5" });
     if (drive) {
       // Stejný klíč s jiným tělem je chyba klienta, ne opakování.
       if (drive.otisk_tela !== otiskT) {
