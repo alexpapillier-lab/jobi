@@ -252,6 +252,11 @@ export function parsujDatum(text: string): string | null | undefined {
   } else if (lomitka) {
     d = +lomitka[1]; m = +lomitka[2]; y = +lomitka[3];
     if (lomitka[4]) { hh = +lomitka[4]; mm = +lomitka[5]; ss = lomitka[6] ? +lomitka[6] : 0; }
+  } else if (/^[2-6]\d{4}([.,]\d+)?$/.test(t)) {
+    // Datum ze sešitu .xlsx: počet dní od 30. 12. 1899, zlomek je čas dne.
+    const dny = Number(t.replace(",", "."));
+    const sekundy = Math.round((dny % 1) * 86400);
+    return new Date(1899, 11, 30 + Math.floor(dny), 0, 0, sekundy).toISOString();
   } else {
     return undefined;
   }
@@ -271,8 +276,12 @@ export function parsujCastku(text: string): number | null {
   if (jePrazdne(text)) return null;
   let t = text.replace(/\u00a0/g, " ").replace(/\s*(kč|czk|eur|€)\s*/gi, "").replace(/\s+/g, "").trim();
   if (!/\d/.test(t)) return null;
-  // Tečka jako oddělovač tisíců („1.250,50“) – když je za ní čárka, tečky pryč.
-  if (t.includes(",") && t.includes(".")) t = t.replace(/\./g, "");
+  // „1250,-“ a „1250,--“ jsou celé koruny.
+  t = t.replace(/[.,][-–—]+$/, "");
+  // Tečka jako oddělovač tisíců („1.250,50“); v anglickém zápisu obráceně („1,250.50“).
+  if (t.includes(",") && t.includes(".")) t = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "") : t.replace(/,/g, "");
+  // „1.250“ je tisíc dvě stě padesát – ceny na tři desetinná místa nikdo nepíše.
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   t = t.replace(",", ".");
   if (!/^-?\d+(\.\d+)?$/.test(t)) return Number.NaN;
   return Math.round(parseFloat(t) * 100) / 100;

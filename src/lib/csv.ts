@@ -20,7 +20,13 @@ export function poznejOddelovac(prvniRadek: string): string {
 }
 
 export function parseCsv(text: string, oddelovac?: string): CsvTabulka {
-  const bezBom = text.replace(/^\uFEFF/, "");
+  let bezBom = text.replace(/^\uFEFF/, "");
+  // Excel si do prvního řádku umí poznamenat oddělovač („sep=;“) – to není hlavička.
+  const sepRadek = /^"?sep=(.)"?\r?\n/i.exec(bezBom);
+  if (sepRadek) {
+    bezBom = bezBom.slice(sepRadek[0].length);
+    oddelovac ??= sepRadek[1];
+  }
   const prvniRadek = bezBom.split(/\r?\n/, 1)[0] ?? "";
   const sep = oddelovac ?? poznejOddelovac(prvniRadek);
   const radky: string[][] = [];

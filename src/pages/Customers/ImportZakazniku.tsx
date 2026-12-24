@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { supabase } from "../../lib/supabaseClient";
 import { normalizePhone } from "../../lib/phone";
-import { POPIS_POLE, odhadniMapovani, parseCsv, type CsvTabulka, type PoleZakaznika } from "../../lib/csv";
+import { POPIS_POLE, odhadniMapovani, type CsvTabulka, type PoleZakaznika } from "../../lib/csv";
+import { nactiTabulku, spojJmenoAPrijmeni } from "../../lib/tabulkaZeSouboru";
 
 /**
  * Import zákazníků z CSV – přechod z jiného systému (MyRepair, Zakázkový
@@ -14,6 +15,9 @@ import { POPIS_POLE, odhadniMapovani, parseCsv, type CsvTabulka, type PoleZakazn
 type Vysledek = { novych: number; preskoceno: number; bezTelefonu: number; chyb: number };
 
 const POLE: PoleZakaznika[] = ["name", "phone", "email", "company", "ico", "dic", "address_street", "address_city", "address_zip", "note"];
+
+/** Dlouhé číslo, které Excel zapsal zkráceně („4,20777E+11“). */
+const ZKRACENE_CISLO = /^\d([.,]\d+)?E\+?\d+$/i;
 
 export function ImportZakazniku({
   open,
@@ -65,8 +69,14 @@ export function ImportZakazniku({
   const nactiSoubor = async (soubor: File) => {
     setChyba(null);
     setVysledek(null);
-    const text = await soubor.text();
-    const t = parseCsv(text);
+    let t: CsvTabulka;
+    try {
+      t = spojJmenoAPrijmeni(await nactiTabulku(soubor));
+    } catch (e) {
+      setChyba(e instanceof Error ? e.message : "Soubor se nepodařilo přečíst.");
+      setTabulka(null);
+      return;
+    }
     if (t.hlavicka.length === 0 || t.radky.length === 0) {
       setChyba("Soubor je prázdný nebo v něm chybí hlavička se sloupci.");
       setTabulka(null);
@@ -89,7 +99,10 @@ export function ImportZakazniku({
         return i >= 0 ? (r[i] ?? "").trim() : "";
       };
       const name = hodnota("name") || hodnota("company");
-      const phone = hodnota("phone");
+      const telefonZeSouboru = hodnota("phone");
+      /* „4,20777E+11“ – Excel dlouhé číslo zkrátil a poslední číslice jsou nenávratně
+         pryč. Uložit se nesmí (vyšlo by z něj jiné, platně vypadající číslo). */
+      const phone = ZKRACENE_CISLO.test(telefonZeSouboru) ? "" : telefonZeSouboru;
       if (!name && !phone) {
         zaznamy.push({ data: {}, stav: "prazdny" });
         continue;
@@ -101,7 +114,8 @@ export function ImportZakazniku({
         phone_norm: phoneNorm,
         email: hodnota("email") || null,
         company: hodnota("company") || null,
-        ico: hodnota("ico") || null,
+        // Excel z IČO udělá číslo a zahodí nuly na začátku.
+        ico: hodnota("ico").replace(/^\d{6,7}$/, (x) => x.padStart(8, "0")) || null,
         dic: hodnota("dic") || null,
         address_street: hodnota("address_street") || null,
         address_city: hodnota("address_city") || null,
@@ -123,6 +137,7 @@ export function ImportZakazniku({
       existuje: zaznamy.filter((z) => z.stav === "existuje").length,
       bezTelefonu: zaznamy.filter((z) => z.stav === "bezTelefonu").length,
       prazdnych: zaznamy.filter((z) => z.stav === "prazdny").length,
+      zkracenych: idx("phone") < 0 ? 0 : tabulka.radky.filter((r) => ZKRACENE_CISLO.test((r[idx("phone")] ?? "").trim())).length,
     };
   }, [tabulka, mapovani, existujiciTelefony]);
 
@@ -170,7 +185,7 @@ export function ImportZakazniku({
           <div>
             <h2 id="import-zakazniku-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Import zákazníků z CSV</h2>
             <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
-              Export z jiného systému nebo tabulka z Excelu uložená jako CSV. První řádek jsou názvy sloupců. Zákazník, jehož telefon už máte, se přeskočí.
+              Export z jiného systému nebo tabulka z Excelu. První řádek jsou názvy sloupců. Zákazník, jehož telefon už máte, se přeskočí.
             </div>
           </div>
           <Button size="sm" variant="ghost" onClick={onClose} disabled={bezi}>Zavřít</Button>
@@ -178,8 +193,8 @@ export function ImportZakazniku({
 
         {!vysledek && (
           <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
-            <span style={{ color: "var(--muted)" }}>Soubor (CSV nebo TXT)</span>
-            <input type="file" accept=".csv,.txt,text/csv,text/plain" aria-label="Soubor CSV" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
+            <span style={{ color: "var(--muted)" }}>Soubor (Excel .xlsx, CSV nebo TXT)</span>
+            <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Soubor CSV" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
           </label>
         )}
         {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{chyba}</div>}
@@ -221,6 +236,7 @@ export function ImportZakazniku({
                 <b>{priprava.novych}</b> nových
                 {priprava.existuje > 0 ? <> · <b>{priprava.existuje}</b> už máte (přeskočí se)</> : null}
                 {priprava.bezTelefonu > 0 ? <> · <b>{priprava.bezTelefonu}</b> bez telefonu (založí se, duplicity se u nich nepoznají)</> : null}
+                {priprava.zkracenych > 0 ? <div style={{ marginTop: 4 }}>Počet telefonů, které Excel zkrátil (třeba 4,2E+11): <b>{priprava.zkracenych}</b>. Neuloží se. Nastavte v Excelu sloupci formát Text nebo Číslo a uložte soubor znovu.</div> : null}
                 {priprava.prazdnych > 0 ? <> · {priprava.prazdnych} prázdných řádků</> : null}
               </div>
               <Button variant="primary" onClick={() => void importovat()} disabled={bezi || !maJmeno || priprava.novych + priprava.bezTelefonu === 0}>

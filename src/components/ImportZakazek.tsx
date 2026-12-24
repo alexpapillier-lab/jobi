@@ -10,7 +10,6 @@ import {
   PREDVOLBY,
   navrhniMapovaniStavu,
   odhadniMapovaniZakazek,
-  parseCsv,
   pripravZakazky,
   stavyZeSouboru,
   zapisZakazky,
@@ -19,6 +18,7 @@ import {
   type VysledekZapisu,
 } from "../lib/importZakazek";
 import type { CsvTabulka } from "../lib/csv";
+import { nactiTabulku, spojJmenoAPrijmeni } from "../lib/tabulkaZeSouboru";
 
 /**
  * Import zakázek z CSV – přechod ze Zakázkového listu, MyRepair nebo jiné
@@ -102,8 +102,14 @@ export function ImportZakazek({
   const nactiSoubor = async (soubor: File) => {
     setChyba(null);
     setVysledek(null);
-    const text = await soubor.text();
-    const t = parseCsv(text);
+    let t: CsvTabulka;
+    try {
+      t = spojJmenoAPrijmeni(await nactiTabulku(soubor));
+    } catch (e) {
+      setChyba(e instanceof Error ? e.message : "Soubor se nepodařilo přečíst.");
+      setTabulka(null);
+      return;
+    }
     if (t.hlavicka.length === 0 || t.radky.length === 0) {
       setChyba("Soubor je prázdný nebo v něm chybí hlavička se sloupci.");
       setTabulka(null);
@@ -188,8 +194,8 @@ export function ImportZakazek({
               <span style={{ color: "var(--muted)", fontSize: 12 }}>{PREDVOLBY[predvolba].popis}</span>
             </div>
             <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
-              <span style={{ color: "var(--muted)" }}>Soubor (CSV nebo TXT)</span>
-              <input type="file" accept=".csv,.txt,text/csv,text/plain" aria-label="Soubor CSV se zakázkami" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
+              <span style={{ color: "var(--muted)" }}>Soubor (Excel .xlsx, CSV nebo TXT)</span>
+              <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Soubor CSV se zakázkami" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
             </label>
           </div>
         )}
