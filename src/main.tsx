@@ -28,11 +28,14 @@ import "./styles/kalibr-kalendar.css";
 import "./styles/mobile.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { zapniObnovuPoChybeModulu } from "./lib/aktualizaceWebu";
+import { zapniZapisNeosetrenychChyb } from "./lib/neosetreneChyby";
 import { oznacProstredi } from "./lib/prostredi";
 import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
 
 // Stará záložka po vydání nové verze webu: chybějící modul = jedno obnovení.
 zapniObnovuPoChybeModulu();
+// Výjimky a odmítnuté sliby, které nikdo nezachytil, do přehledu chyb.
+zapniZapisNeosetrenychChyb();
 // Proti stagingu (npm run dev:staging…) štítek STAGING, ať se nesplete s produkcí.
 oznacProstredi();
 // Kolečko myši nesmí měnit hodnotu číselných polí (cena, sleva, počet kusů).
