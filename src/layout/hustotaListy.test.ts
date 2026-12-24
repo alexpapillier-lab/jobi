@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hustotaListy, mezeraNovehoVzhledu, vyskaListy, VOLNA } from "./hustotaListy";
+import { hustotaListy, hustotaNovehoVzhledu, vyskaListy, VOLNA } from "./hustotaListy";
 
 describe("hustotaListy", () => {
   it("když se položky vejdou, rozměry se nemění", () => {
@@ -16,8 +16,12 @@ describe("hustotaListy", () => {
   it("řádek nikdy neklesne pod velikost, na kterou se dá kliknout", () => {
     expect(hustotaListy(120, 12, 3).radek).toBe(34);
   });
-  it("nový vzhled stahuje jen mezery", () => {
-    expect(mezeraNovehoVzhledu(900, 10, 2)).toBe(6);
-    expect(mezeraNovehoVzhledu(418, 10, 2)).toBe(1);
+  it("nový vzhled stahuje nejdřív mezery, pak řádky", () => {
+    expect(hustotaNovehoVzhledu(900, 10, 2)).toMatchObject({ radek: 36, mezera: 6 });
+    expect(hustotaNovehoVzhledu(418, 10, 2)).toMatchObject({ radek: 36, mezera: 1 });
+    const h = hustotaNovehoVzhledu(380, 10, 2);
+    expect(h.radek).toBeLessThan(36);
+    expect(vyskaListy(h, 10, 2)).toBeLessThanOrEqual(380);
+    expect(hustotaNovehoVzhledu(200, 10, 2).radek).toBe(30);
   });
 });

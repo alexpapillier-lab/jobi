@@ -779,6 +779,12 @@ select.ui-input--sm { padding: 7px var(--space-8) 7px var(--space-3); }
   .sleva-volba { min-height: 34px; }
 }
 
+/* Tablet: kroky přes celou šířku a další krok pod nimi. Vedle sebe se kroky
+   lámaly do nerovných řádků. */
+@media (max-width: 1000px) {
+  .postup-zakazky ol { flex-basis: 100% !important; }
+}
+
 /* Postup zakázky na telefonu: jen řada koleček a další krok. Vypsané pod sebou
    zabraly kroky celou obrazovku; názvy zůstávají pro čtečky. */
 @media (max-width: 600px) {
