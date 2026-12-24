@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici";
+import { nahodnyTelefon, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici";
 
 /**
  * Peníze: cenová nabídka pro zákazníka a faktura ze zakázky.
@@ -212,4 +212,34 @@ test("e-mail s fakturou: text skládá server, jiná adresa se musí potvrdit", 
   expect(poslano!.jina_adresa).toBe(true);
   expect(poslano).not.toHaveProperty("subject");
   expect(poslano).not.toHaveProperty("body");
+});
+
+test("faktura ze zakázky firmy: odběratel je firma a DIČ se vezme z karty", async ({ page }) => {
+  test.setTimeout(120_000);
+  const osoba = testovaciJmeno("Kontaktní Osoba");
+  const firma = `Zkušební firma ${osoba.split(" ").pop()} s.r.o.`;
+  await prihlasSe(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers" } })));
+  await page.locator("[data-novy-zakaznik]:visible").click({ timeout: 30_000 });
+  await page.getByLabel("Jméno a příjmení").fill(osoba);
+  await page.getByLabel("Telefon").fill(nahodnyTelefon());
+  await page.getByLabel("IČO", { exact: true }).fill("12345679");
+  await page.getByLabel("DIČ", { exact: true }).fill("CZ12345679");
+  await page.getByLabel("Firma", { exact: true }).fill(firma);
+  await page.getByRole("button", { name: "Založit zákazníka" }).click();
+  const karta = page.locator("[data-karta-zakaznika]:visible").first();
+  await expect(karta.getByRole("heading", { name: osoba })).toBeVisible({ timeout: 20_000 });
+
+  await karta.getByRole("button", { name: "+ Nová zakázka" }).click();
+  await expect(page.getByPlaceholder("Jan Novák")).toHaveValue(osoba, { timeout: 20_000 });
+  await page.getByPlaceholder("Název nebo typ zařízení…").first().fill("MacBook (firma)");
+  await page.getByPlaceholder("Výměna displeje, výměna baterie, diagnostika").first().fill("Zakázka z automatického testu");
+  await page.getByRole("button", { name: "Vytvořit zakázku" }).click();
+  await page.getByRole("button", { name: /Vystavit fakturu/ }).first().click({ timeout: 30_000 });
+
+  await expect(page.getByText("Nová faktura")).toBeVisible({ timeout: 30_000 });
+  const pole = () => page.locator('[data-tour="page-invoices"] input').evaluateAll((v) => v.map((i) => (i as HTMLInputElement).value));
+  await expect.poll(pole, { timeout: 20_000 }).toContain("CZ12345679");
+  expect(await pole()).toContain(firma);
+  expect(await pole()).toContain("12345679");
 });
