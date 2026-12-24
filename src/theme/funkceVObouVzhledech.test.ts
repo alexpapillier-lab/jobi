@@ -48,6 +48,17 @@ describe("funkce jsou v původním i novém vzhledu", () => {
     expect(cti("components/HlaskyNove.tsx")).toContain("useEscZavreHlasku(videt");
   });
 
+  it("kalendář po dnech (přetažení termínu, seskupení podle technika) jde zapnout i v původním vzhledu", () => {
+    const kalendar = cti("pages/Calendar.tsx");
+    expect(kalendar).toContain("data-osa-po-dnech");
+    expect(kalendar).toMatch(/poDnechOsa = novyVzhled \|\| \(osaPoDnechVolba/);
+    expect(kalendar).toMatch(/poDnechOsa && ukazatTechniky/);
+    expect(kalendar).toMatch(/poDnechOsa \? osaPoDnech : <Timeline/);
+    const osa = cti("pages/Calendar/osa.css");
+    expect(osa).toContain(".kl .osa-karta");
+    expect(osa).not.toContain("data-ui");
+  });
+
   it("karty zakázek původního vzhledu jdou otevřít z klávesnice jako řádek tabulky", () => {
     for (const soubor of ["TicketCardList", "TicketCardCompact", "TicketCardCompactExtra", "TicketCardGrid", "ClaimCard", "TabulkaZakazek"]) {
       const zdroj = cti(`components/tickets/${soubor}.tsx`);

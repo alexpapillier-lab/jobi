@@ -1,3 +1,4 @@
+import "./osa.css";
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { TechnikAvatar } from "./VytizeniTechniku";
 import {
