@@ -85,6 +85,7 @@ describe("funkce jsou v původním i novém vzhledu", () => {
     for (const trida of [".oz {", ".chat-nova__okno"]) expect(spolecne, trida).toContain(trida);
     const kalibr = readdirSync(join(src, "styles")).filter((f) => f.startsWith("kalibr")).map((f) => cti(`styles/${f}`)).join("\n");
     expect(kalibr).not.toMatch(/\.oz__|\.chat-nova/);
+  });
 
   it("kroky příjmu zakázky jsou v obou vzhledech", () => {
     const prijem = cti("pages/Orders/NovaZakazkaPanel.tsx");
