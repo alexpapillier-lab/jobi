@@ -1,10 +1,19 @@
 name: CI
 
+# Větev s pull requestem se kontroluje jednou – událostí pull_request (výsledek
+# po sloučení s cílovou větví). Dřív běželo každé odeslání dvakrát (push
+# i pull_request) a zdvojené běhy zdržovaly frontu. Větev bez pull requestu
+# se nekontroluje; stačí otevřít draft nebo spustit ručně.
 on:
   push:
-    branches: [main, "**"]
-  pull_request:
     branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Nové odeslání do téhož pull requestu zruší běh nad starým commitem.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   kontrola:
