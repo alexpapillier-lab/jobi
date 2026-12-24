@@ -12,7 +12,7 @@ import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetS
 import { supabase } from "../../../lib/supabaseClient";
 import { devLog } from "../../../lib/devLog";
 import { showToast } from "../../../components/Toast";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../../../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { zacniZapis, ukonciZapis } from "../../../lib/slouceniZakazky";
 import { vychoziNabidnuto, type PravidloOdmeny } from "../../../lib/odmeny";
 import { releaseReservations, type reserveForRepair, type ReserveShortage } from "../../../lib/purchaseOrders";
@@ -99,6 +99,7 @@ export function useZapisyZakazky({
       // chybě až do zavření detailu), realtime nesmí opravy přepsat.
       zacniZapis(rozpracovaneZapisyOpravRef.current, ticketId);
       try {
+        const zapsano = primyZapis("tickets", ticketId);
         const { error } = await (supabase.from("tickets") as any)
           .update({ performed_repairs: repairs })
           .eq("id", ticketId);
@@ -108,6 +109,7 @@ export function useZapisyZakazky({
           neulozeneOpravyRef.current.add(ticketId);
           throw error;
         }
+        zapsano({ performed_repairs: repairs });
         neulozeneOpravyRef.current.delete(ticketId);
       } finally {
         ukonciZapis(rozpracovaneZapisyOpravRef.current, ticketId);
@@ -162,10 +164,12 @@ export function useZapisyZakazky({
       zacniZapis(rozpracovaneZapisyOpravRef.current, ticketId);
       void (async () => {
         try {
+          const zapsano = primyZapis("tickets", ticketId);
           const { error } = await (supabase!.from("tickets") as any)
             .update({ performed_repairs: repairs })
             .eq("id", ticketId);
           if (error) throw error;
+          zapsano({ performed_repairs: repairs });
           // Databáze má nejnovější opravy – realtime už je smí přepisovat.
           neulozeneOpravyRef.current.delete(ticketId);
         } catch (err) {
@@ -337,8 +341,10 @@ export function useZapisyZakazky({
     const proved = () => {
       odlozene.delete(ticketId);
       void sOkamzitymZapisem(ticketId, async () => {
+        const zapsano = primyZapis("tickets", ticketId);
         const { error } = await (supabase!.from("tickets") as any).update(data).eq("id", ticketId);
         if (error) throw error;
+        zapsano(data);
       }).catch((err) => {
         devLog("[sleva] zápis selhal", err);
         if (jeTrvalaChyba(err)) {
@@ -364,7 +370,9 @@ export function useZapisyZakazky({
     const puvodni = cloudTicketsRef.current.find((t) => t.id === ticketId)?.loaner;
     setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, loaner: zapujcka ?? undefined } : t)));
     if (!supabase) return;
+    const zapsano = primyZapis("tickets", ticketId);
     const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () => (supabase!.from("tickets") as any).update({ loaner: zapujcka }).eq("id", ticketId));
+    if (!error) zapsano({ loaner: zapujcka });
     if (error) {
       devLog("[zapujcka] zápis selhal", error);
       if (jeTrvalaChyba(error)) {
@@ -402,8 +410,9 @@ export function useZapisyZakazky({
     const puvodni = cloudTicketsRef.current.find((t) => t.id === ticketId)?.assignedTo ?? null;
     setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, assignedTo: userId } : t)));
     if (!supabase) return;
+    const zapsano = primyZapis("tickets", ticketId);
     const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () => (supabase!.from("tickets") as any).update({ assigned_to: userId }).eq("id", ticketId));
-    if (!error) return;
+    if (!error) return zapsano({ assigned_to: userId });
     devLog("[technik] zápis selhal", error);
     if (jeTrvalaChyba(error)) {
       setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, assignedTo: puvodni } : t)));
@@ -439,7 +448,9 @@ export function useZapisyZakazky({
 
   const zapisKontrolu = useCallback(async (ticketId: string, kontrola: KontrolaPoOpraveData | null, puvodni: KontrolaPoOpraveData | undefined) => {
     if (!supabase) return;
+    const zapsano = primyZapis("tickets", ticketId);
     const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () => (supabase!.from("tickets") as any).update({ test_checklist: kontrola }).eq("id", ticketId));
+    if (!error) zapsano({ test_checklist: kontrola });
     if (error) {
       devLog("[kontrola] zápis selhal", error);
       if (jeTrvalaChyba(error)) {
@@ -482,9 +493,10 @@ export function useZapisyZakazky({
     const proved = () => {
       odlozene.delete(ticketId);
       void (async () => {
+        const zapsano = primyZapis("tickets", ticketId);
         const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () =>
           (supabase!.from("tickets") as any).update(spojeny).eq("id", ticketId));
-        if (!error) return;
+        if (!error) return zapsano(spojeny);
         devLog("[diagnostika] zápis selhal", error);
         if (jeTrvalaChyba(error)) {
           showToast("Diagnostiku se nepodařilo uložit", "error");

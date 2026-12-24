@@ -4,13 +4,13 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#171e2c;--text:#e8edf5;--muted:#a7b2c3;--faint:#8d99ad;--border:#273246;--border-strong:#354258;--ink:#e8edf5;--on-ink:#0f1420;--danger:#f87171;--focus:#60a5fa;--shadow:none}}
 *{box-sizing:border-box}
 body{margin:0;padding:max(24px,env(safe-area-inset-top)) 16px 32px;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;background:var(--bg);color:var(--muted);-webkit-text-size-adjust:100%}
-.karta{max-width:480px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:24px 20px;line-height:1.55;box-shadow:var(--shadow)}
+.karta{max-width:480px;overflow-wrap:break-word;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:24px 20px;line-height:1.55;box-shadow:var(--shadow)}
 h1{font-size:22px;line-height:1.25;margin:0 0 10px;color:var(--text);letter-spacing:-.01em}
 p{margin:0 0 12px}
 button{min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--ink);background:var(--ink);color:var(--on-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 button[disabled]{opacity:.6;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.pata{max-width:480px;margin:16px auto 0;text-align:center;font-size:13px;color:var(--faint)}
+.pata{max-width:480px;margin:16px auto 0;text-align:center;font-size:13px;color:var(--faint);overflow-wrap:anywhere}
 .pata a{color:inherit}
 [hidden]{display:none!important}
 .servis{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
@@ -30,5 +30,5 @@ input,select{width:100%;min-height:44px;font:inherit;font-size:16px;font-weight:
 select[disabled]{color:var(--faint);opacity:1}
 .chyba{color:var(--danger);font-size:14px;margin:8px 0 0}
 .chyba:empty{display:none}
-.kontakt{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--border);font-size:13px;color:var(--faint)}
+.kontakt{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--border);font-size:13px;color:var(--faint);overflow-wrap:anywhere}
 .kontakt:empty{display:none}

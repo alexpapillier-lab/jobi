@@ -1,3 +1,4 @@
+import { ulozPolozkyDokladu } from "../lib/ulozPolozkyDokladu";
 import { podminkyHledani } from "../lib/bezDiakritiky";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -846,10 +847,6 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           const { error } = await typedSupabase.from("invoices").update(payload).eq("id", editingId);
           if (error) throw error;
           invoiceId = editingId;
-          // Bez kontroly by po neúspěšném mazání vložení přidalo položky
-          // podruhé a doklad by měl všechno dvakrát.
-          const { error: delErr } = await typedSupabase.from("invoice_items").delete().eq("invoice_id", invoiceId);
-          if (delErr) throw delErr;
         } else {
           const { data, error } = await typedSupabase
             .from("invoices")
@@ -896,10 +893,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
              nesečetly svůj vlastní součet. */
           line_total: computeLine(it).line_total,
         }));
-        if (itemsPayload.length > 0) {
-          const { error: itemsErr } = await typedSupabase.from("invoice_items").insert(itemsPayload);
-          if (itemsErr) throw itemsErr;
-        }
+        await ulozPolozkyDokladu(typedSupabase, invoiceId, itemsPayload);
         // Po vystavení má doklad číslo z řady – přidělila ho databáze.
         let vystaveneCislo = cislo;
         if (issue && wasDraft) {

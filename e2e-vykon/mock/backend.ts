@@ -330,7 +330,10 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
       if (!(req.headers()["prefer"] ?? "").includes("return=representation")) return odpovez(route, [], {}, 201);
       const telo = (() => { try { return req.postDataJSON() as Radek | Radek[] | null; } catch { return null; } })();
       const ted = new Date().toISOString();
-      const ulozene = (Array.isArray(telo) ? telo : [telo ?? {}]).map((r) => ({ id: crypto.randomUUID(), service_id: SERVIS, created_at: ted, updated_at: ted, ...r }));
+      // Úprava řádku (`?id=eq.…`) vrací tentýž řádek, ne nový s náhodným id.
+      const id = /^eq\.(.+)$/.exec(u.searchParams.get("id") ?? "")?.[1];
+      const puvodni = id ? (data[tabulka] ?? []).find((r) => r.id === id) : undefined;
+      const ulozene = (Array.isArray(telo) ? telo : [telo ?? {}]).map((r) => ({ ...puvodni, id: id ?? crypto.randomUUID(), service_id: SERVIS, created_at: ted, updated_at: ted, ...r }));
       const jeden = (req.headers()["accept"] ?? "").includes("vnd.pgrst.object");
       return odpovez(route, jeden ? ulozene[0] : ulozene, {}, 201);
     }

@@ -18,7 +18,7 @@ const SLOUPCE_KALENDARE_REKLAMACE =
   "id,code,status,device_label,notes,customer_name,created_at,expected_completion_at,completed_at,converted_ticket_id,branch_id";
 import { maSeObnovit, POJISTKA_OMEZENY_MS } from "../lib/obnovaKalendare";
 import { reportError } from "../lib/reportError";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../lib/frontaZapisu";
 import { useStatuses } from "../state/StatusesStore";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "./Orders";
@@ -579,11 +579,13 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
       const revert = () => apply(previous);
 
       try {
+        const zapsano = primyZapis(table, item.id);
         const { error: updErr } = await (supabase.from(table) as any)
           .update({ expected_completion_at: iso })
           .eq("id", item.id)
           .eq("service_id", activeServiceId);
         if (updErr) throw updErr;
+        zapsano({ expected_completion_at: iso });
         setZvyraznena(item.id);
         window.setTimeout(() => setZvyraznena((z) => (z === item.id ? null : z)), 2500);
         if (bezZpet) {

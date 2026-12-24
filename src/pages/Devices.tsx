@@ -353,7 +353,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
         return;
       }
       justLoadedRef.current = false;
-      saveDevicesToDb(activeServiceId, data).then((r) => {
+      saveDevicesToDb(activeServiceId, data, snimek ?? undefined).then((r) => {
         if (r.error) {
           showToast("Chyba uložení ceníku: " + r.error + " Zkouším dál, změny se neztratí.", "error");
           nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
@@ -394,14 +394,15 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
         naplanujOpakovaniZarizeni(1000);
         return;
       }
-      void saveDevicesToDb(activeServiceId, dataRef.current).then((r) => {
+      const ukladana = dataRef.current;
+      void saveDevicesToDb(activeServiceId, ukladana, snimekZarizeni.data).then((r) => {
         if (r.error) {
           nahlasCekani(`zarizeni:${activeServiceId}`, "Ceník a zařízení · neuložené změny", r.error);
           // Chybu, kterou opakování nespraví, nemá smysl zkoušet donekonečna.
           if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
           return;
         }
-        snimekZarizeni = { sid: activeServiceId, data: dataRef.current };
+        snimekZarizeni = { sid: activeServiceId, data: ukladana };
         zapomenRozdelanaZarizeni(activeServiceId);
         nahlasCekani(`zarizeni:${activeServiceId}`, null);
         oznamZmenuKatalogu(activeServiceId);
