@@ -38,4 +38,25 @@ describe("sdilenePriStartu", () => {
     await expect(sdilenePriStartu("e", async () => { throw new Error("sit"); }, ano)).rejects.toThrow("sit");
     expect(await sdilenePriStartu("e", async () => "ok", ano)).toBe("ok");
   });
+  it("prázdno z doby před přihlášením nedostane nikdo další, ani kdo na ně už čekal", async () => {
+    const plne = (v: string | null) => v !== null;
+    let pust = () => {};
+    const predPrihlasenim = sdilenePriStartu<string | null>("p", () => new Promise((r) => { pust = () => r(null); }), plne);
+    const cekajici = sdilenePriStartu<string | null>("p", async () => "firma", plne);
+    pust();
+    expect(await predPrihlasenim).toBeNull();
+    expect(await cekajici).toBe("firma");
+    expect(await sdilenePriStartu<string | null>("p", async () => "firma", plne)).toBe("firma");
+  });
+  it("přihlášení začíná nové okno: rozběhnuté čtení se do něj nedostane", async () => {
+    let pust = () => {};
+    const stare = sdilenePriStartu("q", () => new Promise<string>((r) => { pust = () => r("cizi"); }), ano);
+    vycistiSdilene();
+    const nacti = vi.fn(async () => "moje");
+    expect(await sdilenePriStartu("q", nacti, ano)).toBe("moje");
+    pust();
+    await stare;
+    expect(await sdilenePriStartu("q", nacti, ano)).toBe("moje");
+    expect(nacti).toHaveBeenCalledTimes(1);
+  });
 });

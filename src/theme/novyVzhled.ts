@@ -58,13 +58,48 @@ export function vzdyNovyVzhled(): void {
 
 export type VolbaVzhledu = "novy" | "stary";
 
-/** Výslovná volba vzhledu z části `app` uložených voleb; nic = nerozhodl se. */
-export function volbaVzhledu(app: unknown): VolbaVzhledu | undefined {
-  const v = app && typeof app === "object" ? (app as { vzhled?: unknown }).vzhled : undefined;
-  return v === "novy" || v === "stary" ? v : undefined;
+/**
+ * Výslovná volba vzhledu ve vlastním klíči, mimo UI_SETTINGS.
+ *
+ * Osobní volby se na server posílají po celých klíčích a UI_SETTINGS se tam
+ * přepisuje vcelku. Starší verze aplikace (desktop, který si ještě nestáhl
+ * aktualizaci) klíč `app.vzhled` nezná a při uložení čehokoli v Nastavení
+ * ho zahodí – člověku, který si vrátil původní vzhled, by pak web zase
+ * naskočil v novém. Vlastní klíč starší verze neposílá, takže ho nepřepíše.
+ * Synchronizuje se stejně jako ostatní (lib/personalPreferencesSync.ts).
+ */
+export const KLIC_VOLBY_VZHLEDU = "jobsheet_vzhled_v1";
+
+function jeVolba(v: unknown): v is VolbaVzhledu {
+  return v === "novy" || v === "stary";
 }
 
-/** Nový vzhled platí pro každého, kdo si výslovně nevrátil starý. */
+/** Volba z vlastního klíče; nic = člověk ji tam ještě nemá. */
+export function samostatnaVolbaVzhledu(): VolbaVzhledu | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const raw = localStorage.getItem(KLIC_VOLBY_VZHLEDU);
+    if (raw === null) return undefined;
+    // Sync ukládá řetězce holé, starší zápis mohl být v uvozovkách.
+    const v = raw.startsWith('"') ? JSON.parse(raw) : raw;
+    return jeVolba(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Výslovná volba vzhledu; nic = nerozhodl se. Přednost má vlastní klíč,
+ * `app.vzhled` z uložených voleb je záloha (a volba z doby před ním).
+ */
+export function volbaVzhledu(app: unknown): VolbaVzhledu | undefined {
+  const samostatna = samostatnaVolbaVzhledu();
+  if (samostatna) return samostatna;
+  const v = app && typeof app === "object" ? (app as { vzhled?: unknown }).vzhled : undefined;
+  return jeVolba(v) ? v : undefined;
+}
+
+/** Nový vzhled platí pro každého, kdo si výslovně nevrátil původní. */
 export function novyVzhledZVoleb(app: unknown): boolean {
   return volbaVzhledu(app) !== "stary";
 }
@@ -74,16 +109,44 @@ export function zapisVolbyVzhledu(novy: boolean): { vzhled: VolbaVzhledu; novyVz
   return { vzhled: novy ? "novy" : "stary", novyVzhled: novy };
 }
 
+/** Uloží volbu do vlastního klíče. Volá se PŘED uložením UI_SETTINGS, které sync odešle. */
+export function ulozVolbuVzhledu(novy: boolean): void {
+  try {
+    localStorage.setItem(KLIC_VOLBY_VZHLEDU, novy ? "novy" : "stary");
+  } catch {
+    /* bez úložiště zůstane volba aspoň v UI_SETTINGS */
+  }
+}
+
+/**
+ * Kdo si vzhled zvolil dřív, než vlastní klíč vznikl, má volbu jen
+ * v `app.vzhled`. Jednou se přepíše i do vlastního klíče a odešle.
+ * Vrací true, když něco zapsala. Nikomu vzhled nemění.
+ */
+export function zajistiSamostatnouVolbuVzhledu(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (samostatnaVolbaVzhledu()) return false;
+    const raw = localStorage.getItem(STORAGE_KEYS.UI_SETTINGS);
+    const v = raw ? JSON.parse(raw)?.app?.vzhled : undefined;
+    if (!jeVolba(v)) return false;
+    localStorage.setItem(KLIC_VOLBY_VZHLEDU, v);
+    window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Platný vzhled z uložených voleb – synchronně, ať se při startu neproblikne ten druhý. */
 export function prectiNovyVzhled(): boolean {
   if (vzdy) return true;
   if (typeof window === "undefined") return true;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.UI_SETTINGS);
-    if (!raw) return true;
-    return novyVzhledZVoleb(JSON.parse(raw)?.app);
+    return novyVzhledZVoleb(raw ? JSON.parse(raw)?.app : undefined);
   } catch {
-    return true;
+    return samostatnaVolbaVzhledu() !== "stary";
   }
 }
 

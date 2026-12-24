@@ -7,9 +7,8 @@ import { prihlasSe } from "./pomocnici";
  * Po převodu „Seznamu“ a „Kompaktního“ na tabulku zůstalo „Kompaktní extra“
  * kartou a bylo na počítači vyšší než „Kompaktní“ (44 px proti 38 px).
  * Měří se rozteč řádků – vzdálenost horních hran sousedních zakázek:
- *   - nový vzhled: extra kompaktní < kompaktní < seznam,
- *   - starý vzhled: extra kompaktní < kompaktní (kompaktní a seznam tam mají
- *     odjakživa stejně vysoký řádek a starý vzhled se nemění).
+ * v obou vzhledech musí platit extra kompaktní < kompaktní < seznam.
+ * (V původním vzhledu měly „Kompaktní“ a „Seznam“ dlouho stejně vysoký řádek.)
  */
 async function nastav(page: Page, rezim: string, novyVzhled: boolean) {
   await page.evaluate(
@@ -19,6 +18,8 @@ async function nastav(page: Page, rezim: string, novyVzhled: boolean) {
       cfg.app = { ...(cfg.app ?? {}), vzhled: novy ? "novy" : "stary", novyVzhled: novy };
       cfg.orders = { ...(cfg.orders ?? {}), displayMode: r };
       localStorage.setItem(klic, JSON.stringify(cfg));
+      // Volba vzhledu má vlastní klíč, který má přednost (theme/novyVzhled.ts).
+      localStorage.setItem("jobsheet_vzhled_v1", novy ? "novy" : "stary");
       window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
       window.dispatchEvent(new StorageEvent("storage", { key: klic }));
     },
@@ -57,7 +58,7 @@ test("zakázky: extra kompaktní řádek je nižší než kompaktní a ten niž�
         }
         const kde = `${sirka} px, ${novyVzhled ? "nový" : "starý"} vzhled: ${JSON.stringify(r)}`;
         expect(r["compact-extra"], `extra kompaktní < kompaktní (${kde})`).toBeLessThan(r["compact"]);
-        if (novyVzhled) expect(r["compact"], `kompaktní < seznam (${kde})`).toBeLessThan(r["list"]);
+        expect(r["compact"], `kompaktní < seznam (${kde})`).toBeLessThan(r["list"]);
       }
     }
   } finally {
@@ -68,6 +69,7 @@ test("zakázky: extra kompaktní řádek je nižší než kompaktní a ten niž�
       if (cfg.app) { delete cfg.app.vzhled; delete cfg.app.novyVzhled; }
       cfg.orders = { ...(cfg.orders ?? {}), displayMode: "list" };
       localStorage.setItem(klic, JSON.stringify(cfg));
+      localStorage.setItem("jobsheet_vzhled_v1", "novy");
       window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
     }).catch(() => {});
     await page.waitForTimeout(1500);

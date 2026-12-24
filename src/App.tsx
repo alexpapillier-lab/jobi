@@ -42,7 +42,7 @@ spustHlidacFronty();
 import { AppTourOverlay, type TourStep } from "./components/AppTourOverlay";
 import { CentrumOznameni } from "./components/CentrumOznameni";
 import { useNovyVzhled } from "./theme/useNovyVzhled";
-import { novyVzhledZVoleb } from "./theme/novyVzhled";
+import { novyVzhledZVoleb, zajistiSamostatnouVolbuVzhledu } from "./theme/novyVzhled";
 import { oznamNovyVzhled } from "./theme/oznameniNovehoVzhledu";
 import { nactiRozdelanehoPruvodce, ulozRozdelanehoPruvodce, type RozdelanyPruvodce } from "./lib/historieHlasek";
 import { NapovedaPanel } from "./components/NapovedaPanel";
@@ -499,7 +499,11 @@ export default function App() {
     // Oznámení o novém vzhledu až po stažení voleb: teprve pak je jisté, že ho
     // člověk neviděl na jiném zařízení a že si nevrátil starý vzhled.
     const ucetZalozen = session.user.created_at;
-    return startPersonalPreferencesSync(() => oznamNovyVzhled(ucetZalozen));
+    return startPersonalPreferencesSync(() => {
+      // Dřívější volba vzhledu se jednou přepíše do vlastního klíče (viz theme/novyVzhled.ts).
+      zajistiSamostatnouVolbuVzhledu();
+      oznamNovyVzhled(ucetZalozen);
+    });
   }, [session?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- datum založení účtu se s uživatelem nemění
 
   // Faktury: nárok servisu A zároveň to, že si je uživatel neskryl.
