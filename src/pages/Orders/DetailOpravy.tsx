@@ -197,7 +197,9 @@ export function DetailOpravy({
         })()}
       </div>
 
-      <PerformedRepairAdder 
+      <PerformedRepairAdder
+        // Rozepsaná oprava patří téhle zakázce – po přechodu rovnou na další se nesmí přidat k ní.
+        key={detailedTicket.id}
         availableRepairs={availableRepairs} 
         onAdd={(repair) => addPerformedRepair(detailedTicket.id, repair)}
         deviceLabel={detailedTicket.deviceLabel}
