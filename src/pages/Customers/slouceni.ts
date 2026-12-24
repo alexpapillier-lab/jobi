@@ -3,6 +3,7 @@
  * (ať jdou otestovat). Sloučení i export dělá server (RPC zakaznik_sloucit,
  * zakaznici_export); tady je jen náhled, volby polí a sestavení souboru.
  */
+import { bunkaCsv } from "../../lib/csv";
 import type { CustomerRecord } from "./CustomerList";
 
 // ── Štítky ────────────────────────────────────────────────────────────────
@@ -216,17 +217,6 @@ const SLOUPCE_CSV: { klic: keyof RadekExportu; nazev: string }[] = [
   { klic: "posledni_zakazka", nazev: "Poslední zakázka" },
   { klic: "zalozeno", nazev: "Založeno" },
 ];
-
-/**
- * Buňka CSV: středník jako oddělovač (české Excel), uvozovky podle potřeby.
- * Text začínající =, +, -, @ dostane apostrof, ať ho tabulka nespustí jako
- * vzorec (telefon „+420…“ je výjimka – je to číslo, ne vzorec).
- */
-export function bunkaCsv(hodnota: string): string {
-  let v = hodnota;
-  if (/^[=@\t\r]/.test(v) || (/^[+-]/.test(v) && !/^\+?[\d\s()/-]+$/.test(v))) v = `'${v}`;
-  return /[";\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-}
 
 const datumCsv = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
 

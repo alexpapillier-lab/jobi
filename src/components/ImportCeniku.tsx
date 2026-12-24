@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./ui";
 import { supabase } from "../lib/supabaseClient";
-import { parseCsv, type CsvTabulka } from "../lib/csv";
+import { type CsvTabulka } from "../lib/csv";
+import { nactiTabulku } from "../lib/tabulkaZeSouboru";
 import { loadDevicesFromDb, type DevicesData } from "../lib/devicesDb";
 import { POLE_CENIKU, POPIS_POLE_CENIKU, VYCHOZI_KATEGORIE, odhadniMapovaniCeniku, pripravCenik, zapisCenik, type PoleCeniku, type VysledekCeniku } from "../lib/importCeniku";
 
@@ -77,8 +78,14 @@ export function ImportCeniku({
   const nactiSoubor = async (soubor: File) => {
     setChyba(null);
     setVysledek(null);
-    const text = await soubor.text();
-    const t = parseCsv(text);
+    let t: CsvTabulka;
+    try {
+      t = await nactiTabulku(soubor);
+    } catch (e) {
+      setChyba(e instanceof Error ? e.message : "Soubor se nepodařilo přečíst.");
+      setTabulka(null);
+      return;
+    }
     if (t.hlavicka.length === 0 || t.radky.length === 0) {
       setChyba("Soubor je prázdný nebo v něm chybí hlavička se sloupci.");
       setTabulka(null);
@@ -133,8 +140,8 @@ export function ImportCeniku({
 
         {!vysledek && (
           <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
-            <span style={{ color: "var(--muted)" }}>Soubor (CSV nebo TXT)</span>
-            <input type="file" accept=".csv,.txt,text/csv,text/plain" aria-label="Soubor CSV s ceníkem" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
+            <span style={{ color: "var(--muted)" }}>Soubor (Excel .xlsx, CSV nebo TXT)</span>
+            <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Soubor CSV s ceníkem" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
           </label>
         )}
         {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{chyba}</div>}

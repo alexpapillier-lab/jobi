@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { odhadniMapovani, parseCsv, poznejOddelovac } from "./csv";
+import { bunkaCsv, odhadniMapovani, parseCsv, poznejOddelovac } from "./csv";
 
 describe("csv", () => {
   it("pozná oddělovač a zvládne uvozovky, BOM i CRLF", () => {
@@ -64,5 +64,12 @@ describe("csv – hraniční případy", () => {
     expect(odhadniMapovani(["Jméno", "Příjmení"])).toEqual(["name", null]);
     expect(odhadniMapovani(["", "  ", "Cokoliv"])).toEqual([null, null, null]);
     expect(odhadniMapovani(["E-mailová adresa", "IČ", "DIČ", "Adresa"])).toEqual(["email", "ico", "dic", "address_street"]);
+  });
+});
+
+describe("buňka pro export", () => {
+  it("text, který by Excel spustil jako vzorec, dostane apostrof; čísla a telefony ne", () => {
+    expect(["=1+1", "@SUM(A1)", "+cmd|' /C calc'!A0", "-x", "-250,00", "+420 601 000 001", "Novák; s.r.o.", 'displej 5"'].map(bunkaCsv))
+      .toEqual(["'=1+1", "'@SUM(A1)", "'+cmd|' /C calc'!A0", "'-x", "-250,00", "+420 601 000 001", '"Novák; s.r.o."', '"displej 5"""']);
   });
 });

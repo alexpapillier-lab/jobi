@@ -20,7 +20,13 @@ export function poznejOddelovac(prvniRadek: string): string {
 }
 
 export function parseCsv(text: string, oddelovac?: string): CsvTabulka {
-  const bezBom = text.replace(/^\uFEFF/, "");
+  let bezBom = text.replace(/^\uFEFF/, "");
+  // Excel si do prvního řádku umí poznamenat oddělovač („sep=;“) – to není hlavička.
+  const sepRadek = /^"?sep=(.)"?\r?\n/i.exec(bezBom);
+  if (sepRadek) {
+    bezBom = bezBom.slice(sepRadek[0].length);
+    oddelovac ??= sepRadek[1];
+  }
   const prvniRadek = bezBom.split(/\r?\n/, 1)[0] ?? "";
   const sep = oddelovac ?? poznejOddelovac(prvniRadek);
   const radky: string[][] = [];
@@ -64,6 +70,12 @@ export function parseCsv(text: string, oddelovac?: string): CsvTabulka {
   return { hlavicka, radky: radky.map((r) => r.map((b) => b.trim())), oddelovac: sep };
 }
 
+/**
+ * Dlouhé číslo, které Excel při uložení zkrátil („4,20777E+11“, IMEI „3,56789E+14“).
+ * Poslední číslice jsou nenávratně pryč, takže se takový údaj nesmí uložit.
+ */
+export const ZKRACENE_CISLO = /^\d([.,]\d+)?E\+\d+$/i;
+
 /** Pole zákazníka, do kterých se sloupce mapují. */
 export type PoleZakaznika = "name" | "phone" | "email" | "company" | "ico" | "dic" | "address_street" | "address_city" | "address_zip" | "note";
 
@@ -106,4 +118,16 @@ export function odhadniMapovani(hlavicka: string[]): Array<PoleZakaznika | null>
     }
     return null;
   });
+}
+
+/**
+ * Buňka CSV pro export: středník jako oddělovač (český Excel), uvozovky podle potřeby.
+ * Text začínající =, +, -, @ dostane apostrof, ať ho tabulka nespustí jako
+ * vzorec – jména a poznámky píšou i cizí lidé ve veřejných formulářích.
+ * Čísla a telefony („-250,00“, „+420 601…“) zůstávají, jak jsou.
+ */
+export function bunkaCsv(hodnota: string): string {
+  let v = hodnota;
+  if (/^[=@\t\r]/.test(v) || (/^[+-]/.test(v) && !/^[+-]?[\d\s()/.,-]+$/.test(v))) v = `'${v}`;
+  return /[";\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }

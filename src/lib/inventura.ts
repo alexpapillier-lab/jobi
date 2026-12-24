@@ -16,6 +16,7 @@
  *
  * Datová vrstva je v `inventuraDb.ts`.
  */
+import { bunkaCsv } from "./csv";
 import { bezDiakritiky } from "./bezDiakritiky";
 
 export type StavInventury = "open" | "closed" | "cancelled";
@@ -319,8 +320,7 @@ export function poctemZeCtecky(p: Pick<PolozkaInventury, "napocitano">): number 
 /* ---------- protokol ---------- */
 
 function csvBunka(v: string | number | null | undefined): string {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return bunkaCsv(v === null || v === undefined ? "" : String(v));
 }
 
 function csvCislo(n: number | null): string {

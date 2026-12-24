@@ -12,7 +12,7 @@
  * 3 500 zakázek (klíče detailu zakázky), pro MyRepair z běžných českých
  * názvů.
  */
-import type { CsvTabulka } from "./csv";
+import { ZKRACENE_CISLO, type CsvTabulka } from "./csv";
 export { parseCsv } from "./csv";
 
 /** Pole zakázky, do kterých se sloupce CSV mapují. */
@@ -252,6 +252,11 @@ export function parsujDatum(text: string): string | null | undefined {
   } else if (lomitka) {
     d = +lomitka[1]; m = +lomitka[2]; y = +lomitka[3];
     if (lomitka[4]) { hh = +lomitka[4]; mm = +lomitka[5]; ss = lomitka[6] ? +lomitka[6] : 0; }
+  } else if (/^[2-6]\d{4}([.,]\d+)?$/.test(t)) {
+    // Datum ze sešitu .xlsx: počet dní od 30. 12. 1899, zlomek je čas dne.
+    const dny = Number(t.replace(",", "."));
+    const sekundy = Math.round((dny % 1) * 86400);
+    return new Date(1899, 11, 30 + Math.floor(dny), 0, 0, sekundy).toISOString();
   } else {
     return undefined;
   }
@@ -271,8 +276,12 @@ export function parsujCastku(text: string): number | null {
   if (jePrazdne(text)) return null;
   let t = text.replace(/\u00a0/g, " ").replace(/\s*(kč|czk|eur|€)\s*/gi, "").replace(/\s+/g, "").trim();
   if (!/\d/.test(t)) return null;
-  // Tečka jako oddělovač tisíců („1.250,50“) – když je za ní čárka, tečky pryč.
-  if (t.includes(",") && t.includes(".")) t = t.replace(/\./g, "");
+  // „1250,-“ a „1250,--“ jsou celé koruny.
+  t = t.replace(/[.,][-–—]+$/, "");
+  // Tečka jako oddělovač tisíců („1.250,50“); v anglickém zápisu obráceně („1,250.50“).
+  if (t.includes(",") && t.includes(".")) t = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "") : t.replace(/,/g, "");
+  // „1.250“ je tisíc dvě stě padesát – ceny na tři desetinná místa nikdo nepíše.
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   t = t.replace(",", ".");
   if (!/^-?\d+(\.\d+)?$/.test(t)) return Number.NaN;
   return Math.round(parseFloat(t) * 100) / 100;
@@ -478,6 +487,8 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
       const v = j >= 0 ? (r[j] ?? "").trim() : "";
       return jePrazdne(v) ? "" : v;
     };
+    // Zkrácený telefon nebo IMEI by vypadal platně, ale patřil by někomu jinému.
+    const cele = (pole: PoleZakazky) => (ZKRACENE_CISLO.test(hodnota(pole)) ? null : hodnota(pole) || null);
     const jeMapovano = (pole: PoleZakazky) => idx(pole) >= 0;
     const vsePrazdne = mapovani.every((m, j) => m === null || (r[j] ?? "").trim() === "");
     if (vsePrazdne) { zaznamy.push({ radek, stav: "prazdny" }); return; }
@@ -486,6 +497,7 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
 
     const code = hodnota("code");
     if (!code) return chyba("chybí číslo zakázky");
+    if (ZKRACENE_CISLO.test(code)) return chyba(`číslo zakázky zkrátil Excel (${code}) – nastavte sloupci formát Text a uložte soubor znovu`);
     if (volby.existujiciKody.has(code) || videneKody.has(code)) {
       zaznamy.push({ radek, stav: "duplicita", kod: code });
       return;
@@ -550,13 +562,13 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
         title: device_label ?? "Importovaná zakázka",
         notes: hodnota("notes") || "—",
         customer_name: hodnota("customer_name") || hodnota("customer_company") || null,
-        customer_phone: hodnota("customer_phone") || null,
+        customer_phone: cele("customer_phone"),
         customer_email: hodnota("customer_email") || null,
         customer_company: hodnota("customer_company") || null,
         device_label,
         device_brand: hodnota("device_brand") || null,
-        device_serial: hodnota("device_serial") || null,
-        device_imei: hodnota("device_imei") || null,
+        device_serial: cele("device_serial"),
+        device_imei: cele("device_imei"),
         device_passcode: hodnota("device_passcode") || null,
         device_condition: hodnota("device_condition") || null,
         estimated_price,

@@ -14,6 +14,7 @@
  * can_use_pokladna, pobočku a vypnutý servis), čtení přímo z tabulek přes RLS.
  * Schéma: supabase/migrations/20261104120000_pokladna.sql.
  */
+import { bunkaCsv } from "./csv";
 import { podminkyHledani } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
 import { hrubaCena, konecnaCena, type TypSlevy } from "./slevaZakazky";
@@ -395,10 +396,7 @@ export function sestavKZaplaceni(
 // Export
 // ---------------------------------------------------------------------------
 
-const csvBunka = (v: string | number) => {
-  const s = typeof v === "number" ? v.toFixed(2).replace(".", ",") : v;
-  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+const csvBunka = (v: string | number) => bunkaCsv(typeof v === "number" ? v.toFixed(2).replace(".", ",") : v);
 
 /** CSV pro účetní (středníky, čárka v číslech, BOM kvůli Excelu). */
 export function csvPohybu(

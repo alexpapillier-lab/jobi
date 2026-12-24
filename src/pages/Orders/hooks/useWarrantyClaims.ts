@@ -368,9 +368,13 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         showToast("Chybí připojení.", "error");
         return false;
       }
-      const { error } = await (supabase.from("warranty_claims") as any).delete().eq("id", claimId);
+      const { data: smazane, error } = await (supabase.from("warranty_claims") as any).delete().eq("id", claimId).select("id");
       if (error) {
         showToast(`Chyba při mazání reklamace: ${error.message}`, "error");
+        return false;
+      }
+      if (!smazane?.length) {
+        showToast("Reklamace se nesmazala – nemáte k tomu oprávnění, nebo už ji smazal někdo jiný.", "error");
         return false;
       }
       showToast("Reklamace smazána", "success");

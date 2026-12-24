@@ -28,6 +28,7 @@ import { useIsNarrow } from "../hooks/useIsNarrow";
 import { useStrankaAktivni } from "../lib/strankaAktivni";
 import { useBranches } from "../context/BranchContext";
 import { STORAGE_KEYS, getInventoryKey } from "../constants/storageKeys";
+import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { loadDevicesFromDb } from "../lib/devicesDb";
 import {
   loadInventoryFromDb, saveInventoryToDb, celkemKusu, vychoziSklad, stavyZeStarehoTvaru, minimalniZasoba,
@@ -2020,13 +2021,8 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target?.result as string;
-        const preview = parseImportFile(text);
-        setImportPreview(preview);
-      };
-      reader.readAsText(file);
+      // Poznámkový blok i Excel na českých Windows ukládají ve Windows-1250.
+      void file.arrayBuffer().then((b) => setImportPreview(parseImportFile(dekodujText(new Uint8Array(b)))));
     }
   };
 

@@ -7,6 +7,7 @@
  * dlaždice „Nezaplaceno“ zahrnovala faktury po splatnosti, ale filtr, který
  * zapnula, je vynechával.)
  */
+import { bunkaCsv } from "../../lib/csv";
 import { asKind, asZpusobPlatby, KIND_LABELS, STATUS_LABELS, asStatus, ZPUSOB_PLATBY_LABELS, type Invoice, type InvoiceKind, type KindFilter, type ListFilter } from "./types";
 
 // ─── Měny ────────────────────────────────────────────────────
@@ -299,9 +300,7 @@ const CSV_SLOUPCE = [
 ] as const;
 
 function csvBunka(v: string): string {
-  // Vzorce v Excelu (=, +, -, @ na začátku) se neprovedou – buňka se brání apostrofem.
-  const bezpecne = /^[=+\-@\t\r]/.test(v) && !/^-?\d/.test(v) ? `'${v}` : v;
-  return /[";\n\r]/.test(bezpecne) ? `"${bezpecne.replace(/"/g, '""')}"` : bezpecne;
+  return bunkaCsv(v);
 }
 
 /** Číslo s desetinnou čárkou, jak ho čte český Excel. */

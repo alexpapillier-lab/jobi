@@ -1,3 +1,4 @@
+import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { bezDiakritiky } from "../lib/bezDiakritiky";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { posunVPoradi, presunKPolozce } from "../lib/poradiSeznamu";
@@ -939,13 +940,8 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const text = event.target?.result as string;
-        const preview = parseImportFile(text);
-        setImportPreview(preview);
-      };
-      reader.readAsText(file);
+      // Poznámkový blok i Excel na českých Windows ukládají ve Windows-1250.
+      void file.arrayBuffer().then((b) => setImportPreview(parseImportFile(dekodujText(new Uint8Array(b)))));
     }
   };
 

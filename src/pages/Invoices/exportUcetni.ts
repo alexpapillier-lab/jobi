@@ -13,6 +13,7 @@
  * (stormware.cz/schema/version_2/invoice.xsd, type.xsd, data.xsd).
  * Skutečný import do Pohody ověřuje účetní.
  */
+import { bunkaCsv } from "../../lib/csv";
 import { computeLine, pocitaSeShora } from "../../lib/invoiceMath";
 import { asKind, asStatus, asZpusobPlatby, KIND_LABELS, STATUS_LABELS, type Invoice, type InvoiceItem, type InvoiceKind } from "./types";
 
@@ -30,9 +31,7 @@ function serazene(polozky: PolozkyDokladu, id: string) {
 // ─── CSV ─────────────────────────────────────────────────────
 
 function csvBunka(v: string): string {
-  // Vzorce v Excelu (=, +, -, @ na začátku) se neprovedou – buňka se brání apostrofem.
-  const bezpecne = /^[=+\-@\t\r]/.test(v) && !/^-?\d/.test(v) ? `'${v}` : v;
-  return /[";\n\r]/.test(bezpecne) ? `"${bezpecne.replace(/"/g, '""')}"` : bezpecne;
+  return bunkaCsv(v);
 }
 
 function csvCislo(n: number, mist = 2): string {
