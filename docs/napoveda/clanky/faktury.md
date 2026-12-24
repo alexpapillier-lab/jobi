@@ -43,6 +43,8 @@ Co se stalo, uvidíte v historii zakázky („Automaticky vytvořena faktura FV�
 
 U odběratelů, kteří chtějí jednu fakturu za měsíc, zapněte na kartě zákazníka v části Fakturace **Souhrnná faktura za měsíc**. Jejich zakázky pak automatickou fakturu jednotlivě nedostanou. Prvního dne v měsíci jobi každému takovému zákazníkovi připraví koncept souhrnné faktury za vydané zakázky z minulého měsíce, zvlášť pro každou firmu. Zakázky, které už fakturu mají, se do ní nezapočítají. Hned ho připravíte tlačítkem **Připravit za minulý měsíc** v části Automatická faktura. Koncept zkontrolujete a vystavíte na stránce Faktury.
 
+Každý řádek souhrnné faktury nese číslo zakázky a **den plnění**, tedy den, kdy jste zakázku vydali (například „Zakázka SRV26000123 · plnění 3. 12. 2026 · iPhone 13 · Výměna displeje“). Text řádku jde v editoru upravit.
+
 
 ## Kdo smí fakturovat
 

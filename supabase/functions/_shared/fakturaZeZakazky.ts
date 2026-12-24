@@ -400,10 +400,21 @@ export function oznaceniZakazky(z: Pick<ZakazkaProSouhrn, "code">): string {
   return z.code?.trim() ? `Zakázka ${z.code.trim()}` : "Zakázka";
 }
 
-/** Řádek za celou zakázku: „Zakázka SRV… · iPhone 13 · Výměna displeje, Baterie“. */
-export function nazevRadkuZakazky(z: ZakazkaProSouhrn): string {
+/**
+ * „plnění 3. 12. 2026“ – den vydání zakázky v Praze. Souhrnná faktura kryje
+ * víc plnění v různé dny, datum v hlavičce je jen jedno (konec období), takže
+ * den každého plnění musí být vidět na jeho řádku. Bez platného data prázdné.
+ */
+export function denPlneniText(vydano: string | null | undefined): string {
+  if (!vydano || Number.isNaN(new Date(vydano).getTime())) return "";
+  const [r, m, d] = denVPraze(vydano).split("-").map(Number);
+  return `plnění ${d}. ${m}. ${r}`;
+}
+
+/** Řádek za celou zakázku: „Zakázka SRV… · plnění 3. 12. 2026 · iPhone 13 · Výměna displeje, Baterie“. */
+export function nazevRadkuZakazky(z: ZakazkaProSouhrn, vydano?: string | null): string {
   const opravy = z.opravy.map((o) => o.name).join(", ");
-  return oriznout([oznaceniZakazky(z), z.deviceLabel?.trim(), opravy].filter(Boolean).join(" · "));
+  return oriznout([oznaceniZakazky(z), denPlneniText(vydano), z.deviceLabel?.trim(), opravy].filter(Boolean).join(" · "));
 }
 
 /**
@@ -464,13 +475,13 @@ export function sestavPolozky(vybrane: Kandidat[], dph: NastaveniDph, rozpad = f
   for (const k of vybrane) {
     const z = k.zakazka;
     if (!rozpad || z.opravy.length === 0) {
-      out.push({ name: nazevRadkuZakazky(z), qty: 1, unit: "ks", ...cenyRadku(k.cena, dph), vat_rate: dph.sazba });
+      out.push({ name: nazevRadkuZakazky(z, k.vydano), qty: 1, unit: "ks", ...cenyRadku(k.cena, dph), vat_rate: dph.sazba });
       continue;
     }
-    const predpona = [oznaceniZakazky(z), z.deviceLabel?.trim()].filter(Boolean).join(" · ");
+    const predpona = [oznaceniZakazky(z), denPlneniText(k.vydano), z.deviceLabel?.trim()].filter(Boolean).join(" · ");
     for (const o of z.opravy) out.push(polozkaZOpravy(o, predpona, dph));
     if (k.sleva > 0) {
-      out.push({ name: oriznout(`${oznaceniZakazky(z)} · Sleva`), qty: 1, unit: "ks", ...cenyRadku(-k.sleva, dph), vat_rate: dph.sazba });
+      out.push({ name: oriznout([oznaceniZakazky(z), denPlneniText(k.vydano), "Sleva"].filter(Boolean).join(" · ")), qty: 1, unit: "ks", ...cenyRadku(-k.sleva, dph), vat_rate: dph.sazba });
     }
   }
   return out;
