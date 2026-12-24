@@ -10,6 +10,8 @@ import { pripojBackend, vytvorData } from "../e2e-vykon/mock/backend";
  * Data jsou falešná (e2e-vykon/mock), k žádnému serveru se nepřipojuje.
  *
  * Pořadí kliknutí určuje SEED – stejné číslo zopakuje stejný průchod.
+ * VADNE=1 navíc po přihlášení každou čtvrtou odpověď serveru rozbije nebo
+ * zdrží: aplikace smí hlásit chyby, ale nesmí spadnout.
  */
 const STRANKY = ["orders", "customers", "inventory", "invoices", "calendar", "statistics", "settings", "devices", "dnes"];
 const VYNECHAT = /odhlásit|stáhnout|tisk|export/i;
@@ -43,6 +45,16 @@ for (const [vzhled, sirka] of [["novy", 390], ["stary", 390], ["novy", 1280]] as
       await page.locator('input[type="password"]').first().fill("x");
       await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
       await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 30_000 });
+      if (process.env.VADNE === "1") {
+        await page.route(/jobi-mock\.test\/(rest|functions)/, async (route) => {
+          const r = route.request().method() === "OPTIONS" ? 1 : nahodne();
+          const headers = { "access-control-allow-origin": "*" };
+          if (r < 0.08) return route.abort("connectionreset");
+          if (r < 0.16) return route.fulfill({ status: 500, headers, contentType: "application/json", body: '{"message":"chyba serveru","code":"XX000"}' });
+          if (r < 0.25) await new Promise((hotovo) => setTimeout(hotovo, 3000));
+          return route.fallback();
+        });
+      }
       const otevri = () => page.evaluate((p) => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: p } })), stranka);
       await otevri();
       await page.waitForTimeout(800);
