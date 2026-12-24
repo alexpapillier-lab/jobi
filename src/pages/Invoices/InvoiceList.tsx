@@ -90,6 +90,8 @@ function textSum(sumy: SumyMen): { hlavni: string; dalsi: string } {
 export function InvoiceList({
   invoices,
   loading,
+  nenacteno = false,
+  onZnovu,
   filtr,
   onFiltr,
   razeni,
@@ -110,6 +112,9 @@ export function InvoiceList({
 }: {
   invoices: Invoice[];
   loading: boolean;
+  /** Poslední načtení selhalo – prázdný seznam pak neznamená „žádné faktury“. */
+  nenacteno?: boolean;
+  onZnovu?: () => void;
   filtr: FiltrFaktur;
   onFiltr: (f: FiltrFaktur) => void;
   razeni: Razeni;
@@ -271,6 +276,12 @@ export function InvoiceList({
 
       {loading && !hasAny ? (
         <div style={{ textAlign: "center", padding: "var(--space-8)", color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítám…</div>
+      ) : !hasAny && nenacteno ? (
+        <div role="alert" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)", textAlign: "center", padding: "var(--space-8) var(--space-4)", color: "var(--muted)", fontSize: "var(--text-base)" }}>
+          <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)" }}>Faktury se nepodařilo načíst</div>
+          <div>Doklady nezmizely, jen se k nim teď aplikace nedostala. Zkontrolujte připojení.</div>
+          {onZnovu && <Button variant="soft" onClick={onZnovu}>Zkusit znovu</Button>}
+        </div>
       ) : !hasAny ? (
         <EmptyState onNew={jenCteni ? undefined : onNew} />
       ) : (

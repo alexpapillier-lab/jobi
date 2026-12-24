@@ -589,14 +589,22 @@ export async function saveInventoryToDb(
   const chybaStavu = await ulozitStavy(supabase, stavy, []);
   if (chybaStavu) return { error: chybaStavu };
   const drzeneKlice = new Set(stavy.map((r) => `${r.product_id}|${r.warehouse_id}`));
-  const { data: existujiciStavy } = await (supabase.from("inventory_stock") as any)
-    .select("product_id, warehouse_id").eq("service_id", serviceId);
+  const existujiciStavy: { product_id: string; warehouse_id: string }[] = [];
+  for (let od = 0; ; od += 1000) {
+    const { data: cast, error: chybaCteni } = await (supabase.from("inventory_stock") as any)
+      .select("product_id, warehouse_id").eq("service_id", serviceId)
+      .order("product_id").order("warehouse_id").range(od, od + 999);
+    // Bez seznamu by vynulované kusy v databázi zůstaly a po načtení „obživly“.
+    if (chybaCteni) return { error: chybaCteni.message };
+    existujiciStavy.push(...(cast ?? []));
+    if ((cast ?? []).length < 1000) break;
+  }
   /* Mazat jen u produktů a skladů, které tenhle klient opravdu drží. Kdyby se
      maglo „všechno, co nemám v datech“, přišel by o zásobu produkt, který mezitím
      přidal někdo jiný – přesně tak dnes zmizel celý sklad. */
   const znameProdukty = new Set(data.products.map((p) => p.id));
   const znameSklady = new Set(data.warehouses.map((w) => w.id));
-  const kSmazani = ((existujiciStavy ?? []) as { product_id: string; warehouse_id: string }[])
+  const kSmazani = existujiciStavy
     .filter((r) => znameProdukty.has(r.product_id) && znameSklady.has(r.warehouse_id))
     .filter((r) => !drzeneKlice.has(`${r.product_id}|${r.warehouse_id}`));
   const chybaMazani = await ulozitStavy(supabase, [], kSmazani);

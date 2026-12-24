@@ -668,7 +668,7 @@ export default function Customers({
               customer={selectedCustomer}
               souhrn={openId ? souhrn(openId) : prazdnySouhrn()}
               duplicity={duplicityVybraneho}
-              prazdnyAdresar={customers.length === 0 && !customersLoading}
+              prazdnyAdresar={customers.length === 0 && !customersLoading && !customersError}
               tickets={customerTickets}
               ticketsLoading={customerTicketsLoading}
               customerHistory={customerHistory}

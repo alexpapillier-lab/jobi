@@ -280,6 +280,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const [view, setView] = useState<View>("list");
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nenacteno, setNenacteno] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   // Filtr a řazení seznamu
@@ -375,7 +376,9 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       );
       if (error) throw error;
       setInvoices(data || []);
+      setNenacteno(false);
     } catch (err) {
+      setNenacteno(true);
       reportSilent({ code: "invoices.load_failed", error: err, source: "Invoices.loadInvoices" });
     } finally {
       setLoading(false);
@@ -1881,6 +1884,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         onSouhrnna={jenCteni ? undefined : () => setSouhrnnaOpen(true)}
         invoices={viditelne}
         loading={loading}
+        nenacteno={nenacteno}
+        onZnovu={() => void loadInvoices()}
         filtr={filtr}
         onFiltr={setFiltr}
         razeni={razeni}

@@ -289,7 +289,9 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
       let invProducts = invDb.products;
       const hasDbInventory = invDb.productCategories.length > 0 || invDb.products.length > 0;
-      if (!hasDbInventory) {
+      // Jen když se sklad opravdu přečetl. Po výpadku by se stará kopie z localStorage
+      // zapsala jako celý snímek – přes skutečné zásoby (viz Inventory.tsx).
+      if (!hasDbInventory && !invRes.error) {
         const fromStorage = loadInventoryFromKey(getInventoryKey(activeServiceId)) as {
           productCategories?: { id: string; name: string; modelIds?: string[]; createdAt: string }[];
           products?: { id: string; name: string; modelIds: string[]; stock: number; price: number; sku?: string; description?: string; imageUrl?: string; repairIds?: string[]; categoryId?: string; createdAt: string }[];
@@ -1405,6 +1407,7 @@ DETALY: Výměna opotřebované baterie
   const tree = (
     <DeviceTree
       data={data}
+      nenacteno={!!devicesLoadError}
       selection={selection}
       onSelect={selectNode}
       renaming={renaming}
@@ -1423,6 +1426,7 @@ DETALY: Výměna opotřebované baterie
   const repairsPane = (
     <RepairsPane
       data={data}
+      nenacteno={!!devicesLoadError}
       products={inventoryData.products}
       selection={selection}
       onSelect={selectNode}
