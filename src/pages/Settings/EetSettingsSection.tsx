@@ -10,6 +10,8 @@ import {
   coChybi,
   eicProZobrazeni,
   krokyEet,
+  pripravenoNaOstry,
+  TEXT_PRIPRAVENO,
   nactiZkusebniPlatbyEet,
   dniDoKonceCertifikatu,
   jednotkaVypadaPlatne,
@@ -176,7 +178,7 @@ function RadekPrehledu({ firma, nastaveni: n, jednotky, zkusebnich, onOtevrit }:
       {n && rezim === "jobi" ? (
         <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {krokyEet(n, jednotky, zkusebnich).map((k) => (
-            <Pill key={k.klic} dot color={k.hotovo ? OK : k.klic === "ostry" || k.klic === "zkouska" ? undefined : CHYBI}>
+            <Pill key={k.klic} dot={!k.nepotrebny} color={k.hotovo ? OK : k.nepotrebny || k.klic === "ostry" || k.klic === "zkouska" ? undefined : CHYBI}>
               {k.nazev}: {k.text}
             </Pill>
           ))}
@@ -263,7 +265,9 @@ function FirmaKarta({ serviceId, firma, nastaveni: n, jednotky, pobocky, vychozi
         title={firma.nazev}
         description={n?.rezim === "jobi"
           ? <>
-              Eviduje Jobi od {datum(n.aktivniOd)} · {n.prostredi === "playground" ? "Playground (zkušební, nic se neeviduje)" : "ostrý provoz"}
+              {pripravenoNaOstry(n)
+                ? TEXT_PRIPRAVENO
+                : <>Eviduje Jobi od {datum(n.aktivniOd)} · {n.prostredi === "playground" ? "Playground (zkušební, nic se neeviduje)" : "ostrý provoz"}</>}
               {chybi.length ? <strong style={{ color: CHYBI }}> · chybí {chybi.join(", ")}</strong> : null}
             </>
           : n?.rezim === "externi" ? `Tržby eviduje jiný systém${n.externiNazev ? ` (${n.externiNazev})` : ""} – Jobi je neposílá.` : "EET je vypnutá."}
