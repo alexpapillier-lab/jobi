@@ -9,6 +9,7 @@
  * Tenhle modul je jediné místo s typy a přístupem k tabulce `branches`;
  * stav (aktivní pobočka, seznam) drží `BranchContext`.
  */
+import { primyZapis } from "./frontaZapisu";
 import { supabase } from "./supabaseClient";
 import type { CompanyData } from "./companyData";
 
@@ -145,7 +146,9 @@ export async function setBranchDefault(id: string): Promise<{ error?: string }> 
 /** Přesun zakázky na jinou pobočku. */
 export async function setTicketBranch(ticketId: string, branchId: string): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase není k dispozici" };
+  const zapsano = primyZapis("tickets", ticketId);
   const { error } = await (supabase.from("tickets") as any).update({ branch_id: branchId }).eq("id", ticketId);
+  if (!error) zapsano({ branch_id: branchId });
   return error ? { error: error.message } : {};
 }
 

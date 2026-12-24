@@ -7,6 +7,7 @@
  * zvlášť (viz `loadPortalTicketFields`) a chybějící sloupec jen znamená
  * „portál není zapnutý“, ne rozbitý detail.
  */
+import { primyZapis } from "./frontaZapisu";
 import { supabase, supabaseUrl, supabaseFetch } from "./supabaseClient";
 import { reportSilent } from "./reportError";
 import { novyKlicPozadavku } from "./idempotence";
@@ -215,21 +216,24 @@ export async function loadPortalTicketFields(ticketId: string): Promise<PortalTi
 /** Uloží nabídku a přepne ji do stavu „čeká na schválení“. Verzi zakázky zvedá trigger v DB. */
 export async function sendQuote(params: { ticketId: string; amount: number; note?: string; items?: QuoteItem[] }): Promise<PortalTicketFields> {
   const { ticketId, amount, note, items } = params;
+  const nabidka = {
+    quote_amount: amount,
+    quote_items: items ?? [],
+    quote_note: note?.trim() || null,
+    quote_status: "sent",
+    quote_sent_at: new Date().toISOString(),
+    quote_decided_at: null,
+    quote_decision_meta: null,
+  };
+  const zapsano = primyZapis("tickets", ticketId);
   const { data, error } = await client()
     .from("tickets")
-    .update({
-      quote_amount: amount,
-      quote_items: items ?? [],
-      quote_note: note?.trim() || null,
-      quote_status: "sent",
-      quote_sent_at: new Date().toISOString(),
-      quote_decided_at: null,
-      quote_decision_meta: null,
-    })
+    .update(nabidka)
     .eq("id", ticketId)
     .select(PORTAL_TICKET_COLUMNS.join(","))
     .single();
   if (error) throw error;
+  zapsano(nabidka);
   return mapPortalTicketFields(data);
 }
 

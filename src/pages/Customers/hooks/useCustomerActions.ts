@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../../../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { showToast } from "../../../components/Toast";
 import { normalizePhone } from "../../../lib/phone";
 import { type CustomerRecord } from "../CustomerList";
@@ -232,9 +232,11 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
       // maybeSingle(): při konfliktu verze se neaktualizuje žádný řádek a
       // single() by na to odpověděl chybou PGRST116 – uživatel by viděl
       // obecné „Chyba při ukládání“ místo hlášky o souběžné úpravě níže.
+      const zapsano = primyZapis("customers", customer.id);
       const { data, error } = await updateQuery
         .select("id,name,phone,email,address_street,address_city,address_zip,company,ico,dic,note,created_at,updated_at,version")
         .maybeSingle();
+      if (!error && data) zapsano(payload);
 
       if (error) {
         console.error("[Customers] Error updating customer:", error);

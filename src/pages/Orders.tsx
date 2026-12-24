@@ -14,7 +14,7 @@ import { dnesDatum, doplnKdo, nevracenaZapujcka, type ZapujckaData } from "../li
 import { rozpoznejRoleStavu } from "../lib/dnes";
 import { supabase } from "../lib/supabaseClient";
 import { devLog } from "../lib/devLog";
-import { ulozNaPozdeji, jeTrvalaChyba } from "../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../lib/frontaZapisu";
 import { usePodepsaneFotky } from "../hooks/usePodepsaneFotky";
 import { normalizePhone } from "../lib/phone";
 import { STORAGE_KEYS } from "../constants/storageKeys";
@@ -1671,6 +1671,7 @@ export default function Orders({
     // Call RPC if supabase is available
     if (supabase) {
       try {
+        const zapsano = primyZapis("tickets", ticketId);
         const { error } = await (supabase as any).rpc("change_ticket_status", {
           p_ticket_id: ticketId,
           p_next: next,
@@ -1680,6 +1681,7 @@ export default function Orders({
           console.error("[change_ticket_status] rpc error", error);
           throw error;
         }
+        zapsano({ status: next });
 
         // Koncový stav: rezervované díly se odečtou ze skladu. Zpět z koncového
         // stavu se nic nevrací – odečtené zůstává odečtené.
