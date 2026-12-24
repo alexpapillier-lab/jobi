@@ -180,6 +180,8 @@ async function zapisSouhlasyPodpisu(
  * na to všechno stejné „Odkaz není platný.“, aby se nedalo zjišťovat, co
  * existuje. Akce zákazníka (`loadTicket`) berou jen `ok`.
  */
+const VypadekDatabaze = class extends Error {};
+
 type Nacteni = { stav: "ok" | "vyprsel"; ticket: TicketRow } | null;
 
 async function loadTicket(svc: Svc, token: string): Promise<TicketRow | null> {
@@ -206,8 +208,9 @@ async function nactiZakazku(svc: Svc, token: string): Promise<Nacteni> {
       .maybeSingle());
   }
   if (error) {
+    // Výpadek databáze není neplatný odkaz: zákazník by si odkaz smazal.
     console.error("[portal-ticket] ticket lookup error:", error);
-    return null;
+    throw new VypadekDatabaze();
   }
   const t = (data as TicketRow | null) ?? null;
   if (!t) return null;
@@ -577,7 +580,8 @@ serve(async (req) => {
       await insertEvent(svc, ticket, "pickup_confirmed", meta);
     }
 
-    const fresh = (await loadTicket(svc, token)) ?? ticket;
+    // Akce už je zapsaná – výpadek při čtení z ní nesmí udělat chybu.
+    const fresh = (await loadTicket(svc, token).catch(() => null)) ?? ticket;
     return json(await buildPayload(svc, fresh));
   } catch (error) {
     // Text výjimky ven nepatří. Portál je otevřený komukoli s odkazem a
@@ -585,6 +589,7 @@ serve(async (req) => {
     // cizímu člověku vnitřek aplikace i názvy sloupců. Do logu se zapíše
     // všechno, zákazník dostane jednu větu.
     console.error("[portal-ticket] error:", error);
+    if (error instanceof VypadekDatabaze) return json({ error: "Zakázku se teď nepodařilo načíst, zkuste to prosím za chvíli." }, 503);
     return json({ error: "Nastala chyba, zkuste to prosím znovu." }, 500);
   }
 });

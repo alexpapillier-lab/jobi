@@ -36,3 +36,13 @@ export function cenoveVarianty(
     ? { price: cena, price_incl_vat: cena, price_excl_vat: zaokrouhli(cena / koeficient) }
     : { price: cena, price_incl_vat: zaokrouhli(cena * koeficient), price_excl_vat: cena };
 }
+
+/** Součet cen z ceníku servisu tak, jak je zaplatí zákazník (s DPH). Nula = cena není známá. */
+export function cenaSDphServisu(
+  ceny: number[],
+  dph: { vat_payer?: boolean | null; default_vat_rate?: unknown; prices_include_vat?: boolean | null },
+): number | null {
+  const sazba = Number(dph.default_vat_rate ?? 21);
+  const soucet = ceny.reduce((a, c) => a + cenoveVarianty(c, sazba, dph.prices_include_vat !== false, dph.vat_payer !== false).price_incl_vat, 0);
+  return soucet > 0 ? zaokrouhli(soucet) : null;
+}

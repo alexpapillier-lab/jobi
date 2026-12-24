@@ -1,3 +1,4 @@
+import { cenaSDphServisu } from "../_shared/ceny.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { klientskaIp, otiskKlienta } from "../_shared/limity.ts";
@@ -53,6 +54,8 @@ const cors = {
 const json = (telo: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(telo), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", ...extra } });
 
+/** Totéž odeslané znovu do deseti minut je opakovaný pokus, ne nová objednávka. */
+const OKNO_OPAKOVANI_MS = 10 * 60 * 1000;
 const LIMIT_NA_KLIENTA_HOD = 10;
 const LIMIT_NA_SERVIS_HOD = 60;
 
@@ -187,14 +190,9 @@ serve(async (req) => {
   if (!servis) return json({ error: "Formulář není k dispozici" }, 404);
 
   const klic = await otiskKlienta(req);
-  await Promise.all([
-    svc.rpc("zapocitej_udalost", { p_kanal: "order-form", p_klic: klic }),
-    svc.rpc("zapocitej_udalost", { p_kanal: "order-form", p_klic: `servis:${servis.id}` }),
-  ]);
-  const [zaKlic, zaServis] = await Promise.all([pocet(svc, klic), pocet(svc, `servis:${servis.id}`)]);
-  if (zaKlic > LIMIT_NA_KLIENTA_HOD || zaServis > LIMIT_NA_SERVIS_HOD) {
-    return json({ error: "Příliš mnoho objednávek, zkuste to prosím později." }, 429, { "Retry-After": "3600" });
-  }
+  const prilis = () => json({ error: "Příliš mnoho objednávek, zkuste to prosím později." }, 429, { "Retry-After": "3600" });
+  await svc.rpc("zapocitej_udalost", { p_kanal: "order-form", p_klic: klic });
+  if (await pocet(svc, klic) > LIMIT_NA_KLIENTA_HOD) return prilis();
 
   const v = formularNaObjednavku(telo, {
     ip: klientskaIp(req),
@@ -202,6 +200,22 @@ serve(async (req) => {
     podminkyUrl: servis.nastaveni.podminkyUrl,
   });
   if (typeof v === "string") return json({ error: v }, 400);
+
+  // Odpověď se cestou ztratila a zákazník odeslal totéž znovu: dostane číslo
+  // té první objednávky, druhá nevznikne.
+  let stejna = svc.from("web_objednavky").select("externi_cislo").eq("service_id", servis.id).eq("zdroj", "formulář Jobi").eq("stav", "nova")
+    .gte("created_at", new Date(Date.now() - OKNO_OPAKOVANI_MS).toISOString());
+  for (const k of ["zakaznik_jmeno", "zakaznik_telefon", "zakaznik_email", "zarizeni", "popis_zavady", "doprava_tam", "adresa_zpet", "poznamka"]) {
+    const h = v.hodnoty[k];
+    stejna = typeof h === "string" ? stejna.eq(k, h) : stejna.is(k, null);
+  }
+  const { data: drivejsi } = await stejna.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (drivejsi?.externi_cislo) return json({ ok: true, number: drivejsi.externi_cislo }, 201);
+
+  // Limit celého servisu až po kontrole údajů: jedna adresa s nesmyslnými
+  // požadavky nesmí zavřít formulář všem ostatním zákazníkům.
+  await svc.rpc("zapocitej_udalost", { p_kanal: "order-form", p_klic: `servis:${servis.id}` });
+  if (await pocet(svc, `servis:${servis.id}`) > LIMIT_NA_SERVIS_HOD) return prilis();
 
   // Model a oprava z ceníku jen tohoto servisu; cizí id se tiše vynechá.
   // Názvy (a cena) jdou do potvrzení zákazníkovi – jen u veřejných položek ceníku.
@@ -214,7 +228,13 @@ serve(async (req) => {
     if (!data) { delete v.hodnoty[klicSloupce]; continue; }
     const radek = data as { name?: unknown; price?: unknown; public_visible?: unknown };
     if (radek.public_visible !== true || typeof radek.name !== "string") continue;
-    if (tabulka === "repairs") { zCeniku.oprava = radek.name; zCeniku.cena = typeof radek.price === "number" ? radek.price : null; }
+    if (tabulka === "repairs") { zCeniku.oprava = radek.name; 
+      if (typeof radek.price === "number") {
+        // Zákazník vidí cenu s DPH, i když si servis vede ceník bez něj.
+        const { data: dph } = await svc.from("services").select("vat_payer, default_vat_rate, prices_include_vat").eq("id", servis.id).maybeSingle();
+        zCeniku.cena = cenaSDphServisu([radek.price], (dph ?? {}) as { vat_payer?: boolean | null; default_vat_rate?: unknown; prices_include_vat?: boolean | null });
+      }
+    }
     else zCeniku.model = radek.name;
   }
 

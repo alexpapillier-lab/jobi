@@ -1,3 +1,4 @@
+import { cenaSDphServisu } from "../_shared/ceny.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { otiskKlienta, vyhodnotLimit } from "../_shared/limity.ts";
@@ -40,6 +41,8 @@ const cors = {
 const json = (telo: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(telo), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", ...extra } });
 
+/** Totéž odeslané znovu do deseti minut je opakovaný pokus, ne nová rezervace. */
+const OKNO_OPAKOVANI_MS = 10 * 60 * 1000;
 const LIMIT_NA_KLIENTA_HOD = 10;
 const LIMIT_NA_SERVIS_HOD = 60;
 // Za den z jedné adresy (otisk IP je solený dnem, takže je to kalendářní den).
@@ -233,6 +236,8 @@ function embedSkript(slug: string): string {
   function fmt(c) {
     return (Math.round(c) === c ? c.toLocaleString("cs-CZ") : c.toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " Kč";
   }
+  // Zákazník vidí cenu s DPH, i když si servis vede ceník bez něj.
+  function cenaSDph(r) { return typeof r.price_incl_vat === "number" ? r.price_incl_vat : r.price; }
   function cas(minut) {
     if (!minut) { return ""; }
     if (minut < 60) { return minut + " min"; }
@@ -306,6 +311,8 @@ function embedSkript(slug: string): string {
       var jmeno = pole("Jméno a příjmení", "text", "Jan Novák", true);
       var telefon = pole("Telefon", "tel", "+420 777 123 456", true);
       var email = pole("E-mail", "email", "jan@email.cz", false);
+      // Delší text by server uřízl bez upozornění.
+      jmeno.vstup.maxLength = 120; telefon.vstup.maxLength = 40; email.vstup.maxLength = 160;
       jmeno.vstup.autocomplete = "name"; jmeno.vstup.name = "name";
       telefon.vstup.autocomplete = "tel"; telefon.vstup.name = "tel";
       email.vstup.autocomplete = "email"; email.vstup.name = "email";
@@ -314,6 +321,7 @@ function embedSkript(slug: string): string {
       // ── Zařízení a oprava ────────────────────────────────────────────────
       var zarizeni = pole("Zařízení", "text", "např. iPhone 13, notebook Lenovo", true);
       var popis = pole("Co je potřeba opravit", "text", "prasklý displej, nedrží baterie…", false);
+      zarizeni.vstup.maxLength = 160; popis.vstup.maxLength = 200;
       var popisPlaceholder = popis.vstup.placeholder;
       // Zařízení doplněné z výběru modelu – při změně modelu se přepíše,
       // ručně napsané ne.
@@ -415,7 +423,7 @@ function embedSkript(slug: string): string {
       form.appendChild(blok("Termín", [el("div", { class: "jobi-rez__radek" }, [datum.obal, casSel.obal]), terminChyba, hotovoInfo, oteviraci]));
 
       // ── Poznámka a odeslání ──────────────────────────────────────────────
-      var poznVstup = el("textarea", { placeholder: "cokoliv, co bychom měli vědět dopředu", "aria-label": "Poznámka" });
+      var poznVstup = el("textarea", { placeholder: "cokoliv, co bychom měli vědět dopředu", "aria-label": "Poznámka", maxlength: "1000" });
       var pozn = { vstup: poznVstup };
       form.appendChild(blok("Poznámka", [poznVstup]));
 
@@ -456,7 +464,7 @@ function embedSkript(slug: string): string {
       }
       function prepocitej() {
         var cena = 0, minut = 0;
-        vybrane.forEach(function (r) { cena += typeof r.price === "number" ? r.price : 0; minut += typeof r.estimated_time === "number" ? r.estimated_time : 0; });
+        vybrane.forEach(function (r) { cena += cenaSDph(r) || 0; minut += typeof r.estimated_time === "number" ? r.estimated_time : 0; });
         souhrn.innerHTML = "";
         souhrn.hidden = vybrane.length === 0;
         if (vybrane.length > 0) {
@@ -545,7 +553,7 @@ function embedSkript(slug: string): string {
               check.setAttribute("data-oprava", r.id);
               var text = el("span", { class: "jobi-rez__oprava-nazev" }, [el("span", { text: r.name })]);
               if (typeof r.estimated_time === "number" && r.estimated_time > 0) { text.appendChild(el("span", { class: "jobi-rez__oprava-cas", text: "trvá cca " + cas(r.estimated_time) })); }
-              var radek = el("label", { class: "jobi-rez__oprava" }, [check, text, el("span", { class: "jobi-rez__oprava-cena", text: typeof r.price === "number" ? fmt(r.price) : "" })]);
+              var radek = el("label", { class: "jobi-rez__oprava" }, [check, text, el("span", { class: "jobi-rez__oprava-cena", text: typeof cenaSDph(r) === "number" ? fmt(cenaSDph(r)) : "" })]);
               check.addEventListener("change", function () {
                 if (check.checked) { vybrane.push(r); } else { vybrane = vybrane.filter(function (x) { return x.id !== r.id; }); }
                 prepocitej();
@@ -610,7 +618,10 @@ function embedSkript(slug: string): string {
           zprava.textContent = CEKAM_NA_OVERENI;
           return;
         }
-        var preferred = datum.vstup.value ? prazskyTermin(datum.vstup.value, casSel.vstup.value || n.od) : null;
+        // „Kdykoliv“ dnes = nejbližší volný čas. Začátek otevírací doby už je
+        // pryč a server by celou rezervaci odmítl jako termín v minulosti.
+        var prvniCas = casSel.vstup.options.length > 1 ? casSel.vstup.options[1].value : n.od;
+        var preferred = datum.vstup.value ? prazskyTermin(datum.vstup.value, casSel.vstup.value || prvniCas) : null;
         tlacitko.disabled = true;
         var puvodni = tlacitko.textContent;
         tlacitko.textContent = "Odesílám…";
@@ -721,18 +732,14 @@ serve(async (req) => {
   const servis = await najdiServis(svc, slug);
   if (!servis) return json({ error: "Rezervace nejsou k dispozici" }, 404);
 
-  // Limit se započítá hned – i nevalidní pokusy stojí dotazy do databáze.
+  // Limit návštěvníka se započítá hned – i nevalidní pokusy stojí dotazy do
+  // databáze. Limit celého servisu až po kontrole údajů: jinak by jedna adresa
+  // nesmyslnými požadavky zavřela formulář všem ostatním zákazníkům.
   const klic = await otiskKlienta(req);
-  await Promise.all([svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: klic }), svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: `servis:${servis.id}` })]);
-  const [zaKlic, zaServis, zaKlicDen, zaServisDen] = await Promise.all([
-    pocet(svc, "booking", klic, 60),
-    pocet(svc, "booking", `servis:${servis.id}`, 60),
-    pocet(svc, "booking", klic, 24 * 60),
-    pocet(svc, "booking", `servis:${servis.id}`, 24 * 60),
-  ]);
-  if (zaKlic > LIMIT_NA_KLIENTA_HOD || zaServis > LIMIT_NA_SERVIS_HOD || zaKlicDen > LIMIT_NA_KLIENTA_DEN || zaServisDen > LIMIT_NA_SERVIS_DEN) {
-    return json({ error: "Příliš mnoho rezervací, zkuste to prosím později." }, 429, { "Retry-After": "3600" });
-  }
+  const prilis = () => json({ error: "Příliš mnoho rezervací, zkuste to prosím později." }, 429, { "Retry-After": "3600" });
+  await svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: klic });
+  const [zaKlic, zaKlicDen] = await Promise.all([pocet(svc, "booking", klic, 60), pocet(svc, "booking", klic, 24 * 60)]);
+  if (zaKlic > LIMIT_NA_KLIENTA_HOD || zaKlicDen > LIMIT_NA_KLIENTA_DEN) return prilis();
 
   /* Turnstile (D1) – jen když majitel nastavil klíče. Nedostupný Cloudflare
      rezervaci nezavře (limity platí dál), neplatný token ano. */
@@ -752,7 +759,7 @@ serve(async (req) => {
   const email = s(telo.email, 160);
   const device = s(telo.device, 160);
   const repair = s(telo.repair, 200);
-  const note = s(telo.note, 1000);
+  let note = s(telo.note, 1000);
   if (name.length < 2) return json({ error: "Vyplňte jméno" }, 400);
   if (phone.replace(/\D/g, "").length < 9) return json({ error: "Vyplňte platný telefon" }, 400);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "E-mail nevypadá platně" }, 400);
@@ -760,6 +767,8 @@ serve(async (req) => {
   let repairId: string | null = null;
   let repairName: string | null = repair || null;
   let priceEstimate: number | null = null;
+  /** Totéž s DPH – do e-mailu zákazníkovi. V Jobi zůstává cena, jak ji má servis v ceníku. */
+  let cenaProZakaznika: number | null = null;
   let durationMin: number | null = null;
   let modelName: string | null = null;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -787,6 +796,13 @@ serve(async (req) => {
       repairName = serazene.map((o) => o.name).join(" + ");
       const cena = serazene.reduce((a, o) => a + (Number(o.price) || 0), 0);
       priceEstimate = cena > 0 ? Math.round(cena * 100) / 100 : null;
+      if (priceEstimate !== null) {
+        const { data: dph } = await svc.from("services").select("vat_payer, default_vat_rate, prices_include_vat").eq("id", servis.id).maybeSingle();
+        const d = (dph ?? {}) as { vat_payer?: boolean | null; default_vat_rate?: unknown; prices_include_vat?: boolean | null };
+        cenaProZakaznika = cenaSDphServisu(serazene.map((o) => Number(o.price) || 0), d);
+      }
+      // Co zákazník napsal vlastními slovy, se s výběrem z ceníku nesmí ztratit.
+      if (repair) note = [`Popis od zákazníka: ${repair}`, note].filter(Boolean).join("\n");
       const minut = serazene.reduce((a, o) => a + (Number(o.estimated_time) || 0), 0);
       durationMin = minut > 0 ? minut : null;
     }
@@ -821,6 +837,23 @@ serve(async (req) => {
     // Odkaz pro zákazníka (změna termínu / zrušení) – token jde jen do jeho potvrzení.
     zmena_token: crypto.randomUUID(),
   };
+  // Odpověď se cestou ztratila a zákazník odeslal totéž znovu: druhá rezervace
+  // ani druhé e-maily nevzniknou.
+  let stejna = svc.from("bookings").select("id").eq("service_id", servis.id)
+    .eq("customer_phone", phone).eq("customer_name", name).eq("device_label", zarizeni).in("status", ["new", "confirmed"])
+    .gte("created_at", new Date(Date.now() - OKNO_OPAKOVANI_MS).toISOString());
+  stejna = preferred ? stejna.eq("preferred_at", preferred) : stejna.is("preferred_at", null);
+  stejna = repairName ? stejna.eq("repair_name", repairName) : stejna.is("repair_name", null);
+  const { data: drivejsi } = await stejna.limit(1).maybeSingle();
+  if (drivejsi) return json({ ok: true }, 201);
+
+  await svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: `servis:${servis.id}` });
+  const [zaServis, zaServisDen] = await Promise.all([
+    pocet(svc, "booking", `servis:${servis.id}`, 60),
+    pocet(svc, "booking", `servis:${servis.id}`, 24 * 60),
+  ]);
+  if (zaServis > LIMIT_NA_SERVIS_HOD || zaServisDen > LIMIT_NA_SERVIS_DEN) return prilis();
+
   const { error } = await svc.from("bookings").insert(radek);
   if (error) {
     console.error("[public-booking] insert", error);
@@ -829,7 +862,7 @@ serve(async (req) => {
   const { zmena_token, ...proServis } = radek;
   await Promise.all([
     oznamServisu(svc, servis, proServis),
-    potvrdZakaznikovi(svc, servis, { ...proServis, oprava_z_ceniku: repairIds.length > 0, odkaz_zmeny: odkazZmeny(zmena_token) }),
+    potvrdZakaznikovi(svc, servis, { ...proServis, price_estimate: cenaProZakaznika, oprava_z_ceniku: repairIds.length > 0, odkaz_zmeny: odkazZmeny(zmena_token) }),
   ]);
   return json({ ok: true }, 201);
 });
