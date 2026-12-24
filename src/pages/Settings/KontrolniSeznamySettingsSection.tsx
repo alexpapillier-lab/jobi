@@ -92,6 +92,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
                   data-tour={i === 0 ? "settings-kontrola-prvni" : undefined}
                   onClick={() => setRozbalena(otevrena ? null : s.id)}
                   aria-expanded={otevrena}
+                  className="ui-dotyk"
                   style={{ background: "transparent", border: "none", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer", padding: 0, textAlign: "left" }}
                 >
                   {otevrena ? "▾" : "▸"} {s.nazev} <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {s.polozky.length} položek{s.klicovaSlova.length === 0 ? " · obecná" : ""}</span>
