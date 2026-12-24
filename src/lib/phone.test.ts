@@ -34,4 +34,9 @@ describe("normalizePhone", () => {
   it("removes non-numeric chars except +", () => {
     expect(normalizePhone("abc123456789xyz")).toBe("+420123456789");
   });
+
+  it("předvolba zapsaná jako +00… je totéž co 00… a +…", () => {
+    expect(normalizePhone("+00421 905 123 456")).toBe("+421905123456");
+    expect(normalizePhone("00421905123456")).toBe("+421905123456");
+  });
 });
