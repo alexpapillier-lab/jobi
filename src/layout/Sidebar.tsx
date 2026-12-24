@@ -18,7 +18,7 @@ import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { PaletaPrikazu, UDALOST_OTEVRIT_PALETU } from "../components/PaletaPrikazu";
 import { KLIC_HLEDANI, pozadejHledaniVZakazkach, type Prikaz } from "../lib/paletaPrikazu";
 import { BellIcon, SearchIcon } from "../components/icons";
-import { hustotaListy, mezeraNovehoVzhledu, VOLNA } from "./hustotaListy";
+import { hustotaListy, hustotaNovehoVzhledu } from "./hustotaListy";
 import { useHistorieHlasek } from "../lib/historieHlasek";
 import { tr, trD, trN, trText } from "../i18n/preklad";
 
@@ -653,7 +653,7 @@ export function Sidebar({
     };
   }, [serviceMenuOpen]);
   /* Původní vzhled: když se položky na výšku nevejdou, stáhnou se tak, aby byly
-     vidět všechny (hustotaListy.ts). Nový vzhled má řádky nízké, tomu stačí menší mezery. */
+     vidět všechny (hustotaListy.ts). Nový vzhled má řádky nízké, tam se stáhnou hlavně mezery. */
   const navOblastRef = useRef<HTMLDivElement>(null);
   const jobiDocsRef = useRef<HTMLDivElement>(null);
   const [mistoNavigace, setMistoNavigace] = useState(0);
@@ -669,7 +669,7 @@ export function Sidebar({
   }, [horizontal]);
   const pocetPolozek = navGroups.reduce((n, g) => n + g.length, 0);
   const hustota = novyVzhled
-    ? { ...VOLNA, mezera: mezeraNovehoVzhledu(mistoNavigace, pocetPolozek, navGroups.length - 1) }
+    ? hustotaNovehoVzhledu(mistoNavigace, pocetPolozek, navGroups.length - 1)
     : hustotaListy(mistoNavigace, pocetPolozek, navGroups.length - 1);
 
   // Aktivní stránka (třeba otevřená zkratkou) má být v liště vidět i tam, kde se posouvá.
@@ -1510,7 +1510,7 @@ export function Sidebar({
           použitelné šířky (36px na 28px ikonu) a odsazení by ikony
           zmáčklo. */}
       <div ref={navOblastRef} style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", overflowX: "hidden", scrollbarWidth: "thin", WebkitOverflowScrolling: "touch", padding: expanded ? "6px 10px" : 0 }}>
-        <nav aria-label={tr("Hlavní navigace")} style={{ display: "flex", flexDirection: "column", gap: hustota.mezera }}>
+        <nav aria-label={tr("Hlavní navigace")} style={{ display: "flex", flexDirection: "column", gap: hustota.mezera, ["--radek-listy" as string]: `${hustota.radek}px` }}>
           {navGroups.map((group, gi) => (
             <React.Fragment key={gi}>
               {gi > 0 && (

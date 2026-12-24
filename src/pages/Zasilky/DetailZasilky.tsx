@@ -151,7 +151,8 @@ export function DetailZasilky({
       if (vZasilce) return { ok: true, text: `${vZasilce.code} už v zásilce je.` };
       let t = najdiPodleKodu(kod, kandidati);
       if (!t && serviceId) {
-        const nalezena = await nactiZakazkuPodleKodu(serviceId, kod).catch(() => null);
+        const nalezena = await nactiZakazkuPodleKodu(serviceId, kod).catch(() => "vypadek" as const);
+        if (nalezena === "vypadek") return { ok: false, text: `Zakázku „${kod}“ se nepodařilo ověřit. Zkontrolujte připojení a načtěte ji znovu.` };
         if (!nalezena) return { ok: false, text: `Zakázku „${kod}“ jsme nenašli.` };
         const u = umisteniZakazky(nalezena);
         if (u.druh === "na_ceste") return { ok: false, text: `${nalezena.code} právě cestuje v jiné zásilce.` };
