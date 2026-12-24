@@ -750,6 +750,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
             {!hledam && (
               <ChatPsani
                 serviceId={serviceId}
+                kanal={chat.aktivniKanal}
                 clenove={chat.clenove.filter((c) => c.userId !== userId)}
                 predvyplneni={predvyplneni}
                 onPredvyplneniPouzito={predvyplneniPouzito}
