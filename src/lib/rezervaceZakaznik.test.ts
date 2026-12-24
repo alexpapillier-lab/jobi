@@ -74,7 +74,8 @@ describe("B3 – připomínka den předem", () => {
     const termin = "2026-12-11T09:00:00Z"; // pá 11. 12. 10:00 Praha
     expect(jeCasPripominky(termin, new Date("2026-12-10T07:30:00Z"))).toBe(false); // 8:30
     expect(jeCasPripominky(termin, new Date("2026-12-10T08:15:00Z"))).toBe(true); // 9:15
-    expect(jeCasPripominky(termin, new Date("2026-12-10T21:15:00Z"))).toBe(true); // 22:15
+    expect(jeCasPripominky(termin, new Date("2026-12-10T18:15:00Z"))).toBe(true); // 19:15
+    expect(jeCasPripominky(termin, new Date("2026-12-10T21:15:00Z"))).toBe(false); // 22:15 – v noci se nepíše
     expect(jeCasPripominky(termin, new Date("2026-12-09T10:15:00Z"))).toBe(false); // dva dny předem
     expect(jeCasPripominky("2026-12-11T00:30:00Z", new Date("2026-12-10T22:15:00Z"))).toBe(false); // za 2 h 15
   });

@@ -142,6 +142,8 @@ export function htmlZmenyServisu(z: ZaznamHistorie, r: { customer_name: string; 
 
 /** Od kolika hodin (pražského času) se den předem připomínky posílají. */
 export const PRIPOMINKA_OD_HODINY = 9;
+/** Rezervace potvrzená pozdě večer na zítřek: v noci se zákazníkovi nepíše. */
+export const PRIPOMINKA_DO_HODINY = 20;
 
 /**
  * Patří rezervace teď do připomínky? Termín je zítra (pražský den) a je
@@ -153,7 +155,7 @@ export function jeCasPripominky(preferredAt: string, ted: Date): boolean {
   const termin = new Date(preferredAt);
   if (termin.getTime() - ted.getTime() < 3 * 60 * 60_000) return false;
   const dnes = prazskyDenACas(ted);
-  if (dnes.minuta < PRIPOMINKA_OD_HODINY * 60) return false;
+  if (dnes.minuta < PRIPOMINKA_OD_HODINY * 60 || dnes.minuta >= PRIPOMINKA_DO_HODINY * 60) return false;
   return prazskyDenACas(termin).datum === posunDatum(dnes.datum, 1);
 }
 
