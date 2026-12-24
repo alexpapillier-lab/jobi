@@ -52,6 +52,7 @@ import { emailProSouhlas, jeCasPripominky, nastaveniPripominek, patickaOdhlaseni
 import { zamceniServisu, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { MAX_POKUSU_UDALOSTI, OPOZDENI_PRIPOMINKY_DNI, jeMinutovyStrop, klicOdeslani, udalostiKeZpracovani, vecerniKlid } from "../_shared/automatizaceOdeslani.ts";
 import { duvodMimoPredani, predaniPlatiProAkci, type DruhPredani } from "../_shared/zpusobPredani.ts";
 
 const corsHeaders = {
@@ -63,8 +64,12 @@ const corsHeaders = {
 const PORTAL_BASE_URL = "https://appjobi.com/z/";
 /** Kolik zakázek na pravidlo a tik – ať jeden servis s tisíci zakázkami nezablokuje ostatní. */
 const MAX_TICKETS_PER_RULE = 200;
-/** Události portálu se berou o něco starší než interval tiku (15 min), překryv řeší dedupe. */
-const EVENT_LOOKBACK_MS = 20 * 60 * 1000;
+/** Události portálu za poslední den: vynechaný tik ani dočasná chyba je nesmí ztratit, překryv řeší dedupe. */
+const EVENT_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+/** Kolik zakázek ve stavu se na jedno pravidlo projde (posílá se nejvýš MAX_TICKETS_PER_RULE). */
+const MAX_PROJITYCH_ZAKAZEK = 10_000;
+/** Odklad zprávy, kterou zastavil minutový strop. */
+const ODKLAD_STROPU_MS = 2 * 60 * 1000;
 /** Přeskočená / chybná status_age pravidla se zkusí znovu nejdřív za den (jinak by log rostl každých 15 minut). */
 const RETRY_SKIPPED_HOURS = 24;
 /** Kolik řádků fronty automation_schedule na jeden tik (všechny servisy dohromady). */
@@ -126,6 +131,7 @@ type Rule = {
   action: Action;
   conditions: Conditions | null;
   sort_order: number;
+  updated_at?: string | null;
 };
 
 type RunResult = "ok" | "skipped" | "error";
@@ -195,6 +201,10 @@ type EvalExtra = {
   eventId?: string;
   /** Hloubka řetězení set_status → status_change (0 = přímé volání). */
   depth?: number;
+  /** Který výskyt spouštěče to je (vstup do stavu, řádek fronty) – klíč proti dvojímu odeslání. */
+  vyskyt?: string;
+  /** Akci jde zopakovat později (fronta, tik): při minutovém stropu se nic neloguje a zkusí se znovu. */
+  opakovatelne?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -360,16 +370,23 @@ async function loadTicket(svc: SupabaseClient, ticketId: string): Promise<Ticket
 
 /** Aktivní pravidla servisu (nebo všech servisů, když serviceId chybí). */
 async function loadActiveRules(svc: SupabaseClient, serviceId?: string): Promise<Rule[]> {
-  let q = svc
-    .from("automation_rules")
-    .select("id, service_id, name, active, trigger, action, conditions, sort_order")
-    .eq("active", true)
-    .order("service_id", { ascending: true })
-    .order("sort_order", { ascending: true });
-  if (serviceId) q = q.eq("service_id", serviceId);
-  const { data, error } = await q;
-  if (error) throw new Error(`automation_rules: ${error.message}`);
-  return ((data ?? []) as Rule[]).filter((r) => r.trigger && typeof r.trigger === "object" && r.action && typeof r.action === "object");
+  // Po stránkách: odpověď má nejvýš 1000 řádků a pravidla posledních servisů by zmizela.
+  const data: Rule[] = [];
+  for (let od = 0; ; od += 1000) {
+    let q = svc
+      .from("automation_rules")
+      .select("id, service_id, name, active, trigger, action, conditions, sort_order, updated_at")
+      .eq("active", true)
+      .order("service_id", { ascending: true })
+      .order("sort_order", { ascending: true })
+      .order("id", { ascending: true });
+    if (serviceId) q = q.eq("service_id", serviceId);
+    const { data: stranka, error } = await q.range(od, od + 999);
+    if (error) throw new Error(`automation_rules: ${error.message}`);
+    data.push(...((stranka ?? []) as Rule[]));
+    if ((stranka ?? []).length < 1000) break;
+  }
+  return data.filter((r) => r.trigger && typeof r.trigger === "object" && r.action && typeof r.action === "object");
 }
 
 // ---------------------------------------------------------------------------
@@ -478,7 +495,8 @@ async function buildVars(
 // ---------------------------------------------------------------------------
 // Akce – každá vrací [výsledek, detail]; nikdy nevyhazují.
 
-type ActionOutcome = [RunResult, string | null];
+/** Třetí prvek = zpráva neodešla jen kvůli minutovému stropu a má se zkusit později. */
+type ActionOutcome = [RunResult, string | null, "pozdeji"?];
 
 /** Umí servis poslat SMS? Nárok na modul a aktivní číslo; výsledek se drží v kontextu. */
 async function smsUnavailableReason(svc: SupabaseClient, ctx: ServiceCtx): Promise<string | null> {
@@ -510,6 +528,8 @@ async function actionSms(
   days: number,
   extraVars: Record<string, string> = {},
   ucel: UcelSms = "servisni",
+  /** Pevný klíč: stejná zpráva téhož pravidla se podruhé nezaplatí ani neodešle. */
+  klic: string = `auto:${crypto.randomUUID()}`,
 ): Promise<ActionOutcome> {
   const phoneRaw = strOrNull(ticket.customer_phone);
   if (!phoneRaw) return ["skipped", "Zákazník nemá telefon"];
@@ -555,13 +575,19 @@ async function actionSms(
      v sms-send (souběžné odeslání z chatu a z automatizace strop
      nepřetáhne). Automatizace dřív posílaly úplně mimo strop. */
   const potreba = rozbor.segmentu;
-  const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, ctx.serviceId, potreba, `auto:${crypto.randomUUID()}`, "automatizace");
+  const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, ctx.serviceId, potreba, klic, "automatizace");
   // Když se balíček nepodařilo ověřit, zpráva se neodesílá – běh skončí
   // jako chyba, ať je to v `automation_runs` vidět a dá se to zopakovat.
   if (rezervace.vysledek === "chyba") return ["error", `Balíček SMS se nepodařilo ověřit: ${rezervace.chyba}`];
   if (rezervace.vysledek === "vycerpano") return ["skipped", rezervace.zprava];
-  if (rezervace.vysledek === "pojistka") return ["skipped", `Pojistka SMS (${rezervace.duvod}): ${rezervace.zprava}`];
+  if (rezervace.vysledek === "pojistka") {
+    const detail = `Pojistka SMS (${rezervace.duvod}): ${rezervace.zprava}`;
+    return jeMinutovyStrop(rezervace.duvod) ? ["skipped", detail, "pozdeji"] : ["skipped", detail];
+  }
   if (rezervace.vysledek === "bez_naroku") return ["skipped", "Modul SMS není pro servis aktivní"];
+  // Zpráva se stejným klíčem už odešla (nebo mohla odejít) – podruhé ne.
+  if (rezervace.vysledek === "uz_odeslano") return ["ok", "SMS už odešla dřív, znovu se neposílá"];
+  if (rezervace.vysledek === "nejiste") return ["ok", "SMS možná odešla dřív, znovu se neposílá"];
   if (rezervace.vysledek !== "rezervovano") return ["skipped", "SMS se už odesílá"];
   const rezervaceId = rezervace.id;
 
@@ -698,6 +724,7 @@ async function actionEmail(
     }, { svc, serviceId: ctx.serviceId, druh: "automatizace" });
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
+      if (res.status === 429 && jeMinutovyStrop(errText)) return ["skipped", "Pojistka e-mailů: minutový strop", "pozdeji"];
       return ["error", `Resend ${res.status}: ${errText.slice(0, 300)}`];
     }
     const data = (await res.json().catch(() => ({}))) as { id?: string };
@@ -844,6 +871,7 @@ async function actionReviewRequest(
   rule: Rule,
   ticket: TicketRow,
   a: Extract<Action, { type: "review_request" }>,
+  klic: string,
 ): Promise<ActionOutcome> {
   const c = rule.conditions ?? {};
   const now = new Date();
@@ -920,7 +948,7 @@ async function actionReviewRequest(
   const extraVars = { review_url: link ?? "" };
   let outcome: ActionOutcome;
   if (verdict.kanal === "sms") {
-    outcome = await actionSms(svc, ctx, ticket, sablonaSOdkazem(String(a.template ?? "") || RECENZE_VYCHOZI.sms), 0, extraVars, "recenze");
+    outcome = await actionSms(svc, ctx, ticket, sablonaSOdkazem(String(a.template ?? "") || RECENZE_VYCHOZI.sms), 0, extraVars, "recenze", klic);
   } else {
     outcome = await actionEmail(
       svc,
@@ -930,6 +958,7 @@ async function actionReviewRequest(
       sablonaSOdkazem(String(a.email_body ?? "") || RECENZE_VYCHOZI.emailText),
       0,
       extraVars,
+      { idempotencyKey: klic },
     );
   }
   if (outcome[0] !== "ok") return outcome;
@@ -947,6 +976,20 @@ async function actionReviewRequest(
   });
   const note = logErr ? ` (záznam o odeslání se neuložil: ${logErr.message})` : "";
   return ["ok", `Žádost o recenzi – ${outcome[1] ?? verdict.kanal}${note}`];
+}
+
+/** Zprávu zastavil minutový strop: naplánuje ji o chvíli později. false = nešlo, zapíše se jako přeskočená. */
+async function odlozAkci(svc: SupabaseClient, rule: Rule, ticket: TicketRow, extra: EvalExtra): Promise<boolean> {
+  const { error } = await svc.from("automation_schedule").insert({
+    service_id: rule.service_id,
+    rule_id: rule.id,
+    ticket_id: ticket.id,
+    run_at: new Date(Date.now() + ODKLAD_STROPU_MS).toISOString(),
+    payload: { vyskyt: extra.eventId ?? extra.vyskyt ?? null, stav: ticket.status },
+    detail: "Odloženo kvůli minutovému stropu zpráv",
+  });
+  // 23505 = tahle akce už ve frontě čeká.
+  return !error || error.code === "23505";
 }
 
 // ---------------------------------------------------------------------------
@@ -984,6 +1027,11 @@ async function evaluateRule(
     if (c.skip_final !== false && !targetsCurrentStatus && ctx.statuses.get(ticket.status)?.is_final) {
       return await log("skipped", `Zakázka je v koncovém stavu „${ctx.statuses.get(ticket.status)?.label ?? ticket.status}“`);
     }
+    // Pravidla „ve stavu déle než“ spouští hodiny, ne člověk: v noci se zákazníkovi nepíše.
+    // Bez řádku v logu, příští tik v denním okně to zkusí znovu.
+    if (rule.trigger.type === "status_age" && (rule.action.type === "sms" || rule.action.type === "email") && vecerniKlid(new Date(), c.time_zone)) {
+      return ["skipped", "Mimo denní dobu"];
+    }
     // U status_age s repeat_hours rozhoduje odstup opakování (řeší se před voláním), ne once_per_ticket.
     const repeating = rule.trigger.type === "status_age" && !!rule.trigger.repeat_hours;
     if (c.once_per_ticket !== false && !repeating && (await hasOkRun(svc, rule.id, ticket.id))) {
@@ -1003,13 +1051,16 @@ async function evaluateRule(
     }
 
     const a = rule.action;
+    // Jednorázové pravidlo má na zakázce jediný klíč; opakované ho má pro každý výskyt.
+    const jednou = c.once_per_ticket !== false && !repeating && a.type !== "review_request";
+    const klic = klicOdeslani(rule.id, ticket.id, jednou ? "jednou" : extra.eventId ?? extra.vyskyt ?? crypto.randomUUID());
     let outcome: ActionOutcome;
     switch (a.type) {
       case "sms":
-        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days, {}, a.ucel === "marketing" ? "marketing" : "servisni");
+        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days, {}, a.ucel === "marketing" ? "marketing" : "servisni", klic);
         break;
       case "email":
-        outcome = await actionEmail(svc, ctx, ticket, String(a.subject ?? ""), String(a.body ?? ""), days);
+        outcome = await actionEmail(svc, ctx, ticket, String(a.subject ?? ""), String(a.body ?? ""), days, {}, { idempotencyKey: klic });
         break;
       case "set_status":
         outcome = await actionSetStatus(svc, ctx, ticket, String(a.status_key ?? ""));
@@ -1021,12 +1072,16 @@ async function evaluateRule(
         outcome = await actionNotify(svc, ctx, ticket, String(a.message ?? ""), days);
         break;
       case "review_request":
-        outcome = await actionReviewRequest(svc, ctx, rule, ticket, a);
+        outcome = await actionReviewRequest(svc, ctx, rule, ticket, a, klic);
         break;
       default:
         outcome = ["error", `Neznámá akce „${(a as { type?: string }).type}“`];
     }
 
+    if (outcome[2] === "pozdeji") {
+      if (extra.opakovatelne) return outcome; // fronta i tik to zkusí samy
+      if (await odlozAkci(svc, rule, ticket, extra)) return outcome;
+    }
     await log(outcome[0], outcome[1]);
 
     // Přepnutí stavu spustí pravidla „při stavu“ pro nový stav – jen o jednu
@@ -1053,8 +1108,19 @@ async function runStatusChange(
   const rules = (preloaded ?? (await loadActiveRules(svc, ctx.serviceId))).filter(
     (r) => r.trigger.type === "status_change" && r.trigger.status_key === statusKey,
   );
+  if (!rules.length) return;
+  // Kdy zakázka do stavu vstoupila: dva souběžné požadavky tak mají stejný klíč.
+  const { data: vstup } = await svc
+    .from("ticket_history")
+    .select("id")
+    .eq("ticket_id", ticket.id)
+    .eq("details->changes->status->>new", statusKey)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const vyskyt = `stav-${(vstup as { id?: string } | null)?.id ?? statusKey}`;
   for (const rule of rules) {
-    await evaluateRule(svc, ctx, rule, ticket, { depth }, counters);
+    await evaluateRule(svc, ctx, rule, ticket, { depth, vyskyt }, counters);
   }
 }
 
@@ -1066,35 +1132,55 @@ async function runStatusAgeRule(svc: SupabaseClient, ctx: ServiceCtx, rule: Rule
   const afterHours = toNumber(t.after_hours) ?? 0;
   const repeatHours = toNumber(t.repeat_hours);
   if (!t.status_key || afterHours <= 0) return;
+  if ((rule.action.type === "sms" || rule.action.type === "email") && vecerniKlid(now, rule.conditions?.time_zone)) return;
 
-  const { data: ticketsData, error } = await svc
-    .from("tickets")
-    .select(TICKET_COLUMNS)
-    .eq("service_id", ctx.serviceId)
-    .eq("status", t.status_key)
-    .is("deleted_at", null)
-    .eq("ukazka", false)
-    .order("updated_at", { ascending: true })
-    .limit(MAX_TICKETS_PER_RULE);
-  if (error) {
-    await logRun(svc, rule, null, "error", `Načtení zakázek: ${error.message}`, counters);
-    return;
+  // Jen to, co je potřeba k výběru. Strop 200 platí pro odeslané, ne pro načtené:
+  // vyřízené zakázky by jinak obsadily všechna místa a na novější by nedošlo.
+  type Lehka = { id: string; updated_at: string | null; created_at: string };
+  const lehke: Lehka[] = [];
+  for (let od = 0; od < MAX_PROJITYCH_ZAKAZEK; od += 1000) {
+    const { data, error } = await svc
+      .from("tickets")
+      .select("id, updated_at, created_at")
+      .eq("service_id", ctx.serviceId)
+      .eq("status", t.status_key)
+      .is("deleted_at", null)
+      .eq("ukazka", false)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(od, od + 999);
+    if (error) {
+      await logRun(svc, rule, null, "error", `Načtení zakázek: ${error.message}`, counters);
+      return;
+    }
+    lehke.push(...((data ?? []) as Lehka[]));
+    if ((data ?? []).length < 1000) break;
   }
-  const tickets = (ticketsData ?? []) as unknown as TicketRow[];
-  if (!tickets.length) return;
-  const ids = tickets.map((x) => x.id);
+  if (!lehke.length) return;
+  const ids = lehke.map((x) => x.id);
 
   // Od kdy je zakázka ve stavu: poslední záznam historie, kde se stav přepnul
   // na status_key. Bez záznamu (import, starší data) updated_at, pak created_at.
   const since = new Map<string, Date>();
-  const { data: hist } = await svc
-    .from("ticket_history")
-    .select("ticket_id, created_at")
-    .in("ticket_id", ids)
-    .eq("details->changes->status->>new", t.status_key)
-    .order("created_at", { ascending: false });
-  for (const h of (hist ?? []) as Array<{ ticket_id: string; created_at: string }>) {
-    if (!since.has(h.ticket_id)) since.set(h.ticket_id, new Date(h.created_at));
+  for (let i = 0; i < ids.length; i += 100) {
+    for (let od = 0; ; od += 1000) {
+      const { data: hist, error: histErr } = await svc
+        .from("ticket_history")
+        .select("ticket_id, created_at")
+        .in("ticket_id", ids.slice(i, i + 100))
+        .eq("details->changes->status->>new", t.status_key)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(od, od + 999);
+      if (histErr) {
+        await logRun(svc, rule, null, "error", `Načtení historie: ${histErr.message}`, counters);
+        return;
+      }
+      for (const h of (hist ?? []) as Array<{ ticket_id: string; created_at: string }>) {
+        if (!since.has(h.ticket_id)) since.set(h.ticket_id, new Date(h.created_at));
+      }
+      if ((hist ?? []).length < 1000) break;
+    }
   }
 
   // Poslední spuštění pravidla na každé zakázce (jakýkoli výsledek).
@@ -1124,13 +1210,15 @@ async function runStatusAgeRule(svc: SupabaseClient, ctx: ServiceCtx, rule: Rule
     }
   }
 
-  for (const ticket of tickets) {
-    const from = since.get(ticket.id) ?? new Date(ticket.updated_at ?? ticket.created_at);
+  let provedeno = 0;
+  for (const lehka of lehke) {
+    if (provedeno >= MAX_TICKETS_PER_RULE) break;
+    const from = since.get(lehka.id) ?? new Date(lehka.updated_at ?? lehka.created_at);
     const hoursInStatus = hoursBetween(from, now);
     if (!Number.isFinite(hoursInStatus) || hoursInStatus < afterHours) continue;
 
     // Dedupe potichu (bez řádku v logu), jinak by log rostl každých 15 minut.
-    const last = lastRun.get(ticket.id);
+    const last = lastRun.get(lehka.id);
     if (last) {
       const sinceRun = hoursBetween(last.ran_at, now);
       if (last.result === "ok") {
@@ -1143,7 +1231,17 @@ async function runStatusAgeRule(svc: SupabaseClient, ctx: ServiceCtx, rule: Rule
       }
     }
 
-    await evaluateRule(svc, ctx, rule, ticket, { days: Math.floor(hoursInStatus / 24) }, counters);
+    // Celá zakázka až těsně před akcí – mezitím mohla změnit stav.
+    const ticket = await loadTicket(svc, lehka.id);
+    if (!ticket || ticket.status !== t.status_key) continue;
+    provedeno += 1;
+    const vysledek = await evaluateRule(svc, ctx, rule, ticket, {
+      days: Math.floor(hoursInStatus / 24),
+      vyskyt: `vek-${from.getTime()}-${last?.result === "ok" ? last.ran_at.getTime() : "poprve"}`,
+      opakovatelne: true,
+    }, counters);
+    // Minutový strop: zbytek počká na další tik.
+    if (vysledek[2] === "pozdeji") break;
   }
 }
 
@@ -1185,27 +1283,31 @@ async function runEventRules(svc: SupabaseClient, ctx: ServiceCtx, rules: Rule[]
     if (!mine.length) continue;
 
     // Už zpracované události tohoto pravidla (detail začíná „event:<id>“).
-    const { data: done, error: doneErr } = await svc
-      .from("automation_runs")
-      .select("detail")
-      .eq("rule_id", rule.id)
-      .gte("ran_at", new Date(now.getTime() - 2 * EVENT_LOOKBACK_MS).toISOString())
-      .like("detail", "event:%")
-      .order("ran_at", { ascending: false });
+    const done: Array<{ detail: string | null; result: RunResult }> = [];
+    let doneErr: { message: string } | null = null;
+    for (let od = 0; ; od += 1000) {
+      const { data: stranka, error: chyba } = await svc
+        .from("automation_runs")
+        .select("detail, result")
+        .eq("rule_id", rule.id)
+        .gte("ran_at", new Date(now.getTime() - EVENT_LOOKBACK_MS - 60 * 60 * 1000).toISOString())
+        .like("detail", "event:%")
+        .order("ran_at", { ascending: false })
+        .order("id")
+        .range(od, od + 999);
+      if (chyba) { doneErr = chyba; break; }
+      done.push(...((stranka ?? []) as typeof done));
+      if ((stranka ?? []).length < 1000) break;
+    }
     if (doneErr) {
       // Bez seznamu zpracovaných by se události poslaly znovu.
       await logRun(svc, rule, null, "error", `Načtení zpracovaných událostí: ${doneErr.message}`, counters);
       continue;
     }
-    const doneIds = new Set<string>();
-    for (const r of (done ?? []) as Array<{ detail: string | null }>) {
-      const m = /^event:([0-9a-f-]{36})/i.exec(r.detail ?? "");
-      if (m) doneIds.add(m[1].toLowerCase());
-    }
 
     let processed = 0;
-    for (const ev of mine) {
-      if (doneIds.has(ev.id.toLowerCase())) continue;
+    // Nové nebo upravené pravidlo se netýká událostí, které se staly před ním.
+    for (const ev of udalostiKeZpracovani(mine, done, rule.updated_at ?? null, MAX_POKUSU_UDALOSTI)) {
       if (processed >= MAX_TICKETS_PER_RULE) break;
       processed += 1;
 
@@ -1215,7 +1317,7 @@ async function runEventRules(svc: SupabaseClient, ctx: ServiceCtx, rules: Rule[]
         await logRun(svc, rule, null, "skipped", `event:${ev.id} Zakázka nenalezena`, counters);
         continue;
       }
-      await evaluateRule(svc, ctx, rule, ticket, { eventId: ev.id }, counters);
+      await evaluateRule(svc, ctx, rule, ticket, { eventId: ev.id, opakovatelne: true }, counters);
     }
   }
 }
@@ -1239,6 +1341,7 @@ type ScheduleRow = {
   kind: string;
   run_at: string;
   attempts: number;
+  payload?: { vyskyt?: string | null; stav?: string } | null;
 };
 
 async function finishSchedule(
@@ -1344,7 +1447,22 @@ async function processScheduleRow(
     }
   }
 
-  const [result, detail] = await evaluateRule(svc, ctx, rule, ticket, {}, counters);
+  // Odložená zpráva „při stavu“ už neplatí, když zakázka mezitím stav změnila.
+  if (rule.trigger.type === "status_change" && ticket.status !== rule.trigger.status_key) {
+    const detail = "Zakázka mezitím změnila stav";
+    await logRun(svc, rule, ticket.id, "skipped", detail, counters);
+    await finishSchedule(svc, row.id, "skipped", detail);
+    return;
+  }
+
+  const [result, detail, pozdeji] = await evaluateRule(svc, ctx, rule, ticket, {
+    vyskyt: row.payload?.vyskyt || `fronta-${row.id}`,
+    opakovatelne: true,
+  }, counters);
+  if (pozdeji) {
+    await finishSchedule(svc, row.id, "pending", detail, { run_at: new Date(now.getTime() + ODKLAD_STROPU_MS).toISOString() });
+    return;
+  }
   const attempts = row.attempts + 1;
   if (result === "error" && attempts < MAX_SCHEDULE_ATTEMPTS) {
     await finishSchedule(svc, row.id, "pending", detail, {
@@ -1371,7 +1489,7 @@ async function runSchedule(svc: SupabaseClient, ctxCache: Map<string, ServiceCtx
 
   const { data, error } = await svc
     .from("automation_schedule")
-    .select("id, service_id, rule_id, ticket_id, kind, run_at, attempts")
+    .select("id, service_id, rule_id, ticket_id, kind, run_at, attempts, payload")
     .eq("status", "pending")
     .lte("run_at", now.toISOString())
     .order("run_at", { ascending: true })
@@ -1539,30 +1657,50 @@ async function runPripominky(svc: SupabaseClient, ctxCache: Map<string, ServiceC
   // Hrubý výběr podle UTC (+1 den kvůli pásmům napřed); přesný „dnes“
   // a okno 9–19 h se hlídá podle pásma každého servisu zvlášť.
   const zitraUtc = new Date(now.getTime() + 24 * 3600_000).toISOString().slice(0, 10);
-  const { data, error } = await svc
-    .from("pripominky_servisu")
-    .select("id, service_id, ticket_id, datum, kanal, text, pokusy, odhlaseni_token")
-    .eq("stav", "planovano")
-    .lte("datum", zitraUtc)
-    .or(`claimed_at.is.null,claimed_at.lt.${new Date(now.getTime() - SCHEDULE_RETRY_MS).toISOString()}`)
-    .order("datum", { ascending: true })
-    .limit(MAX_SCHEDULED_PER_TICK);
-  if (error) {
-    console.error("[automations-run] pripominky_servisu select:", error.message);
-    counters.errors += 1;
-    return;
+  const nastaveniCache = new Map<string, NastaveniPripominek>();
+  const data: PripominkaRow[] = [];
+  // Vypnuté servisy svoje připomínky ve frontě nechávají. Strop proto platí až
+  // pro připomínky zapnutých, jinak by na ně kvůli cizím řádkům nedošlo.
+  for (let od = 0; od < MAX_PROJITYCH_ZAKAZEK && data.length < MAX_SCHEDULED_PER_TICK; od += 500) {
+    const { data: stranka, error } = await svc
+      .from("pripominky_servisu")
+      .select("id, service_id, ticket_id, datum, kanal, text, pokusy, odhlaseni_token")
+      .eq("stav", "planovano")
+      .lte("datum", zitraUtc)
+      .or(`claimed_at.is.null,claimed_at.lt.${new Date(now.getTime() - SCHEDULE_RETRY_MS).toISOString()}`)
+      .order("datum", { ascending: true })
+      .order("id")
+      .range(od, od + 499);
+    if (error) {
+      console.error("[automations-run] pripominky_servisu select:", error.message);
+      counters.errors += 1;
+      return;
+    }
+    const radky = (stranka ?? []) as PripominkaRow[];
+    const nove = [...new Set(radky.map((r) => r.service_id))].filter((id) => !nastaveniCache.has(id));
+    if (nove.length) {
+      const { data: nast, error: nastErr } = await svc.from("service_settings").select("service_id, config").in("service_id", nove);
+      if (nastErr) {
+        console.error("[automations-run] service_settings:", nastErr.message);
+        counters.errors += 1;
+        return;
+      }
+      const podle = new Map(((nast ?? []) as Array<{ service_id: string; config: unknown }>).map((n) => [n.service_id, n.config]));
+      for (const id of nove) nastaveniCache.set(id, nastaveniPripominek((podle.get(id) ?? {}) as Record<string, unknown>));
+    }
+    data.push(...radky.filter((r) => nastaveniCache.get(r.service_id)?.zapnuto));
+    if (radky.length < 500) break;
   }
 
-  const nastaveniCache = new Map<string, NastaveniPripominek>();
-  for (const row of (data ?? []) as PripominkaRow[]) {
-    let nastaveni = nastaveniCache.get(row.service_id);
-    if (!nastaveni) {
-      const { data: s } = await svc.from("service_settings").select("config").eq("service_id", row.service_id).maybeSingle();
-      nastaveni = nastaveniPripominek((s?.config ?? {}) as Record<string, unknown>);
-      nastaveniCache.set(row.service_id, nastaveni);
+  const prilisStare = new Date(now.getTime() - OPOZDENI_PRIPOMINKY_DNI * 24 * 3600_000).toISOString().slice(0, 10);
+  for (const row of data.slice(0, MAX_SCHEDULED_PER_TICK)) {
+    const nastaveni = nastaveniCache.get(row.service_id)!;
+    // Servis připomínky zapnul až dlouho po termínu – text už neplatí.
+    if (row.datum < prilisStare) {
+      await finishPripominka(svc, row.id, "preskoceno", `Termín připomínky je o víc než ${OPOZDENI_PRIPOMINKY_DNI} dní zpátky – neposílá se.`);
+      counters.skipped += 1;
+      continue;
     }
-    // Vypnuto: připomínka čeká, nic se neposílá ani nepřeskakuje.
-    if (!nastaveni.zapnuto) continue;
     if (!jeCasPripominky(row.datum, nastaveni.casovaZona, now)) continue;
 
     // Zámek: jen když je řádek pořád naplánovaný (souběžný tik ho mohl vzít).
@@ -1688,11 +1826,12 @@ async function handleImmediate(req: Request, svc: SupabaseClient, body: Record<s
   const serviceId = strOrNull(body.service_id);
   const ticketId = strOrNull(body.ticket_id);
   const event = strOrNull(body.event);
-  // `status_key` z těla se schválně ignoruje – viz komentář u volání níž.
+  // `status_key` z těla nerozhoduje, co se spustí – jen se porovná se zakázkou, viz níž.
   if (!serviceId || !ticketId) return json({ error: "Missing required fields: service_id, ticket_id" }, 400);
   if (event !== "status_change" && event !== "ticket_created") {
     return json({ error: "event musí být status_change nebo ticket_created" }, 400);
   }
+  const ohlasenyStav = strOrNull(body.status_key);
 
   // Členství: pod RLS uživatel vidí jen vlastní řádek (nebo jako owner/admin celý servis).
   const { data: membership, error: memErr } = await userClient
@@ -1734,6 +1873,12 @@ async function handleImmediate(req: Request, svc: SupabaseClient, body: Record<s
   // Bez platného předplatného se automaticky nic neposílá; aplikace dál
   // funguje, jen pravidla se nespouštějí.
   if (ctx.pozastaveno) return json({ ok: true, ...counters, pozastaveno: ctx.pozastaveno });
+
+  // Dvě rychlé změny stavu = dva požadavky, ale zakázka už je v tom druhém.
+  // První by jeho pravidla spustil podruhé; spustí je jen požadavek, který sedí.
+  if (event === "status_change" && ohlasenyStav && ohlasenyStav !== ticket.status) {
+    return json({ ok: true, ...counters, stav_se_zmenil: true });
+  }
 
   if (event === "ticket_created") {
     for (const rule of rules.filter((r) => r.trigger.type === "ticket_created")) {

@@ -55,6 +55,8 @@ Příklad textu: „Dobrý den, vaše zařízení je opravené a připravené k 
 
 Od teď stačí zakázku přepnout do stavu Připraveno a zpráva odejde sama. Co automatizace poslala nebo proč něco přeskočila, vidíte v přehledu spuštění pod pravidly.
 
+Pravidla, která běží podle času (třeba **Připomínka vyzvednutí**), posílají SMS a e-maily jen mezi 9. a 19. hodinou. Co vyjde na noc, odejde ráno. Zpráva po ručním přepnutí stavu odchází hned.
+
 ### Zakázky poslané poštou nebo kurýrem
 
 Zákazník, který vám zařízení poslal poštou, si ho nepřijde vyzvednout, a SMS „Připraveno k vyzvednutí“ ho jen zmate. V pravidle se SMS nebo e-mailem zaškrtněte v části Podmínky **Jen podle způsobu předání** a nechte zaškrtnuté jen **Osobně**. U každé možnosti (Osobně, Poštou / zásilkou, Kurýrem) jobi ukáže, které z vašich způsobů předání pod ni patří.
