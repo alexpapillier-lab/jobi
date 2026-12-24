@@ -1,20 +1,14 @@
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui";
+import { tr } from "../../i18n/preklad";
+import { kcText } from "../../i18n/format";
 
 /**
  * Drobnosti sdílené stromem zařízení a panelem oprav.
  */
 
-/** České skloňování podle počtu: plural(3, ["značka", "značky", "značek"]). */
-export function plural(n: number, forms: [string, string, string]) {
-  const abs = Math.abs(n);
-  if (abs === 1) return forms[0];
-  if (abs >= 2 && abs <= 4) return forms[1];
-  return forms[2];
-}
-
 export function formatKc(n: number) {
-  return `${n.toLocaleString("cs-CZ")} Kč`;
+  return kcText(n);
 }
 
 /** 45 → „45 min“, 90 → „1 h 30 min“, 120 → „2 h“. */
@@ -87,10 +81,14 @@ export function ApiPill({
 }) {
   const zdedene = !hidden && !!zdedeno;
   const title = hidden
-    ? `Neposílá se do veřejného ceníku${cascade ? ", včetně všeho pod tím" : ""}. Kliknutím zařadíte.`
+    ? cascade
+      ? tr("Neposílá se do veřejného ceníku, včetně všeho pod tím. Kliknutím zařadíte.")
+      : tr("Neposílá se do veřejného ceníku. Kliknutím zařadíte.")
     : zdedene
-      ? `Neposílá se do veřejného ceníku – ${zdedeno}. Vlastní štítek je zapnutý; kliknutím ho vypnete.`
-      : `Ve veřejném ceníku. Kliknutím vyřadíte${cascade ? " i všechno pod tím" : ""}.`;
+      ? tr("Neposílá se do veřejného ceníku – {duvod}. Vlastní štítek je zapnutý; kliknutím ho vypnete.", { duvod: zdedeno ?? "" })
+      : cascade
+        ? tr("Ve veřejném ceníku. Kliknutím vyřadíte i všechno pod tím.")
+        : tr("Ve veřejném ceníku. Kliknutím vyřadíte.");
   const jakoSkryte = hidden || zdedene;
   return (
     <button
@@ -117,7 +115,7 @@ export function ApiPill({
         whiteSpace: "nowrap",
       }}
     >
-      {jakoSkryte ? "mimo API" : "v API"}
+      {jakoSkryte ? tr("mimo API") : tr("v API")}
     </button>
   );
 }

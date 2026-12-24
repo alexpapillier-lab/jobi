@@ -7,7 +7,7 @@
  * Tohle NENÍ pro doklady, exporty ani částky. Ty se řídí zemí servisu.
  */
 import { jazyk, type Jazyk } from "./jazyk";
-import { tr } from "./preklad";
+import { tr, trN } from "./preklad";
 
 const LOCALE: Record<Jazyk, string> = { cs: "cs-CZ", en: "en-GB" };
 
@@ -67,4 +67,9 @@ export function nazevMesice(index: number): string {
 export function kcText(n: number, volby?: Intl.NumberFormatOptions): string {
   // bez-prekladu: měna servisu
   return `${n.toLocaleString("cs-CZ", volby)} Kč`;
+}
+
+/** Počet kusů: „1 ks“, „5 ks“ / „1 pc“, „5 pcs“. Znaménko u rozdílu zůstává („+2 ks“). */
+export function ksText(n: number | string): string {
+  return trN(Number(n), "{ks} ks", "{ks} ks", "{ks} ks", { ks: n });
 }

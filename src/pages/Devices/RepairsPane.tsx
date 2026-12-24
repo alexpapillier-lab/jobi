@@ -3,9 +3,10 @@ import { hledac } from "../../lib/bezDiakritiky";
 import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Button, Card, Input, Label } from "../../components/ui";
 import { ChevronDownIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon, WrenchIcon, XIcon } from "../../components/icons";
-import { ApiPill, IconButton, formatKc, formatMinutes, plural } from "./shared";
+import { ApiPill, IconButton, formatKc, formatMinutes } from "./shared";
 import { KIND_LABEL, type DevicesData, type InventoryProduct, type Repair, type RepairDraft, type Selection } from "./types";
 import { duvodSkrytiOpravy, duvodZdedenehoSkryti, ucinneSkryteModely } from "./viditelnost";
+import { tr, trD, trN } from "../../i18n/preklad";
 
 /**
  * Pravý panel: hlavička vybraného uzlu (drobečky, akce) a opravy pod ním.
@@ -101,16 +102,16 @@ export function RepairsPane(p: RepairsPaneProps) {
   const zdedenoUzlu = current && p.showPublic ? duvodZdedenehoSkryti(data, current.sel) : null;
 
   const emptyText = (() => {
-    if (p.search.trim()) return "Žádné opravy neodpovídají hledání.";
+    if (p.search.trim()) return tr("Žádné opravy neodpovídají hledání.");
     // Nový servis nemá v ceníku vůbec nic. „Vyberte značku“ ho posílalo vybrat
     // značku, která neexistuje – místo aby mu někdo řekl, že se první značka
     // zakládá vlevo ve stromu (a že jde ceník i naimportovat).
-    if (data.brands.length === 0 && p.nenacteno) return "Ceník se nepodařilo načíst. Položky nezmizely, zkuste to nahoře znovu.";
-    if (data.brands.length === 0) return "Ceník je zatím prázdný. Přidejte vlevo první značku a k jejím modelům opravy s cenou – při příjmu se pak nabídnou jedním klikem. Hotový ceník jde nahrát ze souboru.";
-    if (!selection) return data.repairs.length === 0 ? "Vyberte značku nebo hledejte." : "Žádné opravy.";
-    if (selection.kind === "model") return "Tento model zatím nemá opravy.";
-    if (selection.kind === "category") return "Tato kategorie zatím nemá opravy.";
-    return "Tato značka zatím nemá opravy.";
+    if (data.brands.length === 0 && p.nenacteno) return tr("Ceník se nepodařilo načíst. Položky nezmizely, zkuste to nahoře znovu.");
+    if (data.brands.length === 0) return tr("Ceník je zatím prázdný. Přidejte vlevo první značku a k jejím modelům opravy s cenou – při příjmu se pak nabídnou jedním klikem. Hotový ceník jde nahrát ze souboru.");
+    if (!selection) return data.repairs.length === 0 ? tr("Vyberte značku nebo hledejte.") : tr("Žádné opravy.");
+    if (selection.kind === "model") return tr("Tento model zatím nemá opravy.");
+    if (selection.kind === "category") return tr("Tato kategorie zatím nemá opravy.");
+    return tr("Tato značka zatím nemá opravy.");
   })();
 
   return (
@@ -120,7 +121,7 @@ export function RepairsPane(p: RepairsPaneProps) {
         <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             {parents.length > 0 && (
-              <nav aria-label="Umístění" style={{ display: "flex", alignItems: "center", gap: "var(--space-1)", flexWrap: "wrap", marginBottom: 2 }}>
+              <nav aria-label={tr("Umístění")} style={{ display: "flex", alignItems: "center", gap: "var(--space-1)", flexWrap: "wrap", marginBottom: 2 }}>
                 {parents.map((c, i) => (
                   <span key={c.sel.id} style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
                     {i > 0 && <ChevronRight />}
@@ -141,11 +142,11 @@ export function RepairsPane(p: RepairsPaneProps) {
                 <WrenchIcon size={16} />
               </span>
               <span style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {current ? current.name : "Všechny opravy"}
+                {current ? current.name : tr("Všechny opravy")}
               </span>
               {current && (
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 600, flexShrink: 0 }}>
-                  {KIND_LABEL[current.sel.kind].toLowerCase()}
+                  {trD(KIND_LABEL[current.sel.kind], undefined, "jedna").toLowerCase()}
                 </span>
               )}
             </div>
@@ -161,8 +162,8 @@ export function RepairsPane(p: RepairsPaneProps) {
                   onToggle={() => p.onToggleNodePublic(current.sel)}
                 />
               )}
-              <IconButton label="Přejmenovat" icon={<EditIcon size={15} />} onClick={() => p.onStartRename(current.sel)} />
-              <IconButton label="Zrušit výběr" icon={<XIcon size={15} />} onClick={() => p.onSelect(null)} />
+              <IconButton label={tr("Přejmenovat")} icon={<EditIcon size={15} />} onClick={() => p.onStartRename(current.sel)} />
+              <IconButton label={tr("Zrušit výběr")} icon={<XIcon size={15} />} onClick={() => p.onSelect(null)} />
             </div>
           )}
         </div>
@@ -175,24 +176,24 @@ export function RepairsPane(p: RepairsPaneProps) {
             </span>
             <Input
               type="search"
-              placeholder="Hledat opravu (název, podrobnosti)…"
-              aria-label="Hledat opravu"
+              placeholder={tr("Hledat opravu (název, podrobnosti)…")}
+              aria-label={tr("Hledat opravu")}
               value={p.search}
               onChange={(e) => p.onSearch(e.target.value)}
               style={{ padding: "8px 10px 8px 30px", boxShadow: "none" }}
             />
           </div>
           {p.showPublic && p.repairs.length > 0 && (
-            <div style={{ display: "flex", gap: "var(--space-1)", alignItems: "center" }} title={`Působí na ${p.repairs.length} zobrazených oprav`}>
+            <div style={{ display: "flex", gap: "var(--space-1)", alignItems: "center" }} title={tr("Působí na {pocet} zobrazených oprav", { pocet: p.repairs.length })}>
               <Button variant="ghost" size="sm" onClick={() => p.onBulkPublic(true)}>
-                Zveřejnit vše
+                {tr("Zveřejnit vše")}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => p.onBulkPublic(false)}>
-                Skrýt vše
+                {tr("Skrýt vše")}
               </Button>
             </div>
           )}
-          <span title={p.canAdd ? undefined : "Nejdřív vyberte model nebo kategorii ve stromu vlevo."} style={{ display: "inline-flex" }}>
+          <span title={p.canAdd ? undefined : tr("Nejdřív vyberte model nebo kategorii ve stromu vlevo.")} style={{ display: "inline-flex" }}>
             <Button
               data-tour="devices-pridat-opravu"
               variant="primary"
@@ -201,21 +202,21 @@ export function RepairsPane(p: RepairsPaneProps) {
               disabled={!p.canAdd || p.adding}
               onClick={p.onOpenAdd}
             >
-              Přidat opravu
+              {tr("Přidat opravu")}
             </Button>
           </span>
         </div>
 
         {p.adding && (
           <div data-tour="devices-nova-oprava" style={{ border: "1px solid var(--accent)", borderRadius: "var(--radius-sm)", padding: "var(--space-4)", background: "var(--panel-2)" }}>
-            <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)", marginBottom: "var(--space-3)" }}>Nová oprava</div>
+            <div style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)", marginBottom: "var(--space-3)" }}>{tr("Nová oprava")}</div>
             <RepairForm
               draft={p.newRepair}
               onChange={p.setNewRepair}
               models={data.models}
               products={p.products}
               showPublic={false}
-              submitLabel="Přidat opravu"
+              submitLabel={tr("Přidat opravu")}
               onSubmit={p.onSubmitAdd}
               onCancel={p.onCancelAdd}
             />
@@ -272,7 +273,7 @@ export function RepairsPane(p: RepairsPaneProps) {
                   models={data.models}
                   products={p.products}
                   showPublic={p.showPublic}
-                  submitLabel="Uložit"
+                  submitLabel={tr("Uložit")}
                   onSubmit={p.onSaveEdit}
                   onCancel={p.onCancelEdit}
                   compact
@@ -282,7 +283,7 @@ export function RepairsPane(p: RepairsPaneProps) {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0 }}>
                       {tahnoutJde && (
-                        <span aria-hidden="true" title="Přetáhněte pro změnu pořadí" style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1, letterSpacing: -2, userSelect: "none", flexShrink: 0 }}>⋮⋮</span>
+                        <span aria-hidden="true" title={tr("Přetáhněte pro změnu pořadí")} style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1, letterSpacing: -2, userSelect: "none", flexShrink: 0 }}>⋮⋮</span>
                       )}
                       <span style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {r.name}
@@ -299,11 +300,11 @@ export function RepairsPane(p: RepairsPaneProps) {
                       /* Výčet zkrácený – u opravy pro 40 modelů přebíjel všechno ostatní. Celý je v titulku. */
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2 }} title={repairModels.map((m) => m.name).join(", ")}>
                         {repairModels.slice(0, 3).map((m) => m.name).join(", ")}
-                        {repairModels.length > 3 && ` a ${repairModels.length - 3} ${plural(repairModels.length - 3, ["další", "další", "dalších"])}`}
+                        {repairModels.length > 3 && ` ${trN(repairModels.length - 3, "a {n} další", "a {n} další", "a {n} dalších")}`}
                       </div>
                     )}
                     {productNames.length > 0 && (
-                      <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2 }}>Produkty: {productNames.join(", ")}</div>
+                      <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2 }}>{tr("Produkty: {produkty}", { produkty: productNames.join(", ") })}</div>
                     )}
                     {r.details && (
                       <div
@@ -318,24 +319,24 @@ export function RepairsPane(p: RepairsPaneProps) {
                       <div style={{ fontSize: "var(--text-base)", fontWeight: 800, color: "var(--text)", whiteSpace: "nowrap" }}>{formatKc(r.price)}</div>
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap" }}>
                         {formatMinutes(r.estimatedTime)}
-                        {r.costs ? ` · náklady ${formatKc(r.costs)}` : ""}
-                        {r.warrantyMonths != null ? ` · záruka ${r.warrantyMonths === 0 ? "žádná" : `${r.warrantyMonths} měs.`}` : ""}
+                        {r.costs ? tr(" · náklady {castka}", { castka: formatKc(r.costs) }) : ""}
+                        {r.warrantyMonths != null ? (r.warrantyMonths === 0 ? tr(" · záruka žádná") : tr(" · záruka {n} měs.", { n: r.warrantyMonths })) : ""}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 0 }}>
                       {p.repairs.length > 1 && (
                         <>
                           <IconButton
-                            label="Posunout výš"
+                            label={tr("Posunout výš")}
                             icon={<span aria-hidden="true" style={{ display: "inline-flex", transform: "rotate(180deg)" }}><ChevronDownIcon size={15} /></span>}
                             disabled={index === 0}
                             onClick={() => p.onMoveRepair(r.id, -1)}
                           />
-                          <IconButton label="Posunout níž" icon={<ChevronDownIcon size={15} />} disabled={index === p.repairs.length - 1} onClick={() => p.onMoveRepair(r.id, 1)} />
+                          <IconButton label={tr("Posunout níž")} icon={<ChevronDownIcon size={15} />} disabled={index === p.repairs.length - 1} onClick={() => p.onMoveRepair(r.id, 1)} />
                         </>
                       )}
-                      <IconButton label="Upravit" icon={<EditIcon size={15} />} onClick={() => p.onStartEdit(r)} />
-                      <IconButton label="Smazat" icon={<TrashIcon size={15} />} danger onClick={() => p.onDeleteRepair(r)} />
+                      <IconButton label={tr("Upravit")} icon={<EditIcon size={15} />} onClick={() => p.onStartEdit(r)} />
+                      <IconButton label={tr("Smazat")} icon={<TrashIcon size={15} />} danger onClick={() => p.onDeleteRepair(r)} />
                     </div>
                   </div>
                 </div>
@@ -352,16 +353,16 @@ export function RepairsPane(p: RepairsPaneProps) {
             {data.brands.length === 0 && !p.nenacteno && !p.search.trim() && (
               <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
                 <Button variant="primary" size="sm" onClick={p.onOpenImport}>
-                  Import ceníku
+                  {tr("Import ceníku")}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:pruvodce", { detail: { id: "zarizeni" } }))}>
-                  Ukázat, jak
+                  {tr("Ukázat, jak")}
                 </Button>
               </div>
             )}
             {p.canAdd && !p.adding && !p.search.trim() && (
               <Button variant="soft" size="sm" icon={<PlusIcon size={14} />} onClick={p.onOpenAdd}>
-                Přidat opravu
+                {tr("Přidat opravu")}
               </Button>
             )}
           </Card>
@@ -391,7 +392,7 @@ function Chip({ children, muted = false, onRemove, extra }: { children: ReactNod
     >
       <span>{children}</span>
       {extra}
-      <IconButton label="Odebrat" icon={<XIcon size={12} />} onClick={onRemove} />
+      <IconButton label={tr("Odebrat")} icon={<XIcon size={12} />} onClick={onRemove} />
     </span>
   );
 }
@@ -485,10 +486,10 @@ export function RepairForm({
       }}
     >
       <div>
-        <Label>Modely</Label>
+        <Label>{tr("Modely")}</Label>
         <div style={{ position: "relative" }}>
           <Input
-            placeholder="Hledat model…"
+            placeholder={tr("Hledat model…")}
             value={draft.modelSearch}
             onChange={(e) => onChange((d) => ({ ...d, modelSearch: e.target.value }))}
             style={inputStyle}
@@ -513,7 +514,7 @@ export function RepairForm({
         </div>
         {draft.modelIds.length > 0 && showPublic && (
           <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: "var(--space-2)" }}>
-            Štítkem u modelu určíte, zda se tato oprava posílá do veřejného ceníku právě u něj. V aplikaci se nabízí u všech.
+            {tr("Štítkem u modelu určíte, zda se tato oprava posílá do veřejného ceníku právě u něj. V aplikaci se nabízí u všech.")}
           </div>
         )}
         {draft.modelIds.length > 0 && (
@@ -550,15 +551,15 @@ export function RepairForm({
           </div>
         )}
         {draft.modelIds.length === 0 && (
-          <div style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)", marginTop: "var(--space-1)" }}>Oprava musí mít alespoň jeden model.</div>
+          <div style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)", marginTop: "var(--space-1)" }}>{tr("Oprava musí mít alespoň jeden model.")}</div>
         )}
       </div>
 
       <div>
-        <Label>Název</Label>
+        <Label>{tr("Název")}</Label>
         <Input
           autoFocus
-          placeholder="Název opravy…"
+          placeholder={tr("Název opravy…")}
           value={draft.name}
           onChange={(e) => onChange((d) => ({ ...d, name: e.target.value }))}
           onKeyDown={(e) => {
@@ -573,29 +574,29 @@ export function RepairForm({
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: "var(--space-2)" }}>
         <div>
-          <Label>Cena (Kč)</Label>
+          <Label>{tr("Cena (Kč)")}</Label>
           <PoleCastky nezaporna className="ui-input" placeholder="0" value={draft.price} onChange={(e) => onChange((d) => ({ ...d, price: e.target.value }))} style={inputStyle} />
         </div>
         <div>
-          <Label>Čas (min)</Label>
+          <Label>{tr("Čas (min)")}</Label>
           <Input type="number" inputMode="numeric" placeholder="0" value={draft.time} onChange={(e) => onChange((d) => ({ ...d, time: e.target.value }))} style={inputStyle} />
         </div>
         <div>
-          <Label>Náklady (Kč, volitelné)</Label>
+          <Label>{tr("Náklady (Kč, volitelné)")}</Label>
           <PoleCastky nezaporna className="ui-input" placeholder="0" value={draft.costs} onChange={(e) => onChange((d) => ({ ...d, costs: e.target.value }))} style={inputStyle} />
         </div>
         <div>
           {/* Prázdné = výchozí záruka servisu (Nastavení → Průběh zakázky → Reklamace a záruka). */}
-          <Label>Záruka (měsíců)</Label>
-          <Input type="number" inputMode="numeric" min={0} max={120} placeholder="výchozí" title="Prázdné = výchozí záruka servisu, 0 = bez záruky" value={draft.warranty} onChange={(e) => onChange((d) => ({ ...d, warranty: e.target.value }))} style={inputStyle} />
+          <Label>{tr("Záruka (měsíců)")}</Label>
+          <Input type="number" inputMode="numeric" min={0} max={120} placeholder={tr("výchozí")} title={tr("Prázdné = výchozí záruka servisu, 0 = bez záruky")} value={draft.warranty} onChange={(e) => onChange((d) => ({ ...d, warranty: e.target.value }))} style={inputStyle} />
         </div>
       </div>
 
       <div>
-        <Label>Produkty</Label>
+        <Label>{tr("Produkty")}</Label>
         <div style={{ position: "relative" }}>
           <Input
-            placeholder="Hledat produkt…"
+            placeholder={tr("Hledat produkt…")}
             value={draft.productSearch}
             onChange={(e) => onChange((d) => ({ ...d, productSearch: e.target.value }))}
             style={inputStyle}
@@ -618,10 +619,10 @@ export function RepairForm({
                       {x.name}
                       {x.sku ? ` (${x.sku})` : ""}
                     </div>
-                    {!linked && <div style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)" }}>Není přiřazen k vybranému modelu</div>}
+                    {!linked && <div style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)" }}>{tr("Není přiřazen k vybranému modelu")}</div>}
                     {x.modelIds.length > 0 && (
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                        Modely: {x.modelIds.map((mid) => models.find((m) => m.id === mid)?.name).filter(Boolean).join(", ")}
+                        {tr("Modely: {modely}", { modely: x.modelIds.map((mid) => models.find((m) => m.id === mid)?.name).filter(Boolean).join(", ") })}
                       </div>
                     )}
                   </button>
@@ -646,10 +647,10 @@ export function RepairForm({
       </div>
 
       <div>
-        <Label>Podrobnosti</Label>
+        <Label>{tr("Podrobnosti")}</Label>
         <textarea
           className="ui-input"
-          placeholder="Podrobnosti…"
+          placeholder={tr("Podrobnosti…")}
           value={draft.details}
           onChange={(e) => onChange((d) => ({ ...d, details: e.target.value }))}
           style={{ ...inputStyle, minHeight: compact ? 50 : 60, resize: "vertical" }}
@@ -658,7 +659,7 @@ export function RepairForm({
 
       <div style={{ display: "flex", gap: "var(--space-2)", justifyContent: "flex-end" }}>
         <Button variant="soft" onClick={onCancel}>
-          Zrušit
+          {tr("Zrušit")}
         </Button>
         <Button data-tour={compact ? undefined : "devices-ulozit-opravu"} variant="primary" onClick={onSubmit} disabled={!canSubmit}>
           {submitLabel}

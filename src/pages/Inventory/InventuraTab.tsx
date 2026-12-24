@@ -18,9 +18,11 @@ import {
   zahajitInventuru, zapsatNapocitano, zrusitInventuru,
 } from "../../lib/inventuraDb";
 import { InventoryDialog } from "./InventoryDialog";
+import { tr, trD, trN } from "../../i18n/preklad";
+import { datumCasText, ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 });
-const formatKcPresne = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
+const formatKcPresne = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", minimumFractionDigits: 0, maximumFractionDigits: 2 }); // bez-prekladu: měna servisu
 
 /** Kolik řádků se vykreslí najednou – tisíc polí naráz by stránku zpomalilo. */
 const RADKU_NA_STRANKU = 200;
@@ -32,13 +34,9 @@ function formatDatum(iso: string | null): string {
   if (!iso) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return d.toLocaleString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return datumCasText(d, { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function sklonuj(n: number, tvary: [string, string, string]) {
-  const t = n === 1 ? tvary[0] : n >= 2 && n <= 4 ? tvary[1] : tvary[2];
-  return `${n} ${t}`;
-}
 
 function stahnoutCsv(obsah: string, nazev: string) {
   const blob = new Blob([obsah], { type: "text/csv;charset=utf-8" });
@@ -64,18 +62,18 @@ function cekajiciVeFronte(): Set<string> {
 
 function RozdilText({ r }: { r: number | null }) {
   if (r === null) return <span style={{ color: "var(--muted)" }}>–</span>;
-  if (r === 0) return <span style={{ color: "var(--success-text)", fontWeight: 700 }}>sedí</span>;
+  if (r === 0) return <span style={{ color: "var(--success-text)", fontWeight: 700 }}>{tr("sedí")}</span>;
   return (
     <span style={{ color: r < 0 ? "var(--danger-text)" : "var(--info-text)", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
-      {r > 0 ? `+${r}` : r} ks
+      {ksText(r > 0 ? `+${r}` : r)}
     </span>
   );
 }
 
 function StavPill({ status }: { status: Inventura["status"] }) {
-  if (status === "open") return <Pill color="var(--warning-text)" dot>Rozdělaná</Pill>;
-  if (status === "closed") return <Pill color="var(--success-text)" dot>Uzavřená</Pill>;
-  return <Pill color="var(--muted)" dot>Zrušená</Pill>;
+  if (status === "open") return <Pill color="var(--warning-text)" dot>{tr("Rozdělaná")}</Pill>;
+  if (status === "closed") return <Pill color="var(--success-text)" dot>{tr("Uzavřená")}</Pill>;
+  return <Pill color="var(--muted)" dot>{tr("Zrušená")}</Pill>;
 }
 
 function SouhrnDlazdice({ s }: { s: SouhrnInventury }) {
@@ -88,26 +86,26 @@ function SouhrnDlazdice({ s }: { s: SouhrnInventury }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "var(--space-3)" }}>
       <div style={kpi}>
-        <span style={popisek}>Spočítáno</span>
+        <span style={popisek}>{tr("Spočítáno")}</span>
         <span style={hodnota}>{s.spocitano} / {s.polozek}</span>
       </div>
-      <div style={kpi} title="Kusy, které podle evidence měly být na skladě a nejsou. Oceněno nákupní cenou.">
-        <span style={popisek}>Manko</span>
+      <div style={kpi} title={tr("Kusy, které podle evidence měly být na skladě a nejsou. Oceněno nákupní cenou.")}>
+        <span style={popisek}>{tr("Manko")}</span>
         <span style={{ ...hodnota, color: s.mankoKs > 0 ? "var(--danger-text)" : "var(--text)" }}>
-          {s.mankoKs} ks · {formatKc.format(s.mankoKc)}
+          {ksText(s.mankoKs)} · {formatKc.format(s.mankoKc)}
         </span>
       </div>
-      <div style={kpi} title="Kusy navíc proti evidenci. Oceněno nákupní cenou.">
-        <span style={popisek}>Přebytek</span>
+      <div style={kpi} title={tr("Kusy navíc proti evidenci. Oceněno nákupní cenou.")}>
+        <span style={popisek}>{tr("Přebytek")}</span>
         <span style={{ ...hodnota, color: s.prebytekKs > 0 ? "var(--info-text)" : "var(--text)" }}>
-          {s.prebytekKs} ks · {formatKc.format(s.prebytekKc)}
+          {ksText(s.prebytekKs)} · {formatKc.format(s.prebytekKc)}
         </span>
       </div>
-      <div style={kpi} title="Řádky s rozdílem; kolik z nich nejde ocenit, protože produkt nemá nákupní cenu.">
-        <span style={popisek}>S rozdílem</span>
+      <div style={kpi} title={tr("Řádky s rozdílem; kolik z nich nejde ocenit, protože produkt nemá nákupní cenu.")}>
+        <span style={popisek}>{tr("S rozdílem")}</span>
         <span style={hodnota}>
           {s.sRozdilem}
-          {s.bezCeny > 0 && <span style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)", fontWeight: 700 }}> · {s.bezCeny} bez ceny</span>}
+          {s.bezCeny > 0 && <span style={{ fontSize: "var(--text-xs)", color: "var(--warning-text)", fontWeight: 700 }}> {tr("· {pocet} bez ceny", { pocet: s.bezCeny })}</span>}
         </span>
       </div>
     </div>
@@ -230,7 +228,7 @@ export function InventuraTab({
       return;
     }
     if (r.error) {
-      reportError({ code: "inventura.load_failed", error: new Error(r.error), userMessage: "Inventury se nepodařilo načíst.", source: "InventuraTab.prenacistInventury", serviceId: activeServiceId });
+      reportError({ code: "inventura.load_failed", error: new Error(r.error), userMessage: tr("Inventury se nepodařilo načíst."), source: "InventuraTab.prenacistInventury", serviceId: activeServiceId });
       setNacteno(true);
       return;
     }
@@ -247,7 +245,7 @@ export function InventuraTab({
   const aplikovatPolozky = useCallback((id: string, r: Awaited<ReturnType<typeof nactiPolozky>>) => {
     if (vybranaRef.current !== id) return;
     if (r.error) {
-      reportError({ code: "inventura.items_load_failed", error: new Error(r.error), userMessage: "Položky inventury se nepodařilo načíst.", source: "InventuraTab.prenacistPolozky", serviceId: activeServiceId });
+      reportError({ code: "inventura.items_load_failed", error: new Error(r.error), userMessage: tr("Položky inventury se nepodařilo načíst."), source: "InventuraTab.prenacistPolozky", serviceId: activeServiceId });
       setNactenoPolozky(true);
       return;
     }
@@ -394,7 +392,11 @@ export function InventuraTab({
   const souhrn = useMemo(() => souhrnInventury(polozky), [polozky]);
   const prubeh = useMemo(() => prubehInventury(polozky), [polozky]);
   const zobrazene = useMemo(() => filtrujPolozky(polozky, hledat, filtr), [polozky, hledat, filtr]);
-  const jmeno = (id: string | null) => (id ? jmena[id] || "Kolega" : "–");
+  const jmeno = (id: string | null) => (id ? jmena[id] || tr("Kolega") : "–");
+  const uzavrel = (i: Inventura) => {
+    const h = { kdo: jmeno(i.uzavrel), kdy: formatDatum(i.uzavrenoAt) };
+    return i.status === "closed" ? tr("uzavřel {kdo} {kdy}", h) : tr("zrušil {kdo} {kdy}", h);
+  };
 
   /* Hledání bez výsledku mezi řádky: nabídnout produkty skladu, které v inventuře nejsou. */
   const kPridani = useMemo(() => {
@@ -419,14 +421,14 @@ export function InventuraTab({
       return;
     }
     if (r.error || !r.data) {
-      reportError({ code: "inventura.start_failed", error: new Error(r.error ?? "bez id"), userMessage: r.error ? `Inventuru se nepodařilo zahájit: ${r.error}` : "Inventuru se nepodařilo zahájit.", source: "InventuraTab.zahajit", serviceId: activeServiceId });
+      reportError({ code: "inventura.start_failed", error: new Error(r.error ?? "bez id"), userMessage: r.error ? tr("Inventuru se nepodařilo zahájit: {error}", { error: r.error }) : tr("Inventuru se nepodařilo zahájit."), source: "InventuraTab.zahajit", serviceId: activeServiceId });
       return;
     }
     setNovaPoznamka("");
     setVcetneNulovych(false);
     await prenacistInventury();
     otevrit(r.data);
-    showToast("Inventura zahájena – zapisujte napočítané kusy.");
+    showToast(tr("Inventura zahájena – zapisujte napočítané kusy."));
   };
 
   const ulozitRadek = useCallback(
@@ -475,7 +477,7 @@ export function InventuraTab({
       }
       if (posledni) zmenPolozky((prev) => prev.map((x) => (x.id === p.id ? { ...x, napocitano: puvodni } : x)));
       setChybyRadku((c) => ({ ...c, [p.id]: r.zprava }));
-      reportError({ code: "inventura.count_failed", error: new Error(r.zprava), userMessage: `Počet „${p.nazev}“ se nezapsal: ${r.zprava}`, source: "InventuraTab.ulozitRadek", serviceId: activeServiceId });
+      reportError({ code: "inventura.count_failed", error: new Error(r.zprava), userMessage: tr("Počet „{nazev}“ se nezapsal: {zprava}", { nazev: p.nazev, zprava: r.zprava }), source: "InventuraTab.ulozitRadek", serviceId: activeServiceId });
       return false;
     },
     [activeServiceId, inventury]
@@ -525,7 +527,7 @@ export function InventuraTab({
     const radek = najdiPodleKodu(polozkyRef.current, k);
     if (radek) {
       if (radek.id in rozepsaneRef.current) {
-        showToast(`„${radek.nazev}“ právě někdo přepisuje ručně – dokončete zápis v řádku.`, "info");
+        showToast(tr("„{nazev}“ právě někdo přepisuje ručně – dokončete zápis v řádku.", { nazev: radek.nazev }), "info");
         zvyraznit(radek.id);
         return;
       }
@@ -535,7 +537,7 @@ export function InventuraTab({
     }
     const produkt = najdiProduktPodleKodu(products, k);
     if (!produkt) {
-      showToast(`Kód „${k}“ nepatří žádnému produktu ve skladu.`, "error");
+      showToast(tr("Kód „{k}“ nepatří žádnému produktu ve skladu.", { k }), "error");
       return;
     }
     const existujici = polozkyRef.current.find((p) => p.productId === produkt.id);
@@ -551,7 +553,7 @@ export function InventuraTab({
     if (!vybrana) return;
     const r = await pridatProdukt(vybrana.id, productId);
     if (r.error || !r.data) {
-      reportError({ code: "inventura.add_failed", error: new Error(r.error ?? "bez id"), userMessage: r.error ? `Produkt se nepodařilo přidat: ${r.error}` : "Produkt se nepodařilo přidat.", source: "InventuraTab.pridatDoInventury", serviceId: activeServiceId });
+      reportError({ code: "inventura.add_failed", error: new Error(r.error ?? "bez id"), userMessage: r.error ? tr("Produkt se nepodařilo přidat: {error}", { error: r.error }) : tr("Produkt se nepodařilo přidat."), source: "InventuraTab.pridatDoInventury", serviceId: activeServiceId });
       return;
     }
     const polozkyRes = await nactiPolozky(vybrana.id);
@@ -563,7 +565,7 @@ export function InventuraTab({
       setHledat("");
       zvyraznit(nova.id);
     }
-    showToast("Produkt přidán do inventury.");
+    showToast(tr("Produkt přidán do inventury."));
   };
 
   const cekajiciTetoInventury = () => {
@@ -576,7 +578,7 @@ export function InventuraTab({
     if (!vybrana || uzaviram) return;
     const cekaji = cekajiciTetoInventury();
     if (cekaji > 0) {
-      showToast(`Ještě se ukládá ${sklonuj(cekaji, ["počet", "počty", "počtů"])}. Počkejte, až se všechno zapíše, pak inventuru uzavřete.`, "error");
+      showToast(trN(cekaji, "Ještě se ukládá {n} počet. Počkejte, až se všechno zapíše, pak inventuru uzavřete.", "Ještě se ukládá {n} počty. Počkejte, až se všechno zapíše, pak inventuru uzavřete.", "Ještě se ukládá {n} počtů. Počkejte, až se všechno zapíše, pak inventuru uzavřete."), "error");
       return;
     }
     const moznost = lzeUzavrit(vybrana, polozky, bezeZmeny);
@@ -588,13 +590,13 @@ export function InventuraTab({
     const r = await uzavritInventuru(vybrana.id, bezeZmeny, poznamkaUzavreni);
     setUzaviram(false);
     if (r.error) {
-      reportError({ code: "inventura.close_failed", error: new Error(r.error), userMessage: `Inventuru se nepodařilo uzavřít: ${r.error}`, source: "InventuraTab.uzavrit", serviceId: activeServiceId });
+      reportError({ code: "inventura.close_failed", error: new Error(r.error), userMessage: tr("Inventuru se nepodařilo uzavřít: {error}", { error: r.error }), source: "InventuraTab.uzavrit", serviceId: activeServiceId });
       return;
     }
     setUzavritOtevreno(false);
     setBezeZmeny(false);
     setPoznamkaUzavreni("");
-    showToast("Inventura uzavřena, stav skladu srovnán s napočítaným.");
+    showToast(tr("Inventura uzavřena, stav skladu srovnán s napočítaným."));
     await prenacistInventury();
     await prenacistPolozky(vybrana.id);
     setFiltr("rozdily");
@@ -606,7 +608,7 @@ export function InventuraTab({
     const r = await zrusitInventuru(vybrana.id);
     if (r.error) throw new Error(r.error);
     setZrusitOtevreno(false);
-    showToast("Inventura zrušena, sklad zůstal beze změny.", "info");
+    showToast(tr("Inventura zrušena, sklad zůstal beze změny."), "info");
     await prenacistInventury();
     otevrit(null);
   };
@@ -616,7 +618,7 @@ export function InventuraTab({
     if (inv.id !== vybranaId) {
       const r = await nactiPolozky(inv.id);
       if (r.error) {
-        reportError({ code: "inventura.export_failed", error: new Error(r.error), userMessage: "Protokol se nepodařilo připravit.", source: "InventuraTab.exportovat", serviceId: activeServiceId });
+        reportError({ code: "inventura.export_failed", error: new Error(r.error), userMessage: tr("Protokol se nepodařilo připravit."), source: "InventuraTab.exportovat", serviceId: activeServiceId });
         return;
       }
       radky = r.data;
@@ -637,7 +639,7 @@ export function InventuraTab({
   if (nedostupne) {
     return (
       <div className="ui-card" style={{ color: "var(--muted)", fontSize: "var(--text-sm)" }}>
-        {HLASKA_INVENTURA_NEDOSTUPNA}
+        {trD(HLASKA_INVENTURA_NEDOSTUPNA)}
       </div>
     );
   }
@@ -669,22 +671,22 @@ export function InventuraTab({
                 <StavPill status={vybrana.status} />
               </div>
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: 2 }}>
-                {vybrana.skladNazev || "Smazaný sklad"}
-                {pobocka ? ` · ${pobocka}` : ""} · zahájil {jmeno(vybrana.zahajil)} {formatDatum(vybrana.zahajenoAt)}
-                {vybrana.uzavrenoAt && ` · ${vybrana.status === "closed" ? "uzavřel" : "zrušil"} ${jmeno(vybrana.uzavrel)} ${formatDatum(vybrana.uzavrenoAt)}`}
+                {vybrana.skladNazev || tr("Smazaný sklad")}
+                {pobocka ? ` · ${pobocka}` : ""} · {tr("zahájil {kdo} {kdy}", { kdo: jmeno(vybrana.zahajil), kdy: formatDatum(vybrana.zahajenoAt) })}
+                {vybrana.uzavrenoAt && ` · ${uzavrel(vybrana)}`}
               </div>
               {vybrana.poznamka && <div style={{ fontSize: "var(--text-sm)", marginTop: "var(--space-1)" }}>{vybrana.poznamka}</div>}
               {vybrana.status === "closed" && vybrana.nespocitaneBezeZmeny && (
-                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: "var(--space-1)" }}>Nespočítané položky zůstaly beze změny.</div>
+                <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: "var(--space-1)" }}>{tr("Nespočítané položky zůstaly beze změny.")}</div>
               )}
             </div>
             <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
-              <Button variant="ghost" onClick={() => otevrit(null)}>Zpět na přehled</Button>
+              <Button variant="ghost" onClick={() => otevrit(null)}>{tr("Zpět na přehled")}</Button>
               <Button variant="soft" icon={<DownloadIcon size={14} />} onClick={() => void exportovat(vybrana)} disabled={!nactenoPolozky}>
-                Protokol CSV
+                {tr("Protokol CSV")}
               </Button>
               {otevrena && canManage && (
-                <Button variant="ghost" icon={<XIcon size={14} />} onClick={() => setZrusitOtevreno(true)}>Zrušit inventuru</Button>
+                <Button variant="ghost" icon={<XIcon size={14} />} onClick={() => setZrusitOtevreno(true)}>{tr("Zrušit inventuru")}</Button>
               )}
               {otevrena && (
                 <Button
@@ -692,13 +694,13 @@ export function InventuraTab({
                   variant="primary"
                   icon={<CheckIcon size={14} />}
                   disabled={!canClose || !nactenoPolozky}
-                  title={canClose ? "Ukáže rozdíly a po potvrzení srovná sklad s napočítaným." : "Uzavřít inventuru smí jen kdo má právo upravovat sklad i měnit množství."}
+                  title={canClose ? tr("Ukáže rozdíly a po potvrzení srovná sklad s napočítaným.") : tr("Uzavřít inventuru smí jen kdo má právo upravovat sklad i měnit množství.")}
                   onClick={() => {
                     setBezeZmeny(false);
                     setUzavritOtevreno(true);
                   }}
                 >
-                  Uzavřít inventuru
+                  {tr("Uzavřít inventuru")}
                 </Button>
               )}
             </div>
@@ -707,7 +709,7 @@ export function InventuraTab({
           {otevrena && (
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--text-sm)", marginBottom: 4 }}>
-                <span style={{ fontWeight: 800 }}>Spočítáno {prubeh.hotovo} / {prubeh.celkem}</span>
+                <span style={{ fontWeight: 800 }}>{tr("Spočítáno {hotovo} / {celkem}", { hotovo: prubeh.hotovo, celkem: prubeh.celkem })}</span>
                 <span style={{ color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{prubeh.procento} %</span>
               </div>
               <div
@@ -715,7 +717,7 @@ export function InventuraTab({
                 aria-valuemin={0}
                 aria-valuemax={prubeh.celkem}
                 aria-valuenow={prubeh.hotovo}
-                aria-label="Průběh inventury"
+                aria-label={tr("Průběh inventury")}
                 style={{ height: 8, borderRadius: 999, background: "var(--panel-2)", border: "1px solid var(--border)", overflow: "hidden" }}
               >
                 <div style={{ width: `${prubeh.procento}%`, height: "100%", background: prubeh.procento === 100 ? "var(--success)" : "var(--accent)", transition: "width 0.3s" }} />
@@ -727,7 +729,7 @@ export function InventuraTab({
 
           {otevrena && !canCount && (
             <div style={{ fontSize: "var(--text-sm)", color: "var(--warning-text)", display: "flex", gap: 6, alignItems: "center" }}>
-              <WarningIcon size={14} /> Nemáte právo zapisovat do skladu – inventuru vidíte jen pro čtení.
+              <WarningIcon size={14} /> {tr("Nemáte právo zapisovat do skladu – inventuru vidíte jen pro čtení.")}
             </div>
           )}
 
@@ -739,8 +741,8 @@ export function InventuraTab({
               <Input
                 value={hledat}
                 onChange={(e) => setHledat(e.target.value)}
-                placeholder="Hledat produkt nebo kód…"
-                aria-label="Hledat v inventuře"
+                placeholder={tr("Hledat produkt nebo kód…")}
+                aria-label={tr("Hledat v inventuře")}
                 style={{ paddingLeft: 30 }}
               />
             </div>
@@ -755,33 +757,33 @@ export function InventuraTab({
                 <Input
                   value={kod}
                   onChange={(e) => setKod(e.target.value)}
-                  placeholder="Čtečka: načtěte kód (+1 ks)"
+                  placeholder={tr("Čtečka: načtěte kód (+1 ks)")}
                   data-tour="inventura-ctecka"
-                  aria-label="Kód ze čtečky"
-                  title="Kód produktu (SKU) z čtečky nebo ručně a Enter. Každé načtení přičte jeden kus; díl, který v inventuře není, se přidá."
+                  aria-label={tr("Kód ze čtečky")}
+                  title={tr("Kód produktu (SKU) z čtečky nebo ručně a Enter. Každé načtení přičte jeden kus; díl, který v inventuře není, se přidá.")}
                   autoComplete="off"
                 />
               </form>
             )}
             <Segmented
               size="sm"
-              ariaLabel="Filtr řádků inventury"
+              ariaLabel={tr("Filtr řádků inventury")}
               value={filtr}
               onChange={(v) => {
                 setFiltr(v);
                 setZobrazitRadku(RADKU_NA_STRANKU);
               }}
               options={[
-                { value: "vse", label: `Vše ${prubeh.celkem}` },
-                { value: "nespocitane", label: `Nespočítané ${prubeh.celkem - prubeh.hotovo}` },
-                { value: "rozdily", label: `Rozdíly ${rozdily.length}` },
+                { value: "vse", label: tr("Vše {pocet}", { pocet: prubeh.celkem }) },
+                { value: "nespocitane", label: tr("Nespočítané {pocet}", { pocet: prubeh.celkem - prubeh.hotovo }) },
+                { value: "rozdily", label: tr("Rozdíly {pocet}", { pocet: rozdily.length }) },
               ]}
             />
           </div>
 
           {kPridani.length > 0 && canCount && (
             <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center", fontSize: "var(--text-sm)" }}>
-              <span style={{ color: "var(--muted)" }}>Není v inventuře, přidat:</span>
+              <span style={{ color: "var(--muted)" }}>{tr("Není v inventuře, přidat:")}</span>
               {kPridani.map((p) => (
                 <Button key={p.id} size="sm" variant="soft" icon={<PlusIcon size={12} />} onClick={() => void pridatDoInventury(p.id, null)}>
                   {p.name}
@@ -791,25 +793,25 @@ export function InventuraTab({
           )}
 
           {!nactenoPolozky ? (
-            <div style={{ padding: "var(--space-5)", textAlign: "center", color: "var(--muted)" }}>Načítám položky…</div>
+            <div style={{ padding: "var(--space-5)", textAlign: "center", color: "var(--muted)" }}>{tr("Načítám položky…")}</div>
           ) : polozky.length === 0 ? (
             <div style={{ padding: "var(--space-5)", textAlign: "center", color: "var(--muted)" }}>
-              V inventuře nejsou žádné položky. Ve skladu nebylo nic evidováno – díly, které na regálu najdete, přidejte hledáním nebo čtečkou.
+              {tr("V inventuře nejsou žádné položky. Ve skladu nebylo nic evidováno – díly, které na regálu najdete, přidejte hledáním nebo čtečkou.")}
             </div>
           ) : zobrazene.length === 0 ? (
-            <div style={{ padding: "var(--space-5)", textAlign: "center", color: "var(--muted)" }}>Nic neodpovídá hledání ani filtru.</div>
+            <div style={{ padding: "var(--space-5)", textAlign: "center", color: "var(--muted)" }}>{tr("Nic neodpovídá hledání ani filtru.")}</div>
           ) : (
             <div data-tour="inventura-polozky" style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--text-sm)" }}>
                 <thead>
                   <tr style={{ textAlign: "left", color: "var(--muted)", fontSize: "var(--text-xs)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                    <th style={{ padding: "6px 8px" }}>Produkt</th>
-                    <th style={{ padding: "6px 8px", textAlign: "right" }} title="Evidovaný stav ve skladu při zahájení (a při počítání, pokud se mezitím změnil).">Evidováno</th>
-                    <th style={{ padding: "6px 8px", textAlign: "right" }} title="Rezervováno pro zakázky – díly pořád leží na regálu, počítejte je.">Rezerv.</th>
-                    <th style={{ padding: "6px 8px", width: 110 }}>Napočítáno</th>
-                    <th style={{ padding: "6px 8px", textAlign: "right" }}>Rozdíl</th>
-                    <th style={{ padding: "6px 8px", textAlign: "right" }}>Kč</th>
-                    <th style={{ padding: "6px 8px" }}>Kdo</th>
+                    <th style={{ padding: "6px 8px" }}>{tr("Produkt")}</th>
+                    <th style={{ padding: "6px 8px", textAlign: "right" }} title={tr("Evidovaný stav ve skladu při zahájení (a při počítání, pokud se mezitím změnil).")}>{tr("Evidováno")}</th>
+                    <th style={{ padding: "6px 8px", textAlign: "right" }} title={tr("Rezervováno pro zakázky – díly pořád leží na regálu, počítejte je.")}>{tr("Rezerv.")}</th>
+                    <th style={{ padding: "6px 8px", width: 110 }}>{tr("Napočítáno")}</th>
+                    <th style={{ padding: "6px 8px", textAlign: "right" }}>{tr("Rozdíl")}</th>
+                    <th style={{ padding: "6px 8px", textAlign: "right" }}>{tr("Kč")}</th>
+                    <th style={{ padding: "6px 8px" }}>{tr("Kdo")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -833,17 +835,17 @@ export function InventuraTab({
                         }}
                       >
                         <td style={{ padding: "6px 8px", minWidth: 180 }}>
-                          <div style={{ fontWeight: 700 }}>{p.nazev}{smazany && " (smazaný produkt)"}</div>
+                          <div style={{ fontWeight: 700 }}>{p.nazev}{smazany && tr(" (smazaný produkt)")}</div>
                           <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                            {p.sku || "bez kódu"}
-                            {p.pridanoRucne && " · přidáno při inventuře"}
+                            {p.sku || tr("bez kódu")}
+                            {p.pridanoRucne && tr(" · přidáno při inventuře")}
                           </div>
                         </td>
                         <td style={{ padding: "6px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                           {p.ocekavano}
                           {p.stavPriPocitani !== null && p.stavPriPocitani !== p.ocekavano && (
-                            <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }} title="Sklad se mezi zahájením a spočítáním pohnul (zakázka, objednávka). Rozdíl se počítá proti tomuhle číslu.">
-                              při počítání {zaklad}
+                            <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }} title={tr("Sklad se mezi zahájením a spočítáním pohnul (zakázka, objednávka). Rozdíl se počítá proti tomuhle číslu.")}>
+                              {tr("při počítání {zaklad}", { zaklad })}
                             </div>
                           )}
                         </td>
@@ -862,7 +864,7 @@ export function InventuraTab({
                                 value={text}
                                 invalid={!!chyba}
                                 placeholder="–"
-                                aria-label={`Napočítáno: ${p.nazev}`}
+                                aria-label={tr("Napočítáno: {nazev}", { nazev: p.nazev })}
                                 title={chyba}
                                 onChange={(e) => {
                                   nastavRozepsane(p.id, e.target.value);
@@ -893,28 +895,28 @@ export function InventuraTab({
                                 }}
                                 style={{ width: 90, textAlign: "right", fontVariantNumeric: "tabular-nums" }}
                               />
-                              {ukladam.has(p.id) && <div style={{ fontSize: 10, color: "var(--muted)" }}>Ukládám…</div>}
+                              {ukladam.has(p.id) && <div style={{ fontSize: 10, color: "var(--muted)" }}>{tr("Ukládám…")}</div>}
                               {veFronte.has(p.id) && !ukladam.has(p.id) && (
-                                <div style={{ fontSize: 10, color: "var(--warning-text)" }} title="Spojení vypadlo. Počet se uloží sám, jakmile bude připojení.">Čeká na síť</div>
+                                <div style={{ fontSize: 10, color: "var(--warning-text)" }} title={tr("Spojení vypadlo. Počet se uloží sám, jakmile bude připojení.")}>{tr("Čeká na síť")}</div>
                               )}
                               {chyba && <div style={{ fontSize: 10, color: "var(--danger-text)", maxWidth: 160 }}>{chyba}</div>}
                             </>
                           ) : (
                             <span style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums", color: nespocitano ? "var(--muted)" : "var(--text)" }}>
-                              {nespocitano ? "nespočítáno" : p.napocitano}
+                              {nespocitano ? tr("nespočítáno") : p.napocitano}
                             </span>
                           )}
                         </td>
                         <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap" }}>
                           <RozdilText r={r} />
                           {vybrana.status === "closed" && p.zapsanyRozdil !== null && r !== null && p.zapsanyRozdil !== r && (
-                            <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }} title="Sklad nejde pod nulu – zapsalo se méně.">
-                              zapsáno {p.zapsanyRozdil > 0 ? `+${p.zapsanyRozdil}` : p.zapsanyRozdil}
+                            <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }} title={tr("Sklad nejde pod nulu – zapsalo se méně.")}>
+                              {tr("zapsáno {ks}", { ks: p.zapsanyRozdil > 0 ? `+${p.zapsanyRozdil}` : p.zapsanyRozdil })}
                             </div>
                           )}
                         </td>
                         <td style={{ padding: "6px 8px", textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: kc === null ? "var(--muted)" : kc < 0 ? "var(--danger-text)" : kc > 0 ? "var(--info-text)" : "var(--muted)" }}>
-                          {kc === null ? (r !== null && r !== 0 ? "bez ceny" : "–") : kc === 0 ? "–" : formatKcPresne.format(kc)}
+                          {kc === null ? (r !== null && r !== 0 ? tr("bez ceny") : "–") : kc === 0 ? "–" : formatKcPresne.format(kc)}
                         </td>
                         <td style={{ padding: "6px 8px", fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap" }}>
                           {p.napocital ? (
@@ -932,7 +934,7 @@ export function InventuraTab({
               {zobrazene.length > zobrazitRadku && (
                 <div style={{ textAlign: "center", marginTop: "var(--space-3)" }}>
                   <Button variant="soft" onClick={() => setZobrazitRadku((n) => n + RADKU_NA_STRANKU)}>
-                    Zobrazit dalších {Math.min(RADKU_NA_STRANKU, zobrazene.length - zobrazitRadku)} z {zobrazene.length - zobrazitRadku}
+                    {tr("Zobrazit dalších {dalsi} z {pocet}", { dalsi: Math.min(RADKU_NA_STRANKU, zobrazene.length - zobrazitRadku), pocet: zobrazene.length - zobrazitRadku })}
                   </Button>
                 </div>
               )}
@@ -942,8 +944,8 @@ export function InventuraTab({
 
         <InventoryDialog
           open={uzavritOtevreno}
-          title={`Uzavřít inventuru ${vybrana.cislo}`}
-          subtitle={`${vybrana.skladNazev} · spočítáno ${prubeh.hotovo} z ${prubeh.celkem}`}
+          title={tr("Uzavřít inventuru {cislo}", { cislo: vybrana.cislo })}
+          subtitle={tr("{skladNazev} · spočítáno {hotovo} z {celkem}", { skladNazev: vybrana.skladNazev, hotovo: prubeh.hotovo, celkem: prubeh.celkem })}
           onClose={() => {
             if (!uzaviram) setUzavritOtevreno(false);
           }}
@@ -953,11 +955,11 @@ export function InventuraTab({
             <SouhrnDlazdice s={souhrn} />
             {rozdily.length === 0 ? (
               <div style={{ fontSize: "var(--text-sm)", color: "var(--success-text)", fontWeight: 700 }}>
-                Všechno, co je spočítané, sedí s evidencí. Uzavření sklad nezmění.
+                {tr("Všechno, co je spočítané, sedí s evidencí. Uzavření sklad nezmění.")}
               </div>
             ) : (
               <div>
-                <Label>Rozdíly, které se zapíšou do skladu</Label>
+                <Label>{tr("Rozdíly, které se zapíšou do skladu")}</Label>
                 <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", marginTop: "var(--space-1)" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--text-sm)" }}>
                     <tbody>
@@ -972,7 +974,7 @@ export function InventuraTab({
                             </td>
                             <td style={{ padding: "4px 8px", textAlign: "right", whiteSpace: "nowrap" }}><RozdilText r={r} /></td>
                             <td style={{ padding: "4px 8px", textAlign: "right", whiteSpace: "nowrap", color: "var(--muted)" }}>
-                              {kc === null ? "bez ceny" : formatKcPresne.format(kc)}
+                              {kc === null ? tr("bez ceny") : formatKcPresne.format(kc)}
                             </td>
                           </tr>
                         );
@@ -987,19 +989,19 @@ export function InventuraTab({
               <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start", fontSize: "var(--text-sm)", cursor: "pointer" }}>
                 <input type="checkbox" checked={bezeZmeny} onChange={(e) => setBezeZmeny(e.target.checked)} style={{ marginTop: 3 }} />
                 <span>
-                  <strong>{sklonuj(prubeh.celkem - prubeh.hotovo, ["položka není spočítaná", "položky nejsou spočítané", "položek není spočítaných"])}.</strong>{" "}
-                  Nechat je ve skladu beze změny (evidovaný stav se u nich nepřepíše).
+                  <strong>{trN(prubeh.celkem - prubeh.hotovo, "{n} položka není spočítaná", "{n} položky nejsou spočítané", "{n} položek není spočítaných")}.</strong>{" "}
+                  {tr("Nechat je ve skladu beze změny (evidovaný stav se u nich nepřepíše).")}
                 </span>
               </label>
             )}
 
             <div>
-              <Label>Poznámka k protokolu (nepovinná)</Label>
+              <Label>{tr("Poznámka k protokolu (nepovinná)")}</Label>
               <textarea
                 className="ui-input"
                 value={poznamkaUzavreni}
                 onChange={(e) => setPoznamkaUzavreni(e.target.value)}
-                placeholder="Např. manko u sklíček – rozbité při montáži, nezapsané."
+                placeholder={tr("Např. manko u sklíček – rozbité při montáži, nezapsané.")}
                 style={{ marginTop: "var(--space-1)", minHeight: 56, resize: "vertical" }}
               />
             </div>
@@ -1007,17 +1009,16 @@ export function InventuraTab({
             <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", display: "flex", gap: 6, alignItems: "flex-start" }}>
               <WarningIcon size={14} />
               <span>
-                Po uzavření se stav skladu srovná s napočítaným a inventura se zamkne – zpětně to nejde vrátit.
-                Pohyby od spočítání (odpisy zakázek, příjem objednávek) zůstanou zachované.
+                {tr("Po uzavření se stav skladu srovná s napočítaným a inventura se zamkne – zpětně to nejde vrátit. Pohyby od spočítání (odpisy zakázek, příjem objednávek) zůstanou zachované.")}
               </span>
             </div>
 
             {!moznost.ok && <div style={{ fontSize: "var(--text-sm)", color: "var(--danger-text)", fontWeight: 700 }}>{moznost.duvod}</div>}
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
-              <Button variant="ghost" onClick={() => setUzavritOtevreno(false)} disabled={uzaviram}>Zpět k počítání</Button>
+              <Button variant="ghost" onClick={() => setUzavritOtevreno(false)} disabled={uzaviram}>{tr("Zpět k počítání")}</Button>
               <Button variant="primary" icon={<CheckIcon size={14} />} disabled={!moznost.ok || uzaviram || !canClose} onClick={() => void uzavrit()}>
-                {uzaviram ? "Uzavírám…" : "Uzavřít a zapsat rozdíly"}
+                {uzaviram ? tr("Uzavírám…") : tr("Uzavřít a zapsat rozdíly")}
               </Button>
             </div>
           </div>
@@ -1025,10 +1026,10 @@ export function InventuraTab({
 
         <ConfirmDialog
           open={zrusitOtevreno}
-          title="Zrušit inventuru?"
-          message={`Inventura ${vybrana.cislo} se zamkne jako zrušená a sklad zůstane beze změny. Napočítaná čísla zůstanou vidět v historii, ale do skladu se nezapíšou.`}
-          confirmLabel="Zrušit inventuru"
-          cancelLabel="Pokračovat v počítání"
+          title={tr("Zrušit inventuru?")}
+          message={tr("Inventura {cislo} se zamkne jako zrušená a sklad zůstane beze změny. Napočítaná čísla zůstanou vidět v historii, ale do skladu se nezapíšou.", { cislo: vybrana.cislo })}
+          confirmLabel={tr("Zrušit inventuru")}
+          cancelLabel={tr("Pokračovat v počítání")}
           variant="danger"
           onConfirm={zrusit}
           onCancel={() => setZrusitOtevreno(false)}
@@ -1042,7 +1043,7 @@ export function InventuraTab({
     <>
       {otevrene.length > 0 && (
         <div className="ui-card" style={{ display: "flex", flexDirection: "column" }}>
-          <SectionHeading icon={<BoxIcon size={16} />}>Rozdělané inventury</SectionHeading>
+          <SectionHeading icon={<BoxIcon size={16} />}>{tr("Rozdělané inventury")}</SectionHeading>
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
             {otevrene.map((i, poradi) => (
               <button key={i.id} type="button" data-tour={poradi === 0 ? "inventura-prvni-rozdelana" : undefined} onClick={() => otevrit(i.id)} style={{ ...radekSeznamu, cursor: "pointer" }}>
@@ -1052,11 +1053,11 @@ export function InventuraTab({
                     <StavPill status={i.status} />
                   </div>
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2 }}>
-                    {i.skladNazev || "Smazaný sklad"}
-                    {branchName(i.branchId) ? ` · ${branchName(i.branchId)}` : ""} · zahájil {jmeno(i.zahajil)} {formatDatum(i.zahajenoAt)}
+                    {i.skladNazev || tr("Smazaný sklad")}
+                    {branchName(i.branchId) ? ` · ${branchName(i.branchId)}` : ""} · {tr("zahájil {kdo} {kdy}", { kdo: jmeno(i.zahajil), kdy: formatDatum(i.zahajenoAt) })}
                   </div>
                 </div>
-                <span style={{ fontWeight: 800, color: "var(--accent)" }}>Pokračovat v počítání →</span>
+                <span style={{ fontWeight: 800, color: "var(--accent)" }}>{tr("Pokračovat v počítání →")}</span>
               </button>
             ))}
           </div>
@@ -1064,29 +1065,28 @@ export function InventuraTab({
       )}
 
       <div data-tour="inventura-zahajit" className="ui-card" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-        <SectionHeading icon={<PlusIcon size={16} />}>Zahájit inventuru</SectionHeading>
+        <SectionHeading icon={<PlusIcon size={16} />}>{tr("Zahájit inventuru")}</SectionHeading>
         <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", maxWidth: 720 }}>
-          Inventura se dělá po skladech. Zahájení zmrazí seznam produktů s evidovaným stavem; pak postupně zapisujete, kolik kusů
-          je opravdu na regálu – klidně víc lidí naráz a víc dní. Uzavření ukáže manko a přebytek a srovná sklad s napočítaným.
+          {tr("Inventura se dělá po skladech. Zahájení zmrazí seznam produktů s evidovaným stavem; pak postupně zapisujete, kolik kusů je opravdu na regálu – klidně víc lidí naráz a víc dní. Uzavření ukáže manko a přebytek a srovná sklad s napočítaným.")}
         </div>
         {!canManage ? (
           <div style={{ fontSize: "var(--text-sm)", color: "var(--warning-text)", display: "flex", gap: 6, alignItems: "center" }}>
-            <WarningIcon size={14} /> Zahájit inventuru smí jen kdo má právo upravovat sklad.
+            <WarningIcon size={14} /> {tr("Zahájit inventuru smí jen kdo má právo upravovat sklad.")}
           </div>
         ) : volneSklady.length === 0 ? (
           <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
-            {warehouses.length === 0 ? "Není žádný sklad, kde by šla inventura zahájit." : "Ve všech skladech už inventura běží."}
+            {warehouses.length === 0 ? tr("Není žádný sklad, kde by šla inventura zahájit.") : tr("Ve všech skladech už inventura běží.")}
           </div>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-3)", alignItems: "end" }}>
             <div>
-              <Label>Sklad</Label>
+              <Label>{tr("Sklad", {}, "místo")}</Label>
               <select
                 className="ui-input"
                 value={zvolenySklad}
                 onChange={(e) => setNovySklad(e.target.value)}
                 style={{ marginTop: "var(--space-1)" }}
-                aria-label="Sklad pro inventuru"
+                aria-label={tr("Sklad pro inventuru")}
               >
                 {volneSklady.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -1097,21 +1097,21 @@ export function InventuraTab({
               </select>
             </div>
             <div>
-              <Label>Poznámka (nepovinná)</Label>
+              <Label>{tr("Poznámka (nepovinná)")}</Label>
               <Input
                 value={novaPoznamka}
                 onChange={(e) => setNovaPoznamka(e.target.value)}
-                placeholder="Např. roční inventura 2026"
+                placeholder={tr("Např. roční inventura 2026")}
                 style={{ marginTop: "var(--space-1)" }}
               />
             </div>
             <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", fontSize: "var(--text-sm)", cursor: "pointer" }}>
               <input type="checkbox" checked={vcetneNulovych} onChange={(e) => setVcetneNulovych(e.target.checked)} />
-              Zahrnout i produkty s nulovým stavem
+              {tr("Zahrnout i produkty s nulovým stavem")}
             </label>
             <div>
               <Button variant="primary" icon={<CheckIcon size={14} />} disabled={!zvolenySklad || zahajuji} onClick={() => void zahajit()}>
-                {zahajuji ? "Zahajuji…" : "Zahájit inventuru"}
+                {zahajuji ? tr("Zahajuji…") : tr("Zahájit inventuru")}
               </Button>
             </div>
           </div>
@@ -1119,12 +1119,12 @@ export function InventuraTab({
       </div>
 
       <div data-tour="inventura-historie" className="ui-card" style={{ display: "flex", flexDirection: "column" }}>
-        <SectionHeading icon={<HistoryIcon size={16} />}>Historie inventur</SectionHeading>
+        <SectionHeading icon={<HistoryIcon size={16} />}>{tr("Historie inventur")}</SectionHeading>
         {!nacteno ? (
-          <div style={{ padding: "var(--space-4)", color: "var(--muted)", textAlign: "center" }}>Načítám…</div>
+          <div style={{ padding: "var(--space-4)", color: "var(--muted)", textAlign: "center" }}>{tr("Načítám…")}</div>
         ) : historie.length === 0 ? (
           <div style={{ padding: "var(--space-4)", color: "var(--muted)", textAlign: "center", fontSize: "var(--text-sm)" }}>
-            Zatím žádná uzavřená inventura. Protokol každé uzavřené inventury (kdo, kdy, rozdíly) najdete tady.
+            {tr("Zatím žádná uzavřená inventura. Protokol každé uzavřené inventury (kdo, kdy, rozdíly) najdete tady.")}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
@@ -1136,23 +1136,23 @@ export function InventuraTab({
                     <StavPill status={i.status} />
                   </div>
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2 }}>
-                    {i.skladNazev || "Smazaný sklad"}
-                    {branchName(i.branchId) ? ` · ${branchName(i.branchId)}` : ""} · {i.status === "closed" ? "uzavřel" : "zrušil"} {jmeno(i.uzavrel)} {formatDatum(i.uzavrenoAt)}
+                    {i.skladNazev || tr("Smazaný sklad")}
+                    {branchName(i.branchId) ? ` · ${branchName(i.branchId)}` : ""} · {uzavrel(i)}
                   </div>
                 </div>
                 {i.status === "closed" && i.souhrn && (
                   <div style={{ fontSize: "var(--text-xs)", whiteSpace: "nowrap", textAlign: "right" }}>
                     <div style={{ color: i.souhrn.mankoKs > 0 ? "var(--danger-text)" : "var(--muted)" }}>
-                      Manko {i.souhrn.mankoKs} ks · {formatKc.format(i.souhrn.mankoKc)}
+                      {tr("Manko {ks} · {castka}", { ks: ksText(i.souhrn.mankoKs), castka: formatKc.format(i.souhrn.mankoKc) })}
                     </div>
                     <div style={{ color: i.souhrn.prebytekKs > 0 ? "var(--info-text)" : "var(--muted)" }}>
-                      Přebytek {i.souhrn.prebytekKs} ks · {formatKc.format(i.souhrn.prebytekKc)}
+                      {tr("Přebytek {ks} · {castka}", { ks: ksText(i.souhrn.prebytekKs), castka: formatKc.format(i.souhrn.prebytekKc) })}
                     </div>
                   </div>
                 )}
                 <div style={{ display: "flex", gap: "var(--space-2)" }}>
-                  <Button size="sm" variant="soft" onClick={() => otevrit(i.id)}>Protokol</Button>
-                  <Button size="sm" variant="ghost" icon={<DownloadIcon size={12} />} onClick={() => void exportovat(i)}>CSV</Button>
+                  <Button size="sm" variant="soft" onClick={() => otevrit(i.id)}>{tr("Protokol")}</Button>
+                  <Button size="sm" variant="ghost" icon={<DownloadIcon size={12} />} onClick={() => void exportovat(i)}>{tr("CSV")}</Button>
                 </div>
               </div>
             ))}

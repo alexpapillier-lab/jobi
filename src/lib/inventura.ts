@@ -18,6 +18,8 @@
  */
 import { bunkaCsv } from "./csv";
 import { bezDiakritiky } from "./bezDiakritiky";
+import { tr } from "../i18n/preklad";
+import { cisloText } from "../i18n/format";
 
 export type StavInventury = "open" | "closed" | "cancelled";
 
@@ -231,15 +233,15 @@ export function lzeUzavrit(
   polozky: readonly PolozkaInventury[],
   nespocitaneBezeZmeny: boolean
 ): MoznostUzavreni {
-  if (inventura.status === "closed") return { ok: false, duvod: "Inventura už je uzavřená." };
-  if (inventura.status === "cancelled") return { ok: false, duvod: "Inventura je zrušená." };
-  if (!inventura.warehouseId) return { ok: false, duvod: "Sklad inventury už neexistuje – inventuru jde jen zrušit." };
+  if (inventura.status === "closed") return { ok: false, duvod: tr("Inventura už je uzavřená.") };
+  if (inventura.status === "cancelled") return { ok: false, duvod: tr("Inventura je zrušená.") };
+  if (!inventura.warehouseId) return { ok: false, duvod: tr("Sklad inventury už neexistuje – inventuru jde jen zrušit.") };
   const { hotovo, celkem } = prubehInventury(polozky);
-  if (celkem === 0) return { ok: false, duvod: "Inventura nemá žádnou položku." };
-  if (hotovo === 0 && !nespocitaneBezeZmeny) return { ok: false, duvod: "Zatím není spočítaná žádná položka." };
+  if (celkem === 0) return { ok: false, duvod: tr("Inventura nemá žádnou položku.") };
+  if (hotovo === 0 && !nespocitaneBezeZmeny) return { ok: false, duvod: tr("Zatím není spočítaná žádná položka.") };
   const zbyva = celkem - hotovo;
   if (zbyva > 0 && !nespocitaneBezeZmeny) {
-    return { ok: false, duvod: `Nespočítané položky: ${zbyva}. Spočítejte je, nebo potvrďte, že zůstanou beze změny.` };
+    return { ok: false, duvod: tr("Nespočítané položky: {pocet}. Spočítejte je, nebo potvrďte, že zůstanou beze změny.", { pocet: zbyva }) };
   }
   return { ok: true };
 }
@@ -256,9 +258,9 @@ export type VstupPoctu = { ok: true; hodnota: number | null } | { ok: false; chy
 export function parseNapocitano(text: string): VstupPoctu {
   const t = text.trim().replace(/\s+/g, "");
   if (t === "") return { ok: true, hodnota: null };
-  if (!/^\d+$/.test(t)) return { ok: false, chyba: "Zadejte celý počet kusů (0 a víc)." };
+  if (!/^\d+$/.test(t)) return { ok: false, chyba: tr("Zadejte celý počet kusů (0 a víc).") };
   const n = Number(t);
-  if (!Number.isSafeInteger(n) || n > MAX_NAPOCITANO) return { ok: false, chyba: `Nejvýš ${MAX_NAPOCITANO.toLocaleString("cs-CZ")} ks na řádek.` };
+  if (!Number.isSafeInteger(n) || n > MAX_NAPOCITANO) return { ok: false, chyba: tr("Nejvýš {ks} ks na řádek.", { ks: cisloText(MAX_NAPOCITANO) }) };
   return { ok: true, hodnota: n };
 }
 
@@ -333,7 +335,7 @@ function csvDatum(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("cs-CZ");
+  return d.toLocaleString("cs-CZ"); // bez-prekladu: protokol je podklad pro účetnictví
 }
 
 /**
@@ -341,6 +343,7 @@ function csvDatum(iso: string | null): string {
  * Hlavička s údaji o inventuře, pak řádek na produkt, na konci souhrn.
  * `jmena` = přezdívky lidí podle id (kdo zahájil, uzavřel, napočítal).
  */
+/* bez-prekladu-od: protokol je podklad pro účetnictví, řídí se zemí servisu */
 export function protokolCsv(
   inventura: Inventura,
   polozky: readonly PolozkaInventury[],
@@ -396,6 +399,7 @@ export function protokolCsv(
   );
   return "﻿" + radky.map((r) => r.map(csvBunka).join(";")).join("\r\n");
 }
+/* bez-prekladu-do */
 
 /** Název souboru protokolu: inventura-INV-2026-001.csv */
 export function nazevProtokolu(inventura: Pick<Inventura, "cislo" | "zahajenoAt">): string {

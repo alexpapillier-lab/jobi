@@ -6,15 +6,17 @@ import { Button } from "../../components/ui";
 import { EditIcon, TrashIcon, XIcon } from "../../components/icons";
 import { minimalniZasoba } from "../../lib/inventoryDb";
 import { dochaziBrzy, marze, navrhObjednavky, stavDilu, vydrziDni } from "../../lib/skladDily";
-import { nactiPohyby, nactiRezervaceDilu, POPIS_DUVODU, type Pohyb, type RezervaceDilu } from "../../lib/skladPohyby";
+import { nactiPohyby, nactiRezervaceDilu, POPIS_DUVODU, poznamkaPohybu, type Pohyb, type RezervaceDilu } from "../../lib/skladPohyby";
 import { nactiPrezdivkyClenu } from "../../lib/profilyClenu";
 import { NahledDilu, StitekStavu, type DilSkladu } from "./SeznamDilu";
 import type { DruhPohybu } from "./PohybDialog";
+import { tr, trD, trN } from "../../i18n/preklad";
+import { datumCasText, ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 });
+const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 const kdy = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(d.getTime()) ? "" : datumCasText(d, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
 /**
@@ -115,27 +117,27 @@ export function DetailDilu({
   const naCelouObrazovku = useIsNarrow() && strankaAktivni;
 
   const obsah = (
-    <aside className="sk-panel sk-detail" aria-label={`Detail dílu ${dil.name}`}>
+    <aside className="sk-panel sk-detail" aria-label={tr("Detail dílu {name}", { name: dil.name })}>
       <div className="sk-detail__hlava">
         <Button variant="ghost" size="sm" data-zpet="" className="sk-detail__zpet" onClick={onZavrit}>
-          ← Zpět na seznam
+          {tr("← Zpět na seznam")}
         </Button>
         <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
           <NahledDilu url={dil.imageUrl} />
           <div className="sk-detail__nazev" style={{ flex: 1 }}>{dil.name}</div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Zavřít detail" icon={<XIcon size={16} />} onClick={onZavrit} className="sk-jen-pocitac" />
+          <Button variant="ghost" size="sm" iconOnly aria-label={tr("Zavřít detail")} icon={<XIcon size={16} />} onClick={onZavrit} className="sk-jen-pocitac" />
         </div>
         <div className="sk-kody">
           <StitekStavu stav={stav} />
-          {rezervovano > 0 && <span className="sk-stitek sk-stitek--rez">Rezervováno {rezervovano}</span>}
-          {naCeste > 0 && <span className="sk-stitek sk-stitek--cesta">Na cestě {naCeste}</span>}
+          {rezervovano > 0 && <span className="sk-stitek sk-stitek--rez">{tr("Rezervováno {pocet}", { pocet: rezervovano })}</span>}
+          {naCeste > 0 && <span className="sk-stitek sk-stitek--cesta">{tr("Na cestě {pocet}", { pocet: naCeste })}</span>}
           {stitekApi}
         </div>
         {(dil.sku || dil.barcode || dil.supplierSku) && (
           <div className="sk-kody">
-            {dil.sku && <span className="sk-kod" title="Kód (SKU)">{dil.sku}</span>}
-            {dil.barcode && <span className="sk-kod" title="EAN / čárový kód">EAN {dil.barcode}</span>}
-            {dil.supplierSku && <span className="sk-kod" title="Kód u dodavatele">{dodavatel ? `${dodavatel}: ` : ""}{dil.supplierSku}</span>}
+            {dil.sku && <span className="sk-kod" title={tr("Kód (SKU)")}>{dil.sku}</span>}
+            {dil.barcode && <span className="sk-kod" title={tr("EAN / čárový kód")}>{tr("EAN {kod}", { kod: dil.barcode })}</span>}
+            {dil.supplierSku && <span className="sk-kod" title={tr("Kód u dodavatele")}>{dodavatel ? `${dodavatel}: ` : ""}{dil.supplierSku}</span>}
           </div>
         )}
         {(modely || kategorie) && <div className="sk-tlumene">{[kategorie, modely].filter(Boolean).join(" · ")}</div>}
@@ -146,19 +148,19 @@ export function DetailDilu({
           {canAdjust && (
             <>
               <button type="button" className="sk-akce__tl sk-akce__tl--prijem" onClick={() => onPohyb("prijem")}>
-                <span className="sk-akce__ik" aria-hidden="true">+</span>Příjem
+                <span className="sk-akce__ik" aria-hidden="true">+</span>{tr("Příjem", {}, "skladu")}
               </button>
               <button type="button" className="sk-akce__tl sk-akce__tl--vydej" onClick={() => onPohyb("vydej")} disabled={kusy === 0}>
-                <span className="sk-akce__ik" aria-hidden="true">−</span>Výdej
+                <span className="sk-akce__ik" aria-hidden="true">−</span>{tr("Výdej")}
               </button>
               <button
                 type="button"
                 className="sk-akce__tl sk-akce__tl--presun"
                 onClick={() => onPohyb("presun")}
                 disabled={!vice || kusy === 0}
-                title={vice ? "Přesunout kusy do jiného skladu" : "Servis má jen jeden sklad"}
+                title={vice ? tr("Přesunout kusy do jiného skladu") : tr("Servis má jen jeden sklad")}
               >
-                <span className="sk-akce__ik" aria-hidden="true">⇄</span>Přesun
+                <span className="sk-akce__ik" aria-hidden="true">⇄</span>{tr("Přesun")}
               </button>
             </>
           )}
@@ -166,26 +168,26 @@ export function DetailDilu({
             type="button"
             className="sk-akce__tl sk-akce__tl--objednat"
             onClick={() => onObjednat(Math.max(1, doporuceno))}
-            title={`Přidá ${Math.max(1, doporuceno)} ks do návrhu objednávky u dodavatele`}
+            title={tr("Přidá {ks} do návrhu objednávky u dodavatele", { ks: ksText(Math.max(1, doporuceno)) })}
           >
-            <span className="sk-akce__ik" aria-hidden="true">↻</span>Objednat
+            <span className="sk-akce__ik" aria-hidden="true">↻</span>{tr("Objednat")}
           </button>
         </div>
       )}
 
       <div className="sk-oddil">
         <div className="sk-ceny">
-          <div><span>Prodej</span><strong>{formatKc.format(dil.price)}</strong></div>
-          <div><span>Nákup</span><strong>{dil.purchasePrice == null ? "—" : formatKc.format(dil.purchasePrice)}</strong></div>
+          <div><span>{tr("Prodej", {}, "cena")}</span><strong>{formatKc.format(dil.price)}</strong></div>
+          <div><span>{tr("Nákup", {}, "cena")}</span><strong>{dil.purchasePrice == null ? "—" : formatKc.format(dil.purchasePrice)}</strong></div>
           <div>
-            <span>Marže</span>
+            <span>{tr("Marže")}</span>
             <strong>{m ? `${m.procent == null ? formatKc.format(m.kc) : `${m.procent} %`}` : "—"}</strong>
           </div>
         </div>
       </div>
 
       <div className="sk-oddil">
-        <h4>Skladem {kusy} ks · minimum {minimalniZasoba(dil)}</h4>
+        <h4>{tr("Skladem {ks} · minimum {minimum}", { ks: ksText(kusy), minimum: minimalniZasoba(dil) })}</h4>
         {sklady.map((s) => {
           const n = dil.stockByWarehouse[s.id] ?? 0;
           return (
@@ -193,82 +195,82 @@ export function DetailDilu({
               <span className="sk-radka__l">{s.name}</span>
               {canAdjust ? (
                 <span className="sk-krokovac">
-                  <button type="button" aria-label="Odebrat kus" title={`Odebrat kus (${s.name})`} disabled={n === 0} onClick={() => onUpravKusy(s.id, -1)}>−</button>
-                  <strong aria-label={`${s.name}: ${n} ks`}>{n}</strong>
-                  <button type="button" aria-label="Přidat kus" title={`Přidat kus (${s.name})`} onClick={() => onUpravKusy(s.id, 1)}>+</button>
+                  <button type="button" aria-label={tr("Odebrat kus")} title={tr("Odebrat kus ({name})", { name: s.name })} disabled={n === 0} onClick={() => onUpravKusy(s.id, -1)}>−</button>
+                  <strong aria-label={`${s.name}: ${ksText(n)}`}>{n}</strong>
+                  <button type="button" aria-label={tr("Přidat kus")} title={tr("Přidat kus ({name})", { name: s.name })} onClick={() => onUpravKusy(s.id, 1)}>+</button>
                 </span>
               ) : (
-                <strong>{n} ks</strong>
+                <strong>{ksText(n)}</strong>
               )}
             </div>
           );
         })}
-        {!canAdjust && <div className="sk-tlumene">Počty kusů může měnit jen člen s právem upravovat množství.</div>}
+        {!canAdjust && <div className="sk-tlumene">{tr("Počty kusů může měnit jen člen s právem upravovat množství.")}</div>}
       </div>
 
       <div className="sk-oddil">
-        <h4>Spotřeba</h4>
+        <h4>{tr("Spotřeba")}</h4>
         {spotreba90 > 0 ? (
           <>
             <div className="sk-radka">
-              <span>Za 90 dní na zakázky</span>
-              <strong>{spotreba90} ks</strong>
+              <span>{tr("Za 90 dní na zakázky")}</span>
+              <strong>{ksText(spotreba90)}</strong>
             </div>
             {vydrzi !== null && (
               <div className={brzy ? "sk-rada" : "sk-rada sk-rada--info"}>
-                Volné kusy vydrží zhruba {vydrzi} {vydrzi === 1 ? "den" : vydrzi >= 2 && vydrzi <= 4 ? "dny" : "dní"}
-                {dodaciLhuta != null ? `, dodavatel dodává za ${dodaciLhuta} ${dodaciLhuta === 1 ? "den" : dodaciLhuta >= 2 && dodaciLhuta <= 4 ? "dny" : "dní"}` : ""}.
-                {brzy && doporuceno > 0 ? ` Doporučujeme objednat ${doporuceno} ks.` : ""}
+                {trN(vydrzi, "Volné kusy vydrží zhruba {n} den", "Volné kusy vydrží zhruba {n} dny", "Volné kusy vydrží zhruba {n} dní")}
+                {dodaciLhuta != null ? `, ${trN(dodaciLhuta, "dodavatel dodává za {n} den", "dodavatel dodává za {n} dny", "dodavatel dodává za {n} dní")}` : ""}.
+                {brzy && doporuceno > 0 ? ` ${tr("Doporučujeme objednat {ks}.", { ks: ksText(doporuceno) })}` : ""}
               </div>
             )}
           </>
         ) : (
-          <div className="sk-tlumene">Za posledních 90 dní se na zakázky nespotřeboval.</div>
+          <div className="sk-tlumene">{tr("Za posledních 90 dní se na zakázky nespotřeboval.")}</div>
         )}
       </div>
 
       {(rezervace?.length ?? 0) > 0 && (
         <div className="sk-oddil">
-          <h4>Rezervace na zakázkách</h4>
+          <h4>{tr("Rezervace na zakázkách")}</h4>
           {rezervace!.map((r) => (
             <div key={r.ticketId} className="sk-radka">
               <span className="sk-radka__l">
-                <button type="button" className="sk-odkaz" onClick={() => vZakazce(r.ticketId)}>{r.kod ?? "Zakázka"}</button>
+                <button type="button" className="sk-odkaz" onClick={() => vZakazce(r.ticketId)}>{r.kod ?? tr("Zakázka")}</button>
                 {r.zakaznik ? ` · ${r.zakaznik}` : ""}
               </span>
-              <strong>{r.qty} ks</strong>
+              <strong>{ksText(r.qty)}</strong>
             </div>
           ))}
           {rezervovano > kusy && (
-            <div className="sk-rada">Na zakázky chybí {rezervovano - kusy} ks.</div>
+            <div className="sk-rada">{tr("Na zakázky chybí {ks}.", { ks: ksText(rezervovano - kusy) })}</div>
           )}
         </div>
       )}
 
       <div className="sk-oddil">
-        <h4>Historie pohybů</h4>
-        {pohyby === null && !pohybyChyba && <div className="sk-tlumene">Načítám…</div>}
+        <h4>{tr("Historie pohybů")}</h4>
+        {pohyby === null && !pohybyChyba && <div className="sk-tlumene">{tr("Načítám…")}</div>}
         {pohybyChyba && <div className="sk-tlumene">{pohybyChyba}</div>}
-        {pohyby && pohyby.length === 0 && <div className="sk-tlumene">Zatím žádný pohyb. Historie se zapisuje od aktualizace skladu.</div>}
+        {pohyby && pohyby.length === 0 && <div className="sk-tlumene">{tr("Zatím žádný pohyb. Historie se zapisuje od aktualizace skladu.")}</div>}
         {pohyby?.map((p) => {
           const sklad = vice ? sklady.find((s) => s.id === p.warehouseId)?.name : null;
-          const popis = [POPIS_DUVODU[p.reason], p.refLabel, p.note].filter(Boolean).join(" · ");
+          const popis = [trD(POPIS_DUVODU[p.reason], {}, "skladu"), p.refLabel, poznamkaPohybu(p.note)].filter(Boolean).join(" · ");
           return (
             <div key={p.id} className="sk-radka" style={{ alignItems: "flex-start" }}>
               <span className="sk-radka__l sk-radka__l--zalom">
                 <span style={{ fontWeight: 650 }}>{popis}</span>
                 {p.reason === "zakazka" && p.refId && (
-                  <> · <button type="button" className="sk-odkaz" onClick={() => vZakazce(p.refId!)}>otevřít</button></>
+                  <> · <button type="button" className="sk-odkaz" onClick={() => vZakazce(p.refId!)}>{tr("otevřít")}</button></>
                 )}
                 <span className="sk-tlumene" style={{ display: "block" }}>
                   {kdy(p.createdAt)}
-                  {p.createdBy ? ` · ${lide[p.createdBy] ?? "člen týmu"}` : ""}
+                  {p.createdBy ? ` · ${lide[p.createdBy] ?? tr("člen týmu")}` : ""}
                   {sklad ? ` · ${sklad}` : ""}
                 </span>
               </span>
               <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                 <span className={p.delta > 0 ? "sk-plus" : "sk-minus"}>{p.delta > 0 ? `+${p.delta}` : p.delta}</span>
-                <span className="sk-tlumene" style={{ display: "block" }}>→ {p.quantityAfter} ks</span>
+                <span className="sk-tlumene" style={{ display: "block" }}>→ {ksText(p.quantityAfter)}</span>
               </span>
             </div>
           );
@@ -277,15 +279,15 @@ export function DetailDilu({
 
       {dil.description && (
         <div className="sk-oddil">
-          <h4>Popis</h4>
+          <h4>{tr("Popis")}</h4>
           <div style={{ fontSize: 13, whiteSpace: "pre-wrap" }}>{dil.description}</div>
         </div>
       )}
 
       {canEdit && (
         <div className="sk-paticka">
-          <Button variant="soft" icon={<EditIcon size={14} />} onClick={onUpravit}>Upravit</Button>
-          <Button variant="ghost" icon={<TrashIcon size={14} />} onClick={onSmazat} style={{ color: "var(--danger-text)" }}>Smazat</Button>
+          <Button variant="soft" icon={<EditIcon size={14} />} onClick={onUpravit}>{tr("Upravit")}</Button>
+          <Button variant="ghost" icon={<TrashIcon size={14} />} onClick={onSmazat} style={{ color: "var(--danger-text)" }}>{tr("Smazat")}</Button>
         </div>
       )}
     </aside>

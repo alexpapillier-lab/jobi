@@ -13,17 +13,18 @@
 
 import { fetchAllPages } from "./fetchAllPages";
 import { getSupabaseClient } from "./supabaseClient";
+import { tr, trD, trText } from "../i18n/preklad";
 
 export type DuvodPohybu = "rucne" | "prijem" | "vydej" | "presun" | "zakazka" | "objednavka" | "inventura";
 
 export const POPIS_DUVODU: Record<DuvodPohybu, string> = {
-  rucne: "Ruční úprava",
-  prijem: "Příjem",
-  vydej: "Výdej",
-  presun: "Přesun",
-  zakazka: "Zakázka",
-  objednavka: "Objednávka",
-  inventura: "Inventura",
+  rucne: trText("Ruční úprava"),
+  prijem: trText("Příjem", "skladu"),
+  vydej: trText("Výdej"),
+  presun: trText("Přesun"),
+  zakazka: trText("Zakázka"),
+  objednavka: trText("Objednávka"),
+  inventura: trText("Inventura"),
 };
 
 export type Pohyb = {
@@ -52,18 +53,33 @@ function jeNedostupne(err: { code?: string; message?: string } | null | undefine
   return m.includes("could not find the function") || m.includes("could not find the table") || m.includes("does not exist");
 }
 
-export const HLASKA_POHYBY_NEDOSTUPNE = "Tahle funkce bude dostupná po aktualizaci serveru. Zatím upravte počet kusů tlačítky +/− u skladu.";
+export const HLASKA_POHYBY_NEDOSTUPNE = trText("Tahle funkce bude dostupná po aktualizaci serveru. Zatím upravte počet kusů tlačítky +/− u skladu.");
+
+/** Důvody výdeje. Do historie se ukládají česky, přeloží se až při zobrazení. */
+export const DUVODY_VYDEJE = [trText("Prodej přes pult"), trText("Reklamace dodavateli"), trText("Poškozený / vadný kus"), trText("Vlastní spotřeba"), trText("Jiný důvod")];
+export const POZNAMKA_SKENEM = trText("Příjem skenem");
+
+/** Poznámka pohybu k zobrazení: náš důvod na začátku v jazyce rozhraní, text od člověka beze změny. */
+export function poznamkaPohybu(note: string | null | undefined): string {
+  if (!note) return "";
+  const nase = [...DUVODY_VYDEJE, POZNAMKA_SKENEM].find((d) => note === d || note.startsWith(`${d} – `));
+  return nase ? trD(nase) + note.slice(nase.length) : note;
+}
 
 /** Srozumitelná hláška místo technické chyby z databáze. */
 function hlaska(err: { code?: string; message?: string } | null | undefined): string {
   const m = err?.message ?? "";
-  if (jeNedostupne(err)) return HLASKA_POHYBY_NEDOSTUPNE;
+  if (jeNedostupne(err)) return trD(HLASKA_POHYBY_NEDOSTUPNE);
+  /* bez-prekladu-od: podle těchto vět se poznává odpověď serveru */
+  const jen = /^Na skladě je jen (-?[\d.,]+) ks$/.exec(m);
+  if (jen) return tr("Na skladě je jen {ks} ks.", { ks: jen[1] });
   if (m.startsWith("Na skladě je jen")) return m + ".";
-  if (m.includes("Nemáte oprávnění")) return "Nemáte oprávnění měnit množství na skladě.";
-  if (m.includes("jiné pobočce")) return "Sklad patří jiné pobočce, do té nemůžete zapisovat.";
-  if (m.includes("jen pro čtení")) return "Servis je jen pro čtení, změnu nejde uložit.";
-  if (m.toLowerCase().includes("failed to fetch") || m.toLowerCase().includes("network")) return "Bez připojení k internetu se to neuloží. Zkuste to znovu, až bude síť.";
-  return m || "Nepodařilo se uložit.";
+  if (m.includes("Nemáte oprávnění")) return tr("Nemáte oprávnění měnit množství na skladě.");
+  if (m.includes("jiné pobočce")) return tr("Sklad patří jiné pobočce, do té nemůžete zapisovat.");
+  if (m.includes("jen pro čtení")) return tr("Servis je jen pro čtení, změnu nejde uložit.");
+  /* bez-prekladu-do */
+  if (m.toLowerCase().includes("failed to fetch") || m.toLowerCase().includes("network")) return tr("Bez připojení k internetu se to neuloží. Zkuste to znovu, až bude síť.");
+  return m || tr("Nepodařilo se uložit.");
 }
 
 function stavy(raw: unknown): NovyStav[] {
@@ -82,7 +98,7 @@ export async function pohybSkladu(
   poznamka?: string | null,
 ): Promise<Vysledek<NovyStav[]>> {
   const supabase = getSupabaseClient();
-  if (!supabase) return { data: null, error: "Nepřipojeno k serveru." };
+  if (!supabase) return { data: null, error: tr("Nepřipojeno k serveru.") };
   try {
     const res = await (supabase as any).rpc("sklad_pohyb", {
       p_warehouse_id: warehouseId,
@@ -100,7 +116,7 @@ export async function pohybSkladu(
 /** Přesun kusů jednoho dílu mezi sklady (jedna transakce). */
 export async function presunSkladu(productId: string, zWarehouseId: string, doWarehouseId: string, ks: number): Promise<Vysledek<NovyStav[]>> {
   const supabase = getSupabaseClient();
-  if (!supabase) return { data: null, error: "Nepřipojeno k serveru." };
+  if (!supabase) return { data: null, error: tr("Nepřipojeno k serveru.") };
   try {
     const res = await (supabase as any).rpc("sklad_presun", {
       p_product_id: productId,

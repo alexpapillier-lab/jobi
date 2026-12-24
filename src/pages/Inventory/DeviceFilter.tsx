@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Button } from "../../components/ui";
+import { tr } from "../../i18n/preklad";
 
 type Pojmenovane = { id: string; name: string };
 
@@ -50,20 +51,20 @@ export function DeviceFilter({
   return (
     <div
       style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap", minWidth: 0 }}
-      title="Značky, kategorie a modely se spravují na stránce Zařízení."
+      title={tr("Značky, kategorie a modely se spravují na stránce Zařízení.")}
     >
       <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-        Zařízení
+        {tr("Zařízení")}
       </span>
       <select
         className="ui-input"
-        aria-label="Značka"
+        aria-label={tr("Značka")}
         value={brandId ?? ""}
         onChange={(e) => onBrand(e.target.value || null)}
         style={select}
         disabled={brands.length === 0}
       >
-        <option value="">Značka: vše</option>
+        <option value="">{tr("Značka: vše")}</option>
         {brands.map((b) => (
           <option key={b.id} value={b.id}>{b.name}</option>
         ))}
@@ -71,14 +72,14 @@ export function DeviceFilter({
       <span aria-hidden="true" style={{ color: "var(--muted)" }}>·</span>
       <select
         className="ui-input"
-        aria-label="Kategorie zařízení"
+        aria-label={tr("Kategorie zařízení")}
         value={categoryId ?? ""}
         onChange={(e) => onCategory(e.target.value || null)}
         style={select}
         disabled={!brandId || kategorie.length === 0}
-        title={!brandId ? "Nejdřív vyberte značku" : undefined}
+        title={!brandId ? tr("Nejdřív vyberte značku") : undefined}
       >
-        <option value="">Kategorie: vše</option>
+        <option value="">{tr("Kategorie: vše")}</option>
         {kategorie.map((c) => (
           <option key={c.id} value={c.id}>{c.name}</option>
         ))}
@@ -86,21 +87,21 @@ export function DeviceFilter({
       <span aria-hidden="true" style={{ color: "var(--muted)" }}>·</span>
       <select
         className="ui-input"
-        aria-label="Model"
+        aria-label={tr("Model")}
         value={modelId ?? ""}
         onChange={(e) => onModel(e.target.value || null)}
         style={select}
         disabled={!categoryId || modely.length === 0}
-        title={!categoryId ? "Nejdřív vyberte kategorii" : undefined}
+        title={!categoryId ? tr("Nejdřív vyberte kategorii") : undefined}
       >
-        <option value="">Model: vše</option>
+        <option value="">{tr("Model: vše")}</option>
         {modely.map((m) => (
           <option key={m.id} value={m.id}>{m.name}</option>
         ))}
       </select>
       {aktivni && (
         <Button variant="ghost" size="sm" onClick={onClear}>
-          Vymazat filtr
+          {tr("Vymazat filtr")}
         </Button>
       )}
     </div>

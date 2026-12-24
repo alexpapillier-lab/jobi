@@ -10,6 +10,7 @@
 
 import { bunkaCsv } from "./csv";
 import { minimalniZasoba } from "./inventoryDb";
+import { tr, trText } from "../i18n/preklad";
 
 export type DilProVypocet = {
   id: string;
@@ -149,11 +150,11 @@ export function vypadaJakoEan(kod: string): boolean {
 export type Razeni = "nazev" | "stav" | "skladem" | "prodej" | "hodnota";
 
 export const POPIS_RAZENI: Record<Razeni, string> = {
-  nazev: "Název",
-  stav: "Co dochází",
-  skladem: "Nejvíc kusů",
-  prodej: "Prodejní cena",
-  hodnota: "Hodnota na skladě",
+  nazev: trText("Název"),
+  stav: trText("Co dochází"),
+  skladem: trText("Nejvíc kusů"),
+  prodej: trText("Prodejní cena"),
+  hodnota: trText("Hodnota na skladě"),
 };
 
 const porovnaniNazvu = new Intl.Collator("cs", { sensitivity: "base", numeric: true });
@@ -202,9 +203,9 @@ export function skladCsv(
 ): string {
   const cislo = (n: number | null | undefined) => (n === null || n === undefined || !Number.isFinite(n) ? "" : String(n).replace(".", ","));
   const hlavicka = [
-    "Název", "Kód", "EAN", "Kategorie", "Modely", "Skladem celkem",
-    ...sklady.map((s) => `Sklad: ${s.name}`),
-    "Rezervováno", "Minimum", "Nákupní cena", "Prodejní cena", "Marže %", "Dodavatel", "Kód u dodavatele",
+    tr("Název"), tr("Kód"), "EAN", tr("Kategorie", {}, "jedna"), tr("Modely"), tr("Skladem celkem"),
+    ...sklady.map((s) => tr("Sklad: {sklad}", { sklad: s.name })),
+    tr("Rezervováno"), tr("Minimum"), tr("Nákupní cena"), tr("Prodejní cena"), tr("Marže %"), tr("Dodavatel"), tr("Kód u dodavatele"),
   ];
   const radky = dily.map((p) => {
     const m = marze(p);
@@ -216,4 +217,12 @@ export function skladCsv(
     ];
   });
   return "﻿" + [hlavicka, ...radky].map((r) => r.map(bunka).join(";")).join("\r\n") + "\r\n";
+}
+
+/* bez-prekladu-od: klíčová slova souboru; anglická se převedou na česká */
+const KLICE_IMPORTU: Record<string, string> = { PRODUCT: "PRODUKT", PRICE: "CENA", STOCK: "SKLAD", DESCRIPTION: "POPIS", MODELS: "MODELY" };
+/* bez-prekladu-do */
+/** Řádek importu dílů z TXT s českým klíčovým slovem, ať je soubor česky, nebo anglicky. */
+export function radekImportu(radek: string): string {
+  return radek.replace(/^([A-Z]+):/, (cele, k: string) => (KLICE_IMPORTU[k] ? `${KLICE_IMPORTU[k]}:` : cele));
 }

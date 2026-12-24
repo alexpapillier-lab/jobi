@@ -14,21 +14,23 @@ import {
   type OrderItemInput, type PurchaseOrder, type PurchaseOrderStatus, type Supplier,
 } from "../../lib/purchaseOrders";
 import { zkopirovat } from "../../lib/schranka";
+import { tr, trD, trText } from "../../i18n/preklad";
+import { datumText, ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 });
+const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 
 export const STAV_OBJEDNAVKY: Record<PurchaseOrderStatus, { popisek: string; barva?: string }> = {
-  draft: { popisek: "Návrh" },
-  ordered: { popisek: "Objednáno", barva: "var(--info-text)" },
-  received: { popisek: "Přijato", barva: "var(--success-text)" },
-  cancelled: { popisek: "Zrušeno", barva: "var(--danger-text)" },
+  draft: { popisek: trText("Návrh") },
+  ordered: { popisek: trText("Objednáno"), barva: "var(--info-text)" },
+  received: { popisek: trText("Přijato"), barva: "var(--success-text)" },
+  cancelled: { popisek: trText("Zrušeno"), barva: "var(--danger-text)" },
 };
 
 export function StavPill({ status }: { status: PurchaseOrderStatus }) {
   const s = STAV_OBJEDNAVKY[status];
   return (
     <Pill color={s.barva} dot>
-      {s.popisek}
+      {trD(s.popisek)}
     </Pill>
   );
 }
@@ -37,7 +39,7 @@ export function formatDatum(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("cs-CZ");
+  return datumText(d, { day: "numeric", month: "numeric", year: "numeric" });
 }
 
 /* `ticketId` se musí nést s sebou: položky se ukládají jako celý seznam a
@@ -141,12 +143,12 @@ export function OrderDetail({
   }, 0);
 
   const chyba = (kod: string, e: string | undefined, text: string) =>
-    reportError({ code: `inventory.po.${kod}`, error: e, userMessage: `${text}: ${e ?? "neznámá chyba"}`, source: "OrderDetail" });
+    reportError({ code: `inventory.po.${kod}`, error: e, userMessage: `${text}: ${e ?? tr("neznámá chyba")}`, source: "OrderDetail" });
 
   const ulozitPolozky = async (nove: LokalniPolozka[]) => {
     const r = await updateItems(order.id, naVstup(nove));
     if (r.error && !r.nedostupne) {
-      chyba("items_failed", r.error, "Položky se nepodařilo uložit");
+      chyba("items_failed", r.error, tr("Položky se nepodařilo uložit"));
       /*
        * Zpátky na to, co je v databázi.
        *
@@ -185,21 +187,21 @@ export function OrderDetail({
   const ulozitPoznamku = async () => {
     if ((order.note ?? "") === note.trim()) return;
     const r = await updateOrder(order, { note });
-    if (r.error && !r.nedostupne) chyba("note_failed", r.error, "Poznámku se nepodařilo uložit");
+    if (r.error && !r.nedostupne) chyba("note_failed", r.error, tr("Poznámku se nepodařilo uložit"));
     else await onChanged();
   };
 
   const ulozitTermin = async (hodnota: string) => {
     setExpectedAt(hodnota);
     const r = await updateOrder(order, { expectedAt: hodnota ? new Date(`${hodnota}T12:00:00`).toISOString() : null });
-    if (r.error && !r.nedostupne) chyba("expected_failed", r.error, "Termín se nepodařilo uložit");
+    if (r.error && !r.nedostupne) chyba("expected_failed", r.error, tr("Termín se nepodařilo uložit"));
     else await onChanged();
   };
 
   const oznacitObjednano = async () => {
     const platne = items.filter((it) => (parseInt(it.qty, 10) || 0) > 0);
     if (platne.length === 0) {
-      showToast("Objednávka nemá žádnou položku", "error");
+      showToast(tr("Objednávka nemá žádnou položku"), "error");
       return;
     }
     setPracuje(true);
@@ -211,20 +213,20 @@ export function OrderDetail({
     const r = await updateOrder(order, { status: "ordered" });
     setPracuje(false);
     if (r.error) {
-      chyba("order_failed", r.error, "Objednávku se nepodařilo označit");
+      chyba("order_failed", r.error, tr("Objednávku se nepodařilo označit"));
       return;
     }
-    showToast(`Objednávka ${order.number} označena jako objednaná`, "success");
+    showToast(tr("Objednávka {number} označena jako objednaná", { number: order.number }), "success");
     await onChanged();
   };
 
   const zrusit = async () => {
     const r = await updateOrder(order, { status: "cancelled" });
     if (r.error) {
-      chyba("cancel_failed", r.error, "Objednávku se nepodařilo zrušit");
+      chyba("cancel_failed", r.error, tr("Objednávku se nepodařilo zrušit"));
       return;
     }
-    showToast(`Objednávka ${order.number} zrušena`, "success");
+    showToast(tr("Objednávka {number} zrušena", { number: order.number }), "success");
     setPotvrditZruseni(false);
     await onChanged();
   };
@@ -232,10 +234,10 @@ export function OrderDetail({
   const smazat = async () => {
     const r = await deleteOrder(order);
     if (r.error) {
-      chyba("delete_failed", r.error, "Návrh se nepodařilo smazat");
+      chyba("delete_failed", r.error, tr("Návrh se nepodařilo smazat"));
       return;
     }
-    showToast("Návrh objednávky smazán", "success");
+    showToast(tr("Návrh objednávky smazán"), "success");
     setPotvrditSmazani(false);
     onClose();
     await onChanged();
@@ -244,17 +246,17 @@ export function OrderDetail({
   const prijmout = async () => {
     const cil = skladId || vychoziSklad(warehouses);
     if (!cil) {
-      showToast("Servis nemá žádný sklad", "error");
+      showToast(tr("Servis nemá žádný sklad"), "error");
       return;
     }
     const r = await receiveOrder(order.id, cil);
     if (r.error || !r.data) {
-      chyba("receive_failed", r.error, "Přijetí na sklad se nepodařilo");
+      chyba("receive_failed", r.error, tr("Přijetí na sklad se nepodařilo"));
       return;
     }
     const kusy = order.items.reduce((a, it) => a + Math.max(0, it.qty - it.receivedQty), 0);
-    const kam = warehouses.length > 1 ? ` do skladu ${warehouses.find((w) => w.id === cil)?.name ?? ""}` : "";
-    showToast(`Přijato ${kusy} ks${kam}`, "success");
+    const sklad = warehouses.find((w) => w.id === cil)?.name ?? "";
+    showToast(warehouses.length > 1 ? tr("Přijato {ks} do skladu {sklad}", { ks: ksText(kusy), sklad }) : tr("Přijato {ks}", { ks: ksText(kusy) }), "success");
     setPotvrditPrijem(false);
     await onReceived();
   };
@@ -268,15 +270,17 @@ export function OrderDetail({
 
   const kopirovat = async () => {
     try {
-      if (!(await zkopirovat(text()))) throw new Error("Zápis do schránky se nepovedl");
-      showToast("Objednávka zkopírována do schránky", "success");
+      if (!(await zkopirovat(text()))) throw new Error(tr("Zápis do schránky se nepovedl"));
+      showToast(tr("Objednávka zkopírována do schránky"), "success");
     } catch (e) {
-      reportError({ code: "inventory.po.clipboard_failed", error: e, userMessage: "Do schránky se nepodařilo zapsat", source: "OrderDetail" });
+      reportError({ code: "inventory.po.clipboard_failed", error: e, userMessage: tr("Do schránky se nepodařilo zapsat"), source: "OrderDetail" });
     }
   };
 
+  // bez-prekladu: předmět i text e-mailu čte dodavatel, řídí se zemí servisu
+  const predmet = `Objednávka ${order.number}`;
   const mailto = supplier?.email
-    ? `mailto:${encodeURIComponent(supplier.email)}?subject=${encodeURIComponent(`Objednávka ${order.number}`)}&body=${encodeURIComponent(text())}`
+    ? `mailto:${encodeURIComponent(supplier.email)}?subject=${encodeURIComponent(predmet)}&body=${encodeURIComponent(text())}`
     : null;
 
   const hledane = hledani.trim();
@@ -298,24 +302,24 @@ export function OrderDetail({
       width={760}
       title={
         <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
-          <span>Objednávka {order.number}</span>
+          <span>{tr("Objednávka {number}", { number: order.number })}</span>
           <StavPill status={order.status} />
         </span>
       }
       subtitle={
         supplier
           ? [supplier.name, supplier.email, supplier.phone].filter(Boolean).join(" · ")
-          : "Bez dodavatele – produktům přiřaďte dodavatele v editoru, ať se objednávka dá poslat."
+          : tr("Bez dodavatele – produktům přiřaďte dodavatele v editoru, ať se objednávka dá poslat.")
       }
     >
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <div style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap", fontSize: "var(--text-sm)", color: "var(--muted)" }}>
-          <span>Vytvořeno {formatDatum(order.createdAt)}</span>
-          {order.orderedAt && <span>Objednáno {formatDatum(order.orderedAt)}</span>}
-          {order.receivedAt && <span>Přijato {formatDatum(order.receivedAt)}</span>}
+          <span>{tr("Vytvořeno {createdAt}", { createdAt: formatDatum(order.createdAt) })}</span>
+          {order.orderedAt && <span>{tr("Objednáno {orderedAt}", { orderedAt: formatDatum(order.orderedAt) })}</span>}
+          {order.receivedAt && <span>{tr("Přijato {receivedAt}", { receivedAt: formatDatum(order.receivedAt) })}</span>}
           {!jenCteni ? (
             <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)" }}>
-              <span>Očekáváno</span>
+              <span>{tr("Očekáváno")}</span>
               <input
                 type="date"
                 className="ui-input"
@@ -325,7 +329,7 @@ export function OrderDetail({
               />
             </label>
           ) : (
-            order.expectedAt && <span>Očekáváno {formatDatum(order.expectedAt)}</span>
+            order.expectedAt && <span>{tr("Očekáváno {expectedAt}", { expectedAt: formatDatum(order.expectedAt) })}</span>
           )}
         </div>
 
@@ -333,18 +337,18 @@ export function OrderDetail({
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
-                <th style={hlavicka}>Produkt</th>
-                <th style={{ ...hlavicka, textAlign: "right" }}>{objednano ? "Přijato / ks" : "Množství"}</th>
-                <th style={{ ...hlavicka, textAlign: "right" }}>Cena / ks</th>
-                <th style={{ ...hlavicka, textAlign: "right" }}>Celkem</th>
-                {navrh && <th style={hlavicka} aria-label="Akce" />}
+                <th style={hlavicka}>{tr("Produkt")}</th>
+                <th style={{ ...hlavicka, textAlign: "right" }}>{objednano ? tr("Přijato / ks") : tr("Množství")}</th>
+                <th style={{ ...hlavicka, textAlign: "right" }}>{tr("Cena / ks")}</th>
+                <th style={{ ...hlavicka, textAlign: "right" }}>{tr("Celkem")}</th>
+                {navrh && <th style={hlavicka} aria-label={tr("Akce")} />}
               </tr>
             </thead>
             <tbody>
               {items.length === 0 && (
                 <tr>
                   <td colSpan={navrh ? 5 : 4} style={{ ...bunka, color: "var(--muted)", textAlign: "center", padding: "var(--space-4)" }}>
-                    Objednávka zatím nemá položky. Přidejte produkt níže.
+                    {tr("Objednávka zatím nemá položky. Přidejte produkt níže.")}
                   </td>
                 </tr>
               )}
@@ -356,18 +360,18 @@ export function OrderDetail({
                 return (
                   <tr key={it.id} style={{ borderBottom: "1px solid var(--border)" }}>
                     <td style={bunka}>
-                      <div style={{ fontWeight: 700 }}>{p?.name ?? "Neznámý produkt"}</div>
+                      <div style={{ fontWeight: 700 }}>{p?.name ?? tr("Neznámý produkt")}</div>
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                        {p?.supplierSku ? `Kód u dodavatele: ${p.supplierSku}` : p?.sku ? `SKU: ${p.sku}` : "Bez kódu"}
-                        {p ? ` · skladem ${p.stock} ks` : ""}
+                        {p?.supplierSku ? tr("Kód u dodavatele: {supplierSku}", { supplierSku: p.supplierSku }) : p?.sku ? tr("SKU: {sku}", { sku: p.sku }) : tr("Bez kódu")}
+                        {p ? ` · ${tr("skladem {ks}", { ks: ksText(p.stock) })}` : ""}
                       </div>
                       {it.ticketId && (
                         <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-                          Pro zakázku{" "}
+                          {tr("Pro zakázku")}{" "}
                           <button
                             type="button"
                             onClick={() => otevritZakazku(it.ticketId as string)}
-                            title="Otevřít zakázku"
+                            title={tr("Otevřít zakázku")}
                             style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontSize: "inherit", fontFamily: "inherit" }}
                           >
                             {kodyZakazek.get(it.ticketId) ?? "…"}
@@ -381,23 +385,23 @@ export function OrderDetail({
                           type="number"
                           min={0}
                           className="ui-input"
-                          aria-label="Množství"
+                          aria-label={tr("Množství")}
                           value={it.qty}
                           onChange={(e) => zmenitPolozku(it.id, { qty: e.target.value })}
                           onBlur={() => void ulozitPolozky(items)}
                           style={uzkyVstup}
                         />
                       ) : objednano ? (
-                        `${it.receivedQty} / ${q} ks`
+                        `${it.receivedQty} / ${ksText(q)}`
                       ) : (
-                        `${q} ks`
+                        ksText(q)
                       )}
                     </td>
                     <td style={{ ...bunka, textAlign: "right", whiteSpace: "nowrap" }}>
                       {navrh ? (
                         <PoleCastky nezaporna
                           className="ui-input"
-                          aria-label="Cena za kus"
+                          aria-label={tr("Cena za kus")}
                           placeholder="—"
                           value={it.unitPrice}
                           onChange={(e) => zmenitPolozku(it.id, { unitPrice: e.target.value })}
@@ -413,7 +417,7 @@ export function OrderDetail({
                     <td style={{ ...bunka, textAlign: "right", whiteSpace: "nowrap", fontWeight: 700 }}>{formatKc.format(radek)}</td>
                     {navrh && (
                       <td style={{ ...bunka, textAlign: "right" }}>
-                        <Button variant="ghost" size="sm" iconOnly aria-label="Odebrat položku" title="Odebrat" icon={<TrashIcon size={14} />} onClick={() => void odebrat(it.id)} />
+                        <Button variant="ghost" size="sm" iconOnly aria-label={tr("Odebrat položku")} title={tr("Odebrat")} icon={<TrashIcon size={14} />} onClick={() => void odebrat(it.id)} />
                       </td>
                     )}
                   </tr>
@@ -423,7 +427,7 @@ export function OrderDetail({
             <tfoot>
               <tr>
                 <td colSpan={navrh ? 3 : 3} style={{ ...bunka, textAlign: "right", color: "var(--muted)" }}>
-                  Celkem bez DPH
+                  {tr("Celkem bez DPH")}
                 </td>
                 <td style={{ ...bunka, textAlign: "right", fontWeight: 900, whiteSpace: "nowrap" }}>{formatKc.format(celkem)}</td>
                 {navrh && <td />}
@@ -434,10 +438,10 @@ export function OrderDetail({
 
         {navrh && (
           <div style={{ position: "relative" }}>
-            <Label>Přidat produkt</Label>
+            <Label>{tr("Přidat produkt")}</Label>
             <input
               className="ui-input"
-              placeholder="Hledat produkt podle názvu, SKU nebo kódu u dodavatele…"
+              placeholder={tr("Hledat produkt podle názvu, SKU nebo kódu u dodavatele…")}
               value={hledani}
               onChange={(e) => setHledani(e.target.value)}
               style={{ marginTop: "var(--space-1)" }}
@@ -470,36 +474,36 @@ export function OrderDetail({
                       {p.supplierSku && <span style={{ color: "var(--muted)", marginLeft: 6, fontSize: "var(--text-xs)" }}>{p.supplierSku}</span>}
                     </span>
                     <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)", whiteSpace: "nowrap" }}>
-                      skladem {p.stock} ks
+                      {tr("skladem {ks}", { ks: ksText(p.stock) })}
                     </span>
                   </button>
                 ))}
               </div>
             )}
             {hledane && nalezene.length === 0 && (
-              <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: "var(--space-1)" }}>Žádný produkt neodpovídá hledání.</div>
+              <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: "var(--space-1)" }}>{tr("Žádný produkt neodpovídá hledání.")}</div>
             )}
           </div>
         )}
 
         <div>
-          <Label>Poznámka</Label>
+          <Label>{tr("Poznámka")}</Label>
           <textarea
             className="ui-input"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={() => void ulozitPoznamku()}
             disabled={jenCteni}
-            placeholder="Např. dodat do pátku, fakturovat na IČO…"
+            placeholder={tr("Např. dodat do pátku, fakturovat na IČO…")}
             style={{ marginTop: "var(--space-1)", minHeight: 56, resize: "vertical" }}
           />
         </div>
 
         {objednano && warehouses.length > 1 && (
           <div>
-            <Label>Přijmout do skladu</Label>
+            <Label>{tr("Přijmout do skladu")}</Label>
             <select className="ui-input" value={skladId} onChange={(e) => setSkladId(e.target.value)} style={{ marginTop: "var(--space-1)" }}>
-              <option value="">Výchozí ({warehouses.find((w) => w.isDefault)?.name ?? warehouses[0]?.name})</option>
+              <option value="">{tr("Výchozí ({name})", { name: warehouses.find((w) => w.isDefault)?.name ?? warehouses[0]?.name ?? "" })}</option>
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>{w.name}</option>
               ))}
@@ -510,37 +514,37 @@ export function OrderDetail({
         <div data-tour="objednavka-akce" style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "flex-end", borderTop: "1px solid var(--border)", paddingTop: "var(--space-3)" }}>
           {navrh && (
             <Button variant="danger" onClick={() => setPotvrditSmazani(true)} style={{ marginRight: "auto" }}>
-              Smazat návrh
+              {tr("Smazat návrh")}
             </Button>
           )}
           {objednano && (
             <Button variant="danger" onClick={() => setPotvrditZruseni(true)} style={{ marginRight: "auto" }}>
-              Zrušit objednávku
+              {tr("Zrušit objednávku")}
             </Button>
           )}
           {!jenCteni && (
             <Button variant="soft" onClick={() => void kopirovat()} disabled={items.length === 0}>
-              Kopírovat objednávku
+              {tr("Kopírovat objednávku")}
             </Button>
           )}
           {!jenCteni && mailto && (
             <Button variant="soft" icon={<MailIcon size={14} />} onClick={() => window.open(mailto, "_self")} disabled={items.length === 0}>
-              Poslat e-mailem
+              {tr("Poslat e-mailem")}
             </Button>
           )}
           {navrh && (
             <Button variant="primary" onClick={() => void oznacitObjednano()} disabled={pracuje || items.length === 0}>
-              Označit jako objednáno
+              {tr("Označit jako objednáno")}
             </Button>
           )}
           {objednano && (
             <Button variant="primary" icon={<PlusIcon size={14} />} onClick={() => setPotvrditPrijem(true)}>
-              Přijmout na sklad
+              {tr("Přijmout na sklad")}
             </Button>
           )}
           {jenCteni && (
             <Button variant="soft" onClick={onClose}>
-              Zavřít
+              {tr("Zavřít")}
             </Button>
           )}
         </div>
@@ -548,29 +552,29 @@ export function OrderDetail({
 
       <ConfirmDialog
         open={potvrditPrijem}
-        title="Přijmout objednávku na sklad?"
-        message={`Kusy z objednávky ${order.number} se přičtou do skladu „${warehouses.find((w) => w.id === (skladId || vychoziSklad(warehouses)))?.name ?? ""}“ a objednávka se označí jako přijatá.`}
-        confirmLabel="Přijmout"
-        cancelLabel="Zrušit"
+        title={tr("Přijmout objednávku na sklad?")}
+        message={tr("Kusy z objednávky {number} se přičtou do skladu „{name}“ a objednávka se označí jako přijatá.", { number: order.number, name: warehouses.find((w) => w.id === (skladId || vychoziSklad(warehouses)))?.name ?? "" })}
+        confirmLabel={tr("Přijmout")}
+        cancelLabel={tr("Zrušit")}
         onConfirm={prijmout}
         onCancel={() => setPotvrditPrijem(false)}
       />
       <ConfirmDialog
         open={potvrditZruseni}
-        title="Zrušit objednávku?"
-        message={`Objednávka ${order.number} se označí jako zrušená. Na sklad se nic nepřičte.`}
-        confirmLabel="Zrušit objednávku"
-        cancelLabel="Zpět"
+        title={tr("Zrušit objednávku?")}
+        message={tr("Objednávka {number} se označí jako zrušená. Na sklad se nic nepřičte.", { number: order.number })}
+        confirmLabel={tr("Zrušit objednávku")}
+        cancelLabel={tr("Zpět")}
         variant="danger"
         onConfirm={zrusit}
         onCancel={() => setPotvrditZruseni(false)}
       />
       <ConfirmDialog
         open={potvrditSmazani}
-        title="Smazat návrh?"
-        message={`Návrh ${order.number} i s položkami se odstraní.`}
-        confirmLabel="Smazat"
-        cancelLabel="Zrušit"
+        title={tr("Smazat návrh?")}
+        message={tr("Návrh {number} i s položkami se odstraní.", { number: order.number })}
+        confirmLabel={tr("Smazat")}
+        cancelLabel={tr("Zrušit")}
         variant="danger"
         onConfirm={smazat}
         onCancel={() => setPotvrditSmazani(false)}
