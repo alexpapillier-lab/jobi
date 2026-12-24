@@ -1,3 +1,4 @@
+import { PoleCastky } from "../components/ui/PoleCastky";
 import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState, useRef } from "react";
 import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
@@ -1054,8 +1055,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           {v.purchasePrice !== undefined && (
             <div>
               <label style={popisek}>{tr("Nákupní cena (Kč)")}</label>
-              <input
-                type="number"
+              <PoleCastky nezaporna
                 placeholder="0"
                 title={tr("Za kolik díl nakupujete. Nepovinné. Do veřejného API se neposílá, dokud si to nezapnete.")}
                 value={v.purchasePrice}
@@ -3226,7 +3226,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
               {({ id }) => <Input id={id} type="number" inputMode="numeric" min={0} value={newProduct.stock} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, stock: e.target.value }))} />}
             </Field>
             <Field label={tr("Prodejní cena (Kč)")}>
-              {({ id }) => <Input id={id} type="number" inputMode="decimal" min={0} value={newProduct.price} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, price: e.target.value }))} />}
+              {({ id }) => <PoleCastky nezaporna className="ui-input" id={id} value={newProduct.price} placeholder="0" onChange={(e) => setNewProduct((p) => ({ ...p, price: e.target.value }))} />}
             </Field>
           </div>
           {data.warehouses.length > 1 && (
@@ -3283,7 +3283,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
               {({ id }) => <Input id={id} value={editProductData.name} onChange={(e) => setEditProductData((d) => ({ ...d, name: e.target.value }))} />}
             </Field>
             <Field label={tr("Prodejní cena (Kč)")}>
-              {({ id }) => <Input id={id} type="number" inputMode="decimal" min={0} value={editProductData.price} onChange={(e) => setEditProductData((d) => ({ ...d, price: e.target.value }))} />}
+              {({ id }) => <PoleCastky nezaporna className="ui-input" id={id} value={editProductData.price} onChange={(e) => setEditProductData((d) => ({ ...d, price: e.target.value }))} />}
             </Field>
             <Field label={tr("Modely zařízení")} optional hint={editProductData.modelIds.length === 0 ? tr("Bez modelu se díl nenabídne u oprav konkrétního zařízení.") : undefined}>
               {({ id }) => (

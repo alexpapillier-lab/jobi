@@ -1,3 +1,4 @@
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import { hledac } from "../../lib/bezDiakritiky";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Label, Pill } from "../../components/ui";
@@ -398,10 +399,7 @@ export function OrderDetail({
                     </td>
                     <td style={{ ...bunka, textAlign: "right", whiteSpace: "nowrap" }}>
                       {navrh ? (
-                        <input
-                          type="number"
-                          min={0}
-                          step="0.01"
+                        <PoleCastky nezaporna
                           className="ui-input"
                           aria-label={tr("Cena za kus")}
                           placeholder="—"

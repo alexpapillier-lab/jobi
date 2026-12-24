@@ -1,3 +1,4 @@
+import { PoleCastky } from "../../components/ui/PoleCastky";
 import { hledac } from "../../lib/bezDiakritiky";
 import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Button, Card, Input, Label } from "../../components/ui";
@@ -574,7 +575,7 @@ export function RepairForm({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: "var(--space-2)" }}>
         <div>
           <Label>{tr("Cena (Kč)")}</Label>
-          <Input type="number" inputMode="decimal" placeholder="0" value={draft.price} onChange={(e) => onChange((d) => ({ ...d, price: e.target.value }))} style={inputStyle} />
+          <PoleCastky nezaporna className="ui-input" placeholder="0" value={draft.price} onChange={(e) => onChange((d) => ({ ...d, price: e.target.value }))} style={inputStyle} />
         </div>
         <div>
           <Label>{tr("Čas (min)")}</Label>
@@ -582,7 +583,7 @@ export function RepairForm({
         </div>
         <div>
           <Label>{tr("Náklady (Kč, volitelné)")}</Label>
-          <Input type="number" inputMode="decimal" placeholder="0" value={draft.costs} onChange={(e) => onChange((d) => ({ ...d, costs: e.target.value }))} style={inputStyle} />
+          <PoleCastky nezaporna className="ui-input" placeholder="0" value={draft.costs} onChange={(e) => onChange((d) => ({ ...d, costs: e.target.value }))} style={inputStyle} />
         </div>
         <div>
           {/* Prázdné = výchozí záruka servisu (Nastavení → Průběh zakázky → Reklamace a záruka). */}
