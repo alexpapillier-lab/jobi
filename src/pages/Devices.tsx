@@ -1484,7 +1484,7 @@ DETALY: Výměna opotřebované baterie
             fontSize: "var(--text-base)",
           }}
         >
-          <span>Chyba načítání: {devicesLoadError}</span>
+          <span title={devicesLoadError}>Ceník se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.</span>
           <Button
             variant="primary"
             size="sm"

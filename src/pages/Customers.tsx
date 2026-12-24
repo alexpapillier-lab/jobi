@@ -301,6 +301,7 @@ export default function Customers({
   // ── Karta: zakázky (s cenou) a historie ────────────────────────────
   const [customerTickets, setCustomerTickets] = useState<TicketLite[]>([]);
   const [customerTicketsLoading, setCustomerTicketsLoading] = useState(false);
+  const [customerTicketsChyba, setCustomerTicketsChyba] = useState(false);
   const [customerHistory, setCustomerHistory] = useState<CustomerHistoryEntry[]>([]);
   const [customerHistoryLoading, setCustomerHistoryLoading] = useState(false);
   const [ticketsTick, setTicketsTick] = useState(0);
@@ -323,6 +324,7 @@ export default function Customers({
         if (zruseno) return;
         if (error) console.error("[Customers] Error loading customer tickets:", error);
         setCustomerTickets(error || !data ? [] : data.map(mapTicket));
+        setCustomerTicketsChyba(!!error);
         setCustomerTicketsLoading(false);
       });
     return () => { zruseno = true; };
@@ -671,6 +673,8 @@ export default function Customers({
               prazdnyAdresar={customers.length === 0 && !customersLoading && !customersError}
               tickets={customerTickets}
               ticketsLoading={customerTicketsLoading}
+              ticketsChyba={customerTicketsChyba}
+              onZakazkyZnovu={() => setTicketsTick((t) => t + 1)}
               customerHistory={customerHistory}
               customerHistoryLoading={customerHistoryLoading}
               activeServiceId={activeServiceId}

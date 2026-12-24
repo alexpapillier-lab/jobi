@@ -329,6 +329,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     loadInvoices();
   }, [activeServiceId]);
   const [detailItems, setDetailItems] = useState<InvoiceItem[]>([]);
+  const [detailStav, setDetailStav] = useState<"nacita" | "chyba" | "hotovo">("nacita");
   const [detailEvents, setDetailEvents] = useState<InvoiceEvent[]>([]);
   // Související doklady: původní faktura dobropisu / záloha, nebo naopak doklady odvozené z tohoto.
   const [detailRelated, setDetailRelated] = useState<Invoice[]>([]);
@@ -590,6 +591,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   const openDetail = useCallback(async (inv: Invoice) => {
     setDetailInvoice(inv);
     setShowDetail(true);
+    /* Jiný doklad = pryč s položkami toho předchozího. Do 24. 12. 2026 tu při
+       pomalém nebo neúspěšném načtení zůstaly pod novou hlavičkou a kontrola
+       před vystavením koukala na cizí položky. */
+    if (detailIdRef.current !== inv.id) {
+      setDetailItems([]);
+      setDetailEvents([]);
+      setDetailRelated([]);
+      setDetailStav("nacita");
+    }
     detailIdRef.current = inv.id;
     setDetailSouhrn([]);
     if (!inv.ticket_id) {
@@ -603,6 +613,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       typedSupabase.from("invoice_events").select("*").eq("invoice_id", inv.id).order("created_at", { ascending: false }),
       typedSupabase.from("invoices").select("*").or(vazba).is("deleted_at", null).order("created_at", { ascending: true }),
     ]);
+    // Mezitím se otevřel jiný doklad – tahle odpověď už k němu nepatří.
+    if (detailIdRef.current !== inv.id) return;
     /* Chyba čtení vypadá stejně jako „doklad nemá položky“ – a z toho pak
        plyne, že fakturu nejde vystavit („musí mít alespoň jednu položku“),
        nebo se u už vyúčtované zálohy znovu nabídne vyúčtování a vznikne
@@ -614,11 +626,13 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
         userMessage: "Doklad se nepodařilo celý načíst. Zavřete ho a otevřete znovu, jinak by akce vycházely z neúplných dat.",
         source: "Invoices.openDetail",
       });
+      setDetailStav((s) => (s === "hotovo" ? s : "chyba"));
       return;
     }
     setDetailItems(itemsRes.data || []);
     setDetailEvents(eventsRes.data || []);
     setDetailRelated(relatedRes.data || []);
+    setDetailStav("hotovo");
   }, []);
 
   // Předvyplnění ze zakázky. Stejný prefill se zpracuje jen jednou – ve vývoji
@@ -1907,6 +1921,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           jenCteni={jenCteni}
           invoice={detailInvoice}
           items={detailItems}
+          stavNacteni={detailStav}
           events={detailEvents}
           related={detailRelated}
           navigace={(() => {

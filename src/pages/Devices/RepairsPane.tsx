@@ -348,7 +348,7 @@ export function RepairsPane(p: RepairsPaneProps) {
           <Card style={{ padding: "var(--space-8) var(--space-4)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)" }}>
             <span>{emptyText}</span>
             {/* Prázdný ceník: hromadný import, nebo průvodce (spouští App.tsx přes jobsheet:pruvodce). */}
-            {data.brands.length === 0 && !p.search.trim() && (
+            {data.brands.length === 0 && !p.nenacteno && !p.search.trim() && (
               <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
                 <Button variant="primary" size="sm" onClick={p.onOpenImport}>
                   Import ceníku
