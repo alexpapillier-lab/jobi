@@ -103,7 +103,20 @@ export function coChybi(n: EetNastaveni, jednotky: readonly EetJednotka[], ted =
 }
 
 /** Krok přehledu v Nastavení → EET: hotovo / chybí (+ krátký popis). */
-export type EetKrok = { klic: "certifikat" | "provozovna" | "zkouska" | "ostry"; nazev: string; hotovo: boolean; text: string };
+/**
+ * Poplatník eviduje v Jobi, je ještě ve zkušebním režimu, ale má už ostrý
+ * certifikát z DIS+. Zkušební prostředí takový certifikát nepřijímá, takže se
+ * do zapnutí ostré evidence nic neposílá a tržby nevznikají (zrcadlo
+ * eet_jen_pripraveno v databázi).
+ */
+export function pripravenoNaOstry(n: Pick<EetNastaveni, "rezim" | "prostredi" | "certCn">): boolean {
+  return n.rezim === "jobi" && n.prostredi === "playground" && !!n.certCn && !testovaciCertifikat(n);
+}
+
+export const TEXT_PRIPRAVENO = "Připraveno na ostrý provoz, do zapnutí se nic neposílá.";
+
+/** nepotrebny = krok se u tohoto poplatníka nedělá (nezobrazuje se jako chybějící ani hotový). */
+export type EetKrok = { klic: "certifikat" | "provozovna" | "zkouska" | "ostry"; nazev: string; hotovo: boolean; text: string; nepotrebny?: boolean };
 
 /**
  * Přehled poplatníka, který eviduje v Jobi: certifikát (platnost), provozovna,
@@ -115,14 +128,18 @@ export function krokyEet(n: EetNastaveni, jednotky: readonly EetJednotka[], zkus
   const testovaci = testovaciCertifikat(n);
   const certOk = !!n.certCn && dni !== null && dni >= 0;
   const ostry = n.prostredi === "produkce";
+  // Ostrý certifikát ve zkušebním režimu: zkouška na Playgroundu s ním nejde a není potřeba.
+  const pripraveno = pripravenoNaOstry(n);
   return [
     {
       klic: "certifikat", nazev: "Certifikát", hotovo: certOk,
       text: !n.certCn ? "není nahraný" : dni !== null && dni < 0 ? "vypršel" : `${testovaci ? "testovací, " : ""}platí do ${new Date(n.certPlatnyDo as string).toLocaleDateString("cs-CZ")}`,
     },
     { klic: "provozovna", nazev: "Provozovna", hotovo: moje.length > 0, text: moje.length ? [...new Set(moje.map((j) => j.idJednotky))].join(", ") : "chybí číslo" },
-    { klic: "zkouska", nazev: "Zkušební platba", hotovo: zkusebnich > 0 || ostry, text: zkusebnich > 0 ? `prošla (${zkusebnich}×)` : ostry ? "přeskočena" : "zatím žádná" },
-    { klic: "ostry", nazev: "Ostrý provoz", hotovo: ostry && certOk && !testovaci, text: ostry ? (testovaci ? "chybí certifikát firmy" : "zapnutý") : "zatím zkušební" },
+    pripraveno && zkusebnich === 0
+      ? { klic: "zkouska", nazev: "Zkušební platba", hotovo: false, nepotrebny: true, text: "není potřeba" }
+      : { klic: "zkouska", nazev: "Zkušební platba", hotovo: zkusebnich > 0 || ostry, text: zkusebnich > 0 ? `prošla (${zkusebnich}×)` : ostry ? "přeskočena" : "zatím žádná" },
+    { klic: "ostry", nazev: "Ostrý provoz", hotovo: ostry && certOk && !testovaci, text: ostry ? (testovaci ? "chybí certifikát firmy" : "zapnutý") : pripraveno && certOk ? "připraveno, čeká na zapnutí" : "zatím zkušební" },
   ];
 }
 
