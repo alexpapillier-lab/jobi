@@ -364,7 +364,7 @@ export function SmsChat({
     setNacitamStarsi(true);
     const box = scrollContainerRef.current;
     const vyskaPred = box?.scrollHeight ?? 0;
-    const { data } = await client
+    const { data, error } = await client
       .from("sms_messages")
       .select(SLOUPCE_ZPRAV)
       .eq("conversation_id", conversationId)
@@ -372,6 +372,8 @@ export function SmsChat({
       .order("sent_at", { ascending: false })
       .limit(STRANKA_ZPRAV);
     setNacitamStarsi(false);
+    // Výpadek není konec historie: tlačítko zůstane, ať to jde zkusit znovu.
+    if (error) { showToast("Starší zprávy se nepodařilo načíst. Zkuste to prosím znovu.", "error"); return; }
     const starsi = (data ?? []).reverse().map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
     setJsouStarsi(starsi.length === STRANKA_ZPRAV);
     if (!starsi.length) return;
