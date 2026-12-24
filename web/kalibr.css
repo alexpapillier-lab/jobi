@@ -360,6 +360,9 @@ p { text-wrap: pretty; }
   font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 .nabidka-en button { font-weight: 400; color: var(--c-text-2); }
+@media (max-width: 480px) { .nabidka-en { padding-top: 10px; } .nabidka-en p { flex-basis: 100%; text-align: center; } }
+/* Vysunuté menu počítá s hlavičkou u horní hrany, nabídka se na tu chvíli schová. */
+html:has(.menu[open]) .nabidka-en { display: none; }
 @media print { .nabidka-en { display: none; } }
 
 /* ==========================================================================
