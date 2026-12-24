@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Card, SettingRow, SettingRows } from "../../components/ui";
 import { showToast } from "../../components/Toast";
-import { loadServiceConfig, mergeServiceConfig } from "../../lib/serviceSettingsSync";
+import { NastaveniNenacteno } from "./components/NastaveniNenacteno";
+import { mergeServiceConfig, nactiServiceConfig } from "../../lib/serviceSettingsSync";
 import { KLIC_PREDVYPLNENI, KLIC_RECENZE_PREDEM, KLIC_SERVISNI_PREDEM, recenzePredemZaskrtnout, servisniPredemZaskrtnout, souhlasyPredvyplnit } from "../../lib/souhlasyPriPrijmu";
 
 /**
@@ -17,19 +18,25 @@ export function SouhlasyPriPrijmuSection({ activeServiceId }: { activeServiceId:
   const [servisniPredem, setServisniPredem] = useState<boolean | null>(null);
   const [recenzePredem, setRecenzePredem] = useState<boolean | null>(null);
   const [ukladam, setUkladam] = useState(false);
+  const [nenacteno, setNenacteno] = useState(false);
+  const [pokus, setPokus] = useState(0);
 
   useEffect(() => {
     if (!activeServiceId) return;
     let zruseno = false;
-    void loadServiceConfig(activeServiceId).then((c) => {
+    void nactiServiceConfig(activeServiceId).then((r) => {
       if (zruseno) return;
+      setNenacteno(r.stav === "chyba");
+      if (r.stav === "chyba") return;
+      const c = r.stav === "ok" ? r.config : null;
       setZapnuto(souhlasyPredvyplnit(c));
       setServisniPredem(servisniPredemZaskrtnout(c));
       setRecenzePredem(recenzePredemZaskrtnout(c));
     });
     return () => { zruseno = true; };
-  }, [activeServiceId]);
+  }, [activeServiceId, pokus]);
 
+  if (nenacteno) return <NastaveniNenacteno co="Souhlasy při příjmu" onZnovu={() => setPokus((p) => p + 1)} />;
   if (!activeServiceId || zapnuto === null || servisniPredem === null || recenzePredem === null) return null;
 
   const zmenRecenze = async (dalsi: boolean) => {
