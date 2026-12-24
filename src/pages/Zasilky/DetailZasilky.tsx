@@ -218,7 +218,7 @@ export function DetailZasilky({
     <div className="zs-panel" data-tour="zasilky-detail">
       <div className="zs-detail__hlava">
         <div style={{ minWidth: 0 }}>
-          {onZpet && <button type="button" className="zs-zpet" onClick={onZpet}>‹ Zásilky</button>}
+          {onZpet && <button type="button" data-zpet className="zs-zpet" onClick={onZpet}>‹ Zásilky</button>}
           <div className="zs-detail__nazev">
             {cisloZasilky(z)} · {nazevPobocky(z.fromBranchId)} → {nazevPobocky(z.toBranchId)} <StitekStavu z={z} />
           </div>

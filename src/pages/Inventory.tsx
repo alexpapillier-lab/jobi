@@ -417,6 +417,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   const [editingWarehouse, setEditingWarehouse] = useState<string | null>(null);
   const [editWarehouseName, setEditWarehouseName] = useState("");
   /* Mazání skladu, ve kterém ještě něco leží – kusy by zmizely, tak se ptáme. */
+  const [kategorieKeSmazani, setKategorieKeSmazani] = useState<{ id: string; name: string } | null>(null);
   const [deleteWarehouseInfo, setDeleteWarehouseInfo] = useState<{ id: string; kusy: number; onConfirm: () => void } | null>(null);
   /* Produkt čekající na potvrzení smazání. Smazání v DB kaskádou odnese i
      zásobu, rezervace zakázek a řádky objednávek – bez dotazu to bylo na jeden klik. */
@@ -3129,7 +3130,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                deleteProductCategory(c.id);
+                                setKategorieKeSmazani({ id: c.id, name: c.name });
                               }}
                               style={{ ...arrowBtn(false), color: "var(--danger-text)" }}
                               title="Smazat"
@@ -3409,6 +3410,23 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
           />
         )}
       </InventoryDialog>
+
+      {/* Smazání kategorie sebere zařazení všem jejím dílům. */}
+      <ConfirmDialog
+        open={kategorieKeSmazani !== null}
+        title={kategorieKeSmazani ? `Smazat kategorii „${kategorieKeSmazani.name}“?` : ""}
+        message={(() => {
+          const dilu = data.products.filter((p) => p.categoryId === kategorieKeSmazani?.id).length;
+          return dilu > 0 ? `Díly zůstanou, ale přijdou o zařazení (počet dílů: ${dilu}). Zpátky ho půjde vrátit jen ručně.` : "V kategorii není žádný díl.";
+        })()}
+        confirmLabel="Smazat kategorii"
+        variant="danger"
+        onConfirm={() => {
+          if (kategorieKeSmazani) deleteProductCategory(kategorieKeSmazani.id);
+          setKategorieKeSmazani(null);
+        }}
+        onCancel={() => setKategorieKeSmazani(null)}
+      />
 
       {/* Smazání skladu, ve kterém ještě něco leží – kusy by se ztratily. */}
       <ConfirmDialog

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../ui";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { showToast } from "../../components/Toast";
 import { delkaSekund, formatDelka, nactiPrezdivky, nactiUseky, sledujUseky, smazUsek, spustPraci, zastavPraci, type UsekPrace } from "../../lib/casNaOprave";
 import { MAX_OTEVRENY_USEK_HODIN, VYCHOZI_ZAOKROUHLENI_PRACE, ZAOKROUHLENI_PRACE, castkaZaCas, hodinyKUctovani, jeZapomenuty, nejvytizenejsi, sekundyCelkem } from "../../lib/usekyPrace";
@@ -45,6 +46,7 @@ export function CasNaOprave({
   onPridatHodinovouPraci?: (prace: { hodiny: number; sazba: number; technik?: string; technikUserId?: string }) => void;
 }) {
   const [useky, setUseky] = useState<UsekPrace[]>([]);
+  const [keSmazani, setKeSmazani] = useState<UsekPrace | null>(null);
   const [prezdivky, setPrezdivky] = useState<Record<string, string>>({});
   const [ted, setTed] = useState(() => Date.now());
   const [ceka, setCeka] = useState(false);
@@ -174,7 +176,7 @@ export function CasNaOprave({
               <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <b>{formatDelka(delkaSekund(u, ted))}</b>
                 {u.user_id === userId && u.ended_at && (
-                  <button type="button" onClick={() => void smazUsek(u.id).then(nacti).catch(() => showToast(tr("Úsek se nepodařilo smazat"), "error"))} aria-label={tr("Smazat úsek")} title={tr("Smazat úsek")} style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14 }}>×</button>
+                  <button type="button" onClick={() => setKeSmazani(u)} aria-label={tr("Smazat úsek")} title={tr("Smazat úsek")} style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14 }}>×</button>
                 )}
               </span>
             </li>
@@ -195,6 +197,19 @@ export function CasNaOprave({
           </Button>
         </div>
       )}
+      <ConfirmDialog
+        open={keSmazani !== null}
+        title={tr("Smazat úsek práce?")}
+        message={keSmazani ? tr("Naměřený čas {delka} se ze zakázky odečte a nepůjde obnovit.", { delka: formatDelka(delkaSekund(keSmazani, ted)) }) : ""}
+        confirmLabel={tr("Smazat úsek")}
+        variant="danger"
+        onConfirm={async () => {
+          const usek = keSmazani;
+          setKeSmazani(null);
+          if (usek) await smazUsek(usek.id).then(nacti).catch(() => showToast(tr("Úsek se nepodařilo smazat"), "error"));
+        }}
+        onCancel={() => setKeSmazani(null)}
+      />
     </div>
   );
 }

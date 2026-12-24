@@ -11,7 +11,7 @@
 import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { devLog } from "../../../lib/devLog";
-import { showToast } from "../../../components/Toast";
+import { removeToast, showPersistentToast, showToast } from "../../../components/Toast";
 import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { zacniZapis, ukonciZapis } from "../../../lib/slouceniZakazky";
 import { vychoziNabidnuto, type PravidloOdmeny } from "../../../lib/odmeny";
@@ -479,10 +479,10 @@ export function useZapisyZakazky({
    * uložení otevřete zakázku a klikněte na Uložit“. Kdo si toho nevšiml,
    * přišel o napsaný protokol i o nahrané fotky – ty zůstaly v úložišti,
    * ale zakázka o nich nevěděla. Text se posílá s krátkým odkladem (píše se
-   * po písmenech), fotky hned.
+   * po písmenech), fotky hned. Vrací, jestli okamžitý zápis opravdu prošel.
    */
-  const ulozDiagnostikuZakazky = useCallback((ticketId: string, patch: { diagnostic_text?: string; diagnostic_photos?: string[]; diagnostic_photos_before?: string[] }, hned: boolean) => {
-    if (!supabase) return;
+  const ulozDiagnostikuZakazky = useCallback((ticketId: string, patch: { diagnostic_text?: string; diagnostic_photos?: string[]; diagnostic_photos_before?: string[] }, hned: boolean): Promise<boolean> => {
+    if (!supabase) return Promise.resolve(false);
     const odlozene = odlozenaDiagnostikaRef.current;
     const cekajici = odlozene.get(ticketId);
     /* Čekající zápis se s novým sloučí, nezahodí. Patche jsou různé sloupce
@@ -491,31 +491,34 @@ export function useZapisyZakazky({
        nikdo nevšiml až do přenačtení. */
     const spojeny = cekajici ? { ...cekajici.patch, ...patch } : patch;
     if (cekajici) clearTimeout(cekajici.casovac);
-    const proved = () => {
+    const proved = async (): Promise<boolean> => {
       odlozene.delete(ticketId);
-      void (async () => {
-        const zapsano = primyZapis("tickets", ticketId);
-        const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () =>
-          (supabase!.from("tickets") as any).update(spojeny).eq("id", ticketId));
-        if (!error) return zapsano(spojeny);
-        devLog("[diagnostika] zápis selhal", error);
-        if (jeTrvalaChyba(error)) {
-          showToast(tr("Diagnostiku se nepodařilo uložit"), "error");
-          return;
-        }
-        ulozNaPozdeji({
-          klic: `tickets:${ticketId}:diagnostika`,
-          tabulka: "tickets",
-          id: ticketId,
-          data: spojeny,
-          popis: tr("Diagnostika · {ticketId}", { ticketId: popisZakazky(ticketId) }),
-          serviceId: activeServiceIdRef.current,
-          chyba: error,
-        });
-      })();
+      const zapsano = primyZapis("tickets", ticketId);
+      const { error } = await sOkamzitymZapisem<{ error: unknown }>(ticketId, () =>
+        (supabase!.from("tickets") as any).update(spojeny).eq("id", ticketId));
+      if (!error) {
+        zapsano(spojeny);
+        return true;
+      }
+      devLog("[diagnostika] zápis selhal", error);
+      if (jeTrvalaChyba(error)) {
+        showToast(tr("Diagnostiku se nepodařilo uložit"), "error");
+        return false;
+      }
+      ulozNaPozdeji({
+        klic: `tickets:${ticketId}:diagnostika`,
+        tabulka: "tickets",
+        id: ticketId,
+        data: spojeny,
+        popis: tr("Diagnostika · {ticketId}", { ticketId: popisZakazky(ticketId) }),
+        serviceId: activeServiceIdRef.current,
+        chyba: error,
+      });
+      return false;
     };
-    if (hned) proved();
-    else odlozene.set(ticketId, { casovac: setTimeout(proved, 600), proved, patch: spojeny });
+    if (hned) return proved();
+    odlozene.set(ticketId, { casovac: setTimeout(proved, 600), proved, patch: spojeny });
+    return Promise.resolve(false);
   }, [popisZakazky, sOkamzitymZapisem]);
 
   const updatePerformedRepairFields = useCallback((ticketId: string, repairId: string, fields: Partial<PerformedRepair>) => {
@@ -523,12 +526,32 @@ export function useZapisyZakazky({
   }, [upravProvedeneOpravy]);
 
   const removePerformedRepair = useCallback((ticketId: string, repairId: string) => {
+    const puvodni = cloudTicketsRef.current.find((t) => t.id === ticketId)?.performedRepairs ?? [];
+    const misto = puvodni.findIndex((r) => r.id === repairId);
+    const odebrana = puvodni[misto];
     upravProvedeneOpravy(ticketId, (repairs) => repairs.filter((r) => r.id !== repairId), true);
     // Odebraná oprava už díly nedrží – rezervace se uvolní (tiché, když RPC chybí).
-    void releaseReservations(ticketId, repairId).then((released) => {
+    const uvolneno = releaseReservations(ticketId, repairId).then((released) => {
       if (released) void refreshTicketReservations(ticketId);
     });
-  }, [refreshTicketReservations, upravProvedeneOpravy]);
+    if (!odebrana) return;
+    // Vrátí se celý řádek i s upravenou cenou, časem a díly – přidat ho znovu by znamenalo přepsat to ručně.
+    const hlaska = showPersistentToast(tr("Oprava „{nazev}“ odstraněna", { nazev: odebrana.name }), "info", {
+      actionLabel: tr("Vzít zpět"),
+      silent: true,
+      onAction: () => {
+        // Zakázka už nemusí být v paměti (přepnutý servis) – pak není kam vracet.
+        if (!cloudTicketsRef.current.some((t) => t.id === ticketId)) return;
+        upravProvedeneOpravy(ticketId, (repairs) =>
+          repairs.some((r) => r.id === repairId) ? repairs : [...repairs.slice(0, misto), odebrana, ...repairs.slice(misto)], true);
+        // Až po uvolnění, jinak by se nová rezervace hned zase zrušila.
+        void uvolneno.then(() => reserveEntryProducts(ticketId, repairId, odebrana.productIds)).then((res) => {
+          if (res) toastReserveShortages(res.shortages);
+        });
+      },
+    });
+    window.setTimeout(() => removeToast(hlaska), 10_000);
+  }, [cloudTicketsRef, refreshTicketReservations, reserveEntryProducts, toastReserveShortages, upravProvedeneOpravy]);
 
   return {
     applyQuoteRepairs,
