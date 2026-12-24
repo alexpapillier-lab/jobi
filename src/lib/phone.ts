@@ -7,6 +7,7 @@
  * Normalizace:
  * - Odstranění mezer, pomlček, závorek
  * - `00...` → `+...`
+ * - `420…` / `421…` a 9 číslic → doplní se jen plus
  * - Bez prefixu → default `+420`
  * - Krátká/nevalidní čísla → `null`
  */
@@ -32,6 +33,10 @@ export function normalizePhone(phone: string | null | undefined): string | null 
     return cleaned;
   }
   
+  // Předvolba bez plusu („420777123456“ – Excel u čísla plus zahodí). České ani
+  // slovenské číslo dvanáct číslic nemá, takže se to s ničím nesplete.
+  if (/^42[01]\d{9}$/.test(cleaned)) return "+" + cleaned;
+
   // Pokud nezačíná na +, přidat default prefix +420
   cleaned = "+420" + cleaned;
   

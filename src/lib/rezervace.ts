@@ -111,22 +111,27 @@ export async function nactiRezervace(serviceId: string): Promise<Rezervace[]> {
  * Změní stav rezervace, jen pokud je ještě otevřená (new/confirmed) – kolega ji
  * mohl mezitím zrušit nebo z ní založit zakázku. Vrací false, když už nebyla.
  */
-export async function nastavStavRezervace(id: string, status: StavRezervace, ticketId?: string | null): Promise<boolean> {
+export async function nastavStavRezervace(id: string, status: StavRezervace, ticketId?: string | null, videnyTermin?: string | null): Promise<boolean> {
   if (!supabase) return false;
   const patch: Record<string, unknown> = { status };
   if (ticketId !== undefined) patch.ticket_id = ticketId;
-  const { data, error } = await (supabase.from("bookings") as any).update(patch).eq("id", id).in("status", ["new", "confirmed"]).select("id");
+  let dotaz = (supabase.from("bookings") as any).update(patch).eq("id", id).in("status", ["new", "confirmed"]);
+  // Zákazník si mohl termín mezitím sám přesunout – nepotvrzovat čas, který obsluha neviděla.
+  if (videnyTermin) dotaz = dotaz.eq("preferred_at", videnyTermin);
+  const { data, error } = await dotaz.select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;
 }
 
 /**
  * Přesune termín otevřené rezervace. Vrací false, když už otevřená nebyla
- * (kolega ji mezitím zrušil nebo převedl).
+ * (kolega ji mezitím zrušil nebo převedl) nebo si ji zákazník sám přesunul.
  */
-export async function presunRezervaci(id: string, iso: string): Promise<boolean> {
+export async function presunRezervaci(id: string, iso: string, videnyTermin?: string | null): Promise<boolean> {
   if (!supabase) return false;
-  const { data, error } = await (supabase.from("bookings") as any).update({ preferred_at: iso, pripominka_at: null }).eq("id", id).in("status", ["new", "confirmed"]).select("id");
+  let dotaz = (supabase.from("bookings") as any).update({ preferred_at: iso, pripominka_at: null }).eq("id", id).in("status", ["new", "confirmed"]);
+  if (videnyTermin) dotaz = dotaz.eq("preferred_at", videnyTermin);
+  const { data, error } = await dotaz.select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;
 }

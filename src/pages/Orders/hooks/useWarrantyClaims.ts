@@ -9,7 +9,8 @@ import { nahratFotky } from "../../../lib/nahratFotky";
 import { NOVE_SLOUPCE_REKLAMACE, STAV_PREVEDENO, komentareProPrevod, type KomentarKPrevodu } from "../../../lib/reklamacePrijem";
 import { fetchAllPages } from "../../../lib/fetchAllPages";
 import type { Database } from "../../../types/supabase";
-import { tr, trN } from "../../../i18n/preklad";
+import { tr, trD, trN } from "../../../i18n/preklad";
+import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "../../../lib/nicSeNezmenilo";
 
 export type WarrantyClaimRow = Database["public"]["Tables"]["warranty_claims"]["Row"];
 export type WarrantyClaimInsert = Database["public"]["Tables"]["warranty_claims"]["Insert"];
@@ -289,9 +290,10 @@ export function useWarrantyClaims(activeServiceId: string | null) {
       const payload: Record<string, any> = { status: newStatusKey };
       if (completedAt) payload.completed_at = completedAt;
       const zapsano = primyZapis("warranty_claims", claimId);
-      const { error } = await (supabase.from("warranty_claims") as any)
+      const { data, error } = await (supabase.from("warranty_claims") as any)
         .update(payload)
-        .eq("id", claimId);
+        .eq("id", claimId)
+        .select("id");
       if (error) {
         // Výpadek spojení: stav dojde do databáze z fronty, na obrazovce
         // zůstává nový. Rollback by tu jen vrátil ručičku zpátky a člověk by
@@ -310,6 +312,11 @@ export function useWarrantyClaims(activeServiceId: string | null) {
           return true;
         }
         showToast(tr("Chyba při změně statusu reklamace: {message}", { message: error.message }), "error");
+        return false;
+      }
+      // Bez práva (nebo u smazané reklamace) databáze nic nezmění a chybu nevrátí.
+      if (nicSeNezmenilo(data)) {
+        showToast(trD(NIC_SE_NEZMENILO), "error");
         return false;
       }
       zapsano(payload);

@@ -14,6 +14,7 @@ type DateTimePickerProps = {
   disabled?: boolean;
   /** Zobrazit tlačítka Dnes 17:00, Zítra 12:00 (výchozí false pro zakládání zakázky) */
   showPresets?: boolean;
+  "aria-label"?: string;
 };
 
 const calNavBtn: React.CSSProperties = {
@@ -64,6 +65,7 @@ export function DateTimePicker({
   inputStyle = {},
   disabled = false,
   showPresets = false,
+  "aria-label": popisek,
 }: DateTimePickerProps) {
   const d = value ? new Date(value) : null;
   // Místní datum: přes toISOString by termín krátce po půlnoci ukázal předchozí den.
@@ -211,6 +213,7 @@ export function DateTimePicker({
               appearance: "none",
             }}
             title={tr("Datum")}
+            aria-label={popisek ? `${popisek}: ${displayDate}` : undefined}
           >
             {displayDate}
           </button>

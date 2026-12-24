@@ -251,7 +251,7 @@ export function DetailReklamace({
           <input value={c.device_passcode ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, device_passcode: e.target.value }))} placeholder={tr("Heslo/kód")} style={baseFieldInput} />
           <div>
             <div style={fieldLabel}>{tr("Předpokládané datum/čas dokončení")}</div>
-            <DateTimePicker
+            <DateTimePicker aria-label={tr("Předpokládané datum/čas dokončení")}
               value={(c as any).expected_completion_at ?? null}
               onChange={(v) => setEditedClaim((p) => ({ ...p, expected_completion_at: v }))}
               inputStyle={baseFieldInput}
@@ -291,7 +291,7 @@ export function DetailReklamace({
           )}
         </div>
       ) : (
-        <textarea value={c.notes ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, notes: e.target.value }))} placeholder={tr("Poznámka / důvod reklamace")} rows={4} style={{ ...baseFieldInput, minHeight: 100 }} />
+        <textarea aria-label={tr("Poznámka pro technika")} value={c.notes ?? ""} onChange={(e) => setEditedClaim((p) => ({ ...p, notes: e.target.value }))} placeholder={tr("Poznámka / důvod reklamace")} rows={4} style={{ ...baseFieldInput, minHeight: 100 }} />
       )}
     </div>
     {prijimaciFotky.length > 0 && (
@@ -457,7 +457,7 @@ export function DetailReklamace({
         <div style={{ display: "grid", gap: 12 }}>
           <div>
             <div style={fieldLabel}>{tr("Diagnostický protokol")}</div>
-            <textarea
+            <textarea aria-label={tr("Diagnostický protokol")}
               value={sourceTicket.diagnosticText || ""}
               onChange={(e) => {
                 const text = e.target.value;

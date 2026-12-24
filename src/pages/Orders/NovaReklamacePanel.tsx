@@ -322,7 +322,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
                     </button>
                   </div>
                 ) : (
-                  <CustomerAutocomplete
+                  <CustomerAutocomplete aria-label={tr("Jméno")}
                     id="nova-reklamace-jmeno"
                     value={k.customerName}
                     placeholder={tr("Jméno zákazníka")}
@@ -350,7 +350,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Telefon")}{customerPhoneRequired ? " *" : ""}</div>
-                <input
+                <input aria-label={tr("Telefon")}
                   id="nova-reklamace-telefon"
                   value={formatPhoneNumber(k.customerPhone)}
                   inputMode="tel"
@@ -364,68 +364,68 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
             <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr" : "1fr 1fr 160px", gap: 10 }}>
               <div>
                 <div style={fieldLabel}>{tr("E-mail")}</div>
-                <input type="email" value={k.customerEmail} onChange={(e) => set("customerEmail", e.target.value)} style={{ ...baseFieldInput, border: ramecek("customerEmail") }} placeholder={tr("e-mail zákazníka")} />
+                <input aria-label={tr("E-mail")} type="email" value={k.customerEmail} onChange={(e) => set("customerEmail", e.target.value)} style={{ ...baseFieldInput, border: ramecek("customerEmail") }} placeholder={tr("e-mail zákazníka")} />
                 {err("customerEmail")}
               </div>
               <div>
                 <div style={fieldLabel}>{tr("Firma")}</div>
-                <input value={k.company} onChange={(e) => set("company", e.target.value)} style={baseFieldInput} placeholder={tr("Název firmy")} />
+                <input aria-label={tr("Firma")} value={k.company} onChange={(e) => set("company", e.target.value)} style={baseFieldInput} placeholder={tr("Název firmy")} />
               </div>
               <div>
                 <div style={fieldLabel}>{tr("IČO")}</div>
-                <input inputMode="numeric" value={formatIco(k.ico)} onChange={(e) => set("ico", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("ico") }} maxLength={9} placeholder={tr("IČO")} />
+                <input aria-label={tr("IČO")} inputMode="numeric" value={formatIco(k.ico)} onChange={(e) => set("ico", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("ico") }} maxLength={9} placeholder={tr("IČO")} />
                 {err("ico")}
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: isNarrow ? "1fr 1fr" : "2fr 1fr 160px", gap: 10 }}>
               <div style={{ gridColumn: isNarrow ? "1 / -1" : "auto" }}>
                 <div style={fieldLabel}>{tr("Ulice")}</div>
-                <input value={k.addressStreet} onChange={(e) => set("addressStreet", e.target.value)} style={baseFieldInput} placeholder={tr("Ulice, č.p.")} />
+                <input aria-label={tr("Ulice")} value={k.addressStreet} onChange={(e) => set("addressStreet", e.target.value)} style={baseFieldInput} placeholder={tr("Ulice, č.p.")} />
               </div>
               <div>
                 <div style={fieldLabel}>{tr("Město")}</div>
-                <input value={k.addressCity} onChange={(e) => set("addressCity", e.target.value)} style={baseFieldInput} placeholder={tr("Město")} />
+                <input aria-label={tr("Město")} value={k.addressCity} onChange={(e) => set("addressCity", e.target.value)} style={baseFieldInput} placeholder={tr("Město")} />
               </div>
               <div>
                 <div style={fieldLabel}>{tr("PSČ")}</div>
-                <input inputMode="numeric" value={formatZipCode(k.addressZip)} onChange={(e) => set("addressZip", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("addressZip") }} maxLength={6} placeholder={tr("PSČ")} />
+                <input aria-label={tr("PSČ")} inputMode="numeric" value={formatZipCode(k.addressZip)} onChange={(e) => set("addressZip", e.target.value.replace(/[^\d]/g, ""))} style={{ ...baseFieldInput, border: ramecek("addressZip") }} maxLength={6} placeholder={tr("PSČ")} />
                 {err("addressZip")}
               </div>
             </div>
             <div style={fieldLabel}>{tr("Poznámka k zákazníkovi")}</div>
-            <input value={k.customerInfo} onChange={(e) => set("customerInfo", e.target.value)} style={baseFieldInput} placeholder={tr("Volá jen odpoledne, preferuje SMS")} />
+            <input aria-label={tr("Poznámka k zákazníkovi")} value={k.customerInfo} onChange={(e) => set("customerInfo", e.target.value)} style={baseFieldInput} placeholder={tr("Volá jen odpoledne, preferuje SMS")} />
           </div>
 
           {/* ===== ZAŘÍZENÍ ===== */}
           <div data-tour="nova-reklamace-zarizeni" style={{ ...card, ...stylSekce("zarizeni") }}>
             <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
             <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Zařízení *")}</div>
-            <input value={k.deviceLabel} onChange={(e) => set("deviceLabel", e.target.value)} style={{ ...baseFieldInput, border: ramecek("deviceLabel") }} placeholder={tr("např. iPhone 13, notebook")} />
+            <input aria-label={tr("Zařízení *")} value={k.deviceLabel} onChange={(e) => set("deviceLabel", e.target.value)} style={{ ...baseFieldInput, border: ramecek("deviceLabel") }} placeholder={tr("např. iPhone 13, notebook")} />
             {err("deviceLabel")}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
               <div>
                 <div style={fieldLabel}>{tr("IMEI / SN")}</div>
-                <input value={k.serialOrImei} onChange={(e) => set("serialOrImei", e.target.value)} style={baseFieldInput} placeholder={tr("Sériové číslo nebo IMEI")} />
+                <input aria-label={tr("IMEI / SN")} value={k.serialOrImei} onChange={(e) => set("serialOrImei", e.target.value)} style={baseFieldInput} placeholder={tr("Sériové číslo nebo IMEI")} />
               </div>
               <div>
                 <div style={fieldLabel}>{tr("Heslo / kód")}</div>
-                <input value={k.devicePasscode} onChange={(e) => set("devicePasscode", e.target.value)} style={baseFieldInput} placeholder={tr("Kód k odemčení")} />
+                <input aria-label={tr("Heslo / kód")} value={k.devicePasscode} onChange={(e) => set("devicePasscode", e.target.value)} style={baseFieldInput} placeholder={tr("Kód k odemčení")} />
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
               <div>
                 <div style={fieldLabel}>{tr("Popis stavu")}</div>
-                <input value={k.deviceCondition} onChange={(e) => set("deviceCondition", e.target.value)} style={baseFieldInput} placeholder={tr("Stav při převzetí reklamace – oděrky, prasklina…")} />
+                <input aria-label={tr("Popis stavu")} value={k.deviceCondition} onChange={(e) => set("deviceCondition", e.target.value)} style={baseFieldInput} placeholder={tr("Stav při převzetí reklamace – oděrky, prasklina…")} />
               </div>
               <div>
                 <div style={fieldLabel}>{tr("Příslušenství")}</div>
-                <input value={k.deviceAccessories} onChange={(e) => set("deviceAccessories", e.target.value)} style={baseFieldInput} placeholder={tr("Nabíječka, pouzdro")} />
+                <input aria-label={tr("Příslušenství")} value={k.deviceAccessories} onChange={(e) => set("deviceAccessories", e.target.value)} style={baseFieldInput} placeholder={tr("Nabíječka, pouzdro")} />
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
               <div>
                 <div style={fieldLabel}>{tr("Způsob převzetí")}</div>
-                <HandoffMethodSelect options={handoff.receiveMethods} value={k.handoffMethod} onChange={(v) => set("handoffMethod", v)} triggerStyle={baseFieldInput} />
+                <HandoffMethodSelect aria-label={tr("Způsob převzetí")} options={handoff.receiveMethods} value={k.handoffMethod} onChange={(v) => set("handoffMethod", v)} triggerStyle={baseFieldInput} />
               </div>
             </div>
           </div>
@@ -434,7 +434,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
           <div data-tour="nova-reklamace-zavada" style={{ ...card, ...stylSekce("diagnostika") }}>
             <SectionHeading icon={<NoteIcon size={16} />} size="sm" barva={BARVA_SEKCE.diagnostika}>{tr("Reklamovaná závada")}</SectionHeading>
             <div style={{ ...fieldLabel, marginTop: 0 }}>{tr("Popis reklamované závady *")}</div>
-            <textarea
+            <textarea aria-label={tr("Popis reklamované závady *")}
               id="nova-reklamace-popis"
               value={k.popisZavady}
               onChange={(e) => set("popisZavady", e.target.value)}
@@ -446,7 +446,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 10 }}>
               <div>
                 <div style={fieldLabel}>{tr("Předpokládaný termín vyřízení")}</div>
-                <DateTimePicker value={k.terminVyrizeni} onChange={(v) => set("terminVyrizeni", v)} inputStyle={baseFieldInput} />
+                <DateTimePicker aria-label={tr("Předpokládaný termín vyřízení")} value={k.terminVyrizeni} onChange={(v) => set("terminVyrizeni", v)} inputStyle={baseFieldInput} />
                 <div style={fieldMuted}>
                   {k.terminVyrizeni ? "" : tr("Nevyplněno = zákonná lhůta. ")}
                 {tr("Ze zákona do {dni} dnů od přijetí, tj. {lhuta}.", { dni: LHUTA_VYRIZENI_DNI, lhuta: formatCZ(lhuta) })}
@@ -457,7 +457,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
               </div>
             </div>
             <div style={fieldLabel}>{tr("Poznámka pro technika")}</div>
-            <textarea value={k.poznamkaTechnik} onChange={(e) => set("poznamkaTechnik", e.target.value)} style={{ ...baseFieldTextArea, minHeight: 56 }} placeholder={tr("Zákazník si přeje zachovat data")} />
+            <textarea aria-label={tr("Poznámka pro technika")} value={k.poznamkaTechnik} onChange={(e) => set("poznamkaTechnik", e.target.value)} style={{ ...baseFieldTextArea, minHeight: 56 }} placeholder={tr("Zákazník si přeje zachovat data")} />
           </div>
 
           {/* ===== PŘIJÍMACÍ FOTKY ===== */}

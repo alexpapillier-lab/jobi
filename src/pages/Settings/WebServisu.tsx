@@ -110,28 +110,29 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
 
   const zahod = () => { setWeb(ulozene); setAkcentText(ulozene.akcent ?? ""); };
   // Rozepsané texty webu se při přepnutí sekce nesmí tiše zahodit.
-  useRegisterUnsaved({ dirty: zmeneno, save: uloz, discard: zahod });
+  useRegisterUnsaved({ dirty: zmeneno, save: async () => { if (!(await uloz())) throw new Error("Změny se neuložily."); }, discard: zahod });
 
   async function uloz() {
-    if (!activeServiceId || config === null) return;
+    if (!activeServiceId || config === null) return false;
     if (akcentText.trim() && !jeBarva(akcentText.trim())) {
       showToast("Barva musí být ve tvaru #rrggbb, třeba #ff4f1a.", "error");
-      return;
+      return false;
     }
     const cisty = normalizujWeb(web);
     if (cisty.zverejneno && prekazka) {
       showToast(prekazka, "error");
-      return;
+      return false;
     }
     setUkladam(true);
     const { error, hodnota } = await ulozZmenuCasti(activeServiceId, "web", ulozene, cisty);
     setUkladam(false);
     if (error) {
       showToast(`Uložení se nepovedlo: ${error}`, "error");
-      return;
+      return false;
     }
     onConfig({ ...config, web: hodnota ?? cisty });
     showToast(cisty.zverejneno ? "Uloženo. Na webu se změna projeví do pěti minut." : "Uloženo. Web zatím není zveřejněný.", "success");
+    return true;
   }
 
   function posun(k: SekceWebu, o: -1 | 1) {

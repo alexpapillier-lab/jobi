@@ -35,3 +35,12 @@ it("PPL: přerušené založení jde zrušit", () => {
   expect(zrusit.indexOf("!o.batch_id")).toBeGreaterThan(-1);
   expect(zrusit.indexOf("!o.batch_id")).toBeLessThan(zrusit.indexOf("ucetPpl("));
 });
+
+it("hromadné sledování bere nejdéle nesledované a staré štítky vynechá", () => {
+  for (const d of ["dpd", "ppl"]) {
+    const f = readFileSync(`supabase/functions/zasilka-${d}/index.ts`, "utf8");
+    const vse = f.slice(f.indexOf("async function sledovatVse("), f.indexOf(".limit(200)"));
+    expect(vse).toContain('.order("tracking_at", { ascending: true, nullsFirst: true })');
+    expect(vse).toContain("created_at.gte.");
+  }
+});

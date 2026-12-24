@@ -66,7 +66,7 @@ export function UpravaZakazky({
           <div style={{ display: "grid", gap: 12 }}>
             <div>
               <div style={fieldLabel}>{tr("Jméno *")}</div>
-              <input
+              <input aria-label={tr("Jméno *")}
                 type="text"
                 value={editedTicket.customerName || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, customerName: e.target.value }))}
@@ -83,7 +83,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Telefon")}{customerPhoneRequired ? " *" : ""}</div>
-              <input
+              <input aria-label={tr("Telefon")}
                 type="text"
                 value={editedTicket.customerPhone || ""}
                 onChange={(e) => {
@@ -232,7 +232,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("E-mail")}</div>
-              <input
+              <input aria-label={tr("E-mail")}
                 type="email"
                 value={editedTicket.customerEmail || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, customerEmail: e.target.value }))}
@@ -243,7 +243,7 @@ export function UpravaZakazky({
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>
               <div>
                 <div style={fieldLabel}>{tr("Ulice")}</div>
-                <input
+                <input aria-label={tr("Ulice")}
                   type="text"
                   value={editedTicket.customerAddressStreet || ""}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, customerAddressStreet: e.target.value }))}
@@ -253,7 +253,7 @@ export function UpravaZakazky({
               </div>
               <div>
                 <div style={fieldLabel}>{tr("Město")}</div>
-                <input
+                <input aria-label={tr("Město")}
                   type="text"
                   value={editedTicket.customerAddressCity || ""}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, customerAddressCity: e.target.value }))}
@@ -264,7 +264,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("PSČ")}</div>
-              <input
+              <input aria-label={tr("PSČ")}
                 type="text"
                 value={editedTicket.customerAddressZip || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, customerAddressZip: e.target.value.replace(/\D/g, "") }))}
@@ -275,7 +275,7 @@ export function UpravaZakazky({
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>
               <div>
                 <div style={fieldLabel}>{tr("Firma")}</div>
-                <input
+                <input aria-label={tr("Firma")}
                   type="text"
                   value={editedTicket.customerCompany || ""}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, customerCompany: e.target.value }))}
@@ -285,7 +285,7 @@ export function UpravaZakazky({
               </div>
               <div>
                 <div style={fieldLabel}>{tr("IČO")}</div>
-                <input
+                <input aria-label={tr("IČO")}
                   type="text"
                   value={editedTicket.customerIco || ""}
                   onChange={(e) => setEditedTicket((p) => ({ ...p, customerIco: e.target.value.replace(/\D/g, "") }))}
@@ -296,7 +296,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Poznámka o zákazníkovi")}</div>
-              <textarea
+              <textarea aria-label={tr("Poznámka o zákazníkovi")}
                 value={editedTicket.customerInfo || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, customerInfo: e.target.value }))}
                 style={baseFieldTextArea}
@@ -311,7 +311,7 @@ export function UpravaZakazky({
           <div style={{ display: "grid", gap: 12 }}>
             <div>
               <div style={fieldLabel}>{tr("Zařízení *")}</div>
-              <DeviceAutocomplete
+              <DeviceAutocomplete aria-label={tr("Zařízení *")}
                 value={editedTicket.deviceLabel || ""}
                 onChange={(value) => setEditedTicket((p) => ({ ...p, deviceLabel: value }))}
                 models={modelsWithHierarchy}
@@ -340,7 +340,7 @@ export function UpravaZakazky({
             )}
             <div>
               <div style={fieldLabel}>{typ?.serioveCislo ?? tr("Sériové číslo / IMEI")}</div>
-              <input
+              <input aria-label={typ?.serioveCislo ?? tr("Sériové číslo / IMEI")}
                 type="text"
                 value={editedTicket.serialOrImei || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, serialOrImei: e.target.value }))}
@@ -374,7 +374,7 @@ export function UpravaZakazky({
                 </div>
                 <div>
                   <div style={fieldLabel}>{tr("Doklad o koupi")}</div>
-                  <input
+                  <input aria-label={tr("Doklad o koupi")}
                     type="text"
                     value={editedTicket.purchaseProof || ""}
                     onChange={(e) => setEditedTicket((p) => ({ ...p, purchaseProof: e.target.value }))}
@@ -400,7 +400,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Požadovaná oprava *")}</div>
-              <input
+              <input aria-label={tr("Požadovaná oprava *")}
                 type="text"
                 value={editedTicket.requestedRepair || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, requestedRepair: e.target.value }))}
@@ -410,7 +410,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Předpokládaná cena")}</div>
-              <PoleCastky nezaporna
+              <PoleCastky aria-label={tr("Předpokládaná cena")} nezaporna
                 value={editedTicket.estimatedPrice ?? ""}
                 onChange={(e) => {
                   const n = e.target.value.trim() === "" ? undefined : Number(e.target.value);
@@ -423,7 +423,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Heslo/kód zařízení")}</div>
-              <input
+              <input aria-label={tr("Heslo/kód zařízení")}
                 type="text"
                 value={editedTicket.devicePasscode || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, devicePasscode: e.target.value }))}
@@ -433,7 +433,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Popis stavu zařízení")}</div>
-              <input
+              <input aria-label={tr("Popis stavu zařízení")}
                 list="edit-device-condition-list"
                 value={editedTicket.deviceCondition || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, deviceCondition: e.target.value }))}
@@ -448,7 +448,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Příslušenství")}</div>
-              <input
+              <input aria-label={tr("Příslušenství")}
                 list="edit-device-accessories-list"
                 value={editedTicket.deviceAccessories || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, deviceAccessories: e.target.value }))}
@@ -463,7 +463,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Poznámka k zařízení")}</div>
-              <textarea
+              <textarea aria-label={tr("Poznámka k zařízení")}
                 value={editedTicket.deviceNote || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, deviceNote: e.target.value }))}
                 style={baseFieldTextArea}
@@ -472,7 +472,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Způsob převzetí")}</div>
-              <HandoffMethodSelect
+              <HandoffMethodSelect aria-label={tr("Způsob převzetí")}
                 options={getHandoffOptions().receiveMethods}
                 value={editedTicket.handoffMethod || ""}
                 onChange={(v) => setEditedTicket((p) => ({ ...p, handoffMethod: v }))}
@@ -482,7 +482,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Způsob předání")}</div>
-              <HandoffMethodSelect
+              <HandoffMethodSelect aria-label={tr("Způsob předání")}
                 options={getHandoffOptions().returnMethods}
                 value={editedTicket.handbackMethod || ""}
                 onChange={(v) => setEditedTicket((p) => ({ ...p, handbackMethod: v }))}
@@ -492,7 +492,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Externí ID")}</div>
-              <input
+              <input aria-label={tr("Externí ID")}
                 type="text"
                 value={editedTicket.externalId || ""}
                 onChange={(e) => setEditedTicket((p) => ({ ...p, externalId: e.target.value }))}
@@ -502,7 +502,7 @@ export function UpravaZakazky({
             </div>
             <div>
               <div style={fieldLabel}>{tr("Předpokládané datum/čas dokončení")}</div>
-              <DateTimePicker
+              <DateTimePicker aria-label={tr("Předpokládané datum/čas dokončení")}
                 value={
                   (editedTicket as any).expectedCompletionAt ?? (detailedTicket as any).expected_completion_at ?? null
                 }

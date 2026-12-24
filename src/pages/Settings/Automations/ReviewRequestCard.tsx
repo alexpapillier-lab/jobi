@@ -161,8 +161,8 @@ export function ReviewRequestCard({
         <div style={twoCol}>
           <Field label="Kdy po vydání" hint="Výchozí je 1 den. Když vyjde mimo denní okno, pošle se na jeho začátku.">
             <div style={{ display: "flex", gap: "var(--space-2)", minWidth: 0 }}>
-              <Input type="number" min={0} step={1} inputMode="numeric" value={draft.delayValue} onChange={(e) => set("delayValue", e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
-              <select className="ui-input" value={draft.delayUnit} onChange={(e) => set("delayUnit", e.target.value as JednotkaZpozdeni)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
+              <Input aria-label="Kdy po vydání – počet" type="number" min={0} step={1} inputMode="numeric" value={draft.delayValue} onChange={(e) => set("delayValue", e.target.value)} style={{ flex: "1 1 80px", minWidth: 0 }} />
+              <select aria-label="Kdy po vydání – jednotka" className="ui-input" value={draft.delayUnit} onChange={(e) => set("delayUnit", e.target.value as JednotkaZpozdeni)} style={{ ...selectStyle, width: "auto", flex: "0 0 auto" }}>
                 <option value="hours">hodin</option>
                 <option value="days">dní</option>
               </select>

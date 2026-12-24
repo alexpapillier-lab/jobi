@@ -227,7 +227,8 @@ insert into public.platby_nastaveni (service_id, tarif, cena_mesicne, aktivni) v
 select set_config('request.jwt.claim.role', 'authenticated', true), set_config('request.jwt.claim.sub', 'f3b27eb3-7059-48e0-839f-de1eb988fe70', true);
 select public.jobi_faktura_vystav('60000000-0000-0000-0000-000000000006', to_char(now(), 'YYYY-MM'));
 select testy.rovno(
-  ((select splatnost from public.jobi_faktury where service_id = '60000000-0000-0000-0000-000000000006') + 1 + 7)::timestamp at time zone 'Europe/Prague',
+  -- Nejvýš do konce pokrytého období (na konci měsíce je dřív než splatnost + 7 dní).
+  (select least(pokryti_do, (splatnost + 1 + 7)::timestamp at time zone 'Europe/Prague') from public.jobi_faktury where service_id = '60000000-0000-0000-0000-000000000006'),
   (select valid_until from public.service_entitlements where service_id = '60000000-0000-0000-0000-000000000006' and module = 'access'),
   '6 nezaplacená faktura: přístup do splatnosti + 7 dní');
 select testy.rovno(2, (select quota from public.service_entitlements where service_id = '60000000-0000-0000-0000-000000000006' and module = 'branches') + 1, '6 Business: 1 pobočka');
@@ -437,7 +438,7 @@ select public.jobi_faktura_vystav('a0000000-0000-0000-0000-00000000000a', to_cha
 select testy.rovno(null::timestamptz, (select valid_until from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-00000000000a' and module = 'access'), '10 faktura sama ruční přístup nezmění');
 select testy.rovno('["access"]'::jsonb, public.jobi_prevest_na_fakturaci('a0000000-0000-0000-0000-00000000000a') -> 'prevedeno', '10 převod přístupu');
 select testy.rovno(
-  ((select splatnost from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-00000000000a') + 1 + 7)::timestamp at time zone 'Europe/Prague',
+  (select least(pokryti_do, (splatnost + 1 + 7)::timestamp at time zone 'Europe/Prague') from public.jobi_faktury where service_id = 'a0000000-0000-0000-0000-00000000000a'),
   (select valid_until from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-00000000000a' and module = 'access'),
   '10 po převodu platí přístup do splatnosti + tolerance');
 select testy.rovno('rucne', (select zdroj from public.service_entitlements where service_id = 'a0000000-0000-0000-0000-00000000000a' and module = 'sms'), '10 individuální SMS zůstaly ruční');

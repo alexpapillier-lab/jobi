@@ -215,6 +215,28 @@ update public.inventory_stock set quantity = quantity + 2
 select testy.rovno((select count(*)::int from public.inventory_movements
   where warehouse_id = 'd5000000-0000-4000-8000-0000000000e1' and reason = 'rucne' and delta = 2), 1, '7 ruční změna je „rucne“');
 
+-- Technik bez práva na množství: díl ze zakázky se odepíše, ruční změna ne
+-- (ani hned po odpisu ve stejné transakci).
+reset role;
+set local session_replication_role = replica;
+insert into public.inventory_reservations (service_id, product_id, ticket_id, qty, status) values
+  ('d5000000-0000-4000-8000-00000000000a', 'd5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000c1', 1, 'reserved');
+set local session_replication_role = origin;
+create temp table pred_odpisem on commit drop as select quantity from public.inventory_stock
+ where product_id = 'd5000000-0000-4000-8000-0000000000a1' and warehouse_id = 'd5000000-0000-4000-8000-0000000000e1';
+grant select on pred_odpisem to authenticated;
+set local role authenticated;
+select testy.prihlas('00000000-0000-0000-0000-00000000d503');
+select public.inventory_consume_ticket('d5000000-0000-4000-8000-0000000000c1', 'd5000000-0000-4000-8000-0000000000e1');
+reset role;
+select testy.rovno((select quantity from public.inventory_stock where product_id = 'd5000000-0000-4000-8000-0000000000a1' and warehouse_id = 'd5000000-0000-4000-8000-0000000000e1'),
+  (select quantity - 1 from pred_odpisem), '8 odpis na zakázku projde i bez práva na množství');
+set local role authenticated;
+select testy.rovno(testy.chyba($$update public.inventory_stock set quantity = quantity + 5
+  where product_id = 'd5000000-0000-4000-8000-0000000000a1' and warehouse_id = 'd5000000-0000-4000-8000-0000000000e1'$$),
+  'Nemáte oprávnění měnit množství na skladě', '8 ruční změna bez práva neprojde');
+select testy.prihlas('00000000-0000-0000-0000-00000000d501');
+
 -- Pohyby po smazání dílu zmizí s ním (žádní sirotci).
 reset role;
 delete from public.inventory_products where id = 'd5000000-0000-4000-8000-0000000000a1';
