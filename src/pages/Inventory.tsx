@@ -1,4 +1,5 @@
 import { PoleCastky } from "../components/ui/PoleCastky";
+import { castkaZTextu } from "../lib/castkaZPole";
 import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState, useRef } from "react";
 import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
@@ -23,7 +24,6 @@ import { showToast } from "../components/Toast";
 import { reportError, reportSilent } from "../lib/reportError";
 import { nahlasCekani, jeTrvalaChyba } from "../lib/frontaZapisu";
 import { logError } from "../lib/errorLog";
-import { sloucData } from "../lib/sloucitSnimky";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useActiveRole } from "../hooks/useActiveRole";
 import { useEntitlements } from "../hooks/useEntitlements";
@@ -34,7 +34,7 @@ import { STORAGE_KEYS, getInventoryKey } from "../constants/storageKeys";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { loadDevicesFromDb } from "../lib/devicesDb";
 import {
-  loadInventoryFromDb, saveInventoryToDb, celkemKusu, vychoziSklad, stavyZeStarehoTvaru, minimalniZasoba,
+  loadInventoryFromDb, saveInventoryToDb, sloucSklad, celkemKusu, vychoziSklad, stavyZeStarehoTvaru, minimalniZasoba,
   type Warehouse,
 } from "../lib/inventoryDb";
 import { nahrajObrazekProduktu, smazObrazekProduktu } from "../lib/productImages";
@@ -569,7 +569,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       /* Sloučení, ne dosazení: rozdělaný stav může být i den starý a mezitím
          mohl kolega přidat půl skladu. Prosté dosazení by ho při dalším
          uložení smazalo, protože sklad se ukládá jako celý snímek. */
-      const zDatabaze = rozdelano ? sloucData(rozdelano.zaklad, rozdelano.data, invData) : invData;
+      const zDatabaze = rozdelano ? sloucSklad(rozdelano.zaklad, rozdelano.data, invData) : invData;
 
       /*
        * Co uživatel stihl přidat, než čtení doběhlo, se nesmí zahodit.
@@ -592,7 +592,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         predNactenim.productCategories.length === 0 &&
         predNactenim.warehouses.length === 0;
       const pribyloBehemCteni = prazdnyZaklad && meziTim !== predNactenim;
-      const spojeno = pribyloBehemCteni ? sloucData(predNactenim, meziTim, zDatabaze) : zDatabaze;
+      const spojeno = pribyloBehemCteni ? sloucSklad(predNactenim, meziTim, zDatabaze) : zDatabaze;
       nactenoRef.current = true;
       setStavNacteni("hotovo");
       /* Produkt přidaný před dočtením nese počet kusů ještě ve starém tvaru
@@ -785,26 +785,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     return () => window.removeEventListener(INVENTORY_DISPLAY_MODE_EVENT, onExternalChange);
   }, []);
 
-  /* Přenačtení po zavření importu.
-     Dřív se to pouštělo i při prvním vykreslení (`!showImport` platí od
-     začátku) a přepsalo to data načtená hlavním efektem – včetně změn, které
-     se po restartu aplikace teprve doplňovaly z rozdělaného stavu. */
-  const bylOtevrenyImport = useRef(false);
-  useEffect(() => {
-    if (showImport) {
-      bylOtevrenyImport.current = true;
-      return;
-    }
-    if (!bylOtevrenyImport.current || !activeServiceId) return;
-    bylOtevrenyImport.current = false;
-    loadInventoryFromDb(activeServiceId).then((res) => {
-      // dataRef spolu se snímkem – viz prenacistSklad.
-      if (!res.error) { posledniUlozeno = { sid: activeServiceId, data: res.data }; dataRef.current = res.data; setData(res.data); }
-    });
-  }, [showImport, activeServiceId]);
-
   /* Dodavatelé, objednávky a rezervace – načíst při otevření a po každém
-     zápisu. Bez realtime; stránka je jediný klient, který je mění. */
+     zápisu. Bez realtime: návrhy ale mění i technici z detailu zakázky a
+     kolegové, proto zápis nikdy nemaže řádky, které tenhle klient neviděl. */
   const prenacistObjednavky = useCallback(async () => {
     const sid = sluzbaRef.current;
     if (!sid) {
@@ -956,7 +939,10 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     supplierId: string | null,
     pridat: { productId: string; qty: number; unitPrice: number | null }[],
   ): Promise<PoVysledek<PurchaseOrder | null>> => {
-    const navrh = orders.find((o) => o.status === "draft" && o.supplierId === supplierId);
+    // Čerstvě z databáze: návrh mohl mezitím doplnit technik ze zakázky nebo kolega.
+    const cerstve = await loadOrders(sluzbaRef.current);
+    if (cerstve.error) return { data: null, error: cerstve.error, nedostupne: cerstve.nedostupne };
+    const navrh = cerstve.data.find((o) => o.status === "draft" && o.supplierId === supplierId);
     if (!navrh) return createOrder(sluzbaRef.current, supplierId, pridat);
     const polozky: OrderItemInput[] = navrh.items.map((it) => ({
       id: it.id, productId: it.productId, qty: it.qty, unitPrice: it.unitPrice, ticketId: it.ticketId, receivedQty: it.receivedQty,
@@ -966,7 +952,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       if (ex) ex.qty += n.qty;
       else polozky.push({ productId: n.productId, qty: n.qty, unitPrice: n.unitPrice });
     }
-    const r = await updateItems(navrh.id, polozky);
+    const r = await updateItems(navrh.id, polozky, navrh.items);
     return { data: r.error ? null : { ...navrh, items: r.data }, error: r.error, nedostupne: r.nedostupne };
   };
 
@@ -1121,11 +1107,14 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     if (!activeServiceId || !supabase) return;
     const topic = `inventory:${activeServiceId}`;
     let reloadTimer: ReturnType<typeof setTimeout> | null = null;
-    const reloadInventory = () => {
+    const reloadInventory = (za = 800) => {
       if (reloadTimer) clearTimeout(reloadTimer);
       reloadTimer = setTimeout(() => {
         reloadTimer = null;
-        if (Date.now() - lastSaveAtRef.current < 4000) return; // vlastní save – nepřenačítat
+        /* Chvíli po vlastním uložení se nepřenačítá, ale událost se nezahodí:
+           mohla být od kolegy a jeho změna by se na obrazovku už nedostala. */
+        const odUlozeni = Date.now() - lastSaveAtRef.current;
+        if (odUlozeni < 4000) { reloadInventory(4100 - odUlozeni); return; }
         loadInventoryFromDb(activeServiceId).then((res) => {
           if (res.error) return;
           /* Změna od kolegy nesmí přepsat, co má tenhle člověk rozdělané.
@@ -1143,7 +1132,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
                Dřív se tady jen naplánovalo uložení místního stavu – a protože
                se sklad ukládá jako celý snímek, smazalo to kolegovi všechno,
                co mezitím přidal. */
-            const slouceno = sloucData(drivejsiSnimek, dataRef.current, res.data);
+            const slouceno = sloucSklad(drivejsiSnimek, dataRef.current, res.data);
             dataRef.current = slouceno;
             setData(slouceno);
             naplanujOpakovaniSkladu(300);
@@ -1153,8 +1142,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           dataRef.current = res.data;
           setData(res.data);
         });
-      }, 800);
+      }, za);
     };
+    const zmenaSkladu = () => reloadInventory();
     /* Katalog zařízení taky s odkladem. Uložení ceníku zapisuje celý snímek,
        takže jedno uložení pošle realtime událost za každou značku, model
        i opravu – u servisu s tisíci řádky tisíce událostí. Bez odkladu
@@ -1173,12 +1163,12 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "inventory_products", filter: `service_id=eq.${activeServiceId}` },
-        reloadInventory
+        zmenaSkladu
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "inventory_product_categories", filter: `service_id=eq.${activeServiceId}` },
-        reloadInventory
+        zmenaSkladu
       )
       .on(
         "postgres_changes",
@@ -1553,7 +1543,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         };
       });
       if (volbaSkladu === id) setWarehouseFilter("all");
-      showToast(tr("Sklad smazán"), "success");
+      cekaHlaska.current = tr("Sklad smazán");
     };
     if (kusy > 0) {
       setDeleteWarehouseInfo({ id, kusy, onConfirm: smazat });
@@ -1991,10 +1981,10 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       } else if (line.startsWith('SKU:') && currentProduct) {
         currentProduct.sku = line.substring(4).trim();
       } else if (line.startsWith('CENA:') && currentProduct) {
-        const price = parseFloat(line.substring(5).trim());
+        const price = parseFloat(castkaZTextu(line.substring(5)));
         if (!isNaN(price)) currentProduct.price = price;
       } else if (line.startsWith('SKLAD:') && currentProduct) {
-        const stock = parseInt(line.substring(6).trim());
+        const stock = parseInt(castkaZTextu(line.substring(6)), 10);
         if (!isNaN(stock)) currentProduct.stock = stock;
       } else if (line.startsWith('POPIS:') && currentProduct) {
         currentProduct.description = line.substring(6).trim();
@@ -2132,7 +2122,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       return { ...d, products: produkty, warehouses: sklady };
     });
 
-    showToast(tr("Import dokončen"), "success");
+    // Hláška až po zápisu do databáze. Dřív se po zavření importu sklad znovu
+    // načetl, neuložené produkty tím přepsal a „Import dokončen“ nebyla pravda.
+    cekaHlaska.current = tr("Import dokončen");
     setShowImport(false);
     setImportPreview(null);
   };

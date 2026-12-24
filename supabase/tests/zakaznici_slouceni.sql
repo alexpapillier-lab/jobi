@@ -191,6 +191,11 @@ select testy.rovno((select public.zakaznik_slouceni_nahled('e6000000-0000-4000-8
   '{"zakazky": 2, "faktury": 1, "reklamace": 1, "zadosti_o_recenzi": 1, "historie": 1, "stitky": 2}'::jsonb,
   '2 náhled spočítá, co se přesune');
 
+-- Souhrnnou fakturu a B2B má jen mizející karta.
+reset role;
+update public.customers set souhrnna_faktura_mesicne = true, b2b = true where id = 'e6000000-0000-4000-8000-0000000000c2';
+set local role authenticated;
+
 -- ── 3) Sloučení K2 → K1 ──────────────────────────────────────────────────
 -- Jméno a telefon z cíle, e-mail a firma ze zdroje (cíl je nemá), poznámky obě.
 select public.zakaznik_sloucit('e6000000-0000-4000-8000-00000000000a',
@@ -207,6 +212,7 @@ select testy.rovno((select count(*)::int from public.customer_tag_links where cu
 select testy.rovno((select name || '|' || phone_norm || '|' || email || '|' || company || '|' || neposilat_zadost_o_recenzi::text
   from public.customers where id = 'e6000000-0000-4000-8000-0000000000c1'),
   'Testovací Novák|+420700000001|novak@example.com|Novák s.r.o.|true', '3 pole: jméno a telefon z cíle, e-mail a firma ze zdroje, odmítnutí recenzí zůstává');
+select testy.rovno((select souhrnna_faktura_mesicne and b2b from public.customers where id = 'e6000000-0000-4000-8000-0000000000c1'), true, '3 souhrnná faktura a B2B se neztratí');
 select testy.rovno((select note from public.customers where id = 'e6000000-0000-4000-8000-0000000000c1'),
   E'Poznámka cíle\n\nPoznámka zdroje\n\nDalší telefon (sloučená karta): +420 700 000 002', '3 poznámky spojené a druhé číslo zapsané');
 select testy.rovno((select change_type || ':' || changed_by::text || ':' || (diff->'slouceno_z'->>'id') || ':' || (diff->'presunuto'->>'zakazky')

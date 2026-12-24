@@ -274,14 +274,26 @@ export async function loadOrders(serviceId: string | null): Promise<PoVysledek<P
     if (rows.length === 0) return { data: [] };
 
     const ids = rows.map((r) => r.id);
-    const itemsRes = await (supabase.from("inventory_purchase_order_items") as any)
-      .select(ITEM_COLS)
-      .in("order_id", ids)
-      .order("created_at");
-    if (itemsRes.error) return selhani([], itemsRes.error);
+    // Po částech: databáze vrací nejvýš 1000 řádků a nejnovějším objednávkám
+    // by položky chyběly. Id se dělí i kvůli délce adresy dotazu.
+    const radkyPolozek: ItemRow[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      for (let od = 0; ; od += 1000) {
+        const itemsRes = await (supabase.from("inventory_purchase_order_items") as any)
+          .select(ITEM_COLS)
+          .in("order_id", ids.slice(i, i + 100))
+          .order("created_at")
+          .order("id")
+          .range(od, od + 999);
+        if (itemsRes.error) return selhani([], itemsRes.error);
+        const cast = (itemsRes.data ?? []) as ItemRow[];
+        radkyPolozek.push(...cast);
+        if (cast.length < 1000) break;
+      }
+    }
 
     const podleObjednavky = new Map<string, PurchaseOrderItem[]>();
-    for (const r of (itemsRes.data ?? []) as ItemRow[]) {
+    for (const r of radkyPolozek) {
       const list = podleObjednavky.get(r.order_id) ?? [];
       list.push(mapItem(r));
       podleObjednavky.set(r.order_id, list);
@@ -426,10 +438,14 @@ export async function updateOrder(order: PurchaseOrder, patch: OrderPatch): Prom
     const res = await (supabase.from("inventory_purchase_orders") as any)
       .update(radek)
       .eq("id", order.id)
-      .select(ORDER_COLS)
-      .single();
+      // Jen když je objednávka pořád ve stavu, který člověk vidí. Jinak by šla
+      // už přijatá vrátit na „objednáno“ a zboží naskladnit podruhé.
+      .eq("status", order.status)
+      .select(ORDER_COLS);
     if (res.error) return selhani(null, res.error);
-    return { data: mapOrder(res.data as OrderRow, order.items) };
+    const zmenena = ((res.data ?? []) as OrderRow[])[0];
+    if (!zmenena) return { data: null, error: tr("Objednávku mezitím změnil někdo jiný. Zavřete ji a otevřete znovu.") };
+    return { data: mapOrder(zmenena, order.items) };
   } catch (e) {
     return selhani(null, { message: (e as Error)?.message });
   }
@@ -455,28 +471,37 @@ export async function deleteOrder(order: PurchaseOrder): Promise<PoVysledek<bool
 export type OrderItemInput = NewOrderItem & { id?: string; receivedQty?: number };
 
 /**
- * Nastaví položky objednávky přesně na `items`: existující (podle `id`)
- * upraví, nové vloží, ostatní smaže. Položky s nulovým množstvím se
- * nedrží – řádek bez kusů nemá v objednávce co dělat.
+ * Uloží změny položek návrhu proti tomu, co člověk viděl (`videl`): zapíše jen
+ * změněné a nové řádky a smaže jen ty, které sám odebral. Řádek, který mezitím
+ * přidal technik ze zakázky, tak zůstane. Vrací položky z databáze. Položky
+ * s nulovým množstvím se nedrží – řádek bez kusů nemá v objednávce co dělat.
  */
-export async function updateItems(orderId: string, items: OrderItemInput[]): Promise<PoVysledek<PurchaseOrderItem[]>> {
+export async function updateItems(orderId: string, items: OrderItemInput[], videl: readonly PurchaseOrderItem[]): Promise<PoVysledek<PurchaseOrderItem[]>> {
   const supabase = getSupabaseClient();
   if (!supabase) return bezKlienta([]);
   try {
     const radky = items.filter((it) => it.productId && it.qty > 0).map((it) => radekPolozky(orderId, it));
-    const drzene = radky.map((r) => r.id);
+    const drzene = new Set(radky.map((r) => r.id));
+    const otisk = (r: ReturnType<typeof radekPolozky>) => JSON.stringify([r.product_id, r.ticket_id, r.qty, r.unit_price]);
+    const drive = new Map(videl.map((it) => [it.id, otisk(radekPolozky(orderId, it))]));
 
-    const existujici = await (supabase.from("inventory_purchase_order_items") as any).select("id").eq("order_id", orderId);
-    if (existujici.error) return selhani([], existujici.error);
-    const keSmazani = ((existujici.data ?? []) as { id: string }[]).map((r) => r.id).filter((id) => !drzene.includes(id));
+    const stav = await (supabase.from("inventory_purchase_orders") as any).select("status").eq("id", orderId).maybeSingle();
+    if (stav.error) return selhani([], stav.error);
+    if (stav.data?.status !== "draft") return { data: [], error: tr("Objednávku mezitím změnil někdo jiný. Zavřete ji a otevřete znovu.") };
+
+    const keSmazani = videl.map((it) => it.id).filter((id) => !drzene.has(id));
     if (keSmazani.length > 0) {
       const del = await (supabase.from("inventory_purchase_order_items") as any).delete().in("id", keSmazani);
       if (del.error) return selhani([], del.error);
     }
-    if (radky.length === 0) return { data: [] };
+    const keZmene = radky.filter((r) => drive.get(r.id) !== otisk(r));
+    if (keZmene.length > 0) {
+      const zapis = await (supabase.from("inventory_purchase_order_items") as any).upsert(keZmene, { onConflict: "id" });
+      if (zapis.error) return selhani([], zapis.error);
+    }
     const res = await (supabase.from("inventory_purchase_order_items") as any)
-      .upsert(radky, { onConflict: "id" })
       .select(ITEM_COLS)
+      .eq("order_id", orderId)
       .order("created_at");
     if (res.error) return selhani([], res.error);
     return { data: ((res.data ?? []) as ItemRow[]).map(mapItem) };

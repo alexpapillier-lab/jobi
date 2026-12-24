@@ -39,4 +39,10 @@ describe("normalizePhone", () => {
     expect(normalizePhone("+00421 905 123 456")).toBe("+421905123456");
     expect(normalizePhone("00421905123456")).toBe("+421905123456");
   });
+
+  it("předvolba bez plusu (Excel) se nezdvojí", () => {
+    expect(normalizePhone("420777123456")).toBe("+420777123456");
+    expect(normalizePhone("421 905 123 456")).toBe("+421905123456");
+    expect(normalizePhone("420123456")).toBe("+420420123456");
+  });
 });

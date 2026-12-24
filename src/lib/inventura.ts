@@ -300,13 +300,16 @@ export function najdiPodleKodu<T extends { sku?: string | null }>(radky: readonl
   return shody.length === 1 ? shody[0] : null;
 }
 
-/** Produkt ze skladu podle kódu – SKU nebo kód dodavatele. Pro „přidat nalezený díl“. */
-export function najdiProduktPodleKodu<T extends { id: string; sku?: string | null; supplierSku?: string | null }>(
+/** Produkt ze skladu podle kódu – EAN, SKU nebo kód dodavatele. Pro „přidat nalezený díl“. */
+export function najdiProduktPodleKodu<T extends { id: string; sku?: string | null; supplierSku?: string | null; barcode?: string | null }>(
   produkty: readonly T[],
   kod: string
 ): T | null {
   const k = normKod(kod);
   if (!k) return null;
+  const podleEan = produkty.filter((p) => normKod(p.barcode) === k);
+  if (podleEan.length === 1) return podleEan[0];
+  if (podleEan.length > 1) return null;
   const podleSku = produkty.filter((p) => normKod(p.sku) === k);
   if (podleSku.length === 1) return podleSku[0];
   if (podleSku.length > 1) return null;

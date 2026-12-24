@@ -85,7 +85,7 @@ import {
 } from "./Orders/koncept";
 import { mapSupabaseTicketToTicketEx } from "./Orders/mapovani";
 import { parseClaimResolutionItems } from "./Orders/reklamaceZakroky";
-import { useZakrokyReklamace, zakrokyDoSloupce } from "./Orders/hooks/useZakrokyReklamace";
+import { nactiZakrokyReklamace, useZakrokyReklamace, zakrokyDoSloupce } from "./Orders/hooks/useZakrokyReklamace";
 import {
   type DocMode,
   runWebDocument,
@@ -298,7 +298,7 @@ export default function Orders({
     zmenZakroky,
     ulozHned: ulozZakrokyHned,
     neulozeno: zakrokyNeulozene,
-  } = useZakrokyReklamace({ detailClaimId, cloudClaims, setCloudClaims, updateClaim });
+  } = useZakrokyReklamace({ detailClaimId, cloudClaims, setCloudClaims, updateClaim, nactiZakroky: nactiZakrokyReklamace });
   const ticketViewers = useTicketViewers(activeServiceId, detailId, session?.user?.id ?? null);
   const viewersByTicket = useTicketViewersMap(activeServiceId, session?.user?.id ?? null);
   // Kolegům se ukáže, že tuhle zakázku máme otevřenou.
@@ -1719,7 +1719,10 @@ export default function Orders({
         // stavu se nic nevrací – odečtené zůstává odečtené.
         if (isFinal(next)) {
           void consumeTicketReservations(ticketId).then((res) => {
-            if (!res) return;
+            if (!res) {
+              showToast(tr("Díly ze zakázky se nepodařilo odečíst ze skladu. Zkontrolujte zásobu ručně."), "error");
+              return;
+            }
             if (res.shortages.length > 0) {
               const chybelo = res.shortages.map((s) => `${s.name} ×${s.missing}`).join(", ");
               showToast(tr("Odečteno ze skladu, chybělo: {chybelo}", { chybelo }), "info");
@@ -2312,7 +2315,10 @@ export default function Orders({
               if (!zmeneno) showToast(tr("Rezervaci mezitím někdo vyřídil; zakázka je založená."), "info");
               window.dispatchEvent(new CustomEvent("jobsheet:rezervace-zmena"));
             })
-            .catch((e) => devLog("[rezervace] označení převedené selhalo", e));
+            .catch((e) => {
+              devLog("[rezervace] označení převedené selhalo", e);
+              showToast(tr("Zakázka je založená, ale rezervaci se nepodařilo označit jako vyřízenou. Vyřiďte ji prosím v kalendáři."), "error");
+            });
         }
         // Objednávka z webu → převedená; web dostane webhook order.converted
         // (posílá se hned, jinak do minuty cronem).

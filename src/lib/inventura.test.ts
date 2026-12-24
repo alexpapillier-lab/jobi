@@ -217,6 +217,8 @@ describe("hledání a čtečka", () => {
     expect(najdiProduktPodleKodu(produkty, "abc")?.id).toBe("a");
     expect(najdiProduktPodleKodu(produkty, "D-2")?.id).toBe("b");
     expect(najdiProduktPodleKodu(produkty, "nic")).toBeNull();
+    // Čtečka posílá EAN; dřív ho „přidat nalezený díl“ neznalo.
+    expect(najdiProduktPodleKodu([{ id: "e", barcode: "8590000000012" }, { id: "f", barcode: null }], "8590000000012")?.id).toBe("e");
   });
 });
 

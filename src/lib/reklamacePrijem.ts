@@ -553,6 +553,8 @@ export function komentareProPrevod(komentare: KomentarKPrevodu[], claimCode: str
 export type KonceptZakazkyZReklamace = NewOrderDraft & {
   /** Jde do tickets.diagnostic_text (createTicket čte newDraft.diagnosticText). */
   diagnosticText: string;
+  /** Reklamace má kartu zákazníka: createTicket ji použije a nehledá podle telefonu. */
+  kartaZReklamace: boolean;
   /** Už nahrané přijímací fotky (odkazy), jdou rovnou do diagnostic_photos_before. */
   hotoveFotkyPred: string[];
   /**
@@ -596,6 +598,7 @@ export function reklamaceNaZakazku(claim: WarrantyClaimRow, p: PodkladyPrevodu =
   };
   return {
     customerId: claim.customer_id ?? undefined,
+    kartaZReklamace: !!claim.customer_id,
     customerName: s(claim.customer_name),
     customerPhone: s(claim.customer_phone),
     customerEmail: s(claim.customer_email),

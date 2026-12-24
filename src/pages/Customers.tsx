@@ -228,13 +228,22 @@ export default function Customers({
         }
         setVazbyStitku(vazby);
         setCustomers(((data as any[]) ?? []).map(mapSupabaseCustomerToCustomerRecord));
-        setZakazkyServisu(
-          terror || !tdata
-            ? []
-            : tdata
-                .filter((t) => !!t.customer_id)
-                .map((t) => ({ id: t.id, customerId: t.customer_id as string, title: t.title, serial: t.device_serial, status: t.status, createdAt: t.created_at })),
-        );
+        if (terror || !tdata) {
+          // Bez hlášky by to vypadalo, že nikdo žádnou zakázku nemá.
+          setZakazkyServisu([]);
+          reportError({
+            code: "customers.tickets_failed",
+            error: terror,
+            userMessage: tr("Zakázky zákazníků se nepodařilo načíst, v seznamu proto chybí. Zkuste stránku obnovit."),
+            source: "Customers",
+          });
+        } else {
+          setZakazkyServisu(
+            tdata
+              .filter((t) => !!t.customer_id)
+              .map((t) => ({ id: t.id, customerId: t.customer_id as string, title: t.title, serial: t.device_serial, status: t.status, createdAt: t.created_at })),
+          );
+        }
       } catch (err) {
         if (zruseno) return;
         console.error("[Customers] Error loading customers:", err);
@@ -416,6 +425,8 @@ export default function Customers({
     [formular],
   );
 
+  /** Stav karty, na jehož souběžnou změnu už jsme upozornili – druhé uložení projde. */
+  const upozornenoNaKolizi = useRef<string | null>(null);
   const ulozFormular = async (d: EditDraft): Promise<boolean> => {
     setKolize(null);
     if (formular === "novy") {
@@ -426,6 +437,16 @@ export default function Customers({
       return true;
     }
     if (!selectedCustomer) return false;
+    /* Karta na obrazovce se mění živě, formulář drží stav z otevření. Když kolega
+       mezitím přepsal totéž pole, verze už by sedla a jeho text by zmizel. */
+    const ted = draftFromCustomer(selectedCustomer);
+    const otisk = JSON.stringify(ted);
+    const kolize = (Object.keys(d) as (keyof EditDraft)[]).some((k) => d[k] !== vychoziFormulare[k] && ted[k] !== vychoziFormulare[k] && ted[k] !== d[k]);
+    if (kolize && upozornenoNaKolizi.current !== otisk) {
+      upozornenoNaKolizi.current = otisk;
+      showToast(tr("Zákazníka mezitím upravil někdo jiný. Vaše rozepsané údaje jsem nechal v okně – zkontrolujte je a uložte znovu."), "error");
+      return false;
+    }
     const ok = await saveEdit(selectedCustomer, d, vychoziFormulare);
     if (!ok) return false;
     setFormular(null);

@@ -56,9 +56,10 @@ export function useRezervace(activeServiceId: string | null): { rezervace: Rezer
     try {
       setRezervace(await nactiRezervace(activeServiceId));
     } catch (e) {
-      // Tabulka nemusí ještě existovat (stará databáze) – panel se jen neukáže.
+      // Při výpadku zůstane, co je na obrazovce (jen ne rezervace jiného servisu):
+      // prázdný panel by tvrdil, že nikdo nepřijde. Znovu se zkusí do minuty.
       console.warn("[rezervace] načtení selhalo", e);
-      setRezervace([]);
+      setRezervace((prev) => prev.filter((r) => r.service_id === activeServiceId));
     }
   }, [activeServiceId]);
 
@@ -391,10 +392,10 @@ export function RezervaceAkceDialog({
     setChyba(null);
     try {
       let zmeneno = false;
-      if (akce === "presunout") zmeneno = !!termin && (await presunRezervaci(r.id, termin));
-      else zmeneno = await nastavStavRezervace(r.id, akce === "potvrdit" ? "confirmed" : "cancelled");
+      if (akce === "presunout") zmeneno = !!termin && (await presunRezervaci(r.id, termin, r.preferred_at));
+      else zmeneno = await nastavStavRezervace(r.id, akce === "potvrdit" ? "confirmed" : "cancelled", undefined, akce === "potvrdit" ? r.preferred_at : null);
       if (!zmeneno) {
-        showToast(tr("Rezervaci mezitím vyřídil někdo jiný"), "info");
+        showToast(tr("Rezervaci mezitím změnil zákazník nebo kolega. Zkontrolujte ji a zkuste to znovu."), "info");
         onHotovo();
         return;
       }

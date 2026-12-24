@@ -254,6 +254,9 @@ describe("převod reklamace na zakázku", () => {
 
   it("IMEI vedle sériového čísla, značka a model zvlášť, bez received_at datum založení", () => {
     const z = reklamaceNaZakazku(reklamace({ device_brand: "Apple", device_model: "iPhone 13", device_imei: "350000000000001", received_at: null }));
+    // Karta zákazníka z reklamace má přednost před hledáním podle telefonu.
+    expect(reklamaceNaZakazku(reklamace({ customer_id: "k1" }))).toMatchObject({ customerId: "k1", kartaZReklamace: true });
+    expect(reklamaceNaZakazku(reklamace({ customer_id: null })).kartaZReklamace).toBe(false);
     expect(z.devices[0].serialOrImei).toBe("356789012345678");
     expect(z.sloupceNavic).toEqual({ device_imei: "350000000000001", device_brand: "Apple", device_model: "iPhone 13", created_at: "2026-10-01T09:00:00.000Z" });
     // Bez SN jde IMEI do pole SN/IMEI a zvlášť se neopakuje.

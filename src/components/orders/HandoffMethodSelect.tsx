@@ -115,7 +115,7 @@ export function HandoffMethodSelect({ options, value, onChange, placeholder = "â
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={popisek ? `${popisek}: ${value || placeholder}` : undefined}
+        aria-label={popisek ? `${popisek}: ${displayValue}` : undefined}
         onClick={() => setOpen(!open)}
         style={{
           ...triggerStyle,
