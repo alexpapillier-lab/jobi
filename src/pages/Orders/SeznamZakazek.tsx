@@ -306,7 +306,7 @@ export function SeznamZakazek({
           minWidth: 20,
           height: 20,
           borderRadius: "50%",
-          background: "#FF3B30",
+          background: "var(--danger-strong)",
           color: "#fff",
           fontSize: 11,
           fontWeight: 700,

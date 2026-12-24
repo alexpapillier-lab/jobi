@@ -31,6 +31,7 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
   const [dotaz, setDotaz] = useState("");
   const [nalezy, setNalezy] = useState<Nalez[]>([]);
   const [hledam, setHledam] = useState(false);
+  const [chyba, setChyba] = useState(false);
   const pole = useRef<HTMLInputElement>(null);
 
   useEffect(() => { pole.current?.focus(); }, []);
@@ -48,7 +49,7 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
       const cislice = t.replace(/\D/g, "");
       const podminky = podminkyHledani(["name"], t);
       if (cislice.length >= 3) podminky.push(`phone_norm.like.*${cislice}*`);
-      const { data } = await client
+      const { data, error } = await client
         .from("customers")
         .select("id, name, phone_norm")
         .eq("service_id", serviceId)
@@ -58,6 +59,7 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
         .limit(8);
       if (zruseno) return;
       setHledam(false);
+      setChyba(!!error);
       setNalezy(((data ?? []) as Nalez[]).filter((n) => !!n.phone_norm));
     }, 250);
     return () => { zruseno = true; clearTimeout(casovac); };
@@ -100,7 +102,7 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
           </button>
         ))}
         {!hledam && dotaz.trim().length >= 2 && !cislo && nalezy.length === 0 && (
-          <div className="sms-prazdne" style={{ padding: "var(--space-4)" }}>Žádný zákazník s telefonem. Zadejte číslo.</div>
+          <div className="sms-prazdne" style={{ padding: "var(--space-4)" }}>{chyba ? "Zákazníky se nepodařilo načíst. Zkuste to znovu, nebo zadejte číslo." : "Žádný zákazník s telefonem. Zadejte číslo."}</div>
         )}
       </div>
       <p className="sms-nova__pozn">Zpráva se neodešle hned – otevře se chat a text napíšete vy. Platí souhlasy zákazníka se SMS.</p>
