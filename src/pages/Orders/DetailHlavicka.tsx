@@ -188,7 +188,8 @@ export function DetailHlavicka({
   const ukazka = !detailedClaim && !!(detailedTicket?.ukazka ?? otevrenaZeSeznamu?.ukazka);
   return (
     <div style={{ flex: "0 0 auto", display: "flex", flexDirection: isNarrow ? "column" : "row", justifyContent: "space-between", gap: isNarrow ? 10 : 12, alignItems: isNarrow ? "stretch" : "flex-start", zIndex: 5, background: "var(--panel)", padding: 18, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}>
-      <div style={{ minWidth: 0, paddingRight: navigace && isNarrow ? 120 : 44 }}>
+      {/* Základ 340 px: dlouhý název vlevo jinak vytlačil poslední tlačítko „…“ samotné na další řádek. */}
+      <div style={{ minWidth: 0, flex: isNarrow ? undefined : "1 1 340px", paddingRight: isNarrow ? (navigace ? 120 : 44) : 12 }}>
         {/* Zalamovat: stav, firma, pobočka a kolegové se jinak v úzkém detailu
             vysunou přes tlačítka vpravo (štítek firmy překrýval „Upravit“). */}
         <div style={{ fontWeight: 950, fontSize: 18, color: "var(--text)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
