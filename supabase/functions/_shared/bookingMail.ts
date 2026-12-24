@@ -11,6 +11,11 @@
  * dostat nic, co by šlo poslat ven.
  */
 import { escapeHtml as esc } from "./html.ts";
+import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
+
+/** Věta a tlačítko k odkazu, kterým si zákazník rezervaci sám změní nebo zruší. */
+export const TEXT_ZMENY = "Nemůžete přijít? Termín si změníte nebo rezervaci zrušíte sami, nejpozději hodinu před termínem.";
+export const TLACITKO_ZMENY = "Změnit nebo zrušit rezervaci";
 
 export type KontaktServisu = {
   name: string | null;
@@ -81,25 +86,21 @@ export function predmetZakaznikovi(servis: KontaktServisu): string {
  * z ceníku, termín a kontakt na servis.
  */
 export function mailZakaznikoviHtml(servis: KontaktServisu, r: RezervaceMail): string {
-  const nazev = servis.name ?? "servis";
   const oprava = r.repair_name && r.oprava_z_ceniku
     ? `${r.repair_name}${r.price_estimate ? ` (předběžně cca ${r.price_estimate.toLocaleString("cs-CZ")} Kč, konečnou cenu potvrdíme po prohlídce)` : ""}`
     : null;
-  const kontakt = [servis.telefon ? `tel. ${servis.telefon}` : "", servis.adresa ?? "", servis.email ?? ""]
-    .filter(Boolean)
-    .join(" · ");
-  return `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#111;line-height:1.5">
-<p>Dobrý den,</p>
-<p>děkujeme, vaši rezervaci máme. Ozveme se vám s potvrzením termínu.</p>
-<table cellpadding="6" style="border-collapse:collapse">
-${r.model_name ? `<tr><td style="color:#666">Zařízení</td><td><b>${esc(r.model_name)}</b></td></tr>` : ""}
-${oprava ? `<tr><td style="color:#666">Oprava</td><td><b>${esc(oprava)}</b></td></tr>` : ""}
-<tr><td style="color:#666">Termín</td><td><b>${esc(kdyProZakaznika(r.preferred_at))}</b></td></tr>
-</table>
-${r.odkaz_zmeny
-    ? `<p>Kdybyste se nemohli dostavit, <a href="${esc(r.odkaz_zmeny)}">změňte si termín nebo rezervaci zrušte</a> – jde to nejpozději hodinu před termínem.</p>`
-    : "<p>Kdybyste se nemohli dostavit, dejte nám prosím vědět.</p>"}
-<p style="margin-top:20px"><b>${esc(nazev)}</b>${kontakt ? `<br>${esc(kontakt)}` : ""}</p>
-<p style="color:#888;font-size:12px;margin-top:24px">Tento e-mail byl odeslán automaticky po vyplnění rezervačního formuláře na webu servisu.</p>
-</div>`;
+  return zakaznickyMailHtml({
+    servis,
+    nadpis: "Rezervaci máme",
+    odstavce: ["Dobrý den,", "děkujeme, vaši rezervaci máme. Ozveme se vám s potvrzením termínu."],
+    radky: [
+      ["Zařízení", r.model_name ?? ""],
+      ["Oprava", oprava ?? ""],
+      ["Termín", kdyProZakaznika(r.preferred_at)],
+    ],
+    ...(r.odkaz_zmeny
+      ? { zaver: [TEXT_ZMENY], tlacitko: { text: TLACITKO_ZMENY, odkaz: r.odkaz_zmeny } }
+      : { zaver: ["Kdybyste se nemohli dostavit, dejte nám prosím vědět."] }),
+    poznamka: "Tento e-mail byl odeslán automaticky po vyplnění rezervačního formuláře na webu servisu.",
+  });
 }

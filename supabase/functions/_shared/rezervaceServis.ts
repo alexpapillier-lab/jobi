@@ -7,7 +7,8 @@
  * odkazu hlídá test nad stejným kódem, který běží v edge funkcích.
  */
 import { escapeHtml as esc } from "./html.ts";
-import type { KontaktServisu } from "./bookingMail.ts";
+import { TEXT_ZMENY, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
+import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
 import { posunDatum, prazskyDenACas, zavrenoZConfigu, type ZavrenoOdDo } from "./rezervaceTermin.ts";
 import { terminKratce, terminSlovy } from "./rezervaceOznameni.ts";
 
@@ -135,11 +136,6 @@ export function htmlZmenyServisu(z: ZaznamHistorie, r: { customer_name: string; 
 </div>`;
 }
 
-/** Odstavec s odkazem do e-mailu zákazníkovi (potvrzení, oznámení, připomínka). */
-export function odstavecOdkazu(odkaz: string): string {
-  return `<p>Nemůžete přijít? <a href="${esc(odkaz)}">Změnit termín nebo zrušit rezervaci</a> můžete sami nejpozději hodinu před termínem.</p>`;
-}
-
 // ---------------------------------------------------------------------------
 // B3 – připomínka den před termínem
 // ---------------------------------------------------------------------------
@@ -167,21 +163,21 @@ export function predmetPripominky(servis: KontaktServisu): string {
 
 /** Bez volného textu z formuláře (stejně jako potvrzení – nález S2). */
 export function htmlPripominky(servis: KontaktServisu, r: { preferred_at: string; model_name: string | null; repair_name: string | null; oprava_z_ceniku: boolean }, odkaz: string | null): string {
-  const nazev = servis.name ?? "servis";
-  const kontakt = [servis.telefon ? `tel. ${servis.telefon}` : "", servis.adresa ?? "", servis.email ?? ""].filter(Boolean).join(" · ");
   const oprava = r.repair_name && r.oprava_z_ceniku ? r.repair_name : null;
-  return `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#111;line-height:1.5">
-<p>Dobrý den,</p>
-<p>${esc(`připomínáme vaši rezervaci – těšíme se na vás ${terminSlovy(r.preferred_at)}.`)}</p>
-<table cellpadding="6" style="border-collapse:collapse">
-${r.model_name ? `<tr><td style="color:#666">Zařízení</td><td><b>${esc(r.model_name)}</b></td></tr>` : ""}
-${oprava ? `<tr><td style="color:#666">Oprava</td><td><b>${esc(oprava)}</b></td></tr>` : ""}
-${servis.adresa ? `<tr><td style="color:#666">Kde</td><td><b>${esc(servis.adresa)}</b></td></tr>` : ""}
-</table>
-${odkaz ? odstavecOdkazu(odkaz) : "<p>Kdybyste se nemohli dostavit, dejte nám prosím vědět.</p>"}
-<p style="margin-top:20px"><b>${esc(nazev)}</b>${kontakt ? `<br>${esc(kontakt)}` : ""}</p>
-<p style="color:#888;font-size:12px;margin-top:24px">Tento e-mail vám poslal servis k rezervaci z jeho webu.</p>
-</div>`;
+  return zakaznickyMailHtml({
+    servis,
+    nadpis: "Připomínáme vaši rezervaci",
+    odstavce: ["Dobrý den,", `připomínáme vaši rezervaci – těšíme se na vás ${terminSlovy(r.preferred_at)}.`],
+    radky: [
+      ["Zařízení", r.model_name ?? ""],
+      ["Oprava", oprava ?? ""],
+      ["Kde", servis.adresa ?? ""],
+    ],
+    ...(odkaz
+      ? { zaver: [TEXT_ZMENY], tlacitko: { text: TLACITKO_ZMENY, odkaz } }
+      : { zaver: ["Kdybyste se nemohli dostavit, dejte nám prosím vědět."] }),
+    poznamka: "Tento e-mail vám poslal servis k rezervaci z jeho webu.",
+  });
 }
 
 export function smsPripominky(servis: KontaktServisu, preferredAt: string): string {
