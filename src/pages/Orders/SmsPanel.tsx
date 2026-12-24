@@ -91,6 +91,8 @@ export function SmsPanel({ detailedTicket, activeServiceId, sidebarPosition, onC
       </details>
       <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
         <SmsChat
+          // Rozepsaná zpráva patří téhle zakázce – po přechodu na další se nesmí poslat jejímu zákazníkovi.
+          key={detailedTicket.id}
           ticketId={detailedTicket.id}
           serviceId={(detailedTicket as { service_id?: string }).service_id ?? activeServiceId ?? undefined}
           customerPhone={detailedTicket.customerPhone ?? null}

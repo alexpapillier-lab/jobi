@@ -298,6 +298,7 @@ export function DetailDalsiKarty({
 
       {v("bok") && activeServiceId && (
         <PripominkaServisu
+          key={detailedTicket.id}
           serviceId={activeServiceId}
           ticketId={detailedTicket.id}
           telefon={detailedTicket.customerPhone}

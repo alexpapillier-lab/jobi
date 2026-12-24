@@ -475,6 +475,8 @@ export function DetailHlavicka({
 
             {detailedTicket && !ukazka && pokladna && activeServiceId && (
               <ZaplatitZakazku
+                // Každá zakázka má vlastní – pozdní odpověď ani otevřené okno platby nesmí přejít na další.
+                key={detailedTicket.id}
                 ticketId={detailedTicket.id}
                 serviceId={activeServiceId}
                 branchId={detailedTicket.branchId ?? null}
