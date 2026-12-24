@@ -2,6 +2,7 @@ import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { bezDiakritiky } from "../lib/bezDiakritiky";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
 import { posunVPoradi, presunKPolozce } from "../lib/poradiSeznamu";
 import { poradiVModelu, posunVModelu, presunVModelu } from "../lib/poradiOprav";
 import { useEntitlements } from "../hooks/useEntitlements";
@@ -209,6 +210,16 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const [devicesLoadError, setDevicesLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   useObnovaPoVypadku("zarizeni", !!devicesLoadError, () => setRetryKey((k) => k + 1));
+
+  usePriPrepnutiServisu(activeServiceId, () => {
+    setSelection(null);
+    setRenaming(null);
+    setConfirm(null);
+    setEditingRepair(null);
+    setAddingRepair(false);
+    setNewRepair(EMPTY_REPAIR_DRAFT);
+    setRepairSearchQuery("");
+  });
 
   /** Po dokončení prvního načtení z DB povolí ukládání. */
   const initialLoadDoneRef = useRef(false);
