@@ -215,7 +215,7 @@ export const PRUVODCI: Pruvodce[] = [
       { page: "customers", title: "Klikněte na Upravit", description: "Opravte jméno, telefon, e-mail, firmu, IČO nebo adresu pro doklady a klikněte na Uložit. Změna se zapíše do historie zákazníka.", selector: sel("customers-upravit"), klik: ["customers-prvni"], icon: "customers" },
       { page: "customers", title: "Projděte jeho zakázky", description: "Na kartě jsou otevřené zakázky, zařízení zákazníka a historie zakázek, kliknutím otevřete detail. Níž jsou faktury a souhlasy; zaškrtnutím Neposílat žádosti o recenzi ho vyřadíte z automatických žádostí.", selector: sel("customers-zakazky"), klik: ["customers-prvni"], icon: "orders" },
       { page: "customers", title: "Klikněte na + Nová zakázka", description: "Aplikace přepne na Zakázky a otevře příjem s tímto zákazníkem už vyplněným.", selector: sel("customers-nova-zakazka"), klik: ["customers-prvni"], icon: "orders" },
-      { page: "customers", title: "Hotovo", description: "Údaje zákazníka jsou uložené a nabídnou se při dalším příjmu i na fakturách. Zákazníky z jiného systému nahrajete najednou tlačítkem Import z CSV, jednotlivého zákazníka založíte tlačítkem + Zákazník.", selector: sel("customers-import"), icon: "customers" },
+      { page: "customers", title: "Hotovo", description: "Údaje zákazníka jsou uložené a nabídnou se při dalším příjmu i na fakturách. Zákazníky z jiného systému nahrajete najednou tlačítkem Import ze souboru, jednotlivého zákazníka založíte tlačítkem + Zákazník.", selector: sel("customers-import"), icon: "customers" },
     ],
   },
   {

@@ -151,6 +151,12 @@ describe("Pohoda XML", () => {
     expect(v.xml).toContain("<inv:percentVAT>10</inv:percentVAT>");
   });
 
+  it("zkrácení nerozsekne emoji na neplatný znak", () => {
+    const v = pohodaXml([doklad({})], new Map([["i1", [polozka("x".repeat(89) + "📱 displej", 1, 1, 21)]]]), volby);
+    expect(v.xml).toContain(`<inv:text>${"x".repeat(89)}</inv:text>`);
+    expect(() => encodeURIComponent(v.xml)).not.toThrow();
+  });
+
   it("dlouhý text položky se zkrátí na délku, kterou Pohoda přijme", () => {
     const v = pohodaXml([doklad({})], new Map([["i1", [polozka("x".repeat(200), 1, 1, 21)]]]), volby);
     expect(v.xml).toContain(`<inv:text>${"x".repeat(90)}</inv:text>\n     <inv:quantity>`);

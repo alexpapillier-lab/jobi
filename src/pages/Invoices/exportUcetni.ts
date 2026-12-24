@@ -6,8 +6,8 @@
  *   - CSV s rozpisem DPH po sazbách (jeden řádek na doklad).
  *
  * Koncepty se nevyvážejí nikde – nejsou to doklady. Stornované doklady se
- * do Pohody nevyvážejí (v CSV zůstávají se stavem), stejně jako doklady
- * v cizí měně: export počítá jen s korunami.
+ * do Pohody nevyvážejí (v CSV zůstávají se stavem). Doklady v cizí měně
+ * v dávce jsou, ale bez kurzu – Jobi ho neeviduje.
  *
  * Struktura Pohoda XML odpovídá schématům výrobce
  * (stormware.cz/schema/version_2/invoice.xsd, type.xsd, data.xsd).
@@ -143,6 +143,8 @@ function xml(v: string | null | undefined, max?: number): string {
   // eslint-disable-next-line no-control-regex
   let s = String(v ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").trim();
   if (max && s.length > max) s = s.slice(0, max);
+  // Půlka emoji (po zkrácení nebo z cizího textu) není platný znak – Pohoda by odmítla celý soubor.
+  s = s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, (z) => (z.length === 2 ? z : ""));
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 

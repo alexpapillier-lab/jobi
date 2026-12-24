@@ -36,7 +36,7 @@ Proti robotům formulář chrání limity (10 rezervací za hodinu z jedné adre
 Pro vlastní napojení, třeba pokladny nebo e-shopu, slouží **API a webhooky**. {{dostupnost:api}} API umí i **zápis** s tokenem: přes něj jde zakládat, upravovat a mazat produkty a opravy a spravovat značky, kategorie a modely. Kdo má vlastní pokladnu, e-shop nebo si chce udělat vlastní rozhraní na sklad, nemusí nic klikat v jobi. Klíče (tokeny) a dokumentaci najdete v {{nastaveni:service_api}} na záložce **Napojení programů**, upozornění pro váš web na záložce **Upozornění**.
 
 
-**Zákazníky** z jiného systému nahrajete v **Zákazníci → Import z CSV**: stačí export z předchozí aplikace nebo tabulka z Excelu (.xlsx nebo CSV). Sloupce se poznají podle názvů v hlavičce (jméno, telefon, e-mail, firma, IČO, adresa, poznámka) a jdou ručně opravit; zákazník s telefonem, který už v jobi máte, se přeskočí, takže import jde spustit i opakovaně.
+**Zákazníky** z jiného systému nahrajete v **Zákazníci → Import ze souboru**: stačí export z předchozí aplikace nebo tabulka z Excelu (.xlsx nebo CSV). Sloupce se poznají podle názvů v hlavičce (jméno, telefon, e-mail, firma, IČO, adresa, poznámka) a jdou ručně opravit; zákazník s telefonem, který už v jobi máte, se přeskočí, takže import jde spustit i opakovaně.
 
 
 Katalog zařízení a oprav jde nahrát hromadně: v **Zařízení** je tlačítko Import, které bere textový soubor se značkami, kategoriemi, modely a opravami zapsanými pomocí klíčových slov. Vzorový soubor si stáhnete tamtéž a duplicity se přeskočí samy. Ceny a náklady existujících oprav hromadně změníte nahráním souboru XLSX.

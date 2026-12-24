@@ -71,7 +71,7 @@ Majitel a administrátor stáhnou celý adresář tlačítkem **Export CSV** (na
 
 ## Import zákazníků z jiného systému
 
-Tlačítko **Import z CSV** na stránce Zákazníci (na telefonu v nabídce **⋯**) nahraje zákazníky najednou z exportu jiného programu nebo z tabulky v Excelu (.xlsx nebo CSV). Sloupce se poznají podle názvů v hlavičce a jdou ručně opravit. Zákazník s telefonem, který už v jobi máte, se přeskočí, takže import můžete spustit i opakovaně. Více v článku [Online rezervace, Jobi Web, import dat a API](/napoveda/import-a-api).
+Tlačítko **Import ze souboru** na stránce Zákazníci (na telefonu v nabídce **⋯**) nahraje zákazníky najednou z exportu jiného programu nebo z tabulky v Excelu (.xlsx nebo CSV). Sloupce se poznají podle názvů v hlavičce a jdou ručně opravit. Zákazník s telefonem, který už v jobi máte, se přeskočí, takže import můžete spustit i opakovaně. Více v článku [Online rezervace, Jobi Web, import dat a API](/napoveda/import-a-api).
 
 ## Ochrana osobních údajů
 

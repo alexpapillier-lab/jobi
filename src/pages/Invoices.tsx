@@ -1,3 +1,4 @@
+import { chybaFunkce } from "../lib/edgeFunctionError";
 import { ulozPolozkyDokladu } from "../lib/ulozPolozkyDokladu";
 import { podminkyHledani } from "../lib/bezDiakritiky";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -1619,7 +1620,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           ...(pdf.base64 ? { pdf_base64: pdf.base64 } : {}),
         },
       });
-      if (error) throw error;
+      if (error) throw await chybaFunkce(error, "E-mail se nepodařilo odeslat, zkuste to prosím znovu.");
       const fnError = (data as { error?: string } | null)?.error;
       if (fnError) throw new Error(fnError);
       if ((data as { priloha?: boolean } | null)?.priloha === false) showToast("Faktura odeslána e-mailem, ale bez PDF přílohy", "info");

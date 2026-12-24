@@ -2575,7 +2575,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
             <div style={{ padding: "var(--space-4)" }}>
               <PrazdnyStav
                 nadpis="Zatím žádné díly"
-                text="Přidejte první díl s nákupní cenou, nebo naimportujte celý sklad z CSV. Díl navázaný na opravu se pak při přidání na zakázku sám rezervuje."
+                text="Přidejte první díl s nákupní cenou, nebo nahrajte celý sklad z textového souboru (vzor je v importu). Díl navázaný na opravu se pak při přidání na zakázku sám rezervuje."
                 akce={
                   <>
                     {canEditInventory && (
@@ -2585,7 +2585,7 @@ POPIS: Náhradní baterie pro iPhone 15 Pro Max
                     )}
                     {canEditInventory && (
                       <Button variant="soft" icon={<DownloadIcon size={14} />} onClick={() => setShowImport(true)}>
-                        Import z CSV
+                        Import ze souboru
                       </Button>
                     )}
                     {/* Průvodce skladem spouští App.tsx (posluchač jobsheet:pruvodce). */}

@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
@@ -108,7 +109,7 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
     });
     setSlucuji(false);
     if (error) {
-      setChyba(error.message || "Sloučení se nepodařilo. Nic se nezměnilo.");
+      setChyba(srozumitelnaChyba(error.message) || "Sloučení se nepodařilo. Nic se nezměnilo.");
       return;
     }
     const presun = (data as { presunuto?: unknown } | null)?.presunuto;

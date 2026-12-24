@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { supabase } from "../lib/supabaseClient";
@@ -68,7 +69,7 @@ export function useUserProfile() {
         setProfileState(loadLocalProfile(userId));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Nepodařilo se načíst profil");
+      setError(err instanceof Error ? srozumitelnaChyba(err.message) : "Nepodařilo se načíst profil");
       setProfileState(supabase ? null : loadLocalProfile(userId));
     } finally {
       setLoading(false);
@@ -103,7 +104,7 @@ export function useUserProfile() {
           setProfileState(next);
           setError(null);
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Nepodařilo se uložit profil");
+          setError(err instanceof Error ? srozumitelnaChyba(err.message) : "Nepodařilo se uložit profil");
           throw err;
         }
       } else {

@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KANAL_SERVIS,
@@ -180,7 +181,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
         setAktivniKanalState((cur) => (k.some((x) => x.kanal === cur) ? cur : KANAL_SERVIS));
       })
       .catch((e: unknown) => {
-        if (zivy) setChyba(e instanceof Error ? e.message : "Kanály se nenačetly");
+        if (zivy) setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Kanály se nenačetly");
       });
     void nactiSouhrn();
     return () => {
@@ -221,7 +222,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       setPripnuta(pin);
       if (otevrenoRef.current && oknoMaFokus()) oznacAktivniPrecteno();
     } catch (e) {
-      if (id === nacteni.current) setChyba(e instanceof Error ? e.message : "Zprávy se nenačetly");
+      if (id === nacteni.current) setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Zprávy se nenačetly");
     } finally {
       if (id === nacteni.current) setNacitam(false);
     }
@@ -246,7 +247,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       });
       setMaStarsi(dalsi);
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Starší zprávy se nenačetly");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Starší zprávy se nenačetly");
     } finally {
       setNacitamStarsi(false);
     }

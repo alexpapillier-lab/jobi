@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { overPrihlaseniKodem, jePlatnyKod } from "../lib/mfa";
@@ -30,7 +31,7 @@ export function OvereniKodem({ email }: { email: string | null }) {
       await overPrihlaseniKodem(supabase, kod);
       // AuthProvider dostane novou relaci (aal2) a pustí aplikaci sám.
     } catch (err) {
-      setChyba(err instanceof Error ? err.message : "Kód se nepodařilo ověřit.");
+      setChyba(err instanceof Error ? srozumitelnaChyba(err.message) : "Kód se nepodařilo ověřit.");
       setKod("");
     } finally {
       setPracuje(false);

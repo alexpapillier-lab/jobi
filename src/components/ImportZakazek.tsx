@@ -1,3 +1,4 @@
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, Segmented } from "./ui";
@@ -106,7 +107,7 @@ export function ImportZakazek({
     try {
       t = spojJmenoAPrijmeni(await nactiTabulku(soubor));
     } catch (e) {
-      setChyba(e instanceof Error ? e.message : "Soubor se nepodařilo přečíst.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Soubor se nepodařilo přečíst.");
       setTabulka(null);
       return;
     }
@@ -172,7 +173,7 @@ export function ImportZakazek({
       <div style={{ background: "var(--panel)", color: "var(--text)", borderRadius: 14, border: "1px solid var(--border)", padding: 20, width: "min(100%, 960px)", maxHeight: "90vh", overflow: "auto", display: "grid", gap: 14, boxShadow: "0 20px 60px rgba(0,0,0,0.35)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>
-            <h2 id="import-zakazek-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Import zakázek z CSV</h2>
+            <h2 id="import-zakazek-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Import zakázek ze souboru</h2>
             <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
               Export zakázek z jiného systému. První řádek jsou názvy sloupců. Zakázka s číslem, které už máte, se přeskočí; datum vydání se zapíše jako datum dokončení.
             </div>

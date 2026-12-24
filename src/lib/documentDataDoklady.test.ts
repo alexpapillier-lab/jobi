@@ -328,6 +328,16 @@ describe("faktura, záloha a dobropis", () => {
     expect(d.payment?.spayd).toContain("ACC:CZ6508000000192000145399");
   });
 
+  it("QR platí na účet vytištěný na faktuře, i když má servis v nastavení IBAN jiného účtu", () => {
+    const d = invoiceDocumentData(faktura({ supplier_bank_account: "2000145399/0800", supplier_iban: null }), [], firma({ iban: "CZ6508000000192000145399", bankAccount: "19-2000145399/0800" }));
+    expect(d.payment?.spayd).toContain("ACC:CZ7908000000002000145399");
+  });
+
+  it("variabilní symbol v QR jsou jen číslice", () => {
+    const d = invoiceDocumentData(faktura({ variable_symbol: "FV-2026-0042" }), [], firma({ iban: "CZ6508000000192000145399" }));
+    expect(d.payment?.spayd).toContain("X-VS:20260042*");
+  });
+
   it("bez účtu i bez IBANu se QR kód nevyrobí, místo nefunkčního", () => {
     expect(invoiceDocumentData(faktura(), [], firma()).payment?.spayd).toBeUndefined();
   });

@@ -15,6 +15,11 @@ export async function textChybyFunkce(err: unknown, vychozi: string): Promise<st
   return text;
 }
 
+/** Chyba s důvodem ze serveru – k vyhození tam, kde ji volající zobrazí i zapíše sám. */
+export async function chybaFunkce(err: unknown, vychozi: string): Promise<Error> {
+  return new Error(await textChybyFunkceBezZapisu(err, vychozi), { cause: err });
+}
+
 async function textChybyFunkceBezZapisu(err: unknown, vychozi: string): Promise<string> {
   const ctx = (err as { context?: unknown } | null)?.context;
   if (ctx && typeof (ctx as Response).clone === "function") {
