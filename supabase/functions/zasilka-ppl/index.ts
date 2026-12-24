@@ -28,6 +28,7 @@ import {
   PPL_SCOPE,
   predaniTextPpl,
   referencePpl,
+  stavVsechBaliku,
   stavZeSledovani,
   teloDavky,
   textChybyPpl,
@@ -224,10 +225,19 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
   }).select(SLOUPCE).single();
   if (chybaVlozeni || !novy) throw new Chyba(chybaVlozeni?.code === "23505" ? "Zásilka už má založenou přepravu PPL." : `Zásilku se nepodařilo uložit: ${chybaVlozeni?.message}`, chybaVlozeni?.code === "23505" ? 409 : 500);
 
-  const sb = await pplJson(ucet, "/shipment/batch", {
-    method: "POST",
-    body: teloDavky({ reference, produkt: ucet.produkt, baliku, poznamka, odesilatel: odesilatel!, prijemce: prijemce! }),
-  });
+  let sb: Awaited<ReturnType<typeof pplJson>>;
+  try {
+    sb = await pplJson(ucet, "/shipment/batch", {
+      method: "POST",
+      body: teloDavky({ reference, produkt: ucet.produkt, baliku, poznamka, odesilatel: odesilatel!, prijemce: prijemce! }),
+    });
+  } catch (e) {
+    // Bez toho by řádek zůstal navždy „zpracovává se“ a nešel ani zrušit.
+    const text = `Spojení s PPL se přerušilo. Než to zkusíte znovu, ověřte v PPL, jestli zásilka ${reference} nevznikla.`;
+    console.error("[zasilka-ppl] dávka:", e);
+    await uloz(svc, novy.id, { status: "error", last_error: text, status_text: null });
+    throw new Chyba(text, 502);
+  }
   const batchId = sb.ok ? idDavky(sb.location) : null;
   if (!batchId) {
     const text = sb.ok ? "PPL nevrátilo číslo dávky." : textChybyPpl(sb.status, sb.data);
@@ -292,7 +302,8 @@ async function sledovat(svc: Svc, o: Radek, ucet?: Ucet): Promise<Radek> {
   const t = await pplJson(u, `/shipment?${q}`);
   const patch: Record<string, unknown> = { tracking_at: new Date().toISOString() };
   if (t.ok) {
-    const s = stavZeSledovani(t.data);
+    const zaznamy = Array.isArray(t.data) ? t.data : ((t.data as { items?: unknown[] } | null)?.items ?? []);
+    const s = stavVsechBaliku(zaznamy.map((x) => stavZeSledovani([x])), cisla.length) ?? { status: null, text: null, at: null };
     if (s.text && s.status !== "created") patch.status_text = s.text;
     if (s.status === "delivered") { patch.status = "delivered"; patch.delivered_at = s.at || new Date().toISOString(); }
     else if (s.status === "in_transit") patch.status = "in_transit";
@@ -333,6 +344,12 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string) {
   if (!o) throw new Chyba("K zásilce není založená přeprava PPL.", 404);
   if (o.status === "delivered") throw new Chyba("Zásilka je už doručená – přepravu nejde zrušit.");
   if (o.status === "in_transit") throw new Chyba("PPL už zásilku převzalo – zrušení řešte s PPL.");
+  // Založení se přerušilo dřív, než PPL vrátilo číslo dávky: není na co se ptát.
+  if (o.status === "pending" && !o.batch_id && Date.now() - new Date(o.created_at).getTime() > 2 * 60_000) {
+    const varovani = `Založení u PPL se nedokončilo. Ověřte v PPL, jestli zásilka ${o.reference ?? ""} nevznikla.`.replace("  ", " ");
+    const zrusene = await uloz(svc, o.id, { status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: uid, status_text: varovani });
+    return json({ ok: true, objednavka: zrusene, varovani });
+  }
   const ucet = await ucetPpl(svc, o.service_id);
   if (o.status === "pending") o = (await obnovitDavku(svc, ucet, o)).o;
   if (o.status === "error") return json({ ok: true, objednavka: o, varovani: null });

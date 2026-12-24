@@ -187,6 +187,22 @@ export function stavZeSledovani(data: unknown): { status: StavPpl | null; text: 
   return { status, text, at };
 }
 
+/**
+ * Stav celé zásilky z několika balíků. „Doručeno“ až když dorazily všechny –
+ * dřív rozhodl první balík a ztráta druhého se nepoznala.
+ */
+export function stavVsechBaliku<T extends { status: string | null; text: string | null; at: string | null }>(baliky: T[], pocet: number): T | null {
+  const zive = baliky.filter((b) => b.status !== null && b.status !== "cancelled");
+  if (zive.length === 0) return baliky.find((b) => b.status === "cancelled") ?? baliky[0] ?? null;
+  // Storno části zásilky: čeká se jen na zbylé balíky.
+  const ocekavano = Math.max(zive.length, pocet - (baliky.length - zive.length));
+  const dorucene = zive.filter((b) => b.status === "delivered");
+  if (dorucene.length === ocekavano) return [...dorucene].sort((a, b) => String(a.at ?? "").localeCompare(String(b.at ?? ""))).pop()!;
+  const naCeste = zive.find((b) => b.status !== "delivered" && b.status !== "created") ?? zive.find((b) => b.status !== "delivered");
+  if (dorucene.length === 0) return naCeste ?? zive[0];
+  return { ...(naCeste ?? dorucene[0]), status: "in_transit", at: null, text: `Doručeno ${dorucene.length} z ${ocekavano} balíků` };
+}
+
 /** Chyba z odpovědi PPL lidsky (JSON s errors / detail / title, jinak text). */
 export function textChybyPpl(status: number, data: unknown): string {
   if (typeof data === "string") return (data.trim() || `HTTP ${status}`).slice(0, 400);

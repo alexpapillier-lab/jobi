@@ -18,6 +18,7 @@
  * Postup a pasti DPD převzaté z ověřeného zákaznického toku servis.example
  * (audit docs/dpd-preprava-audit.md tamtéž, 23. 10. 2026) – viz _shared/dpd.ts.
  */
+import { stavVsechBaliku } from "../_shared/ppl.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { zamceniServisu, statusZamceni } from "../_shared/pristup.ts";
@@ -156,6 +157,17 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
   let varianta: VariantaDpd | null = null;
   let sData: unknown = null;
   const chybyZasilky: string[] = [];
+  // Místo se zabere dřív, než se volá DPD: dvojklik nebo dva lidé najednou by
+  // jinak objednali (a zaplatili) dvě přepravy a druhá by se ani neuložila.
+  const { data: rezervace, error: chybaRezervace } = await svc.from("ticket_shipment_dpd").insert({
+    service_id: z.service_id, shipment_id: z.id, mode: rezim, parcels: balicku, testovaci: dpd.testovaci,
+    status: "created", created_by: uid,
+    status_text: "Objednávka u DPD se nedokončila. Než ji zrušíte a zkusíte znovu, ověřte v MojeDPD, jestli zásilka nevznikla.",
+  }).select("id").single();
+  if (chybaRezervace || !rezervace) {
+    if (chybaRezervace?.code === "23505") throw new Chyba("Zásilka už má objednanou přepravu DPD.", 409);
+    throw new Chyba(`Zásilku se nepodařilo uložit: ${chybaRezervace?.message}`, 500);
+  }
   for (const v of variantyZasilky(rezim, !!registrovana)) {
     const sRes = await dpdFetch(dpd, "/shipments", {
       method: "POST",
@@ -163,6 +175,10 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
     });
     if (sRes.ok) { sData = await sRes.json().catch(() => null); varianta = v; break; }
     chybyZasilky.push(`${v}: ${await textChybyDpd(sRes)}`);
+  }
+  if (!varianta) {
+    // DPD odmítlo všechny varianty – nic nevzniklo, místo se uvolní.
+    await svc.from("ticket_shipment_dpd").delete().eq("id", rezervace.id);
   }
   if (!varianta) throw new Chyba(`DPD zásilku nepřijalo – ${chybyZasilky.join(" | ")}`.slice(0, 900), 502);
   const { shipmentId: dpdShipmentId, parcelNumbers } = cislaBaliku(sData);
@@ -216,7 +232,7 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
     label_pdf: label,
     created_by: uid,
   };
-  const { data: ulozeno, error } = await svc.from("ticket_shipment_dpd").insert(radek).select(SLOUPCE).single();
+  const { data: ulozeno, error } = await svc.from("ticket_shipment_dpd").update(radek).eq("id", rezervace.id).select(SLOUPCE).single();
   if (error) throw new Chyba(`Zásilka u DPD vznikla (balík ${parcelNumbers.join(", ")}), ale nepodařilo se ji uložit: ${error.message}`, 500);
   await svc.from("ticket_shipments").update({ carrier: "DPD", tracking_number: parcelNumbers.join(", ") }).eq("id", z.id);
   return json({ ok: true, objednavka: ulozeno, labelBase64: label, varovani: chybaSvozu ?? (label || !jdeTisknoutStitek(varianta) ? null : "Štítek se nepodařilo stáhnout – zkuste Tisk štítku.") });
@@ -242,18 +258,25 @@ async function stitek(svc: Svc, shipmentId: string) {
 // ── track ───────────────────────────────────────────────────────────────────
 async function sledovat(svc: Svc, o: Record<string, any>, dpd?: Dpd): Promise<Record<string, any>> {
   const ucet = dpd ?? (await ucetDpd(svc, o.service_id));
-  const balik = o.parcel_numbers?.[0];
-  if (!balik) return o;
-  const res = await dpdFetch(ucet, `/parcels/${encodeURIComponent(balik)}/tracking`);
+  const baliky: string[] = o.parcel_numbers ?? [];
+  if (!baliky.length) return o;
   const patch: Record<string, unknown> = { tracking_at: new Date().toISOString() };
-  if (res.ok) {
-    const s = stavZTrackingu(await res.json().catch(() => null));
+  const stavy: { status: string | null; text: string | null; at: string | null }[] = [];
+  for (const balik of baliky) {
+    const res = await dpdFetch(ucet, `/parcels/${encodeURIComponent(balik)}/tracking`);
+    if (res.ok) {
+      const t = stavZTrackingu(await res.json().catch(() => null));
+      // Text bez stavu = jen vytvořený štítek, balík se ještě nehnul.
+      stavy.push({ status: t.status ?? (t.text ? "created" : null), text: t.text ?? null, at: t.at ?? null });
+    }
+    // 404 = ParcelTrackingEventsNotFound: balík ještě nemá události, není to chyba.
+    else if (res.status !== 404) throw new Chyba(`DPD sledování – ${await textChybyDpd(res)}`, 502);
+  }
+  const s = stavVsechBaliku(stavy, baliky.length);
+  if (s) {
     if (s.text) patch.status_text = s.text;
     if (s.status === "delivered") { patch.status = "delivered"; patch.delivered_at = s.at || new Date().toISOString(); }
     else if (s.status === "in_transit") patch.status = "in_transit";
-  } else if (res.status !== 404) {
-    // 404 = ParcelTrackingEventsNotFound: balík ještě nemá události, není to chyba.
-    throw new Chyba(`DPD sledování – ${await textChybyDpd(res)}`, 502);
   }
   const { data } = await svc.from("ticket_shipment_dpd").update(patch).eq("id", o.id).select(SLOUPCE).single();
   return data ?? o;
