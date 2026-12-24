@@ -12,7 +12,8 @@ import { FotkaZakazky } from "../../components/FotkaZakazky";
 import { VyberFotek } from "../../components/orders/VyberFotek";
 import { showToast } from "../../components/Toast";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch, resetTauriFetchState } from "../../lib/supabaseClient";
-import { uploadDiagnosticPhotoWithWatermark, deleteDiagnosticPhotoFromStorage, isDiagnosticPhotoStorageUrl } from "../../lib/diagnosticPhotosStorage";
+import type { NahrajFotkyZakazky } from "./hooks/useFotkyZakazky";
+import { deleteDiagnosticPhotoFromStorage, isDiagnosticPhotoStorageUrl } from "../../lib/diagnosticPhotosStorage";
 import { reportSilent } from "../../lib/reportError";
 import { textChyby, normalizeError } from "../../utils/errorNormalizer";
 import { popisDoOdkazu } from "../../lib/diagnosticPhotoWatermark";
@@ -34,7 +35,7 @@ type Props = {
   captureQRLoading: boolean;
   setCaptureQRLoading: React.Dispatch<React.SetStateAction<boolean>>;
   diagnosticPhotosUploading: boolean;
-  setDiagnosticPhotosUploading: React.Dispatch<React.SetStateAction<boolean>>;
+  nahrajFotky: NahrajFotkyZakazky;
   setCaptureQRItems: React.Dispatch<React.SetStateAction<PolozkaQrFoceni[] | null>>;
 };
 
@@ -51,7 +52,7 @@ export function DetailDiagnostika({
   captureQRLoading,
   setCaptureQRLoading,
   diagnosticPhotosUploading,
-  setDiagnosticPhotosUploading,
+  nahrajFotky,
   setCaptureQRItems,
 }: Props) {
   return (
@@ -222,27 +223,7 @@ export function DetailDiagnostika({
                 onChange={async (e) => {
                   const files = Array.from(e.target.files || []);
                   e.target.value = "";
-                  if (!files.length || !supabase || !activeServiceId || !detailedTicket?.id) return;
-                  setDiagnosticPhotosUploading(true);
-                  try {
-                    const urls: string[] = [];
-                    for (const file of files) {
-                      const url = await uploadDiagnosticPhotoWithWatermark(supabase, activeServiceId, detailedTicket.id, file, { cislo: detailedTicket.code, servis: serviceName });
-                      urls.push(url);
-                    }
-                    setDirtyFlags((prev) => ({ ...prev, diagnosticPhotos: true }));
-                    setCloudTickets((prev) =>
-                      prev.map((t) =>
-                        t.id === detailedTicket.id
-                          ? { ...t, diagnosticPhotosBefore: [...(t.diagnosticPhotosBefore || []), ...urls] }
-                          : t
-                      )
-                    );
-                  } catch (err) {
-                    showToast(tr("Nahrání fotky se nezdařilo: {err}", { err: normalizeError(err) || tr("neznámá chyba") }), "error");
-                  } finally {
-                    setDiagnosticPhotosUploading(false);
-                  }
+                  if (detailedTicket?.id) await nahrajFotky(detailedTicket, "diagnosticPhotosBefore", files);
                 }}
               />
             </VyberFotek>
@@ -389,35 +370,7 @@ export function DetailDiagnostika({
                   if (!files.length) return;
                   const hasId = !!(activeServiceId && detailedTicket.id);
                   if (hasId && supabase) {
-                    setDiagnosticPhotosUploading(true);
-                    try {
-                    const urls: string[] = [];
-                    for (const file of files) {
-                      const url = await uploadDiagnosticPhotoWithWatermark(
-                        supabase,
-                        activeServiceId!,
-                        detailedTicket.id!,
-                        file,
-                        { cislo: detailedTicket.code, servis: serviceName }
-                      );
-                        urls.push(url);
-                      }
-                      setDirtyFlags((prev) => ({ ...prev, diagnosticPhotos: true }));
-                      setCloudTickets((prev) =>
-                        prev.map((t) =>
-                          t.id === detailedTicket.id
-                            ? { ...t, diagnosticPhotos: [...(t.diagnosticPhotos || []), ...urls] }
-                            : t
-                        )
-                      );
-                    } catch (err) {
-                      showToast(
-                        tr("Nahrání fotky se nezdařilo: {err}", { err: normalizeError(err) || tr("neznámá chyba") }),
-                        "error"
-                      );
-                    } finally {
-                      setDiagnosticPhotosUploading(false);
-                    }
+                    await nahrajFotky(detailedTicket, "diagnosticPhotos", files);
                   } else {
                     const reader = (file: File) =>
                       new Promise<string>((resolve, reject) => {

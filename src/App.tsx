@@ -61,6 +61,8 @@ import { useAuth } from "./auth/AuthProvider";
 import { useUserProfile } from "./hooks/useUserProfile";
 import { clearOnServiceChange } from "./lib/storageInvalidation";
 import { pushContextToJobiDocs, openJobiDocsDownload, isJobiDocsRunning, launchJobiDocsApp } from "./lib/jobidocs";
+import { zahodKonceptyChatu } from "./lib/konceptChatu";
+import { zahodKonceptySms } from "./lib/konceptSms";
 import { isWeb } from "./lib/platform";
 
 /**
@@ -802,6 +804,9 @@ export default function App() {
       setServices([]);
       setServicesLoaded(false);
       setActiveServiceId(null);
+      // Rozepsané zprávy patří tomu, kdo je psal (relace mohla vypršet bez odhlášení).
+      zahodKonceptySms();
+      zahodKonceptyChatu();
     }
     posledniUzivatelRef.current = session.user.id;
     const runId = ++servicesListRunRef.current;

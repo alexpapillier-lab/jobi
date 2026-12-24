@@ -5,10 +5,11 @@ import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZap
 import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
+import { nahratFotky } from "../../../lib/nahratFotky";
 import { NOVE_SLOUPCE_REKLAMACE, STAV_PREVEDENO, komentareProPrevod, type KomentarKPrevodu } from "../../../lib/reklamacePrijem";
 import { fetchAllPages } from "../../../lib/fetchAllPages";
 import type { Database } from "../../../types/supabase";
-import { tr } from "../../../i18n/preklad";
+import { tr, trN } from "../../../i18n/preklad";
 
 export type WarrantyClaimRow = Database["public"]["Tables"]["warranty_claims"]["Row"];
 export type WarrantyClaimInsert = Database["public"]["Tables"]["warranty_claims"]["Insert"];
@@ -146,11 +147,15 @@ export function useWarrantyClaims(activeServiceId: string | null) {
           showToast(tr("Přijímací fotky se neuložily – databáze ještě nemá sloupec pro fotky reklamace."), "info");
         } else {
           try {
-            const urls: string[] = [];
-            for (const dataUrl of fotkyDataUrl) {
-              const blob = await addWatermarkToImageBlob(dataUrl, { cislo: claim.code, servis: serviceName });
-              const file = new File([blob], "photo.jpg", { type: "image/jpeg" });
-              urls.push(await uploadDiagnosticPhoto(supabase, activeServiceId, claim.id, file));
+            const claimId = claim.id;
+            const claimKod = claim.code;
+            const { urls, chyb, chyba } = await nahratFotky(fotkyDataUrl, async (dataUrl) => {
+              const blob = await addWatermarkToImageBlob(dataUrl, { cislo: claimKod, servis: serviceName });
+              return uploadDiagnosticPhoto(supabase, activeServiceId, claimId, new File([blob], "photo.jpg", { type: "image/jpeg" }));
+            });
+            if (chyb > 0) {
+              reportSilent({ code: "claims.intake_photos_failed", error: chyba, source: "useWarrantyClaims.zalozReklamaci" });
+              showToast(trN(chyb, "Reklamace je založená, ale {n} fotka se nenahrála. Přidejte ji v detailu.", "Reklamace je založená, ale {n} fotky se nenahrály. Přidejte je v detailu.", "Reklamace je založená, ale {n} fotek se nenahrálo. Přidejte je v detailu."), "error");
             }
             const vsechny = [...fotkyHotove, ...urls];
             const { data: upd, error: updErr } = await (supabase.from("warranty_claims") as any)
