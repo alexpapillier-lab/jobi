@@ -44,6 +44,43 @@
     sit: "Zprávu se nepodařilo odeslat, spojení selhalo."
   };
 
+  /* ---- 0. Nabídka anglické verze ----
+     Kdo nemá v prohlížeči češtinu ani slovenštinu, uvidí na české stránce
+     jednou nabídku anglické verze. Nikdo se nepřesměrovává: Čech na cizím
+     počítači i vyhledávač dostanou vždy stránku, na kterou přišli. Volba
+     (i ta z odkazu English / Česky) se pamatuje a web se znovu neptá. */
+  var KLIC_JAZYKA = "jobi-web-jazyk";
+  var ulozJazyk = function (j) { try { localStorage.setItem(KLIC_JAZYKA, j); } catch (e) { /* bez úložiště se jen zeptá příště */ } };
+  var volbaJazyka = function () { try { return localStorage.getItem(KLIC_JAZYKA); } catch (e) { return null; } };
+  var odkazEn = doc.querySelector('a[hreflang="en"][lang="en"]');
+  doc.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[hreflang][lang]");
+    if (a && a.getAttribute("hreflang") === a.getAttribute("lang")) ulozJazyk(a.getAttribute("lang"));
+  });
+  var jazyky = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
+  var rozumiCesky = jazyky.some(function (j) { return /^(cs|sk)\b/i.test(j); });
+  if (!en && odkazEn && jazyky[0] && !rozumiCesky && !volbaJazyka()) {
+    var nabidka = doc.createElement("div");
+    nabidka.className = "nabidka-en";
+    nabidka.lang = "en";
+    nabidka.setAttribute("role", "region");
+    nabidka.setAttribute("aria-label", "Language");
+    var veta = doc.createElement("p");
+    veta.textContent = "View this site in English?";
+    var ano = doc.createElement("a");
+    ano.href = odkazEn.getAttribute("href");
+    ano.hreflang = "en";
+    ano.lang = "en";
+    ano.textContent = "View in English";
+    var ne = doc.createElement("button");
+    ne.type = "button";
+    ne.textContent = "Stay in Czech";
+    ne.addEventListener("click", function () { ulozJazyk("cs"); nabidka.remove(); });
+    nabidka.append(veta, ano, ne);
+    var hlavicka = doc.getElementById("hlavicka");
+    if (hlavicka) hlavicka.parentNode.insertBefore(nabidka, hlavicka);
+  }
+
   /* ---- 1. Hlavička: linka pod ní se objeví až po odjetí z vrcholu stránky ---- */
   var nav = doc.getElementById("hlavicka");
   if (nav && "IntersectionObserver" in window) {

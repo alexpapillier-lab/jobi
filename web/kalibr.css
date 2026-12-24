@@ -347,6 +347,21 @@ p { text-wrap: pretty; }
 }
 .arrow:hover::after { transform: translateX(3px); }
 
+/* Nabídka anglické verze nad hlavičkou (vkládá ji app.js, jen cizím prohlížečům) */
+.nabidka-en {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0 20px; padding: 4px 16px;
+  background: var(--c-accent-soft); color: var(--c-text); font-size: 15px;
+}
+.nabidka-en p { margin: 0; }
+.nabidka-en a, .nabidka-en button {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0;
+  border: 0; background: none; color: var(--c-accent-text);
+  font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.nabidka-en button { font-weight: 400; color: var(--c-text-2); }
+@media print { .nabidka-en { display: none; } }
+
 /* ==========================================================================
    5. Hlavička a mobilní menu
    ========================================================================== */
