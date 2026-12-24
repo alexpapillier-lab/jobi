@@ -113,6 +113,7 @@ import { useSmsDostupnost } from "./Orders/hooks/useSmsDostupnost";
 import { useSmsNeprecteneDetailu } from "./Orders/hooks/useSmsNeprecteneDetailu";
 import { useSmsNeprecteneSeznamu } from "./Orders/hooks/useSmsNeprecteneSeznamu";
 import { useFotkyZakazky } from "./Orders/hooks/useFotkyZakazky";
+import { useRozdelano, useRozdelanyFormular } from "../lib/rozdelano";
 import { useEvidenceZapisu } from "./Orders/hooks/useEvidenceZapisu";
 import { useKomentare } from "./Orders/hooks/useKomentare";
 import { useZapisyZakazky } from "./Orders/hooks/useZapisyZakazky";
@@ -1543,6 +1544,11 @@ export default function Orders({
       }
     }
   };
+
+  // Zavření nebo obnovení karty by rozepsané úpravy bez varování zahodilo.
+  useRozdelanyFormular(isEditing, editedTicket);
+  useRozdelanyFormular(isEditingClaim, editedClaim);
+  useRozdelano(() => dirtyFlags.diagnosticText);
 
   const setClaimStatusRef = useRef(setClaimStatus);
   setClaimStatusRef.current = setClaimStatus;

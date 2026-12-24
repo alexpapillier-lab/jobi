@@ -1308,8 +1308,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     }));
   };
 
-  const addProduct = () => {
-    if (!newProduct.name.trim()) return;
+  /** Vrací, jestli je díl přidaný; `false` = ještě se čeká na odpověď na dotaz. */
+  const addProduct = (): boolean => {
+    if (!newProduct.name.trim()) return false;
     const modelIds = newProductUnassigned ? [] : (selectedModelId ? [selectedModelId] : []);
     const stock = parseInt(newProduct.stock) || 0;
     /*
@@ -1365,9 +1366,10 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         }));
         setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
         cekaHlaska.current = tr("Díl přidán");
+        setNewProductOpen(false);
       });
       setLowStockDialogOpen(true);
-      return;
+      return false;
     }
 
     const product: Product = {
@@ -1396,6 +1398,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     }));
     setNewProduct({ name: "", stock: "", price: "", purchasePrice: "", minStock: "", supplierId: "", supplierSku: "", barcode: "", sku: "", description: "", modelIds: [], imageUrl: "", repairIds: [], categoryId: "" });
     cekaHlaska.current = tr("Díl přidán");
+    return true;
   };
 
   // Brands, categories and models are managed in Devices page - no delete functions needed
@@ -3205,8 +3208,8 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!newProduct.name.trim()) return;
-            addProduct();
-            setNewProductOpen(false);
+            // S dotazem na nulovou zásobu se formulář zavře až po potvrzení, „Zrušit“ se do něj vrátí.
+            if (addProduct()) setNewProductOpen(false);
           }}
         >
           <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>

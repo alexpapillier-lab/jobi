@@ -1,3 +1,4 @@
+import { obnovBezDotazu } from "../lib/rozdelano";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./ui";
@@ -99,7 +100,7 @@ export function PrepinacUctu({ userId, email, profil }: {
      ukazovala jednoho člověka a zapisovala pod druhým. */
   const puvodniUzivatel = useRef(userId);
   useEffect(() => {
-    if (puvodniUzivatel.current !== userId) window.location.reload();
+    if (puvodniUzivatel.current !== userId) obnovBezDotazu();
   }, [userId]);
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export function PrepinacUctu({ userId, email, profil }: {
         setVerzeZamku((v) => v + 1);
         return;
       }
-      if (e.key != null && e.key === klicRelace() && jinyClovekVUlozisti(e.newValue, userId)) window.location.reload();
+      if (e.key != null && e.key === klicRelace() && jinyClovekVUlozisti(e.newValue, userId)) obnovBezDotazu();
     };
     const naZamceni = () => setVerzeZamku((v) => v + 1);
     window.addEventListener("storage", naUloziste);

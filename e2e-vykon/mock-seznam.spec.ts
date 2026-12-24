@@ -109,7 +109,7 @@ async function jedenPruchod(browser: Browser, n: number, i: number): Promise<Pru
     await page.waitForTimeout(ZMEN_ZA_S > 0 ? 1500 : 0);
 
     // Hledání: každý úhoz zvlášť, od stisku do dokresleného snímku.
-    const hledani = page.getByPlaceholder("Vyhledávání…").first();
+    const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/).first();
     await hledani.click();
     await page.waitForTimeout(300);
     const uhozy = await profiluj(cdp, `uhoz-${n}`, async () => {

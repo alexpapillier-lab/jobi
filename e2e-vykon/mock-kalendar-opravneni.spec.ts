@@ -128,6 +128,8 @@ test("kalendář – oprávnění, výpadek a souběh", async ({ page }) => {
   const vMesici = data.tickets.filter((t) => t.status === "issued" && t.branch_id === POBOCKA && Date.parse(t.created_at) > od && t.completed_at && Date.parse(t.completed_at) < doo && Date.parse(t.created_at) < doo);
   expect(vMesici.length, "dokončené zakázky v testovaném týdnu").toBeGreaterThan(1);
   const [smazana, zustava] = vMesici;
+  // Časová osa ukazuje zařízení a zákazníka; číslo zakázky nese popisek tlačítka.
+  const naOse = (kod: string) => page.locator(`[data-testid="kalendar"] button[aria-label^="${kod}"]:visible`);
   let zdrzeno = false;
   stat.zdrzeni = async (cesta) => {
     if (zdrzeno || !cesta.startsWith("/rest/v1/tickets") || !cesta.includes("completed_at=gte")) return;
@@ -137,9 +139,9 @@ test("kalendář – oprávnění, výpadek a souběh", async ({ page }) => {
   };
   await page.getByRole("button", { name: "Předchozí období" }).first().click();
   await page.getByRole("button", { name: "Předchozí období" }).first().click();
-  await expect(vidim(page, zustava.code).first()).toBeVisible({ timeout: 20_000 });
+  await expect(naOse(zustava.code).first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1000);
-  await expect(vidim(page, smazana.code)).toHaveCount(0);
+  await expect(naOse(smazana.code)).toHaveCount(0);
   stat.zdrzeni = undefined;
   console.log(`  D: smazání během načítání období zachováno (zdrženo: ${zdrzeno}; ${smazana.code} pryč, ${zustava.code} vidět)`);
 

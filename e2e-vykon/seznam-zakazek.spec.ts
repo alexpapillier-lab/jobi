@@ -82,7 +82,7 @@ async function jedenPruchod(browser: Browser): Promise<Pruchod> {
     });
 
     // Nejdelší úhoz do hledání.
-    const hledani = page.getByPlaceholder("Vyhledávání…").first();
+    const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/).first();
     await hledani.click();
     let uhoz = 0;
     for (const zn of "Novák") {
