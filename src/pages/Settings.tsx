@@ -5,6 +5,7 @@ import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
 import { SmsDoplnkySection } from "./Settings/SmsDoplnkySection";
 import { Field, Advanced, InputWithUnit, Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { CheckIcon, ChevronDownIcon } from "../components/icons";
+import { useRozdelano } from "../lib/rozdelano";
 import { UnsavedGuardProvider, type UnsavedHandle } from "./Settings/hooks/useUnsavedGuard";
 import { UnsavedChangesDialog } from "./Settings/components/UnsavedChangesDialog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -1065,6 +1066,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       // z Údajů firmy zastavil kvůli telefonu, který je až v Kontaktech.
       ? { dirty: companyDirty, save: () => saveCompany(section.subsection as "service_basic" | "service_contact"), discard: discardCompany }
       : childUnsavedRef.current;
+  useRozdelano(() => companyDirty || !!childUnsavedRef.current?.dirty);
   const requestSection = (next: SettingsSection) => {
     if (next.subsection === section.subsection) return;
     const h = currentUnsaved();
