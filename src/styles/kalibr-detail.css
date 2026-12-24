@@ -143,17 +143,4 @@ html[data-ui="kalibr"] .zk-prijem [data-tour="nova-dalsi-udaje"] {
   }
 }
 
-/* ---------- Okno zakázky: pořadí v seznamu a šipky na sousední zakázku ---------- */
-html[data-ui="kalibr"] .zak-okno__poradi {
-  position: absolute;
-  top: 10px;
-  right: 58px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-html[data-ui="kalibr"] .zak-okno__poradi .zaz-panel__poradi { margin-right: 4px; white-space: nowrap; }
-@media (max-width: 640px) {
-  html[data-ui="kalibr"] .zak-okno__poradi .zaz-panel__poradi { display: none; }
-}
+/* Pořadí v seznamu a šipky na sousední zakázku mají oba vzhledy – styly jsou v theme.css. */

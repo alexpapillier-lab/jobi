@@ -6,7 +6,7 @@ shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobr
 obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
 klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-23
+overeno: 2026-12-24
 ---
 
 ## Faktura ze zakázky
@@ -79,6 +79,8 @@ Dlaždice nad seznamem ukazují, kolik je **k úhradě** (vystavené a odeslané
 
 Seznam jde filtrovat podle stavu, období, druhu dokladu a u více IČO podle firmy. Hledat můžete podle čísla, odběratele, IČO, variabilního symbolu nebo částky. Kliknutím na název sloupce seznam seřadíte. V detailu faktury vidíte, jestli byla odeslána a kdy je splatná, a variabilní symbol zkopírujete jedním kliknutím.
 
+
+V otevřeném dokladu jsou vpravo nahoře šipky na **předchozí** a **další doklad** a pořadí v seznamu. Listují podle toho, jak je přehled právě seřazený a vyfiltrovaný, takže nemusíte doklad zavírat a hledat další řádek.
 
 ## Zaplaceno a denní uzávěrka
 

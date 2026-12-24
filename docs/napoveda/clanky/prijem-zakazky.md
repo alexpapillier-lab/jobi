@@ -68,6 +68,8 @@ Nahoře v detailu zakázky je **řádek kroků** od přijetí po předání se z
 Když už zařízení se stejným sériovým číslem nebo IMEI u vás dřív bylo, ukáže detail zakázky kartu **Historie zařízení**: dřívější zakázky i reklamace, nejnovější nahoře, s datem, stavem a tím, co se opravovalo. Klepnutím zakázku nebo reklamaci otevřete.
 
 
+Mezi zakázkami se dá listovat bez zavírání okna: vpravo nahoře v okně zakázky je pořadí v seznamu (například „3 z 25“) a šipky na **předchozí** a **další zakázku**. Jdou v tom pořadí, v jakém je seznam právě seřazený a vyfiltrovaný. Řádek v seznamu otevřete i z klávesnice – tabulátorem na něj dojdete a potvrdíte klávesou Enter. Funguje to stejně v původním i novém vzhledu.
+
 ## Interní komentáře
 
 Komentáře v detailu zakázky vidí jen váš tým. **Enter** komentář odešle, **Shift+Enter** udělá nový řádek. Rozepsaný a neodeslaný komentář se neztratí: zůstane v poli i po zavření detailu nebo obnovení stránky (na tomtéž počítači). Když detail zavíráte s neodeslaným komentářem, Jobi se zeptá, jestli ho odeslat, nebo zahodit.
