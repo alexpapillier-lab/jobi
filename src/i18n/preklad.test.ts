@@ -105,7 +105,7 @@ describe("překlady od překladatele", () => {
       expect([...prectiOdpoved(t)]).toEqual(cil);
     // Useknutá odpověď: hotové řádky se vezmou, rozdělaný ne.
     expect([...prectiOdpoved('{"k_0123456789":"Hi", "k_1123456789":"Hel')]).toEqual(cil);
-    expect([...prectiOdpoved('[{"klic":"k_0123456789","cs":"Ahoj {n}","kontext":"","en":"Hi"},{"klic":"k_1')]).toEqual([]);
+    expect([...prectiOdpoved('[{"klic":"k_0123456789","cs":"Ahoj {n}","kontext":"","en":"Hi"},{"klic":"k_1123456789","cs":"Ne')]).toEqual(cil);
     expect([...prectiOdpoved('[{"klic":"k_0123456789","cs":"Ahoj","kontext":"","en":"Hi"},{"klic":"k_1')]).toEqual(cil);
     expect(() => prectiOdpoved('{"k_01')).toThrow(/není platný JSON/);
   });

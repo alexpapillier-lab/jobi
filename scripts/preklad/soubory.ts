@@ -47,7 +47,7 @@ export function prectiOdpoved(text: string): Map<string, string> {
     let data: unknown;
     try { data = JSON.parse(kus.slice(od, po + 1)); } catch (e) {
       // Odpověď useknutá v půlce: celé řádky se vezmou, zbytek se objeví v příštím exportu.
-      const cele = [...kus.matchAll(/"(k_[0-9a-f]{10})"\s*(?::|,[^{}]*?"en"\s*:)\s*("(?:[^"\\]|\\.)*")\s*[,}]/g)];
+      const cele = [...kus.matchAll(/"(k_[0-9a-f]{10})"\s*(?::|,(?:(?!"klic"\s*:)[\s\S])*?"en"\s*:)\s*("(?:[^"\\]|\\.)*")\s*[,}]/g)];
       if (!cele.length) throw new Error(`Soubor není platný JSON (${(e as Error).message}).`);
       for (const [, id, v] of cele) out.set(id, JSON.parse(v) as string);
       continue;
