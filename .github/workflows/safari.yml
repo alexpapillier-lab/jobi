@@ -41,7 +41,14 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Prohlížeč WebKit
-        run: npx playwright install --with-deps webkit
+        # Stahování se občas zasekne (24. 12. 2026 stálo 20 minut) – po čtyřech
+        # minutách se přeruší a zkusí znovu.
+        run: |
+          for pokus in 1 2 3; do
+            timeout 240 npx playwright install --with-deps webkit && exit 0
+            echo "::warning::Stažení prohlížeče se nepovedlo (pokus $pokus)."
+          done
+          exit 1
       - name: Proklikání
         env:
           # Bez zadaného čísla pokaždé jiný průchod (číslo běhu), ale zopakovatelný.
