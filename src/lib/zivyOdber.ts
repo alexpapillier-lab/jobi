@@ -49,6 +49,16 @@ const PROBUZENI_PO_MS = 45_000;
 
 export type DuvodDotazeni = "znovupripojeni" | "navrat" | "sit" | "probuzeni" | "pojistka";
 
+/**
+ * Pro velké seznamy (zákazníci, sklad, ceník): dotáhnout jen po skutečném
+ * výpadku nebo uspání, ne při každém návratu do okna.
+ */
+export function jenPoVypadku(dotahni: () => void): (duvod: DuvodDotazeni) => void {
+  return (duvod) => {
+    if (duvod !== "navrat" && duvod !== "pojistka") dotahni();
+  };
+}
+
 type Odber = {
   dotahni: (duvod: DuvodDotazeni) => void;
   /** Kanál není přihlášený (chyba, timeout, zavřený) – po návratu ho rovnou založit znovu. */

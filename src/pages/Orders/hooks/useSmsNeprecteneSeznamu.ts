@@ -3,6 +3,7 @@
  * dotazy po dávkách a přepočet podle zakázky nebo telefonu.
  * Vyneseno z Orders.tsx beze změny obsahu (včetně klíče z obsahu pole).
  */
+import { odebirejZmeny } from "../../../lib/zivyOdber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../../../lib/typedSupabase";
 import { normalizePhone } from "../../../lib/phone";
@@ -23,9 +24,7 @@ export function useSmsNeprecteneSeznamu({ smsAvailable, activeServiceId, tickets
   useEffect(() => {
     const client = getTypedSupabaseClient();
     if (!smsAvailable || !activeServiceId || !client) return;
-    const topic = `orders_sms_unread_rt:${activeServiceId}`;
-    const channel = client
-      .channel(topic)
+    const odhlasit = odebirejZmeny(`orders_sms_unread_rt:${activeServiceId}`, (kanal) => kanal
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "sms_messages" },
@@ -34,13 +33,12 @@ export function useSmsNeprecteneSeznamu({ smsAvailable, activeServiceId, tickets
             setSmsUnreadListBump((n) => n + 1);
           }
         }
-      )
-      .subscribe();
+      ), () => setSmsUnreadListBump((n) => n + 1));
     // Přečtení kdekoli v aplikaci (detail, SMS chaty) přepočítá i odznaky řádků.
     const odhlasPrecteni = naSmsPrecteno(() => setSmsUnreadListBump((n) => n + 1));
     return () => {
       odhlasPrecteni();
-      client.removeChannel(channel);
+      odhlasit();
     };
   }, [smsAvailable, activeServiceId]);
 

@@ -1,3 +1,4 @@
+import { odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
@@ -146,18 +147,16 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
       setAktivni((prev) => prev.map((r) => (r.id === conversationId && r.neprectene ? { ...r, neprectene: 0 } : r)));
       nacistZnovu();
     });
-    const channel = c
-      .channel(`sms_chats_list:${activeServiceId}`)
+    const odhlasit = odebirejZmeny(`sms_chats_list:${activeServiceId}`, (kanal) => kanal
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "sms_messages" }, nacistZnovu)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sms_messages" }, (p) => {
         // Doručenka může změnit ⚠ Nedoručeno u poslední zprávy.
         if ((p.new as { status?: string | null })?.status) nacistZnovu();
-      })
-      .subscribe();
+      }), nacistZnovu);
     return () => {
       if (timer) clearTimeout(timer);
       odhlasPrecteni();
-      void c.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 
@@ -508,7 +507,7 @@ function OtevrenyChat({ radek, synthetic, serviceId, isNarrow, stav, onZpet, onO
     <>
       <div className="sms-chat__hlava">
         {isNarrow ? (
-          <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
+          <Button variant="ghost" iconOnly icon={<span aria-hidden>←</span>} data-zpet="" aria-label="Zpět na seznam konverzací" onClick={onZpet} style={{ minWidth: "var(--touch-min)", minHeight: "var(--touch-min)", fontSize: "var(--text-lg)" }} />
         ) : (
           <span className="sms-kolecko" style={{ background: zobrazeneJmeno && radek ? barvaKolecka(radek.id) : "#5b6672" }} aria-hidden>{inicialy(zobrazeneJmeno)}</span>
         )}

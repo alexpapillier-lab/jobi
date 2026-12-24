@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Pill } from "../../components/ui";
 import { Card, FieldLabel, TextInput } from "../../lib/settingsUi";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SectionHeading } from "../../components/SectionHeading";
 import { showToast } from "../../components/Toast";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
@@ -34,6 +35,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
   const [editing, setEditing] = useState<IntegrationProvider | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [kOdpojeni, setKOdpojeni] = useState<IntegrationProvider | null>(null);
 
   const reload = async () => {
     setLoading(true);
@@ -145,7 +147,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
                     <>
                       <Button size="sm" variant="soft" onClick={() => void overit(p)} disabled={busy !== null}>Ověřit</Button>
                       <Button size="sm" variant="soft" onClick={() => otevrit(p)} disabled={busy !== null}>Změnit údaje</Button>
-                      <Button size="sm" variant="ghost" onClick={() => void odpojit(p)} disabled={busy !== null} style={{ color: "var(--danger-text)" }}>Odpojit</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setKOdpojeni(p)} disabled={busy !== null} style={{ color: "var(--danger-text)" }}>Odpojit</Button>
                     </>
                   )}
                   {!pripojeno && !jeOtevreny && (
@@ -194,6 +196,19 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
           })}
         </div>
       )}
+      <ConfirmDialog
+        open={kOdpojeni !== null}
+        title={kOdpojeni ? `Odpojit ${PROVIDER_LABELS[kOdpojeni]}?` : ""}
+        message="Uložené přihlašovací údaje se smažou. Pro další odesílání faktur je bude potřeba zadat znovu. Už odeslané faktury zůstanou."
+        confirmLabel="Odpojit"
+        variant="danger"
+        onConfirm={async () => {
+          const p = kOdpojeni;
+          setKOdpojeni(null);
+          if (p) await odpojit(p);
+        }}
+        onCancel={() => setKOdpojeni(null)}
+      />
     </Card>
   );
 }

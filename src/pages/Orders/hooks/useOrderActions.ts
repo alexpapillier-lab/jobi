@@ -7,12 +7,13 @@ import { normalizeE164 } from "../../../../supabase/functions/_shared/sms";
 import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
+import { nahratFotky } from "../../../lib/nahratFotky";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "../../Orders";
 import { zkratkaZConfigu } from "../../../lib/servisy";
 import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
 import { jeNasZapis, konfliktniPole, normalizuj, zmenenaPole, zmenilaSeVerze, type PoleZakazky } from "../../../lib/editaceZamek";
 import { dokladSouhlasu, souhlasyKZapisu } from "../../../lib/souhlasyPriPrijmu";
-import { tr } from "../../../i18n/preklad";
+import { tr, trN } from "../../../i18n/preklad";
 
 function pamatovanaZkratka(klic: string): string {
   try {
@@ -559,14 +560,11 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         let ticket = mapSupabaseTicketToTicketEx(data);
         if (i === 0 && photosBefore?.length && supabase && activeServiceId) {
           try {
-            const urls: string[] = [];
-            for (const dataUrl of photosBefore) {
-              if (!dataUrl || typeof dataUrl !== "string") continue;
+            const { urls, chyb } = await nahratFotky(photosBefore.filter((x) => x && typeof x === "string"), async (dataUrl) => {
               const blob = await addWatermarkToImageBlob(dataUrl, { cislo: ticket.code, servis: serviceName });
-              const file = new File([blob], "photo.jpg", { type: "image/jpeg" });
-              const url = await uploadDiagnosticPhoto(supabase, activeServiceId, ticket.id!, file);
-              urls.push(url);
-            }
+              return uploadDiagnosticPhoto(supabase!, activeServiceId, ticket.id!, new File([blob], "photo.jpg", { type: "image/jpeg" }));
+            });
+            if (chyb > 0) showToast(trN(chyb, "{n} fotka při příjmu se nenahrála. Přidejte ji v detailu zakázky.", "{n} fotky při příjmu se nenahrály. Přidejte je v detailu zakázky.", "{n} fotek při příjmu se nenahrálo. Přidejte je v detailu zakázky."), "error");
             if (urls.length > 0) {
               const { data: updated, error: updErr } = await (supabase.from("tickets") as any)
                 .update({ diagnostic_photos_before: [...hotoveFotkyPred, ...urls] })

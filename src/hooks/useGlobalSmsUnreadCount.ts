@@ -5,6 +5,7 @@ import { normalizePhone } from "../lib/phone";
 import { smsDoNotNotifyRef } from "./useSmsNotifications";
 import { naSmsPrecteno } from "../lib/smsPrecteni";
 import { nactiNeprecteneCelkem, type KlientPrehledu } from "../lib/smsPrehled";
+import { odebirejZmeny } from "../lib/zivyOdber";
 import { tr } from "../i18n/preklad";
 
 export type InboundSmsNavigatePayload = {
@@ -46,6 +47,7 @@ export function useGlobalSmsUnreadCount(
       return;
     }
     let cancelled = false;
+    setCount(0);
 
     // Jeden dotaz (RPC sms_neprectene_celkem). Dřív se posílala id všech
     // konverzací v adrese – u stovek konverzací přerostla limit a odznak ukázal 0.
@@ -54,7 +56,7 @@ export function useGlobalSmsUnreadCount(
         const n = await nactiNeprecteneCelkem(client as unknown as KlientPrehledu, activeServiceId);
         if (!cancelled) setCount(n);
       } catch {
-        if (!cancelled) setCount(0);
+        // Výpadek není „nic nepřečteného“: zůstane poslední známý počet.
       }
     };
 
@@ -112,9 +114,7 @@ export function useGlobalSmsUnreadCount(
       }
     };
 
-    const topic = `sms_global_unread:${activeServiceId}`;
-    const channel = client
-      .channel(topic)
+    const odhlasit = odebirejZmeny(`sms_global_unread:${activeServiceId}`, (kanal) => kanal
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "sms_messages" },
@@ -128,8 +128,7 @@ export function useGlobalSmsUnreadCount(
         () => {
           void load();
         }
-      )
-      .subscribe();
+      ), () => void load());
 
     // Přečtení v této aplikaci se nepřepočítává jen přes realtime UPDATE:
     // ten při výpadku spojení nepřijde a odznak by zůstal svítit.
@@ -138,7 +137,7 @@ export function useGlobalSmsUnreadCount(
     return () => {
       cancelled = true;
       odhlasPrecteni();
-      void client.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 
