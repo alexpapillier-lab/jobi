@@ -140,7 +140,7 @@ async function pruchod(page: Page): Promise<Record<string, Krok>> {
   await klid();
 
   // Hledání: nejhorší úhoz z pěti.
-  const hledani = page.getByPlaceholder("Vyhledávání…").first();
+  const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/).first();
   await hledani.click();
   await klid();
   const uhozy: Krok[] = [];

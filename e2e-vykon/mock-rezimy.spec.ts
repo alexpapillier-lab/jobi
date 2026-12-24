@@ -73,7 +73,7 @@ for (const rezim of REZIMY) {
 
     // Hledání: vidět jsou jen odpovídající zakázky a je jich přesně tolik
     // jako v datech (počty v záložkách hledání záměrně nezohledňují).
-    const hledani = page.getByPlaceholder("Vyhledávání…").first();
+    const hledani = page.getByPlaceholder(/^(Vyhledávání…|Hledat číslo, zákazníka, zařízení…)$/).first();
     await hledani.fill("Novák");
     const shoda = new Set(data.tickets.filter((t) => Object.values(t).some((v) => typeof v === "string" && v.includes("Novák"))).map((t) => String(t.code)));
     await expect.poll(async () => (await kodyNaStrance(page)).every((k) => shoda.has(k)), { timeout: 10_000 }).toBe(true);
@@ -96,6 +96,9 @@ for (const rezim of REZIMY) {
 
     // Záložka Aktivní: blok aktivních reklamací po 20, rozbalitelný.
     await page.getByRole("button", { name: /^Aktivní\s*\d+$/ }).first().click();
+    // Jednorázové oznámení o novém vzhledu leží dole přes tlačítko.
+    const oznameni = page.getByRole("button", { name: "Zavřít hlášku" });
+    if (await oznameni.first().isVisible()) await oznameni.first().click();
     const vice = page.getByTestId("aktivni-reklamace-dalsi");
     await expect(vice).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/Zobrazeno 20 z \d+/)).toBeVisible();
