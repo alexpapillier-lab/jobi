@@ -4,6 +4,7 @@
  * profily autorů. Vyneseno z Orders.tsx beze změny obsahu; efekt s profily
  * autorů teď běží dřív (jen doplňuje vlastní stav).
  */
+import { odebirejZmeny } from "../../../lib/zivyOdber";
 import { nicSeNezmenilo } from "../../../lib/nicSeNezmenilo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -102,19 +103,9 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
   // objeví u všech kolegů na všech zařízeních, ne jen tam, kde vznikly.
   useEffect(() => {
     if (!activeServiceId || !supabase) return;
-    const topic = `ticket_comments:${activeServiceId}`;
-    const client = supabase;
-    const channel = client
-      .channel(topic)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "ticket_comments", filter: `service_id=eq.${activeServiceId}` },
-        () => void nactiKomentare(otevreneKomentareRef.current)
-      )
-      .subscribe();
-    return () => {
-      if (client) client.removeChannel(channel);
-    };
+    const nacti = () => void nactiKomentare(otevreneKomentareRef.current);
+    return odebirejZmeny(`ticket_comments:${activeServiceId}`, (kanal) =>
+      kanal.on("postgres_changes", { event: "*", schema: "public", table: "ticket_comments", filter: `service_id=eq.${activeServiceId}` }, nacti), nacti);
   }, [activeServiceId, supabase, nactiKomentare]);
   const [commentDraftByTicket, setCommentDraftByTicket] = useState<Record<string, string>>({});
   const commentsFor = (ticketId: string): TicketComment[] => {

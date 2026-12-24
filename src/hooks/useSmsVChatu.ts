@@ -1,3 +1,4 @@
+import { odebirejZmeny } from "../lib/zivyOdber";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { reportSilent } from "../lib/reportError";
@@ -54,17 +55,15 @@ export function useSmsVChatu(serviceId: string | null, aktivni: boolean) {
       setRadky((prev) => prev.map((r) => (r.id === conversationId && r.neprectene ? { ...r, neprectene: 0 } : r)));
       znovu();
     });
-    const kanal = c
-      .channel(`chat_sms:${serviceId}`)
+    const odhlasit = odebirejZmeny(`chat_sms:${serviceId}`, (kanal) => kanal
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "sms_messages" }, znovu)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sms_messages" }, (p) => {
         if ((p.new as { status?: string | null })?.status) znovu();
-      })
-      .subscribe();
+      }), znovu);
     return () => {
       if (timer) clearTimeout(timer);
       odhlasPrecteni();
-      void c.removeChannel(kanal);
+      odhlasit();
     };
   }, [aktivni, serviceId, nacist]);
 
