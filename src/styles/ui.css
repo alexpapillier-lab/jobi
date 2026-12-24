@@ -46,6 +46,9 @@
   box-shadow: none !important;
 }
 
+/* Ikona se v těsné liště nesmí smrsknout na nulu (telefon: „Upravit“ bez tužky). */
+.ui-btn > svg { flex-shrink: 0; }
+
 /* Velikosti */
 .ui-btn--sm { padding: 6px var(--space-3); font-size: var(--text-sm); border-radius: var(--radius-xs); }
 .ui-btn--lg { padding: 12px var(--space-5); font-size: var(--text-lg); }
@@ -56,6 +59,8 @@
   color: #fff;
   box-shadow: 0 4px 12px var(--accent-glow);
 }
+/* Obecné `svg { color: var(--icon) }` by na barevném tlačítku nechalo ikonu šedou. */
+.ui-btn--primary svg { color: inherit; }
 .ui-btn--primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 18px var(--accent-glow); }
 .ui-btn--primary:active:not(:disabled) { transform: translateY(0); box-shadow: 0 2px 8px var(--accent-glow); }
 
