@@ -6,6 +6,7 @@
  * Počet se přepočítá z databáze po každém přečtení (událost ze smsPrecteni)
  * i po nové příchozí SMS (realtime), ne až po znovuotevření detailu.
  */
+import { odebirejZmeny } from "../../../lib/zivyOdber";
 import { useEffect, useState } from "react";
 import { getTypedSupabaseClient } from "../../../lib/typedSupabase";
 import { normalizePhone } from "../../../lib/phone";
@@ -18,20 +19,18 @@ export function useSmsNeprecteneDetailu(detailId: string | null, activeServiceId
   useEffect(() => {
     const client = getTypedSupabaseClient();
     if (!detailId || !activeServiceId || !client) return;
-    const channel = client
-      .channel(`detail_sms_unread:${activeServiceId}:${detailId}`)
+    const odhlasit = odebirejZmeny(`detail_sms_unread:${activeServiceId}:${detailId}`, (kanal) => kanal
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "sms_messages" },
         (payload) => {
           if ((payload.new as { direction?: string })?.direction === "inbound") setPrepocet((n) => n + 1);
         }
-      )
-      .subscribe();
+      ), () => setPrepocet((n) => n + 1));
     const odhlasPrecteni = naSmsPrecteno(() => setPrepocet((n) => n + 1));
     return () => {
       odhlasPrecteni();
-      void client.removeChannel(channel);
+      odhlasit();
     };
   }, [detailId, activeServiceId]);
 
@@ -78,7 +77,7 @@ export function useSmsNeprecteneDetailu(detailId: string | null, activeServiceId
         .eq("direction", "inbound")
         .is("read_at", null);
       if (cancelled) return;
-      setSmsUnreadCount(error ? 0 : count ?? 0);
+      if (!error) setSmsUnreadCount(count ?? 0);
     })();
     return () => { cancelled = true; };
   }, [detailId, activeServiceId, prepocet]);

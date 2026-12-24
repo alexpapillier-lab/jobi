@@ -1,5 +1,6 @@
+import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
-import { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
+import { useEffect, useMemo, useState, useCallback, useDeferredValue, useRef } from "react";
 import { showToast } from "../components/Toast";
 import { reportError } from "../lib/reportError";
 import { supabase } from "../lib/supabaseClient";
@@ -142,6 +143,9 @@ export default function Customers({
   const [exportuji, setExportuji] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  /** Dotažení po výpadku (id servisu): už načtený seznam zůstane na obrazovce, i kdyby se nepovedlo. */
+  const tiseRef = useRef<string | null>(null);
+  const nactenoRef = useRef<string | null>(null);
   useObnovaPoVypadku("zakaznici", !!customersError, () => setReloadTick((t) => t + 1));
 
   // Při přepnutí servisu nesmí zůstat otevřená karta ani filtr z cizího adresáře.
@@ -165,8 +169,13 @@ export default function Customers({
       return;
     }
     let zruseno = false;
-    setCustomersLoading(true);
-    setCustomersError(null);
+    const tise = tiseRef.current === activeServiceId && nactenoRef.current === activeServiceId;
+    tiseRef.current = null;
+    if (!tise) {
+      nactenoRef.current = null;
+      setCustomersLoading(true);
+      setCustomersError(null);
+    }
     const sb = supabase;
     (async () => {
       try {
@@ -202,6 +211,7 @@ export default function Customers({
         ]);
         if (zruseno) return;
         if (error) throw error;
+        nactenoRef.current = activeServiceId;
         // Štítky jsou doplněk: když se nenačtou, seznam funguje dál bez nich.
         setStitky(
           stitkyOdpoved.error || !stitkyOdpoved.data
@@ -228,6 +238,7 @@ export default function Customers({
       } catch (err) {
         if (zruseno) return;
         console.error("[Customers] Error loading customers:", err);
+        if (tise) return;
         setCustomersError(err instanceof Error ? err.message : tr("Neznámá chyba při načítání zákazníků"));
         setCustomers([]);
       } finally {
@@ -243,8 +254,7 @@ export default function Customers({
     if (!activeServiceId || !supabase) return;
     const topic = `customers:${activeServiceId}`;
     devLog("[RT] subscribe", topic, new Date().toISOString());
-    const channel = supabase
-      .channel(topic)
+    const odhlasit = odebirejZmeny(topic, (kanal) => kanal
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "customers", filter: `service_id=eq.${activeServiceId}` },
@@ -256,11 +266,10 @@ export default function Customers({
             setCustomers((prev) => prev.filter((c) => c.id !== (payload.old as { id?: string }).id));
           }
         }
-      )
-      .subscribe();
+      ), jenPoVypadku(() => { tiseRef.current = activeServiceId; setReloadTick((n) => n + 1); }));
     return () => {
       devLog("[RT] unsubscribe", topic, new Date().toISOString());
-      supabase?.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
 

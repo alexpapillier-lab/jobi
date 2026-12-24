@@ -1,3 +1,4 @@
+import { odebirejZmeny } from "./zivyOdber";
 import { supabase } from "./supabaseClient";
 import { zavrenoZConfigu, type ZavrenoOdDo } from "../../supabase/functions/_shared/rezervaceTermin";
 import type { AkceOznameni, ZaznamOznameni } from "../../supabase/functions/_shared/rezervaceOznameni";
@@ -216,15 +217,10 @@ export function kolizeRezervaci(rezervace: Rezervace[]): Map<string, string[]> {
 /** Realtime: každá změna v rezervacích servisu zavolá callback (stačí znovu načíst). */
 export function sledujRezervace(serviceId: string, onZmena: (typ: "INSERT" | "UPDATE" | "DELETE") => void): () => void {
   if (!supabase) return () => {};
-  const channel = supabase
-    .channel(`bookings:${serviceId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "bookings", filter: `service_id=eq.${serviceId}` }, (payload) => {
+  return odebirejZmeny(`bookings:${serviceId}`, (kanal) =>
+    kanal.on("postgres_changes", { event: "*", schema: "public", table: "bookings", filter: `service_id=eq.${serviceId}` }, (payload) => {
       onZmena(payload.eventType as "INSERT" | "UPDATE" | "DELETE");
-    })
-    .subscribe();
-  return () => {
-    void supabase?.removeChannel(channel);
-  };
+    }), () => onZmena("UPDATE"));
 }
 
 export function popisTerminu(r: Pick<Rezervace, "preferred_at">): string {
