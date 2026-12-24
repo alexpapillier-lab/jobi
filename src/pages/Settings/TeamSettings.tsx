@@ -378,7 +378,6 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); window.removeEventListener("scroll", onScroll, true); };
   }, [menuClena]);
 
-  const loadTeamDataInProgressRef = useRef(false);
 
   // Service dropdown (Tým / Přístupy)
   const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
@@ -430,11 +429,10 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       return;
     }
 
-    loadTeamDataInProgressRef.current = false; // umožní načtení při přepnutí servisu (jinak ref z předchozího requestu blokuje)
+    // Pozdní odpověď předchozího servisu se zahodí – jinak by pod novým servisem stál cizí tým.
+    let zruseno = false;
 
     const loadTeamData = async () => {
-      if (loadTeamDataInProgressRef.current) return;
-      loadTeamDataInProgressRef.current = true;
       setLoading(true);
       setError(null);
       let lastStep = "init";
@@ -458,6 +456,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
           ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
         });
 
+        if (zruseno) return;
         if (membersError) {
           (membersError as any).__step = lastStep;
           throw membersError;
@@ -479,14 +478,19 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         // Pobočky členů: team-list je nevrací a měnit ho znamená nasazovat edge
         // funkci; správce smí členství svého servisu číst přímo.
         try {
-          const { data: pobocky } = await (client.from("service_memberships") as any)
+          const { data: pobocky, error: chybaPobocek } = await (client.from("service_memberships") as any)
             .select("user_id, branch_ids")
             .eq("service_id", activeServiceId);
-          if (Array.isArray(pobocky)) {
+          // Neznámý přístup se nesmí ukázat jako „všechny pobočky“ – uložení by ho rozšířilo.
+          if (chybaPobocek) members = members.map((m: any) => ({ ...m, pobocky_nezname: true }));
+          else if (Array.isArray(pobocky)) {
             const podle = new Map<string, string[] | null>(pobocky.map((r: any) => [String(r.user_id), Array.isArray(r.branch_ids) ? r.branch_ids : null]));
             members = members.map((m: any) => ({ ...m, branch_ids: podle.get(m.user_id) ?? null }));
           }
-        } catch { /* bez poboček se obejde – ukáže se „Všechny“ */ }
+        } catch {
+          members = members.map((m: any) => ({ ...m, pobocky_nezname: true }));
+        }
+        if (zruseno) return;
         setTeamMembers(members);
         setPendingInvites(membersData?.invites ?? []);
         try {
@@ -494,11 +498,13 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
             (client as any).rpc("members_allowed", { p_service_id: activeServiceId }),
             (client as any).rpc("service_seat_count", { p_service_id: activeServiceId }),
           ]);
+          if (zruseno) return;
           // 2147483647 = bez omezení; v UI se pak limit neukazuje.
           setLimitClenu(typeof limitRes === "number" && limitRes < 1_000_000 ? limitRes : null);
           setObsazenoMist(typeof seatsRes === "number" ? seatsRes : null);
         } catch { /* bez limitu se obejde – tlačítko zůstane aktivní, server pozvánku stejně ohlídá */ }
       } catch (err: any) {
+        if (zruseno) return;
         const step = err?.__step ?? lastStep;
         // Podrobné logování pro diagnostiku (Tauri / Edge Function)
         // Při výpadku sítě je v `context` chyba, ne odpověď serveru – čtení těla by
@@ -568,12 +574,12 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         setTeamMembers([]);
         setPendingInvites([]);
       } finally {
-        setLoading(false);
-        loadTeamDataInProgressRef.current = false;
+        if (!zruseno) setLoading(false);
       }
     };
 
-    loadTeamData();
+    void loadTeamData();
+    return () => { zruseno = true; };
   }, [activeServiceId, session?.access_token, rootOwnerId]);
 
   // Statistiky členů za zvolené období a poslední aktivita. Jen pro správce
@@ -725,8 +731,8 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         if (rootOwnerId) members = members.filter((m: any) => m.user_id !== rootOwnerId);
         if (!isRootOwner) members = members.filter((m: any) => m.role !== "owner");
         setTeamMembers((prev: any[]) => {
-          const pobocky = new Map(prev.map((m: any) => [m.user_id, m.branch_ids]));
-          return members.map((m: any) => ({ ...m, branch_ids: pobocky.get(m.user_id) ?? null }));
+          const pobocky = new Map(prev.map((m: any) => [m.user_id, m]));
+          return members.map((m: any) => ({ ...m, branch_ids: pobocky.get(m.user_id)?.branch_ids ?? null, pobocky_nezname: pobocky.get(m.user_id)?.pobocky_nezname }));
         });
         setPendingInvites(listData.invites ?? []);
       }
@@ -1023,9 +1029,10 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                               aria-label="Přístup k pobočkám"
                               aria-expanded={branchMenuFor === member.user_id}
                               title="Přístup: na které pobočky člen vůbec vidí. Zakázky, reklamace, faktury i sklady ostatních poboček se mu neukážou – hlídá to i databáze."
+                              disabled={member.pobocky_nezname}
                               onClick={(e) => otevritBranchMenu(member.user_id, e.currentTarget)}
                             >
-                              Přístup: {member.branch_ids
+                              Přístup: {member.pobocky_nezname ? "nepodařilo se načíst" : member.branch_ids
                                 ? (branches.filter((b) => member.branch_ids.includes(b.id)).map((b) => b.name).join(", ") || "žádnou pobočku")
                                 : "všechny pobočky"} ▾
                             </button>

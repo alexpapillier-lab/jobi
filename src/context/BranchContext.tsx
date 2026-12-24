@@ -13,7 +13,9 @@ import {
   setCachedBranches,
   subscribeBranches,
   type Branch,
+  type MujPristupKPobockam,
 } from "../lib/branches";
+import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 
 export type BranchContextValue = {
   branches: Branch[];
@@ -96,6 +98,11 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
   const [omezeny, setOmezeny] = useState(false);
   const [activeBranchId, setActiveState] = useState<string | null>(null);
   const initializedFor = useRef<string | null>(null);
+  /** Pobočky se nenačetly: zkouší se znovu, prázdný seznam by vypadal jako servis bez poboček. */
+  const [selhalo, setSelhalo] = useState(false);
+  const [pokus, setPokus] = useState(0);
+  useObnovaPoVypadku(`pobocky:${serviceId ?? ""}`, selhalo, () => setPokus((n) => n + 1));
+  const predchoziServis = useRef<string | null>(null);
 
   const reload = useCallback(async () => {
     if (!serviceId) {
@@ -104,6 +111,7 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
       return;
     }
     const res = await loadBranches(serviceId);
+    if (res.error && !res.unavailable) return; // výpadek: platí, co je na obrazovce
     // Omezený člen vidí i po změně v pobočkách jen ty své.
     const povolene = povoleneRef.current;
     const viditelne = povolene ? res.branches.filter((b) => povolene.includes(b.id)) : res.branches;
@@ -115,8 +123,14 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
   useEffect(() => {
     let cancelled = false;
     initializedFor.current = null;
-    setActiveState(null);
-    setHomeBranchId(null);
+    setSelhalo(false);
+    // Opakování po výpadku nemění volbu pobočky ani seznam téhož servisu.
+    if (predchoziServis.current !== serviceId) {
+      predchoziServis.current = serviceId;
+      setBranches([]);
+      setActiveState(null);
+      setHomeBranchId(null);
+    }
     if (!serviceId) {
       setBranches([]);
       setLoading(false);
@@ -126,9 +140,14 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
     (async () => {
       const [res, pristup] = await Promise.all([
         loadBranches(serviceId),
-        userId ? loadMyBranchAccess(serviceId, userId) : Promise.resolve({ homeBranchId: null, branchOnly: false, allowedBranchIds: null }),
+        userId ? loadMyBranchAccess(serviceId, userId) : Promise.resolve<MujPristupKPobockam>({ homeBranchId: null, branchOnly: false, allowedBranchIds: null }),
       ]);
       if (cancelled) return;
+      if ((res.error && !res.unavailable) || pristup.chyba) {
+        setSelhalo(true);
+        setLoading(false);
+        return;
+      }
       const home = pristup.homeBranchId;
       const allowed = pristup.allowedBranchIds;
       // Omezený člen dostane jen své pobočky; s jedinou pak nemá co přepínat.
@@ -154,7 +173,7 @@ export function BranchProvider({ serviceId, userId, enabled = true, children }: 
       cancelled = true;
       unsubscribe();
     };
-  }, [serviceId, userId, reload]);
+  }, [serviceId, userId, reload, pokus]);
 
   const setActiveBranchId = useCallback((id: string | null) => {
     if (zamcena) return;
