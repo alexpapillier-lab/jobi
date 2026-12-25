@@ -31,14 +31,19 @@ export type PodpisPrevzeti = {
   intakeConsent?: SouhlasZakazky;
 };
 
+/** Při výpadku se čtení jednou zopakuje, pak vyhodí chybu – doklad bez podpisu nesmí vyjít potichu. */
 export async function nactiPodpisPrevzeti(ticketId: string): Promise<PodpisPrevzeti> {
   if (!supabase) return {};
   const tabulka = () => supabase!.from("tickets") as any;
-  const { data, error } = await tabulka().select("intake_signature_url, intake_consent").eq("id", ticketId).maybeSingle();
-  if (!error && data) return mapujPodpisPrevzeti(data as Record<string, unknown>);
+  const nacti = () => tabulka().select("intake_signature_url, intake_consent").eq("id", ticketId).maybeSingle();
+  let { data, error } = await nacti();
+  if (error && error.code !== "42703") ({ data, error } = await nacti());
+  if (!error) return data ? mapujPodpisPrevzeti(data as Record<string, unknown>) : {};
+  if (error.code !== "42703") throw error;
   // Starší databáze bez intake_consent: aspoň ruční podpis.
   const z = await tabulka().select("intake_signature_url").eq("id", ticketId).maybeSingle();
-  return z.error || !z.data ? {} : mapujPodpisPrevzeti(z.data as Record<string, unknown>);
+  if (z.error) throw z.error;
+  return !z.data ? {} : mapujPodpisPrevzeti(z.data as Record<string, unknown>);
 }
 
 export function mapujPodpisPrevzeti(row: Record<string, unknown>): PodpisPrevzeti {
