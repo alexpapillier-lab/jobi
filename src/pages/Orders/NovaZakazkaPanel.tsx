@@ -8,6 +8,7 @@
  * zakázky drží kontejner a přicházejí jako props. Okno je vždy namontované
  * (jen se skrývá), takže rozepsané údaje přežijí zavření.
  */
+import { UpozorneniIco } from "../../components/UpozorneniIco";
 import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
 import type { DeviceOptions } from "../../lib/deviceOptions";
 import type React from "react";
@@ -775,6 +776,7 @@ export function NovaZakazkaPanel({
                       maxLength={9}
                     />
                     {showError("ico") && <div style={fieldHint}>{errors.ico}</div>}
+                    <UpozorneniIco ico={newDraft.ico} />
                   </div>
                 </div>
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../ui";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { PoleCastky } from "../ui/PoleCastky";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { dnesDatum, doplnKdo, rozdelPodlePobocky, type Aktor, type NahradniZarizeni, type ZapujckaData } from "../../lib/zapujcka";
@@ -41,6 +42,7 @@ export function ZapujckaKarta({
 }) {
   const zmenit = (z: ZapujckaData | null) => onChange(z ? doplnKdo(zapujcka, z, aktor) : null);
   const [upravuji, setUpravuji] = useState(false);
+  const [potvrditOdebrani, setPotvrditOdebrani] = useState(false);
   const [navrh, setNavrh] = useState<ZapujckaData>(() => zapujcka ?? { nazev: "", pujceno: dnesDatum() });
 
   const zacitUpravu = () => {
@@ -195,9 +197,20 @@ export function ZapujckaKarta({
             <Button size="sm" variant="primary" onClick={() => zmenit({ ...zapujcka, vraceno: dnesDatum() })}>{tr("Vráceno")}</Button>
           )}
           <Button size="sm" variant="ghost" onClick={zacitUpravu}>{tr("Upravit")}</Button>
-          <Button size="sm" variant="ghost" onClick={() => zmenit(null)} title={tr("Odebrat záznam o půjčení")}>{tr("Odebrat")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => (priZalozeni ? zmenit(null) : setPotvrditOdebrani(true))} title={tr("Odebrat záznam o půjčení")}>{tr("Odebrat")}</Button>
         </div>
       </div>
+      {/* Odebrání smaže celý záznam (co, kdy, kauce, kdo) a nejde vzít zpět. */}
+      <ConfirmDialog
+        open={potvrditOdebrani}
+        title={tr("Odebrat záznam o půjčení")}
+        message={tr("Záznam o půjčení „{nazev}“ se ze zakázky smaže. Pokud zákazník zařízení vrátil, použijte místo toho „Vráceno“.", { nazev: zapujcka.nazev })}
+        confirmLabel={tr("Odebrat")}
+        cancelLabel={tr("Zrušit")}
+        variant="danger"
+        onConfirm={() => { setPotvrditOdebrani(false); zmenit(null); }}
+        onCancel={() => setPotvrditOdebrani(false)}
+      />
     </div>
   );
 }

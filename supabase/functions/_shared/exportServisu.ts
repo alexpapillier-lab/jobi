@@ -71,6 +71,7 @@ export const EXPORTOVANE_TABULKY = [
   "odmeny_rucni",
   "odmeny_upravy",
   "odmeny_vyplaty",
+  "odmeny_zamek",
   "odmeny_auto_schvaleni",
   "automation_rules",
   "automation_runs",
