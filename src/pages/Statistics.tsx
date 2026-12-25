@@ -399,7 +399,8 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         setServerStats(null);
         setServerPred(null);
         setServerRada(null);
-        setTicketsLoading(true);
+        // Zakázky si načte efekt níž; ticketsLoading patří jen jemu. Když už načtené jsou,
+        // znovu by se nespustil a načítání by nikdy neskončilo.
         setServerNedostupny(true);
       } finally {
         if (!cancelled) setServerLoading(false);
