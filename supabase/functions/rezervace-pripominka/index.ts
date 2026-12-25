@@ -183,10 +183,25 @@ serve(async (req) => {
   if (typeof telo.secret !== "string" || !telo.secret || !(await overitTajemstvi(svc, telo.secret))) return json({ error: "Unauthorized" }, 401);
 
   const ted = new Date();
+  // Jen servisy se zapnutou připomínkou: rezervace těch ostatních se nikdy
+  // nezaberou a při větším počtu by zaplnily celý běh každou hodinu znovu.
+  const { data: zapnute, error: nastErr } = await svc
+    .from("service_settings")
+    .select("service_id")
+    .eq("config->rezervace->>zapnuto", "true")
+    .eq("config->rezervace->>pripominka", "true");
+  if (nastErr) {
+    console.error("[rezervace-pripominka] nastavení", nastErr.message);
+    return json({ error: "Načtení nastavení selhalo" }, 500);
+  }
+  const servisyId = (zapnute ?? []).map((z: { service_id: string }) => z.service_id);
+  if (servisyId.length === 0) return json({ ok: true, odeslano: 0, preskoceno: 0 });
+
   const { data, error } = await svc
     .from("bookings")
     .select("id, service_id, status, customer_name, customer_phone, customer_email, model_name, repair_name, repair_id, repair_ids, preferred_at, preferred_kdykoliv, created_at, zmena_token, historie, oznameni")
     .eq("status", "confirmed")
+    .in("service_id", servisyId)
     .is("pripominka_at", null)
     .gte("preferred_at", new Date(ted.getTime() + 3 * 60 * 60_000).toISOString())
     .lte("preferred_at", new Date(ted.getTime() + 48 * 60 * 60_000).toISOString())
