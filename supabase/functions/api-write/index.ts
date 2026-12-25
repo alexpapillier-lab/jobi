@@ -168,20 +168,33 @@ serve(async (req) => {
   const chyby: string[] = [];
   const sid = zaznam.service_id;
 
-  /** Id z dané tabulky, která patří servisu – cizí a neexistující se vynechají. */
-  const vlastni = async (tabulka: string, ids: string[]): Promise<Set<string>> => {
-    if (ids.length === 0) return new Set();
-    const { data } = await svc.from(tabulka).select("id").eq("service_id", sid).in("id", ids);
-    return new Set(((data ?? []) as { id: string }[]).map((x) => x.id));
+  /**
+   * Id z dané tabulky, která patří servisu – cizí a neexistující se vynechají.
+   * null = nepodařilo se ověřit. To není „neexistuje“: oprava by jinak při
+   * výpadku databáze přišla o všechny modely. Po dávkách kvůli délce adresy.
+   */
+  const vlastni = async (tabulka: string, ids: string[]): Promise<Set<string> | null> => {
+    const nalezene = new Set<string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await svc.from(tabulka).select("id").eq("service_id", sid).in("id", ids.slice(i, i + 100));
+      if (error) { console.error("[api-write] ověření vazeb:", tabulka, error.message); return null; }
+      for (const x of (data ?? []) as { id: string }[]) nalezene.add(x.id);
+    }
+    return nalezene;
   };
-  /** Vazby v hodnotách ořízne na záznamy servisu. */
-  const overVazby = async (hodnoty: Record<string, unknown>, prefix: string) => {
+  /** Vazby v hodnotách ořízne na záznamy servisu. false = nešlo ověřit, položka se nesmí zapsat. */
+  const overVazby = async (hodnoty: Record<string, unknown>, prefix: string): Promise<boolean> => {
+    const neovereno = () => { chyby.push(`${prefix}: vazby se nepodařilo ověřit, položka se nezapsala – zkuste to znovu`); return false; };
     for (const [klic, tabulka] of [["model_ids", "device_models"], ["product_ids", "inventory_products"]] as const) {
       if (Array.isArray(hodnoty[klic])) {
         const ok = await vlastni(tabulka, hodnoty[klic] as string[]);
+        if (!ok) return neovereno();
         const vynechano = (hodnoty[klic] as string[]).filter((x) => !ok.has(x));
         if (vynechano.length) chyby.push(`${prefix}: ${klic} – neznámé id vynecháno: ${vynechano.join(", ")}`);
-        hodnoty[klic] = (hodnoty[klic] as string[]).filter((x) => ok.has(x));
+        const platne = (hodnoty[klic] as string[]).filter((x) => ok.has(x));
+        // Samá neznámá id dosavadní vazby nesmažou; smaže je jen výslovně prázdný seznam.
+        if (platne.length === 0 && vynechano.length > 0) delete hodnoty[klic];
+        else hodnoty[klic] = platne;
       }
     }
     for (const [klic, tabulka] of [["category_id", null], ["brand_id", "device_brands"]] as const) {
@@ -189,10 +202,12 @@ serve(async (req) => {
         // category_id znamená u produktu kategorii skladu, u modelu kategorii zařízení – rozliší volající.
         const t = tabulka ?? (hodnoty.__kategorieTabulka as string);
         const ok = await vlastni(t, [hodnoty[klic] as string]);
+        if (!ok) return neovereno();
         if (ok.size === 0) { chyby.push(`${prefix}: ${klic} ${hodnoty[klic]} v tomhle servisu není`); delete hodnoty[klic]; }
       }
     }
     delete hodnoty.__kategorieTabulka;
+    return true;
   };
   type Pocty = { updated: number; created: number; deleted: number; not_found: string[]; created_ids: string[] };
   const pocty = (): Pocty => ({ updated: 0, created: 0, deleted: 0, not_found: [], created_ids: [] });
@@ -207,7 +222,7 @@ serve(async (req) => {
     for (const [i, z] of zmeny.entries()) {
       const prefix = `${druh}[${i}]`;
       if (druh === "models") z.hodnoty.__kategorieTabulka = "device_categories";
-      await overVazby(z.hodnoty, prefix);
+      if (!(await overVazby(z.hodnoty, prefix))) continue;
       if (z.akce === "create") {
         const rodic = druh === "categories" ? "brand_id" : druh === "models" ? "category_id" : null;
         if (rodic && !z.hodnoty[rodic]) { chyby.push(`${prefix}: bez platného ${rodic} nejde založit`); continue; }
@@ -239,7 +254,7 @@ serve(async (req) => {
         else p.deleted += data.length;
         continue;
       }
-      await overVazby(z.hodnoty, prefix);
+      if (!(await overVazby(z.hodnoty, prefix))) continue;
       if (z.akce === "create") {
         if (!Array.isArray(z.hodnoty.model_ids) || (z.hodnoty.model_ids as string[]).length === 0) { chyby.push(`${prefix}: žádný z model_ids v servisu není`); continue; }
         const { data, error } = await svc.from("repairs").insert({ price: 0, estimated_time: 0, details: "", ...z.hodnoty, service_id: sid }).select("id").single();
@@ -287,12 +302,13 @@ serve(async (req) => {
         continue;
       }
       z.hodnoty.__kategorieTabulka = "inventory_product_categories";
-      await overVazby(z.hodnoty, prefix);
+      if (!(await overVazby(z.hodnoty, prefix))) continue;
       // `stock` není sloupec produktu, ale množství v konkrétním skladu.
       const { stock, ...sloupce } = z.hodnoty as Record<string, unknown> & { stock?: number };
       if (z.akce === "create") {
         if (typeof sloupce.sku === "string") {
-          const { data: dup } = await svc.from("inventory_products").select("id").eq("service_id", sid).eq("sku", sloupce.sku).limit(1);
+          const { data: dup, error: chybaDup } = await svc.from("inventory_products").select("id").eq("service_id", sid).eq("sku", sloupce.sku).limit(1);
+          if (chybaDup) { chyby.push(`${prefix}: sku se nepodařilo ověřit, produkt se nezaložil – zkuste to znovu`); continue; }
           if (dup && dup.length) { chyby.push(`${prefix}: sku ${sloupce.sku} už existuje`); continue; }
         }
         const { data, error } = await svc.from("inventory_products").insert({ price: 0, ...sloupce, service_id: sid }).select("id").single();

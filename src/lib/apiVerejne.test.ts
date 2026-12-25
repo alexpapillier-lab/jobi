@@ -259,28 +259,34 @@ async function zpracujZapis(db: FakeDb, req: Pozadavek): Promise<Vysledek> {
   const chyby: string[] = [];
   const sid = zaznam.service_id;
 
-  const vlastni = async (tabulka: string, ids: string[]): Promise<Set<string>> => {
+  const vlastni = async (tabulka: string, ids: string[]): Promise<Set<string> | null> => {
     if (ids.length === 0) return new Set();
-    const { data } = await db.from(tabulka).select("id").eq("service_id", sid).in("id", ids) as Odpoved<{ id: string }[]>;
-    return new Set((data ?? []).map((x) => x.id));
+    const { data, error } = await db.from(tabulka).select("id").eq("service_id", sid).in("id", ids) as Odpoved<{ id: string }[]>;
+    return error ? null : new Set((data ?? []).map((x) => x.id));
   };
-  const overVazby = async (hodnoty: Record<string, unknown>, prefix: string) => {
+  const overVazby = async (hodnoty: Record<string, unknown>, prefix: string): Promise<boolean> => {
+    const neovereno = () => { chyby.push(`${prefix}: vazby se nepodařilo ověřit, položka se nezapsala – zkuste to znovu`); return false; };
     for (const [k, tabulka] of [["model_ids", "device_models"], ["product_ids", "inventory_products"]] as const) {
       if (Array.isArray(hodnoty[k])) {
         const ok = await vlastni(tabulka, hodnoty[k] as string[]);
+        if (!ok) return neovereno();
         const vynechano = (hodnoty[k] as string[]).filter((x) => !ok.has(x));
         if (vynechano.length) chyby.push(`${prefix}: ${k} – neznámé id vynecháno: ${vynechano.join(", ")}`);
-        hodnoty[k] = (hodnoty[k] as string[]).filter((x) => ok.has(x));
+        const platne = (hodnoty[k] as string[]).filter((x) => ok.has(x));
+        if (platne.length === 0 && vynechano.length > 0) delete hodnoty[k];
+        else hodnoty[k] = platne;
       }
     }
     for (const [k, tabulka] of [["category_id", null], ["brand_id", "device_brands"]] as const) {
       if (typeof hodnoty[k] === "string") {
         const t = tabulka ?? (hodnoty.__kategorieTabulka as string);
         const ok = await vlastni(t, [hodnoty[k] as string]);
+        if (!ok) return neovereno();
         if (ok.size === 0) { chyby.push(`${prefix}: ${k} ${hodnoty[k]} v tomhle servisu není`); delete hodnoty[k]; }
       }
     }
     delete hodnoty.__kategorieTabulka;
+    return true;
   };
 
   type Pocty = { updated: number; created: number; deleted: number; not_found: string[]; created_ids: string[] };
@@ -295,7 +301,7 @@ async function zpracujZapis(db: FakeDb, req: Pozadavek): Promise<Vysledek> {
     for (const [i, z] of zmeny.entries()) {
       const prefix = `${druh}[${i}]`;
       if (druh === "models") z.hodnoty.__kategorieTabulka = "device_categories";
-      await overVazby(z.hodnoty, prefix);
+      if (!(await overVazby(z.hodnoty, prefix))) continue;
       if (z.akce === "create") {
         const rodic = druh === "categories" ? "brand_id" : druh === "models" ? "category_id" : null;
         if (rodic && !z.hodnoty[rodic]) { chyby.push(`${prefix}: bez platného ${rodic} nejde založit`); continue; }
@@ -326,7 +332,7 @@ async function zpracujZapis(db: FakeDb, req: Pozadavek): Promise<Vysledek> {
         else p.deleted += data.length;
         continue;
       }
-      await overVazby(z.hodnoty, prefix);
+      if (!(await overVazby(z.hodnoty, prefix))) continue;
       if (z.akce === "create") {
         if (!Array.isArray(z.hodnoty.model_ids) || (z.hodnoty.model_ids as string[]).length === 0) {
           chyby.push(`${prefix}: žádný z model_ids v servisu není`);
@@ -374,7 +380,7 @@ async function zpracujZapis(db: FakeDb, req: Pozadavek): Promise<Vysledek> {
         continue;
       }
       z.hodnoty.__kategorieTabulka = "inventory_product_categories";
-      await overVazby(z.hodnoty, prefix);
+      if (!(await overVazby(z.hodnoty, prefix))) continue;
       const { stock, ...sloupce } = z.hodnoty as Record<string, unknown> & { stock?: number };
       if (z.akce === "create") {
         if (typeof sloupce.sku === "string") {
@@ -602,6 +608,25 @@ describe("veřejné API: cizí id se podstrčit nedá", () => {
     expect(r.stav).toBe(207);
     expect(r.telo.errors.join(" ")).toContain(MODEL(CIZI));
     expect(db.tabulka("repairs").find((x) => x.id === OPRAVA(NAS))!.model_ids).toEqual([MODEL(NAS)]);
+  });
+
+  it("samá neznámá id dosavadní modely opravy nesmažou, prázdný seznam ano", async () => {
+    const oprava = () => db.tabulka("repairs").find((x) => x.id === OPRAVA(NAS))!;
+    const posli = (model_ids: string[]) => zpracujZapis(db, { token: tokenNas, telo: { repairs: [{ id: OPRAVA(NAS), price: 1200, model_ids }] } });
+    expect((await posli([MODEL(CIZI)])).stav).toBe(207);
+    expect(oprava().model_ids).toEqual([MODEL(NAS)]);
+    expect(oprava().price).toBe(1200);
+    expect((await posli([])).stav).toBe(200);
+    expect(oprava().model_ids).toEqual([]);
+  });
+
+  it("výpadek při ověřování modelů opravu nezmění a řekne se to", async () => {
+    db.chyby["device_models:select"] = "connection reset";
+    const r = await zpracujZapis(db, { token: tokenNas, telo: { repairs: [{ id: OPRAVA(NAS), price: 1, model_ids: [MODEL(NAS)] }] } });
+    expect(r.stav).toBe(207);
+    expect(r.telo.errors.join(" ")).toContain("nepodařilo ověřit");
+    const o = db.tabulka("repairs").find((x) => x.id === OPRAVA(NAS))!;
+    expect([o.price, o.model_ids]).toEqual([1000, [MODEL(NAS)]]);
   });
 
   it("nová oprava jen s cizími modely nevznikne", async () => {
@@ -848,6 +873,15 @@ describe("pojistky ve zdrojácích veřejného API", () => {
       .replace(/^\s*\/\/.*$/gm, "");
 
   const zapis = () => bezKomentaru("supabase/functions/api-write/index.ts");
+
+  it("neověřená vazba není neexistující vazba (api-write i api-orders)", () => {
+    expect(zapis()).toMatch(/if \(error\) \{[^}]*return null; \}/);
+    expect(zapis().match(/if \(!\(await overVazby\(z\.hodnoty, prefix\)\)\) continue;/g)).toHaveLength(3);
+    const objednavky = bezKomentaru("supabase/functions/api-orders/index.ts");
+    const stop = objednavky.indexOf("if (!pobocky || !modely || !opravy) return json(");
+    expect(stop).toBeGreaterThan(-1);
+    expect(stop).toBeLessThan(objednavky.indexOf(".insert(radek)"));
+  });
 
   it("rozsahy se ověří dřív, než se do databáze cokoli zapíše", () => {
     // Regrese: brána byla uvnitř každé sekce, takže {brands, products}
