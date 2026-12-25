@@ -100,7 +100,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
                   className="ui-dotyk"
                   style={{ background: "transparent", border: "none", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer", padding: 0, textAlign: "left" }}
                 >
-                  {otevrena ? "▾" : "▸"} {s.nazev} <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {trN(s.polozky.length, "{n} položek", "{n} položek", "{n} položek")}{s.klicovaSlova.length === 0 ? tr(" · obecná") : ""}</span>
+                  {otevrena ? "▾" : "▸"} {s.nazev} <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {trN(s.polozky.length, "{n} položka", "{n} položky", "{n} položek")}{s.klicovaSlova.length === 0 ? tr(" · obecná") : ""}</span>
                 </button>
                 <Button size="sm" variant="ghost" onClick={() => setPotvrdit({ smazat: s })} disabled={sablony.length <= 1}>
                   {tr("Smazat")}

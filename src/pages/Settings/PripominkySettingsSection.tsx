@@ -16,7 +16,7 @@ import {
   type NastaveniPripominek,
 } from "../../../supabase/functions/_shared/pripominky";
 import { datumText } from "../../i18n/format";
-import { tr, trD, type TextKPrekladu } from "../../i18n/preklad";
+import { tr, trD, trN, type TextKPrekladu } from "../../i18n/preklad";
 import { Tr } from "../../i18n/Tr";
 
 const stylPole: React.CSSProperties = { width: "auto", maxWidth: "100%" };
@@ -109,7 +109,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
             <label style={{ fontSize: 13 }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 4 }}>{tr("Výchozí interval")}</div>
               <select className="ui-input ui-input--sm" value={n.intervalMesicu} disabled={!muzeMenit || ukladam} onChange={(e) => void uloz({ intervalMesicu: Number(e.target.value) })} style={stylPole}>
-                {INTERVALY_MESICU.map((m) => <option key={m} value={m}>{tr("{m} měsíců", { m })}</option>)}
+                {INTERVALY_MESICU.map((m) => <option key={m} value={m}>{trN(m, "{n} měsíc", "{n} měsíce", "{n} měsíců")}</option>)}
               </select>
             </label>
             <label style={{ fontSize: 13 }}>

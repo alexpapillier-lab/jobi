@@ -156,7 +156,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                   style={{ background: "transparent", border: "none", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer", padding: 0, textAlign: "left" }}
                 >
                   {otevreny ? "▾" : "▸"} {t.nazev}{" "}
-                  <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {trN(aktivniPole, "{n} pole", "{n} polí", "{n} polí")}{t.archivovano ? tr(" · archivováno") : ""}</span>
+                  <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {trN(aktivniPole, "{n} pole", "{n} pole", "{n} polí")}{t.archivovano ? tr(" · archivováno") : ""}</span>
                 </button>
                 <Button size="sm" variant="ghost" disabled={zakaz} onClick={() => upravTyp(t.id, { archivovano: !t.archivovano })}>
                   {t.archivovano ? tr("Obnovit", undefined, "z archivu") : tr("Archivovat")}
