@@ -8,6 +8,7 @@
  */
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "./supabaseClient";
 import { token } from "./prepravaDpd";
+import { tr } from "../i18n/preklad";
 
 export type StavPpl = "pending" | "created" | "in_transit" | "delivered" | "cancelled" | "error";
 
@@ -76,7 +77,7 @@ export async function nactiVsechnaNastaveniPpl(): Promise<NastaveniPpl[]> {
 
 /** Uloží nastavení servisu; secret jen když je vyplněný (prázdný = nechat stávající). */
 export async function ulozNastaveniPpl(v: { serviceId: string; zapnuto: boolean; clientId: string; produkt: string; secret?: string }): Promise<void> {
-  if (!supabase) throw new Error("Není připojení k databázi.");
+  if (!supabase) throw new Error(tr("Není připojení k databázi."));
   const { error } = await (supabase as any).rpc("preprava_ppl_nastav", {
     p_service_id: v.serviceId,
     p_zapnuto: v.zapnuto,
@@ -123,7 +124,7 @@ async function zavolej<T>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(body),
   });
   const d = (await r.json().catch(() => ({}))) as { error?: string; code?: string } & T;
-  if (!r.ok) throw new ChybaPpl(d.error ?? `Server odpověděl ${r.status}.`, d.code ?? null);
+  if (!r.ok) throw new ChybaPpl(d.error ?? tr("Server odpověděl {status}.", { status: r.status }), d.code ?? null);
   return d;
 }
 
@@ -158,12 +159,12 @@ export function jdeZrusitPpl(o: Pick<ZasilkaPpl, "status">): boolean {
 
 export function stavPplText(o: Pick<ZasilkaPpl, "status">): string {
   switch (o.status) {
-    case "pending": return "PPL zásilku zpracovává";
-    case "created": return "štítek připraven";
-    case "in_transit": return "na cestě";
-    case "delivered": return "doručeno";
-    case "cancelled": return "zrušeno";
-    case "error": return "PPL odmítlo";
+    case "pending": return tr("PPL zásilku zpracovává");
+    case "created": return tr("štítek připraven");
+    case "in_transit": return tr("na cestě");
+    case "delivered": return tr("doručeno");
+    case "cancelled": return tr("zrušeno");
+    case "error": return tr("PPL odmítlo");
   }
 }
 

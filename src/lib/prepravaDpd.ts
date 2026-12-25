@@ -7,6 +7,8 @@
  */
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "./supabaseClient";
 import { stahnoutSoubor } from "./stahnoutSoubor";
+import { tr, trD } from "../i18n/preklad";
+import { datumText } from "../i18n/format";
 
 export type StavDpd = "created" | "pickup_ordered" | "in_transit" | "delivered" | "cancelled";
 export type RezimDpd = "label" | "courier";
@@ -81,7 +83,7 @@ export async function nactiVsechnaNastaveniDpd(): Promise<NastaveniDpd[]> {
 
 /** Uloží nastavení servisu; klíč jen když je vyplněný (prázdný = nechat stávající). */
 export async function ulozNastaveniDpd(v: { serviceId: string; zapnuto: boolean; dsw: string; testovaci: boolean; klic?: string }): Promise<void> {
-  if (!supabase) throw new Error("Není připojení k databázi.");
+  if (!supabase) throw new Error(tr("Není připojení k databázi."));
   const { error } = await (supabase as any).rpc("preprava_dpd_nastav", {
     p_service_id: v.serviceId,
     p_zapnuto: v.zapnuto,
@@ -115,13 +117,13 @@ export class ChybaDpd extends Error {
 
 /** Platný přístupový token přihlášeného (pro volání edge funkcí přepravy). */
 export async function token(): Promise<string> {
-  if (!supabase) throw new Error("Není připojení k databázi.");
+  if (!supabase) throw new Error(tr("Není připojení k databázi."));
   const { data } = await supabase.auth.getSession();
   const s = data?.session;
   if (s?.access_token && (s.expires_at ?? 0) * 1000 > Date.now() + 60_000) return s.access_token;
   const { data: obnovena } = await supabase.auth.refreshSession();
   const t = obnovena?.session?.access_token ?? s?.access_token;
-  if (!t) throw new Error("Nejste přihlášeni.");
+  if (!t) throw new Error(tr("Nejste přihlášeni."));
   return t;
 }
 
@@ -132,7 +134,7 @@ async function zavolej<T>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(body),
   });
   const d = (await r.json().catch(() => ({}))) as { error?: string; code?: string } & T;
-  if (!r.ok) throw new ChybaDpd(d.error ?? `Server odpověděl ${r.status}.`, d.code ?? null, d as Record<string, unknown>);
+  if (!r.ok) throw new ChybaDpd(d.error ?? tr("Server odpověděl {status}.", { status: r.status }), d.code ?? null, d as Record<string, unknown>);
   return d;
 }
 
@@ -177,12 +179,20 @@ export function otevritStitek(base64: string, nazev: string): void {
 export function stavDpdText(o: Pick<ObjednavkaDpd, "status" | "mode" | "pickupDate">): string {
   switch (o.status) {
     // Kam s krabicí záleží na variantě – pokyn je ve statusText z funkce.
-    case "created": return o.mode === "label" ? "štítek připraven" : "zásilka založena, svoz neobjednán";
-    case "pickup_ordered": return o.pickupDate ? `kurýr objednán na ${new Date(`${o.pickupDate}T12:00:00`).toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" })}` : "kurýr objednán";
-    case "in_transit": return "na cestě";
-    case "delivered": return "doručeno";
-    case "cancelled": return "zrušeno";
+    case "created": return o.mode === "label" ? tr("štítek připraven") : tr("zásilka založena, svoz neobjednán");
+    case "pickup_ordered": return o.pickupDate ? tr("kurýr objednán na {den}", { den: datumText(new Date(`${o.pickupDate}T12:00:00`), { weekday: "short", day: "numeric", month: "numeric" }) }) : tr("kurýr objednán");
+    case "in_transit": return tr("na cestě");
+    case "delivered": return tr("doručeno");
+    case "cancelled": return tr("zrušeno");
   }
+}
+
+/**
+ * Text uložený u přepravy (DPD i PPL): pokyn k předání z naší funkce se přeloží,
+ * události ze sledování píše dopravce a zůstanou, jak přišly.
+ */
+export function textPrepravy(statusText: string): string {
+  return trD(statusText);
 }
 
 /** Štítek jde tisknout u všeho kromě svozu z adresy pobočky (Collection) – ten přiveze kurýr. */
