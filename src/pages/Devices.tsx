@@ -704,7 +704,9 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
   /* ---------- opravy ---------- */
 
-  const canAddRepair = selection?.kind === "model" || selection?.kind === "category";
+  /* Oprava patří k modelům: kategorie bez modelu by otevřela formulář, který nejde uložit. */
+  const kategorieBezModelu = selection?.kind === "category" && !data.models.some((m) => m.categoryId === selection.id);
+  const canAddRepair = selection?.kind === "model" || (selection?.kind === "category" && !kategorieBezModelu);
 
   const openAddRepair = () => {
     const modelIds =
@@ -1390,6 +1392,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       onBulkPublic={hromadnaViditelnost}
       onOpenImport={() => setShowImport(true)}
       canAdd={canAddRepair}
+      procNejdePridat={kategorieBezModelu ? tr("Kategorie zatím nemá žádný model. Nejdřív ho přidejte ve stromu.") : tr("Nejdřív vyberte model nebo kategorii ve stromu.")}
       adding={addingRepair}
       onOpenAdd={openAddRepair}
       onCancelAdd={() => {

@@ -137,6 +137,12 @@ export function showPersistentToast(
   return id;
 }
 
+/** Schová hlášku podle textu – když už neplatí („Máte neuložené změny“ po jejich zrušení). */
+export function skryjHlasku(puvodni: string) {
+  const message = trD(puvodni);
+  for (const t of toasts.filter((x) => x.message === message)) removeToast(t.id);
+}
+
 export function removeToast(id: string) {
   const idx = toasts.findIndex((t) => t.id === id);
   if (idx >= 0) {

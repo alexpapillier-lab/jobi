@@ -546,8 +546,9 @@
          server stejným vzorcem jako aplikace (_shared/penize.ts). */
       const soucet = repairs.reduce((s, r) => s + num(r && r.price), 0);
       const sleva = Math.round((soucet - total) * 100) / 100;
-      if (sleva > 0 && !podleNabidky) {
-        const d = ticket.discount || {};
+      if (sleva > 0) {
+        // U schválené nabídky je sleva už v její částce; dnešní sleva zakázky může být jiná.
+        const d = podleNabidky ? {} : ticket.discount || {};
         const popis = d.type === 'percentage' && num(d.value) > 0 ? 'Sleva ' + String(num(d.value)).replace('.', ',') + ' %' : 'Sleva';
         ul.appendChild(h('li', { class: 'discount' }, [h('span', { text: popis }), h('span', { text: '−' + fmtMoney(sleva) })]));
       }

@@ -48,3 +48,31 @@ test("hledání bez výsledku v záložce nabídne hledat ve všech; Esc zavře 
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 });
+
+test("nová reklamace nad detailem si hlášky posune pod svou hlavičku a Esc zavře čerstvě otevřený chat", async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 850 });
+  const data = vytvorData(20) as Record<string, Record<string, unknown>[]>;
+  data.service_entitlements.push({ ...data.service_entitlements[0], module: "tym" });
+  await pripojBackend(page, data as never, { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
+  await page.goto("/");
+  await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
+  await page.locator('input[type="password"]').first().fill("x");
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
+  await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 30_000 });
+
+  await page.locator('button[aria-label*="hat"]').last().click();
+  const chat = page.locator("[data-chat-panel]");
+  await expect(chat).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chat).toHaveCount(0);
+
+  const shora = () => page.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue("--hlasky-shora")) || 0);
+  await page.getByRole("button", { name: "Nová reklamace" }).first().click();
+  const panel = page.locator('[data-tour="nova-reklamace"]');
+  await expect(panel).toBeVisible();
+  const h = (await panel.locator("> div").first().boundingBox())!;
+  await expect.poll(shora).toBeGreaterThanOrEqual(Math.floor(h.y + h.height));
+  await panel.getByRole("button", { name: /Zavřít|Zrušit/ }).first().click();
+  await expect(panel).toHaveCount(0);
+  await expect.poll(shora).toBe(0);
+});

@@ -9,6 +9,14 @@ const zdroj = (c: string) => readFileSync(c, "utf8");
 const booking = zdroj("supabase/functions/public-booking/index.ts");
 const objednavka = zdroj("supabase/functions/public-order-form/index.ts");
 
+describe("rezervace – jazyk, který vidí zákazník", () => {
+  it("den dokončení má správnou předložku a počet oprav správný tvar", () => {
+    expect(booking).toContain('["v neděli", "v pondělí", "v úterý", "ve středu", "ve čtvrtek", "v pátek", "v sobotu"]');
+    expect(booking).not.toContain('s dokončením v "');
+    expect(booking).toContain('" opravy" : "Vybráno "');
+  });
+});
+
 describe("cena pro zákazníka", () => {
   it("ceník bez DPH se ukáže s DPH", () => {
     expect(cenaSDphServisu([2000, 500], { vat_payer: true, default_vat_rate: "21", prices_include_vat: false })).toBe(3025);
