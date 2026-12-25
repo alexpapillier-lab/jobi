@@ -9,10 +9,10 @@
  * 12 měsíců a zaplacené faktuře nechal QR platbu.
  */
 import { describe, it, expect } from "vitest";
-import { invoiceToData, ticketToData, zarukaZNastaveni } from "../../jobidocs/api/recent";
+import { invoiceToData, ticketToData } from "../../jobidocs/api/recent";
 import { ticketDocumentData, invoiceDocumentData } from "./documentData";
 import { mapSupabaseTicketToTicketEx } from "../pages/Orders/mapovani";
-import { zarucniDobaZNastaveni } from "./documentHelpers";
+import { delkaZarukyOpravy, nastaveniZarukyZConfigu } from "./zarukaOpravy";
 
 const FIRMA = { name: "Ukázkový servis", ico: "12345678", addressStreet: "Ukázková 12", addressCity: "Praha 1", addressZip: "110 00" };
 const SERVIS = { name: "Ukázkový servis", ico: "12345678", address: "Ukázková 12, 110 00 Praha 1" };
@@ -66,15 +66,20 @@ function spolecne(d: ReturnType<typeof ticketToData>) {
 }
 
 describe("náhled na skutečných datech = skutečný tisk", () => {
+  // Zakázka má IČO, platí tedy délka pro firmu.
   it.each([
-    ["záruka v měsících", { warrantyCertificate: { warrantyUnifiedDuration: 6, warrantyUnifiedUnit: "months" } }],
-    ["záruka ve dnech", { warrantyCertificate: { warrantyUnifiedDuration: 45, warrantyUnifiedUnit: "days" } }],
-    ["bez nastavené záruky", {}],
-  ])("zakázka: %s", (_n, config) => {
-    const doba = zarucniDobaZNastaveni(config);
-    const tisk = ticketDocumentData(mapSupabaseTicketToTicketEx(RADEK), FIRMA, { completedAt: RADEK.completed_at, warrantyMonths: doba?.months, warrantyDays: doba?.days });
-    const nahled = ticketToData(RADEK, SERVIS, { zaruka: zarukaZNastaveni(config), rootOwnerId: null });
+    ["délka z Nastavení", { zaruka_opravy_mesice: 24, zaruka_opravy_mesice_firma: 6 }, null, { months: 6 }],
+    ["výchozí délka pro firmu", {}, null, { months: 12 }],
+    ["bez záruky", { zaruka_opravy_mesice_firma: 0 }, null, undefined],
+    ["zapsaná u zakázky", { zaruka_opravy_mesice_firma: 6 }, "2028-12-05", { months: 24, until: "2028-12-05" }],
+  ])("zakázka: %s", (_n, config, warranty_until, ocekavano) => {
+    const radek = { ...RADEK, warranty_until };
+    const zaruka = nastaveniZarukyZConfigu(config);
+    const tisk = ticketDocumentData(mapSupabaseTicketToTicketEx(radek), FIRMA, { completedAt: RADEK.completed_at, warrantyMonths: delkaZarukyOpravy(RADEK.performed_repairs, () => null, true, zaruka) });
+    const nahled = ticketToData(radek, SERVIS, { zaruka, rootOwnerId: null });
     expect(spolecne(nahled)).toEqual(spolecne(tisk));
+    if (ocekavano) expect(tisk.warranty).toMatchObject(ocekavano);
+    else expect(tisk.warranty).toBeUndefined();
   });
 
   it("zakázka: sleva se odečte a název zařízení není popis závady", () => {
