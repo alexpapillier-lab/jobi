@@ -19,7 +19,7 @@ import {
   sledujRezervace,
 } from "../../lib/rezervace";
 import { tr, trD, trN, trText } from "../../i18n/preklad";
-import { casText, datumText } from "../../i18n/format";
+import { casText, cisloText, datumText } from "../../i18n/format";
 
 /**
  * Rezervace z webu v Kalendáři.
@@ -213,7 +213,7 @@ export function RezervacePanel({
         </div>
         <div>
           <b>{tr("termín {kdy}", { kdy: popisTerminu(r) })}</b>
-          {r.duration_min ? <span className="muted" style={{ color: "var(--muted)" }}>{tr(" · cca {kolik}", { kolik: r.duration_min >= 60 ? `${Math.round((r.duration_min / 60) * 10) / 10} h` : `${r.duration_min} min` })}</span> : null}
+          {r.duration_min ? <span className="muted" style={{ color: "var(--muted)" }}>{tr(" · cca {kolik}", { kolik: r.duration_min >= 60 ? `${cisloText(Math.round((r.duration_min / 60) * 10) / 10)} h` : `${r.duration_min} min` })}</span> : null}
         </div>
         <div>
           {r.device_label}{r.model_name && r.model_name !== r.device_label ? ` (${r.model_name})` : ""}
@@ -389,6 +389,10 @@ export function RezervaceAkceDialog({
     });
   }, [akce, termin, r.id, r.duration_min, vsechny]);
 
+  /* Zákazníkovi by přišlo potvrzení termínu, který už byl. */
+  const [otevrenoV] = useState(() => Date.now());
+  const vMinulosti = (akce === "potvrdit" || (akce === "presunout" && termin !== r.preferred_at)) && !!termin && new Date(termin).getTime() < otevrenoV;
+
   const zmenaTerminu = akce === "presunout" && termin !== r.preferred_at;
   const lzeProvest = !pracuji && (akce !== "presunout" || (!!termin && zmenaTerminu));
 
@@ -460,6 +464,12 @@ export function RezervaceAkceDialog({
           <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
             <span style={{ color: "var(--muted)" }}>{tr("Nový termín")}</span>
             <DateTimePicker value={termin} onChange={setTermin} disabled={pracuji} />
+          </div>
+        )}
+
+        {vMinulosti && (
+          <div role="status" style={{ fontSize: 13, padding: 10, borderRadius: 10, background: "var(--warning-soft, rgba(245,158,11,0.12))", color: "var(--warning-text, #b45309)" }}>
+            {tr("Tenhle termín už proběhl. Zkontrolujte datum, než dáte zákazníkovi vědět.")}
           </div>
         )}
 

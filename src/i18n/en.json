@@ -2320,6 +2320,7 @@
   "Telefon:": "Phone:",
   "Telefony, tablety, počítače, konzole": "Phones, tablets, computers, consoles",
   "Ten den: {terminy}": "That day: {terminy}",
+  "Tenhle termín už proběhl. Zkontrolujte datum, než dáte zákazníkovi vědět.": "This time has already passed. Check the date before you notify the customer.",
   "Tento model zatím nemá opravy.": "This model has no repairs yet.",
   "Tento servis": "This shop",
   "Tento telefon už má <b>{jmeno}</b>. Dva zákazníci nemůžou mít stejné číslo.": "<b>{jmeno}</b> already has this phone number. Two customers can’t share a number.",
