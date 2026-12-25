@@ -58,7 +58,7 @@ export function CentrumOznameni({ novinky, rozdelany, onPruvodce, onZahoditRozde
     const naKlavesu = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); setOtevreno(false); } };
     const naKlik = (e: MouseEvent) => {
       const cil = e.target as HTMLElement | null;
-      if (ref.current?.contains(cil) || cil?.closest("[data-oznameni-tlacitko]")) return;
+      if (ref.current?.contains(cil) || cil?.closest?.("[data-oznameni-tlacitko]")) return;
       setOtevreno(false);
     };
     window.addEventListener("keydown", naKlavesu);

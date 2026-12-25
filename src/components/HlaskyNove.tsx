@@ -74,7 +74,7 @@ export function useEscZavreHlasku<T>(posledni: T | undefined, zavri: (h: T) => v
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const cil = e.target as HTMLElement | null;
       if (cil && (cil.tagName === "INPUT" || cil.tagName === "TEXTAREA" || cil.tagName === "SELECT" || cil.isContentEditable)) return;
-      if (cil?.closest('[role="dialog"], [role="menu"]')) return;
+      if (cil?.closest?.('[role="dialog"], [role="menu"]')) return;
       for (const o of document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"], [data-panel-zaznamu]')) if (o.getAttribute("aria-hidden") !== "true" && o.getClientRects().length > 0) return;
       zavri(posledni);
     };

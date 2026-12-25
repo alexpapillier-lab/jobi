@@ -31,7 +31,7 @@ export function PanelZaznamu({ nazev, ceho, poradi, otevreny, onOtevrit, onZavri
       // Stránka zůstává připojená i na pozadí; skrytý panel na Esc nereaguje.
       if (!panel || panel.getClientRects().length === 0) return;
       const cil = e.target as HTMLElement | null;
-      if (cil?.closest('[role="dialog"], [role="menu"]')) return;
+      if (cil?.closest?.('[role="dialog"], [role="menu"]')) return;
       if (cil && (cil.tagName === "INPUT" || cil.tagName === "TEXTAREA" || cil.tagName === "SELECT" || cil.isContentEditable)) return;
       // Viditelné okno nad panelem má přednost, i když v něm zrovna není kurzor.
       const okna = document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]');
