@@ -10,6 +10,7 @@ import type { NavKey } from "../layout/Sidebar";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { formularZmenen } from "../lib/formularZmeny";
 import { StornoDialog } from "../components/orders/StornoDialog";
+import { shrnutiKontroly } from "../lib/kontrolniSeznamy";
 import { dnesDatum, doplnKdo, nevracenaZapujcka, type ZapujckaData } from "../lib/zapujcka";
 import { rozpoznejRoleStavu } from "../lib/dnes";
 import { supabase } from "../lib/supabaseClient";
@@ -1760,7 +1761,7 @@ export default function Orders({
         let zarukaDo: string | null | undefined;
         if (isFinal(next)) {
           const { data: zaruka, error: zarukaErr } = await (supabase.from("tickets") as any)
-            .select("warranty_until,loaner")
+            .select("warranty_until,loaner,test_checklist")
             .eq("id", ticketId)
             .maybeSingle();
           if (!zarukaErr && zaruka) {
@@ -1768,6 +1769,10 @@ export default function Orders({
             const loaner = zaruka.loaner && typeof zaruka.loaner === "object" ? zaruka.loaner : undefined;
             setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, warrantyUntil: zarukaDo, loaner } as TicketEx) : t)));
             // Štítek „vrátit“ svítí jen u připravených zakázek – po dokončení by na půjčené zařízení nikdo neupozornil.
+            const chyb = shrnutiKontroly(zaruka.test_checklist).chyb;
+            if (chyb > 0 && !(prevStatus && isFinal(String(prevStatus)))) {
+              showToast(tr("Zakázka je dokončená, ale kontrola po opravě má položky s chybou: {pocet}.", { pocet: chyb }), "info");
+            }
             const nevraceno = !(prevStatus && isFinal(String(prevStatus))) ? nevracenaZapujcka(loaner) : null;
             if (nevraceno) showToast(tr("Zákazník ještě nevrátil náhradní zařízení: {nazev}. Vrácení zapíšete v detailu zakázky.", { nazev: nevraceno.nazev }), "info");
           }

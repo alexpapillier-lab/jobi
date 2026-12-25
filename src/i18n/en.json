@@ -2322,6 +2322,7 @@
   "Zakázek": "Jobs",
   "Zakázka": "Job",
   "Zakázka / zařízení": "Job / device",
+  "Zakázka je dokončená, ale kontrola po opravě má položky s chybou: {pocet}.": "The job is completed, but the post-repair check has failed items: {pocet}.",
   "Zakázka je mimo svou pobočku už {n} den bez změny. Zkontrolujte, jestli se na ní pracuje, nebo ji pošlete zpět.|Zakázka je mimo svou pobočku už {n} dny bez změny. Zkontrolujte, jestli se na ní pracuje, nebo ji pošlete zpět.|Zakázka je mimo svou pobočku už {n} dní bez změny. Zkontrolujte, jestli se na ní pracuje, nebo ji pošlete zpět.": "The job has been away from its branch for {n} day without any change. Check whether it’s being worked on, or send it back.|The job has been away from its branch for {n} days without any change. Check whether it’s being worked on, or send it back.",
   "Zakázka je teď u zákazníka {customerName}.": "The job now belongs to {customerName}.",
   "Zakázka je založená, ale fotky z telefonu se k ní nepodařilo připojit. Vyfoťte je prosím znovu v detailu zakázky.": "The ticket was created, but the photos from the phone couldn't be attached. Please take them again in the ticket detail.",

@@ -453,6 +453,13 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       role="complementary"
       aria-label={tr("Chat týmu")}
       data-chat-panel
+      // Esc zavře chat, jen když se píše v něm; rozepsaná zpráva zůstává uložená.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || volbyUpozorneni) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOtevreno(false);
+      }}
       style={{
         ...panelStyl,
         display: "flex",
