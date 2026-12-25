@@ -137,7 +137,8 @@ export function SmsChat({
   /** Jsou v databázi starší zprávy, než je načteno? */
   const [jsouStarsi, setJsouStarsi] = useState(false);
   const [nacitamStarsi, setNacitamStarsi] = useState(false);
-  const [souhlasy, setSouhlasy] = useState<StavSouhlasu | null>(null);
+  // S číslem, ke kterému patří – po přepnutí zákazníka nesmí platit souhlas předchozího.
+  const [souhlasyCisla, setSouhlasy] = useState<{ telefon: string; stav: StavSouhlasu } | null>(null);
   const [zbyva, setZbyva] = useState<ZbyvaSms | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -434,10 +435,14 @@ export function SmsChat({
   }, [conversationId]);
 
   // Souhlas zákazníka a zbytek balíčku – upozornění u pole ještě před psaním.
+  const telefonRef = useRef(phoneNorm);
+  useEffect(() => { telefonRef.current = phoneNorm; }, [phoneNorm]);
+  const souhlasy = souhlasyCisla?.telefon === phoneNorm ? souhlasyCisla.stav : null;
   const nactiSouhlasy = useCallback(async () => {
     if (!active || !serviceId || !/^\+[0-9]{8,15}$/.test(phoneNorm)) { setSouhlasy(null); return; }
     const r = await rpcSms("sms_souhlasy_stav", { p_service: serviceId, p_telefon: phoneNorm });
-    setSouhlasy(r && !r.error ? (r.data as StavSouhlasu) : null);
+    if (telefonRef.current !== phoneNorm) return;
+    setSouhlasy(r && !r.error && r.data ? { telefon: phoneNorm, stav: r.data as StavSouhlasu } : null);
   }, [active, serviceId, phoneNorm]);
   const nactiZbyva = useCallback(async () => {
     if (!active || !serviceId) return;
