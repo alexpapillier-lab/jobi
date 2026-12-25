@@ -106,7 +106,8 @@ async function ucetDpd(svc: Svc, serviceId: string): Promise<Dpd> {
 }
 
 async function zivaObjednavka(svc: Svc, shipmentId: string) {
-  const { data } = await svc.from("ticket_shipment_dpd").select(SLOUPCE).eq("shipment_id", shipmentId).neq("status", "cancelled").maybeSingle();
+  const { data, error } = await svc.from("ticket_shipment_dpd").select(SLOUPCE).eq("shipment_id", shipmentId).neq("status", "cancelled").maybeSingle();
+  if (error) throw new Chyba("Přepravu DPD se nepodařilo načíst. Zkuste to prosím znovu.", 503);
   return data as Record<string, any> | null;
 }
 
@@ -117,7 +118,9 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
   if (!z) throw new Chyba("Zásilka nenalezena.", 404);
   if (z.status !== "draft" && z.status !== "sent") throw new Chyba("Přepravu jde objednat jen ke konceptu nebo k odeslané zásilce.");
   if (await zivaObjednavka(svc, z.id)) throw new Chyba("Zásilka už má objednanou přepravu DPD.", 409);
-  const { data: ppl } = await svc.from("ticket_shipment_ppl").select("id").eq("shipment_id", z.id).not("status", "in", "(cancelled,error)").limit(1);
+  const { data: ppl, error: chybaPpl } = await svc.from("ticket_shipment_ppl").select("id").eq("shipment_id", z.id).not("status", "in", "(cancelled,error)").limit(1);
+  // Neověřeno není „nic objednaného“ – vznikla by druhá placená přeprava.
+  if (chybaPpl) throw new Chyba("Nepodařilo se ověřit, jestli zásilka už nemá objednanou přepravu. Zkuste to prosím znovu.", 503);
   if ((ppl ?? []).length > 0) throw new Chyba("Zásilka už má založenou přepravu PPL – nejdřív ji zrušte.", 409);
   // Nová objednávka přepravy jen s platným předplatným (storno a sledování jdou dál).
   const zamceni = await zamceniServisu(svc, z.service_id, uid);
@@ -345,9 +348,10 @@ async function zrusit(svc: Svc, uid: string, shipmentId: string, rucne = false) 
       throw new Chyba(`Svoz se u DPD zrušit nepodařilo – ${await textChybyDpd(res)}`, 502);
     }
   }
-  const { data } = await svc.from("ticket_shipment_dpd")
+  const { data, error } = await svc.from("ticket_shipment_dpd")
     .update({ status: "cancelled", cancelled_at: new Date().toISOString(), cancelled_by: uid, ...(varovani ? { status_text: varovani } : rucne && o.pickup_order_id ? { status_text: `Svoz č. ${o.pickup_order_id} zrušen mimo jobi (MojeDPD / telefon).` } : {}) })
     .eq("id", o.id).select(SLOUPCE).single();
+  if (error) throw new Chyba("Svoz je u DPD zrušený, ale nepodařilo se to uložit. Klikněte prosím na zrušení ještě jednou.", 500);
   await svc.from("ticket_shipments").update({ tracking_number: null }).eq("id", shipmentId);
   return json({ ok: true, objednavka: data, varovani });
 }
