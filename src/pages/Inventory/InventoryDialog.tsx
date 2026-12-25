@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { XIcon } from "../../components/icons";
 import { tr } from "../../i18n/preklad";
 
@@ -21,6 +22,7 @@ export function InventoryDialog({
   children,
   width = 640,
   initialFocusRef,
+  rozepsano = false,
 }: {
   open: boolean;
   title: ReactNode;
@@ -29,22 +31,30 @@ export function InventoryDialog({
   children: ReactNode;
   width?: number;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Neuložené změny: Esc, křížek i klik vedle okna se nejdřív zeptají. */
+  rozepsano?: boolean;
 }) {
+  const [zahodit, setZahodit] = useState(false);
+  const zavrit = () => (rozepsano ? setZahodit(true) : onClose());
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
+        // Nad tímhle oknem může být další (Nový dodavatel nad úpravou dílu) – Esc patří hornímu.
+        const okna = document.querySelectorAll("[data-okno-skladu]");
+        if (okna[okna.length - 1] !== panelRef.current) return;
         e.preventDefault();
         // Pole, která se ukládají při opuštění (detail objednávky), by se zavřením okna neuložila.
         if (panelRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-        onClose();
+        if (rozepsano) setZahodit(true);
+        else onClose();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, rozepsano]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,6 +66,7 @@ export function InventoryDialog({
   if (!open) return null;
 
   return createPortal(
+    <>
     <div
       style={{
         position: "fixed",
@@ -69,11 +80,12 @@ export function InventoryDialog({
         overflowY: "auto",
       }}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) zavrit();
       }}
     >
       <div
         ref={panelRef}
+        data-okno-skladu
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
@@ -107,11 +119,22 @@ export function InventoryDialog({
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: "var(--space-1)" }}>{subtitle}</div>
             )}
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label={tr("Zavřít")} icon={<XIcon size={16} />} onClick={onClose} />
+          <Button variant="ghost" size="sm" iconOnly aria-label={tr("Zavřít")} icon={<XIcon size={16} />} onClick={zavrit} />
         </div>
         <div style={{ padding: "var(--space-5)", overflowY: "auto", minHeight: 0 }}>{children}</div>
       </div>
-    </div>,
+    </div>
+    <ConfirmDialog
+      open={zahodit}
+      title={tr("Zahodit rozepsané změny?")}
+      message={tr("Změny nejsou uložené. Když okno zavřete, přijdete o ně.")}
+      confirmLabel={tr("Zahodit")}
+      cancelLabel={tr("Zpět k úpravám")}
+      variant="danger"
+      onConfirm={() => { setZahodit(false); onClose(); }}
+      onCancel={() => setZahodit(false)}
+    />
+    </>,
     document.body,
   );
 }

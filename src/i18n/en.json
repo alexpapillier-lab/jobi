@@ -2682,6 +2682,7 @@
   "Změnu se nepodařilo uložit": "The change couldn’t be saved",
   "Změnu se nepodařilo uložit. Zkuste to prosím znovu.": "The change could not be saved. Please try again.",
   "Změnu viditelnosti se nepodařilo uložit: {chyba} Zkouším dál.": "Couldn’t save the visibility change: {chyba} Still trying.",
+  "Změny nejsou uložené. Když okno zavřete, přijdete o ně.": "Your changes aren’t saved. If you close this window, you’ll lose them.",
   "Změny se uloží samy, jakmile bude spojení. Zůstávají uložené i po zavření aplikace.": "Changes save themselves as soon as you’re back online. They are kept even if you close the app.",
   "Změny uloženy": "Changes saved",
   "Značka": "Brand",
