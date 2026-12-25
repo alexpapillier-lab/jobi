@@ -33,6 +33,8 @@ export type Rezervace = {
   duration_min: number | null;
   note: string | null;
   preferred_at: string | null;
+  /** Zákazník zvolil jen den („Kdykoliv během otevírací doby“) – čas v preferred_at (otevření) není skutečný. */
+  preferred_kdykoliv?: boolean | null;
   ticket_id: string | null;
   created_at: string;
   /** Co a kudy zákazník dostal (edge funkce rezervace-oznameni), nejstarší první. */
@@ -93,14 +95,14 @@ export function nastaveniRezervaciZConfigu(raw: unknown): NastaveniRezervaci {
 }
 
 /** Nevyřízené rezervace (nové a potvrzené) plus posledních pár uzavřených, nejnovější první. */
-const SLOUPCE = "id, service_id, status, customer_name, customer_phone, customer_email, device_label, repair_name, repair_id, repair_ids, model_name, price_estimate, duration_min, note, preferred_at, ticket_id, created_at, oznameni, historie";
+export const SLOUPCE_REZERVACE = "id, service_id, status, customer_name, customer_phone, customer_email, device_label, repair_name, repair_id, repair_ids, model_name, price_estimate, duration_min, note, preferred_at, preferred_kdykoliv, ticket_id, created_at, oznameni, historie";
 
 export async function nactiRezervace(serviceId: string): Promise<Rezervace[]> {
   if (!supabase) return [];
   // Nevyřízené všechny (u rušného servisu by jinak ty starší vypadly), uzavřené jen pár posledních.
   const [otevrene, uzavrene] = await Promise.all([
-    (supabase.from("bookings") as any).select(SLOUPCE).eq("service_id", serviceId).in("status", ["new", "confirmed"]).order("created_at", { ascending: false }),
-    (supabase.from("bookings") as any).select(SLOUPCE).eq("service_id", serviceId).in("status", ["converted", "cancelled"]).order("created_at", { ascending: false }).limit(20),
+    (supabase.from("bookings") as any).select(SLOUPCE_REZERVACE).eq("service_id", serviceId).in("status", ["new", "confirmed"]).order("created_at", { ascending: false }),
+    (supabase.from("bookings") as any).select(SLOUPCE_REZERVACE).eq("service_id", serviceId).in("status", ["converted", "cancelled"]).order("created_at", { ascending: false }).limit(20),
   ]);
   if (otevrene.error) throw otevrene.error;
   if (uzavrene.error) throw uzavrene.error;
@@ -130,7 +132,7 @@ export async function nastavStavRezervace(id: string, status: StavRezervace, tic
  */
 export async function presunRezervaci(id: string, iso: string, videnyTermin?: string | null): Promise<boolean> {
   if (!supabase) return false;
-  let dotaz = (supabase.from("bookings") as any).update({ preferred_at: iso, pripominka_at: null }).eq("id", id).in("status", ["new", "confirmed"]);
+  let dotaz = (supabase.from("bookings") as any).update({ preferred_at: iso, preferred_kdykoliv: false, pripominka_at: null }).eq("id", id).in("status", ["new", "confirmed"]);
   if (videnyTermin !== undefined) dotaz = videnyTermin ? dotaz.eq("preferred_at", videnyTermin) : dotaz.is("preferred_at", null);
   const { data, error } = await dotaz.select("id");
   if (error) throw error;
@@ -184,17 +186,37 @@ export function popisHistorie(z: ZaznamHistorie): string {
   const f = (iso: string | null) =>
     iso ? datumText(new Date(iso), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : tr("bez termínu");
   const kdy = datumText(new Date(z.at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const puvodni = z.z && z.z_kdykoliv ? denKdykoliv(z.z) : f(z.z);
   return z.akce === "zrusil"
-    ? tr("Zákazník sám zrušil rezervaci (termín {puvodni}) · {kdy}", { puvodni: f(z.z), kdy })
-    : tr("Zákazník sám přesunul termín z {puvodni} na {novy} – potvrďte ho · {kdy}", { puvodni: f(z.z), novy: f(z.na), kdy });
+    ? tr("Zákazník sám zrušil rezervaci (termín {puvodni}) · {kdy}", { puvodni: puvodni, kdy })
+    : tr("Zákazník sám přesunul termín z {puvodni} na {novy} – potvrďte ho · {kdy}", { puvodni: puvodni, novy: f(z.na), kdy });
 }
 
 /** Výchozí délka návštěvy, když rezervace nemá odhad délky opravy. */
 const VYCHOZI_DELKA_MIN = 30;
 
-/** Interval rezervace v ms (termín + délka opravy, aspoň 30 min), nebo null bez termínu. */
-export function intervalRezervace(r: Pick<Rezervace, "preferred_at" | "duration_min">): [number, number] | null {
+type Termin = Pick<Rezervace, "preferred_at" | "preferred_kdykoliv">;
+
+/** Zákazník přijde v daný den kdykoliv – hodina v `preferred_at` nic neznamená. */
+export const jeKdykoliv = (r: Termin): boolean => !!r.preferred_at && r.preferred_kdykoliv === true;
+
+/**
+ * Okamžik pro řazení a „termín minul“: konkrétní čas je sám sebou, „kdykoliv“
+ * trvá do konce dne (v seznamu je tak až za návštěvami s hodinou). null = bez termínu.
+ */
+export function casTerminu(r: Termin): number | null {
   if (!r.preferred_at) return null;
+  const d = new Date(r.preferred_at);
+  if (jeKdykoliv(r)) d.setHours(23, 59, 59, 999);
+  return Number.isNaN(d.getTime()) ? null : d.getTime();
+}
+
+/**
+ * Interval rezervace v ms (termín + délka opravy, aspoň 30 min), nebo null bez
+ * termínu a u „kdykoliv“ – bez hodiny se nedá s ničím časově překrývat.
+ */
+export function intervalRezervace(r: Termin & Pick<Rezervace, "duration_min">): [number, number] | null {
+  if (!r.preferred_at || jeKdykoliv(r)) return null;
   const od = new Date(r.preferred_at).getTime();
   if (Number.isNaN(od)) return null;
   return [od, od + Math.max(VYCHOZI_DELKA_MIN, r.duration_min ?? 0) * 60_000];
@@ -229,8 +251,35 @@ export function sledujRezervace(serviceId: string, onZmena: (typ: "INSERT" | "UP
     }), () => onZmena("UPDATE"));
 }
 
-export function popisTerminu(r: Pick<Rezervace, "preferred_at">): string {
+/** „út 8. 9. kdykoliv“ */
+function denKdykoliv(iso: string): string {
+  return tr("{den} kdykoliv", { den: datumText(new Date(iso), { weekday: "short", day: "numeric", month: "numeric" }) });
+}
+
+/**
+ * Předpokládané dokončení zakázky z rezervace: příchod + délka opravy. U „kdykoliv“
+ * hodinu příchodu neznáme, termín zůstane prázdný a den je v poznámce.
+ */
+export function dokonceniZRezervace(r: Termin & Pick<Rezervace, "duration_min">): string | undefined {
+  if (!r.preferred_at || jeKdykoliv(r)) return undefined;
+  return new Date(new Date(r.preferred_at).getTime() + (r.duration_min ?? 0) * 60_000).toISOString();
+}
+
+/** Poznámka k zařízení ze zakázky z rezervace. Ukládá se k zakázce, proto vždy česky. */
+export function poznamkaZRezervace(r: Termin & Pick<Rezervace, "model_name" | "device_label" | "note">): string {
+  // bez-prekladu-od: poznámka se ukládá k zakázce
+  const den = jeKdykoliv(r) ? new Date(r.preferred_at!).toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", year: "numeric" }) : "";
+  return [
+    r.model_name && r.model_name !== r.device_label ? `Zákazník uvedl: ${r.device_label}` : "",
+    den ? `Objednán na ${den} kdykoliv` : "",
+    r.note ? `Z rezervace: ${r.note}` : "",
+  ].filter(Boolean).join(" · ");
+  // bez-prekladu-do
+}
+
+export function popisTerminu(r: Termin): string {
   if (!r.preferred_at) return tr("kdykoliv");
+  if (jeKdykoliv(r)) return denKdykoliv(r.preferred_at);
   return datumText(new Date(r.preferred_at), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
