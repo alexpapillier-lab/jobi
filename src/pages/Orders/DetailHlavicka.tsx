@@ -189,13 +189,17 @@ export function DetailHlavicka({
   /* Ukázková zakázka z Prvních kroků: SMS, platba ani faktura se u ní
      nenabízí – databáze by je stejně odmítla (tickets.ukazka). */
   const ukazka = !detailedClaim && !!(detailedTicket?.ukazka ?? otevrenaZeSeznamu?.ukazka);
+  /* Na mobilu je řada tlačítek posuvná: „…“ (historie, smazání) zůstává u kraje, jinak o ní nikdo neví. */
+  const pripnutaNabidka: React.CSSProperties = isNarrow
+    ? { position: "sticky", right: 0, flex: "0 0 auto", marginLeft: "auto", paddingLeft: 6, background: "var(--panel)" }
+    : { display: "contents" };
   return (
-    <div style={{ flex: "0 0 auto", display: "flex", flexDirection: isNarrow ? "column" : "row", justifyContent: "space-between", gap: isNarrow ? 10 : 12, alignItems: isNarrow ? "stretch" : "flex-start", zIndex: 5, background: "var(--panel)", padding: 18, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}>
+    <div style={{ flex: "0 0 auto", display: "flex", flexDirection: isNarrow ? "column" : "row", justifyContent: "space-between", gap: isNarrow ? 4 : 12, alignItems: isNarrow ? "stretch" : "flex-start", zIndex: 5, background: "var(--panel)", padding: isNarrow ? "14px 14px 8px" : "18px 18px 12px", borderBottom: "1px solid var(--border)" }}>
       {/* Základ 340 px: dlouhý název vlevo jinak vytlačil poslední tlačítko „…“ samotné na další řádek. */}
-      <div style={{ minWidth: 0, flex: isNarrow ? undefined : "1 1 340px", paddingRight: isNarrow ? (navigace ? 120 : 44) : 12 }}>
+      <div style={{ minWidth: 0, flex: isNarrow ? undefined : "1 1 340px", paddingRight: isNarrow ? 0 : 12 }}>
         {/* Zalamovat: stav, firma, pobočka a kolegové se jinak v úzkém detailu
             vysunou přes tlačítka vpravo (štítek firmy překrýval „Upravit“). */}
-        <div style={{ fontWeight: 950, fontSize: 18, color: "var(--text)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <div style={{ fontWeight: 950, fontSize: 18, color: "var(--text)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, /* Místo pro křížek a šipky – jen u prvního řádku, jméno pod ním má celou šířku. */ paddingRight: isNarrow ? (navigace ? 120 : 44) : 0 }}>
           {/* Číslo zakázky umí i řádek seznamu, takže v hlavičce nebliká pomlčka,
               než se dotáhne zbytek sloupců. */}
           {detailedClaim ? detailedClaim.code : (otevrenaZeSeznamu?.code ?? "—")}
@@ -318,7 +322,7 @@ export function DetailHlavicka({
             );
           })()}
         </div>
-        <div style={{ color: "var(--muted)", marginTop: 4 }}>
+        <div style={{ color: "var(--muted)", marginTop: 4, fontSize: isNarrow ? 14 : undefined }}>
           {detailedClaim ? (
             <>{detailedClaim.customer_name ?? "—"} · {formatCZ(detailedClaim.created_at)}</>
           ) : detailedTicket ? (
@@ -377,7 +381,7 @@ export function DetailHlavicka({
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : navigace ? 200 : 70, paddingBottom: isNarrow ? 2 : 0, /* Posuvná řada ořízne i odznak, který z tlačítka SMS přečnívá nahoru. */ paddingTop: isNarrow ? 8 : 0 }}>
+      <div style={{ display: "flex", gap: isNarrow ? 6 : 10, alignItems: "center", /* Na mobilu se tlačítka nesmí lámat pod sebe – sloupec sežral šířku a název zakázky se zmáčkl na pár znaků. Radši jedna řada, kterou lze posunout. */ flexWrap: isNarrow ? "nowrap" : "wrap", overflowX: isNarrow ? "auto" : "visible", paddingRight: isNarrow ? 0 : navigace ? 200 : 70, paddingBottom: isNarrow ? 2 : 0, /* Posuvná řada ořízne i odznak, který z tlačítka SMS přečnívá nahoru. */ paddingTop: isNarrow ? 8 : 0 }}>
         {detailedClaim ? (
           isEditingClaim ? (
             <>
@@ -443,6 +447,7 @@ export function DetailHlavicka({
                   {tr("Není to reklamace")}
                 </Button>
               )}
+              <span style={pripnutaNabidka}>
               <OverflowMenu
                 ariaLabel={tr("Další akce")}
                 items={[
@@ -457,6 +462,7 @@ export function DetailHlavicka({
                   },
                 ]}
               />
+              </span>
             </>
           )
         ) : isEditing ? (
@@ -625,6 +631,7 @@ export function DetailHlavicka({
             })()}
 
             {detailedTicket && (
+              <span style={pripnutaNabidka}>
               <OverflowMenu
                 ariaLabel={tr("Další akce")}
                 items={[
@@ -661,6 +668,7 @@ export function DetailHlavicka({
                   },
                 ]}
               />
+              </span>
             )}
           </>
         )}

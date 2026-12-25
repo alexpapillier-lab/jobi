@@ -117,6 +117,11 @@ export function vyslednaHodnota(r: RadekSlouceni, volba: VolbaPole): string {
   return volba === "zdroj" ? r.zdroj : r.cil;
 }
 
+/** Volby po prohození karet: vybraná hodnota se nemění, jen je teď z opačné strany. */
+export function prohozeneVolby(volby: Partial<Record<PoleSlouceni, VolbaPole>>): Partial<Record<PoleSlouceni, VolbaPole>> {
+  return Object.fromEntries(Object.entries(volby).map(([k, v]) => [k, v === "cil" ? "zdroj" : v === "zdroj" ? "cil" : v]));
+}
+
 /** Volby pro server: jen to, o čem se rozhoduje, ostatní doplní server sám (prázdné = ze zdroje). */
 export function volbyProServer(radky: readonly RadekSlouceni[], volby: Partial<Record<PoleSlouceni, VolbaPole>>): Record<string, VolbaPole> {
   const out: Record<string, VolbaPole> = {};

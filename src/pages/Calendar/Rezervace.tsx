@@ -7,7 +7,9 @@ import { DateTimePicker } from "../../components/DateTimePicker";
 import { useEntitlements } from "../../hooks/useEntitlements";
 import {
   type Rezervace,
+  casTerminu,
   intervalRezervace,
+  jeKdykoliv,
   kolizeRezervaci,
   nactiRezervace,
   nastavStavRezervace,
@@ -19,7 +21,7 @@ import {
   sledujRezervace,
 } from "../../lib/rezervace";
 import { tr, trD, trN, trText } from "../../i18n/preklad";
-import { casText, datumText } from "../../i18n/format";
+import { casText, cisloText, datumText } from "../../i18n/format";
 
 /**
  * Rezervace z webu v Kalendáři.
@@ -94,8 +96,8 @@ export function seradOtevrene(rezervace: Rezervace[]): Rezervace[] {
   return rezervace
     .filter((r) => r.status === "new" || r.status === "confirmed")
     .sort((a, b) => {
-      const ta = a.preferred_at ? new Date(a.preferred_at).getTime() : null;
-      const tb = b.preferred_at ? new Date(b.preferred_at).getTime() : null;
+      const ta = casTerminu(a);
+      const tb = casTerminu(b);
       if (ta !== null && tb !== null && ta !== tb) return ta - tb;
       if (ta === null && tb !== null) return 1;
       if (ta !== null && tb === null) return -1;
@@ -112,11 +114,11 @@ const STITEK: Record<Rezervace["status"], { text: string; cls: string }> = {
 const stitek = (status: Rezervace["status"]) => <span className={`kl-stitek ${STITEK[status].cls}`}>{trD(STITEK[status].text, undefined, "rezervace")}</span>;
 
 /** „zítra 10:00“ / „pá 11. 12. 10:00“ – nejbližší rezervace v proužku. */
-function kdyKratce(iso: string, ted: number): string {
-  const d = new Date(iso);
+function kdyKratce(r: Rezervace, ted: number): string {
+  const d = new Date(r.preferred_at!);
   const dnes = new Date(ted);
   const zitra = new Date(dnes.getFullYear(), dnes.getMonth(), dnes.getDate() + 1);
-  const cas = casText(d);
+  const cas = jeKdykoliv(r) ? tr("kdykoliv") : casText(d);
   if (d.toDateString() === dnes.toDateString()) return tr("dnes {cas}", { cas });
   if (d.toDateString() === zitra.toDateString()) return tr("zítra {cas}", { cas });
   return `${datumText(d, { weekday: "short", day: "numeric", month: "numeric" })} ${cas}`;
@@ -195,7 +197,7 @@ export function RezervacePanel({
   const radek = (r: Rezervace) => {
     const otevrena = r.status === "new" || r.status === "confirmed";
     const kol = otevrena ? kolize.get(r.id) ?? [] : [];
-    const prosla = otevrena && r.preferred_at && new Date(r.preferred_at).getTime() < ted;
+    const prosla = otevrena && (casTerminu(r) ?? Infinity) < ted;
     const posledni = r.oznameni && r.oznameni.length > 0 ? popisOznameni(r.oznameni[r.oznameni.length - 1]) : null;
     const zmenaZakaznika = r.historie && r.historie.length > 0 ? r.historie[r.historie.length - 1] : null;
     const telefon = (r.customer_phone ?? "").replace(/\s+/g, "");
@@ -213,7 +215,7 @@ export function RezervacePanel({
         </div>
         <div>
           <b>{tr("termín {kdy}", { kdy: popisTerminu(r) })}</b>
-          {r.duration_min ? <span className="muted" style={{ color: "var(--muted)" }}>{tr(" · cca {kolik}", { kolik: r.duration_min >= 60 ? `${Math.round((r.duration_min / 60) * 10) / 10} h` : `${r.duration_min} min` })}</span> : null}
+          {r.duration_min ? <span className="muted" style={{ color: "var(--muted)" }}>{tr(" · cca {kolik}", { kolik: r.duration_min >= 60 ? `${cisloText(Math.round((r.duration_min / 60) * 10) / 10)} h` : `${r.duration_min} min` })}</span> : null}
         </div>
         <div>
           {r.device_label}{r.model_name && r.model_name !== r.device_label ? ` (${r.model_name})` : ""}
@@ -255,10 +257,10 @@ export function RezervacePanel({
     );
   };
 
-  const nejblizsi = otevrene.find((r) => r.preferred_at && new Date(r.preferred_at).getTime() >= ted);
+  const nejblizsi = otevrene.find((r) => (casTerminu(r) ?? 0) >= ted);
   const pocetKolizi = otevrene.filter((r) => (kolize.get(r.id) ?? []).length > 0).length;
   const souhrn = [
-    nejblizsi?.preferred_at ? tr("Nejbližší {kdy}", { kdy: kdyKratce(nejblizsi.preferred_at, ted) }) : null,
+    nejblizsi ? tr("Nejbližší {kdy}", { kdy: kdyKratce(nejblizsi, ted) }) : null,
     pocetKolizi > 0 ? tr("kolize termínů") : null,
   ].filter(Boolean).join(" · ") || (uzavrene.length > 0 ? tr("Vyřízené ({n})", { n: uzavrene.length }) : "");
 
@@ -364,7 +366,9 @@ export function RezervaceAkceDialog({
   const { has } = useEntitlements(activeServiceId);
   const maSms = has("sms");
   const maEmail = !!r.customer_email;
-  const [termin, setTermin] = useState<string | null>(r.preferred_at);
+  // „Kdykoliv“ nemá hodinu, kterou by šlo předvyplnit – při přesunu se vybírá celá.
+  const kdykoliv = jeKdykoliv(r);
+  const [termin, setTermin] = useState<string | null>(kdykoliv ? null : r.preferred_at);
   const [email, setEmail] = useState(maEmail);
   // SMS stojí z balíčku a potřebuje souhlas – výchozí jen tam, kde e-mail není.
   const [sms, setSms] = useState(maSms && !maEmail);
@@ -389,7 +393,11 @@ export function RezervaceAkceDialog({
     });
   }, [akce, termin, r.id, r.duration_min, vsechny]);
 
-  const zmenaTerminu = akce === "presunout" && termin !== r.preferred_at;
+  /* Zákazníkovi by přišlo potvrzení termínu, který už byl. */
+  const [otevrenoV] = useState(() => Date.now());
+  const vMinulosti = kdykoliv && akce === "potvrdit" ? (casTerminu(r) ?? Infinity) < otevrenoV : (akce === "potvrdit" || (akce === "presunout" && termin !== r.preferred_at)) && !!termin && new Date(termin).getTime() < otevrenoV;
+
+  const zmenaTerminu = akce === "presunout" && (kdykoliv || termin !== r.preferred_at);
   const lzeProvest = !pracuji && (akce !== "presunout" || (!!termin && zmenaTerminu));
 
   const proved = async () => {
@@ -430,9 +438,9 @@ export function RezervaceAkceDialog({
     </label>
   );
 
-  const terminText = (iso: string | null) => (iso ? datumText(new Date(iso), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : tr("bez termínu"));
+  const terminText = (x: Rezervace) => (x.preferred_at ? popisTerminu(x) : tr("bez termínu"));
 
-  const kdoKoliduje = kolidujici.map((x) => `${x.customer_name} (${terminText(x.preferred_at)})`).join(", ");
+  const kdoKoliduje = kolidujici.map((x) => `${x.customer_name} (${terminText(x)})`).join(", ");
 
   return createPortal(
     <div
@@ -452,7 +460,7 @@ export function RezervaceAkceDialog({
         <div style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.5 }}>
           <b style={{ color: "var(--text)" }}>{r.customer_name}</b> · {r.device_label}
           <br />
-          {tr("Termín: {kdy}", { kdy: terminText(r.preferred_at) })}
+          {tr("Termín: {kdy}", { kdy: terminText(r) })}
           {akce === "zrusit" && <><br />{tr("Zrušení nejde vrátit.")}</>}
         </div>
 
@@ -460,6 +468,12 @@ export function RezervaceAkceDialog({
           <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
             <span style={{ color: "var(--muted)" }}>{tr("Nový termín")}</span>
             <DateTimePicker value={termin} onChange={setTermin} disabled={pracuji} />
+          </div>
+        )}
+
+        {vMinulosti && (
+          <div role="status" style={{ fontSize: 13, padding: 10, borderRadius: 10, background: "var(--warning-soft, rgba(245,158,11,0.12))", color: "var(--warning-text, #b45309)" }}>
+            {tr("Tenhle termín už proběhl. Zkontrolujte datum, než dáte zákazníkovi vědět.")}
           </div>
         )}
 

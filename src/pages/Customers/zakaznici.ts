@@ -79,6 +79,15 @@ export function souhrnyZakazek(
   return vysledek;
 }
 
+/** Kolik zákazník zaplatil: uzavřené zakázky bez stornovaných (stejně jako tržby ve Statistikách). */
+export function utracenoZakaznika(
+  zakazky: ReadonlyArray<{ status: string; cena: number }>,
+  jeKonecny: (status: string) => boolean,
+  jeStorno: (status: string) => boolean,
+): number {
+  return zakazky.reduce((s, z) => (jeKonecny(z.status) && !jeStorno(z.status) ? s + (z.cena || 0) : s), 0);
+}
+
 /** Text, ve kterém se hledá – počítá se jednou na zákazníka, ne při každém písmenu. */
 export type IndexHledani = { text: string; cislice: string; zarizeni: string[] };
 

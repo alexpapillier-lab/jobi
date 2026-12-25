@@ -84,6 +84,7 @@ type Radek = {
   repair_id: string | null;
   repair_ids: string[] | null;
   preferred_at: string;
+  preferred_kdykoliv: boolean;
   created_at: string;
   zmena_token: string | null;
   historie: ZaznamHistorie[] | null;
@@ -117,7 +118,7 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
   if (smiErr || !smi) return ["chyba", "SMS neodešla: souhlas zákazníka se nepodařilo ověřit."];
   if ((smi as { smi?: boolean }).smi !== true) return ["bez_souhlasu", "SMS neodešla: zákazník nemá souhlas se servisními SMS."];
 
-  const rozbor = rozborSms(textProSms(smsPripominky(servis.kontakt, r.preferred_at)), servis.nazevSms, await jePrvniZprava(svc, serviceId, to), { doplnky: servis.smsDoplnky, ucel: "servisni" });
+  const rozbor = rozborSms(textProSms(smsPripominky(servis.kontakt, r.preferred_at, r.preferred_kdykoliv)), servis.nazevSms, await jePrvniZprava(svc, serviceId, to), { doplnky: servis.smsDoplnky, ucel: "servisni" });
   if (rozbor.prilisDlouha) return ["chyba", "SMS neodešla: text je příliš dlouhý."];
   // Klíč podle rezervace a termínu – opakovaný běh stejnou připomínku nezaplatí
   // dvakrát, ale po přesunu na jiný den nová připomínka odejde.
@@ -184,7 +185,7 @@ serve(async (req) => {
   const ted = new Date();
   const { data, error } = await svc
     .from("bookings")
-    .select("id, service_id, status, customer_name, customer_phone, customer_email, model_name, repair_name, repair_id, repair_ids, preferred_at, created_at, zmena_token, historie, oznameni")
+    .select("id, service_id, status, customer_name, customer_phone, customer_email, model_name, repair_name, repair_id, repair_ids, preferred_at, preferred_kdykoliv, created_at, zmena_token, historie, oznameni")
     .eq("status", "confirmed")
     .is("pripominka_at", null)
     .gte("preferred_at", new Date(ted.getTime() + 3 * 60 * 60_000).toISOString())
@@ -237,7 +238,7 @@ serve(async (req) => {
         email = "nedostupne";
         poznamky.push("E-mail neodešel: odesílání e-mailů není nastavené.");
       } else {
-        const odkaz = r.zmena_token && muzeZmenit(r, ted).ok ? odkazZmeny(r.zmena_token) : null;
+        const odkaz = r.zmena_token && muzeZmenit(r, ted, servis.nastaveni.do).ok ? odkazZmeny(r.zmena_token) : null;
         try {
           const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
           const odp = await resendFetch({

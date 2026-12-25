@@ -1,3 +1,4 @@
+import { UpozorneniIco } from "../../components/UpozorneniIco";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, Input, Label } from "../../components/ui";
@@ -203,6 +204,7 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
                   </Button>
                 </div>
                 {chyba("ico")}
+                <UpozorneniIco ico={draft.ico} />
                 {ares.zprava && (
                   <div className={`zk-napoveda-pole${ares.stav === "ok" ? " zk-napoveda-pole--ok" : ""}`} role="status">{ares.zprava}</div>
                 )}

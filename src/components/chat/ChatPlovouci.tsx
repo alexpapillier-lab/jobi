@@ -193,7 +193,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     const prave = otevreno && !bylOtevreny.current;
     bylOtevreny.current = otevreno;
     const kde = document.activeElement;
-    if (!prave || kde?.closest("[data-chat-panel], input, textarea, select, [contenteditable]")) return;
+    if (!prave || kde?.closest?.("[data-chat-panel], input, textarea, select, [contenteditable]")) return;
     panelRef.current?.focus({ preventScroll: true });
   }, [otevreno]);
   const setOtevreno = useCallback((v: boolean) => {
@@ -201,10 +201,6 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     ulozOtevreno(v);
   }, []);
 
-  const chat = useChat({ serviceId, userId, zapnuto, otevreno });
-  // Stabilní funkce z hooku – objekt `chat` je při každém vykreslení nový,
-  // do závislostí efektů patří jen to, co se opravdu mění.
-  const { setAktivniKanal, hledat, clen, nactiStarsi: nactiStarsiZHooku, upravit } = chat;
   const uzky = useIsNarrow();
   const [sirokyNastaveni, setSirokyState] = useState<boolean>(() => nactiSiroky());
   const siroky = sirokyNastaveni && !uzky;
@@ -214,6 +210,16 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
   }, []);
   /** Úzký panel a telefon: místo vlákna seznam konverzací. */
   const [seznamKonverzaci, setSeznamKonverzaci] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 900px)").matches === true);
+  const [sekceVolba, setSekce] = useState<Sekce>("tym");
+  /** Bez SMS (vypnutý modul, jiný servis) je vždy vidět tým. */
+  const sekce: Sekce = sms ? sekceVolba : "tym";
+  /** Vlákno týmu je opravdu na obrazovce – ne SMS zákazníků ani seznam konverzací. */
+  const vlaknoVidet = otevreno && sekce === "tym" && (siroky || !seznamKonverzaci);
+
+  const chat = useChat({ serviceId, userId, zapnuto, otevreno, vlaknoVidet });
+  // Stabilní funkce z hooku – objekt `chat` je při každém vykreslení nový,
+  // do závislostí efektů patří jen to, co se opravdu mění.
+  const { setAktivniKanal, hledat, clen, nactiStarsi: nactiStarsiZHooku, upravit } = chat;
   const [volbyUpozorneni, setVolbyUpozorneni] = useState(false);
   const [upravovana, setUpravovana] = useState<ZpravaChatu | null>(null);
   const [hledam, setHledam] = useState(false);
@@ -222,9 +228,6 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
   const [zvuk, setZvuk] = useState(() => jeZvukZapnuty());
   const [predvyplneni, setPredvyplneni] = useState<Predvyplneni>(null);
   const [fokusPsani, setFokusPsani] = useState(false);
-  const [sekceVolba, setSekce] = useState<Sekce>("tym");
-  /** Bez SMS (vypnutý modul, jiný servis) je vždy vidět tým. */
-  const sekce: Sekce = sms ? sekceVolba : "tym";
   const [smsVyber, setSmsVyber] = useState<{ serviceId: string; radek: SmsPrehledRadek } | null>(null);
   const smsVybrana = smsVyber && smsVyber.serviceId === serviceId ? smsVyber.radek : null;
   const smsSeznam = useSmsVChatu(serviceId, otevreno && zapnuto && sekce === "sms");
@@ -662,7 +665,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800 }}>{tr("Připnuto · {jmeno}", { jmeno: jmenoOdesilatele(chat.pripnuta.senderId) })}</div>
                   <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
-                    <TextSeZminkami text={chat.pripnuta.text || nahledZpravy(chat.pripnuta)} mentions={chat.pripnuta.mentions} moje={false} />
+                    <TextSeZminkami text={chat.pripnuta.text || nahledZpravy(chat.pripnuta)} mentions={chat.pripnuta.mentions} moje={false} serviceId={chat.pripnuta.serviceId} />
                   </div>
                 </div>
                 {jeSpravce && (

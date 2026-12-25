@@ -62,7 +62,6 @@ import {
   type ReserveShortage,
 } from "../lib/purchaseOrders";
 import { useActiveRole } from "../hooks/useActiveRole";
-import { smsDoNotNotifyRef } from "../hooks/useSmsNotifications";
 import { registerShortcut } from "../lib/keyboardShortcuts";
 import { safeLoadCompanyData } from "../lib/companyData";
 import { zarukaZNastaveniProTisk } from "../lib/zarukaProTisk";
@@ -683,6 +682,8 @@ export default function Orders({
     showToast(h.text, h.druh);
   };
   const intentDotahujeRef = useRef<typeof openTicketIntent>(null);
+  /** Má otevřený detail neuložené úpravy a odkaz vede jinam? Plní se níž u úprav. */
+  const neulozeneUpravyBraniRef = useRef<(cil: { ticketId?: string; claimId?: string }) => boolean>(() => false);
   /** zajistiPlnouZakazku je definovaná níž (potřebuje evidenci zápisů). */
   const zajistiPlnouZakazkuRef = useRef<((id: string) => Promise<TicketEx | null>) | null>(null);
 
@@ -694,6 +695,11 @@ export default function Orders({
     if (!openTicketIntent) return;
 
     const { ticketId, mode, returnToPage: returnPage, returnToCustomerId, openSmsPanel } = openTicketIntent;
+    if (neulozeneUpravyBraniRef.current({ ticketId })) {
+      showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      onOpenTicketIntentConsumed();
+      return;
+    }
     const exists = tickets.some((t) => t.id === ticketId);
 
     if (exists) {
@@ -768,14 +774,24 @@ export default function Orders({
 
   useEffect(() => {
     if (!openClaimIntent || !onOpenClaimIntentConsumed) return;
-    const { claimId } = openClaimIntent;
+    const { claimId, returnToPage: returnPage } = openClaimIntent;
+    if (neulozeneUpravyBraniRef.current({ claimId })) {
+      showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      onOpenClaimIntentConsumed();
+      return;
+    }
     const exists = cloudClaims.some((c) => c.id === claimId);
+    // Zakázky otevřené poprvé reklamace teprve načítají – bez čekání se odkaz potichu ztratil.
+    if (!exists && claimsLoading) return;
     if (exists) {
       setDetailClaimId(claimId);
       setDetailId(null);
+      setReturnToPage(returnPage ?? null);
+    } else {
+      showToast(tr("Reklamaci se nepodařilo otevřít. Obnovte stránku a zkuste to znovu."), "error");
     }
     onOpenClaimIntentConsumed();
-  }, [openClaimIntent, cloudClaims, onOpenClaimIntentConsumed]);
+  }, [openClaimIntent, cloudClaims, claimsLoading, onOpenClaimIntentConsumed]);
 
   /* Zakázka → faktura pro „Přejít na fakturu“ a štítek v seznamu. Čte se
      z invoice_tickets, takže platí i pro souhrnnou fakturu za víc zakázek;
@@ -1337,21 +1353,6 @@ export default function Orders({
     };
   }, [detailId, isNewOpen, activeServiceId, nahradniZarizeni.length]);
 
-  // After detailedTicket exists: sync ref so SMS OS notifications skip this thread when panel is open
-  useEffect(() => {
-    if (smsPanelOpen && detailId && detailedTicket?.customerPhone?.trim()) {
-      smsDoNotNotifyRef.panelTicketId = detailId;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = normalizePhone(detailedTicket.customerPhone) ?? null;
-    } else {
-      smsDoNotNotifyRef.panelTicketId = null;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = null;
-    }
-    return () => {
-      smsDoNotNotifyRef.panelTicketId = null;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = null;
-    };
-  }, [smsPanelOpen, detailId, detailedTicket?.customerPhone]);
-
   const detailedClaim: WarrantyClaimRow | undefined = useMemo(
     () => (detailClaimId ? cloudClaims.find((c) => c.id === detailClaimId) : undefined),
     [detailClaimId, cloudClaims]
@@ -1460,6 +1461,21 @@ export default function Orders({
     odlozenaDiagnostikaRef,
     odlozenaSlevaRef,
   });
+  /*
+   * Text diagnostiky se ukládá až při zavření detailu. Přechod rovnou na jinou
+   * zakázku (⌘K, číslo v chatu, odkaz) detail nezavírá – příznak se jen
+   * vynuloval a text zůstal v paměti, do databáze nikdy nedošel.
+   */
+  const diagnostikaZakazkyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const opoustena = diagnostikaZakazkyRef.current;
+    diagnostikaZakazkyRef.current = detailId;
+    if (!opoustena || opoustena === detailId || !dirtyFlags.diagnosticText) return;
+    const text = cloudTicketsRef.current.find((t) => t.id === opoustena)?.diagnosticText;
+    if (text !== undefined) void ulozDiagnostikuZakazky(opoustena, { diagnostic_text: text }, true);
+    // Jen při přepnutí detailu; příznak je z téhož vykreslení, ještě před vynulováním výš.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailId]);
   const { nahrajFotky, keSmazani: fotkaKeSmazani, setKeSmazani: setFotkaKeSmazani, smazFotku } = useFotkyZakazky({ activeServiceId, serviceName: serviceName ?? null, cloudTicketsRef, setCloudTickets, setNahravam: setDiagnosticPhotosUploading, ulozDiagnostikuZakazky });
 
   /* Změna firmy (IČO) u zakázky nebo reklamace. Už vytištěné doklady a
@@ -1529,12 +1545,12 @@ export default function Orders({
     const completedAt = isFinal(next) ? new Date().toISOString() : null;
     setCloudClaims((p) =>
       p.map((c) =>
-        c.id === claimId ? { ...c, status: next, ...(completedAt ? { completed_at: completedAt } : {}) } : c
+        c.id === claimId ? { ...c, status: next, completed_at: completedAt } : c
       )
     );
-    const ok = await updateClaimStatus(claimId, next, completedAt ?? undefined, prev?.code ?? undefined);
+    const ok = await updateClaimStatus(claimId, next, completedAt, prev?.code ?? undefined);
     if (!ok && prev) {
-      setCloudClaims((p) => p.map((c) => (c.id === claimId ? { ...c, status: prev.status } : c)));
+      setCloudClaims((p) => p.map((c) => (c.id === claimId ? { ...c, status: prev.status, completed_at: prev.completed_at } : c)));
     }
     // Automatický tisk podle Nastavení → JobiDocs a automatický tisk: přijetí
     // a vydání reklamace při přepnutí do zvoleného stavu. Jen po úspěšné změně
@@ -1555,6 +1571,8 @@ export default function Orders({
   const setClaimStatusRef = useRef(setClaimStatus);
   setClaimStatusRef.current = setClaimStatus;
 
+  /** Reklamace, ke které patří rozdělaný formulář úprav (u zakázky zakladUpravyRef). */
+  const upravaReklamaceIdRef = useRef<string | null>(null);
   const startEditingClaim = useCallback(() => {
     if (!detailedClaim) return;
     const formular = {
@@ -1580,6 +1598,7 @@ export default function Orders({
       expected_completion_at: detailedClaim.expected_completion_at ?? null,
     };
     formularReklamaceRef.current = formular;
+    upravaReklamaceIdRef.current = detailedClaim.id;
     setEditedClaim(formular);
     setIsEditingClaim(true);
   }, [detailedClaim]);
@@ -1994,6 +2013,45 @@ export default function Orders({
     if (!isEditing && !isEditingClaim) skryjHlasku(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."));
   }, [isEditing, isEditingClaim]);
 
+  /*
+   * Rozdělaná úprava patří jedné zakázce (reklamaci). Detail jde přepnout
+   * i bez zavření – ⌘K, číslo v chatu, odkaz na reklamaci – a formulář pak
+   * zůstal otevřený nad jinou zakázkou: Uložit do ní zapsalo cizího zákazníka
+   * i zařízení. Přepsaný formulář proto přepnutí zastaví, nepřepsaný se zavře.
+   */
+  const upravaZmenena = isEditing && formularZmenen(formularZakazkyRef.current, editedTicket as Record<string, unknown>);
+  const upravaReklamaceZmenena = isEditingClaim && formularZmenen(formularReklamaceRef.current, editedClaim as Record<string, unknown>);
+  useLayoutEffect(() => {
+    neulozeneUpravyBraniRef.current = ({ ticketId, claimId }) =>
+      (upravaZmenena && !!detailId && ticketId !== detailId) || (upravaReklamaceZmenena && !!detailClaimId && claimId !== detailClaimId);
+  });
+  useLayoutEffect(() => {
+    const zakazka = isEditing ? zakladUpravyRef.current?.id ?? null : null;
+    const reklamace = isEditingClaim ? upravaReklamaceIdRef.current : null;
+    const jinam = !!detailId || !!detailClaimId;
+    if (zakazka && detailId !== zakazka) {
+      if (upravaZmenena && jinam && cloudTicketsRef.current.some((t) => t.id === zakazka)) {
+        setDetailClaimId(null);
+        setDetailId(zakazka);
+        showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      } else {
+        setIsEditing(false);
+        setEditedTicket({});
+      }
+    } else if (reklamace && detailClaimId !== reklamace) {
+      if (upravaReklamaceZmenena && jinam && cloudClaims.some((c) => c.id === reklamace)) {
+        setDetailId(null);
+        setDetailClaimId(reklamace);
+        showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      } else {
+        setIsEditingClaim(false);
+        setEditedClaim({});
+      }
+    }
+    // Rozhoduje se jen při přepnutí detailu, ne při každém písmenu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailId, detailClaimId]);
+
   const handleCloseDetail = useCallback(async () => {
     devLog("[Close] clicked - about to save?");
 
@@ -2007,10 +2065,7 @@ export default function Orders({
     zavritBezKomentareRef.current = false;
     
     // Předvyplněný formulář Upravit bez přepsaného pole není neuložená změna.
-    const hasEditingChanges = isEditing && formularZmenen(formularZakazkyRef.current, editedTicket as Record<string, unknown>);
-    const hasEditingClaimChanges = isEditingClaim && formularZmenen(formularReklamaceRef.current, editedClaim as Record<string, unknown>);
-
-    if (hasEditingChanges || hasEditingClaimChanges) {
+    if (upravaZmenena || upravaReklamaceZmenena) {
       showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
       prejitNaRef.current = null;
       return;
@@ -2066,7 +2121,7 @@ export default function Orders({
     if (page && onReturnToPage) {
       onReturnToPage(page, customerId);
     }
-  }, [saveTicketChanges, returnToPage, onReturnToPage, dirtyFlags, isEditing, editedTicket, isEditingClaim, editedClaim, dokoncitOdlozeneZapisyOprav, detailClaimId, ulozZakrokyHned, detailId, commentDraftByTicket]);
+  }, [saveTicketChanges, returnToPage, onReturnToPage, dirtyFlags, isEditing, upravaZmenena, upravaReklamaceZmenena, dokoncitOdlozeneZapisyOprav, detailClaimId, ulozZakrokyHned, detailId, commentDraftByTicket]);
   useEffect(() => { handleCloseDetailRef.current = handleCloseDetail; }, [handleCloseDetail]);
 
   // Escape: zavřít detail/modal; v capture phase + preventDefault, aby v fullscreen neukončil fullscreen

@@ -93,8 +93,11 @@ html[data-ui="kalibr"] .zk-akce .ui-btn--sm {
 html[data-ui="kalibr"] .kl-telo--se-stranou {
   grid-template-columns: minmax(0, 1fr) 288px;
 }
-html[data-ui="kalibr"] .kl:not(.kl--uzky) .kl-radek {
-  grid-template-columns: 118px 96px minmax(0, 1.6fr) minmax(0, 1fr) 112px 24px 152px;
+/* Užší agenda (panel techniků) má dvouřádkové rozložení z kalendar.css. */
+@container agenda (min-width: 900.02px) {
+  html[data-ui="kalibr"] .kl:not(.kl--uzky) .kl-radek {
+    grid-template-columns: 118px 96px minmax(0, 1.6fr) minmax(0, 1fr) 112px 24px 152px;
+  }
 }
 
 /* ---------- SMS chaty a Pokladna: stejná hlavička a okraje jako jinde ---------- */

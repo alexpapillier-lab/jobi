@@ -45,7 +45,7 @@ export function ReschedulePopover({ item, anchor, dole, now, poDnech, rezervace,
   const soubeh = useMemo(() => {
     if (!draft || draft === value) return null;
     const t = new Date(draft).getTime();
-    return rezervace.find((r) => r.expectedAt && t >= r.expectedAt.getTime() - 3_600_000 && t < (r.konec ?? r.expectedAt).getTime()) ?? null;
+    return rezervace.find((r) => r.expectedAt && !r.celyDen && t >= r.expectedAt.getTime() - 3_600_000 && t < (r.konec ?? r.expectedAt).getTime()) ?? null;
   }, [draft, value, rezervace]);
 
   const dirty = draft !== value;

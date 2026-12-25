@@ -135,6 +135,8 @@ export function promenneRadku(stav: StylStavu): Record<string, string> {
     "--border": jemne,
     "--accent": pismo,
     "--accent-soft": pismo === "#FFFFFF" ? "rgba(255,255,255,0.18)" : "rgba(16,23,26,0.10)",
+    // Štítek faktury a náhradního zařízení: tmavě zelená na zelené výplni není vidět.
+    "--pismo-stitku": pismo,
   };
 }
 

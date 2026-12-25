@@ -3,6 +3,7 @@
  * a nabídkou změny zákazníka), zařízení, záruka, převzetí, termín.
  * Vyneseno z Orders.tsx beze změny obsahu; editedTicket drží kontejner.
  */
+import { UpozorneniIco } from "../../components/UpozorneniIco";
 import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
 import { SectionHeading } from "../../components/SectionHeading";
@@ -292,6 +293,7 @@ export function UpravaZakazky({
                   style={baseFieldInput}
                   placeholder="12345678"
                 />
+                <UpozorneniIco ico={editedTicket.customerIco} />
               </div>
             </div>
             <div>

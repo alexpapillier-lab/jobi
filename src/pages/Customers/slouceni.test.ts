@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CustomerRecord } from "./CustomerList";
 import {
-  druhyTelefon, exportUplny, jeBarvaStitku, jePresun, nazevStitku, nicKPresunu, popisPresunu, radkySlouceni, sestavCsv,
+  druhyTelefon, exportUplny, jeBarvaStitku, jePresun, nazevStitku, nicKPresunu, popisPresunu, prohozeneVolby, radkySlouceni, sestavCsv,
   seraditStitky, stitekExistuje, volbyProServer, vyslednaHodnota, type RadekExportu,
 } from "./slouceni";
 import { bunkaCsv } from "../../lib/csv";
@@ -111,5 +111,11 @@ describe("export CSV", () => {
     expect(exportUplny([exportRadek({ celkem: 2500 })])).toBe(false);
     expect(exportUplny([exportRadek({ id: "a", celkem: 2 }), exportRadek({ id: "a", celkem: 2 })])).toBe(false);
     expect(exportUplny([exportRadek({ celkem: "1" })])).toBe(true);
+  });
+});
+
+describe("prohození karet", () => {
+  it("vybraná hodnota zůstane, spojená poznámka taky", () => {
+    expect(prohozeneVolby({ name: "zdroj", email: "cil", note: "oba" })).toEqual({ name: "cil", email: "zdroj", note: "oba" });
   });
 });

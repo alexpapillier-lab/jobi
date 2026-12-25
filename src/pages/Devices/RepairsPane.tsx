@@ -6,6 +6,7 @@ import { ChevronDownIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon, WrenchIcon,
 import { ApiPill, IconButton, formatKc, formatMinutes } from "./shared";
 import { KIND_LABEL, type DevicesData, type InventoryProduct, type Repair, type RepairDraft, type Selection } from "./types";
 import { duvodSkrytiOpravy, duvodZdedenehoSkryti, ucinneSkryteModely } from "./viditelnost";
+import { showToast } from "../../components/Toast";
 import { tr, trD, trN } from "../../i18n/preklad";
 
 /**
@@ -201,8 +202,11 @@ export function RepairsPane(p: RepairsPaneProps) {
               variant="primary"
               size="sm"
               icon={<PlusIcon size={14} />}
-              disabled={!p.canAdd || p.adding}
-              onClick={p.onOpenAdd}
+              disabled={p.adding}
+              // Na telefonu bublina po najetí není: tlačítko zůstane klepnutelné a důvod řekne.
+              aria-disabled={!p.canAdd || undefined}
+              style={p.canAdd ? undefined : { opacity: 0.55 }}
+              onClick={() => (p.canAdd ? p.onOpenAdd() : showToast(p.procNejdePridat, "info"))}
             >
               {tr("Přidat opravu")}
             </Button>

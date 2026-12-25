@@ -54,13 +54,14 @@ type Props = {
 /** Levý sloupec řádku – podle skupiny. */
 function casBunka(group: string, item: CalendarItem, now: Date): { den?: string; hod: string; po?: string } {
   const at = item.expectedAt;
-  if (!at) return { hod: "—", den: tr("přijato {den}", { den: formatDayMonth(item.createdAt) }) };
-  const hod = item.isBooking && item.konec ? `${formatTime(at)}` : formatTime(at);
+  if (!at) return { hod: "", den: tr("přijato {den}", { den: formatDayMonth(item.createdAt) }) };
+  const hod = item.celyDen ? tr("kdykoliv") : formatTime(at);
   if (group === "overdue") {
     const den = isSameDay(at, now) ? tr("dnes") : isSameDay(at, addDays(now, -1)) ? tr("včera") : formatWeekdayDay(at);
     return { den, hod, po: overdueLabel(at, now) };
   }
   if (group === "today") {
+    if (item.celyDen) return { hod };
     const za = at.getTime() - now.getTime();
     return { hod, den: za < 3 * 3_600_000 ? (za < 3_600_000 ? tr("za {n} min", { n: Math.max(1, Math.round(za / 60_000)) }) : tr("za {n} h", { n: Math.floor(za / 3_600_000) })) : undefined };
   }
@@ -164,10 +165,10 @@ export function Agenda({
         className={cls}
       >
         <div className="kl-cas">
-          {isNarrow && tc.den && <div className="kl-cas__den">{tc.den}</div>}
-          <div className="kl-cas__hod">{!isNarrow && tc.den && group.key !== "today" ? `${tc.den} ${tc.hod}` : tc.hod}</div>
+          {(isNarrow || !item.expectedAt) && tc.den && <div className="kl-cas__den">{tc.den}</div>}
+          {item.expectedAt && <div className="kl-cas__hod">{!isNarrow && tc.den && group.key !== "today" ? `${tc.den} ${tc.hod}` : tc.hod}</div>}
           {!isNarrow && group.key === "today" && tc.den && <div className="kl-cas__den">{tc.den}</div>}
-          {item.isBooking && item.konec && <div className="kl-cas__den">{tr("do {cas}", { cas: formatTime(item.konec) })}</div>}
+          {item.isBooking && item.konec && !item.celyDen && <div className="kl-cas__den">{tr("do {cas}", { cas: formatTime(item.konec) })}</div>}
           {tc.po && <span className="kl-cas__po">{tc.po}</span>}
         </div>
 
@@ -189,12 +190,12 @@ export function Agenda({
           </>
         ) : (
           <>
-            <div style={{ display: "flex", gap: 4, alignItems: "center", minWidth: 0 }}>
+            <div className="kl-bunka-kod" style={{ display: "flex", gap: 4, alignItems: "center", minWidth: 0 }}>
               {item.isBooking ? <span className="kl-stitek kl-stitek--rez">{tr("Rezervace")}</span> : <span className="kl-kod">{item.code}</span>}
             </div>
             <div className="kl-text kl-zarizeni" title={zarizeni}>{zarizeni}</div>
             <div className="kl-text kl-zakaznik" title={item.customerName}>{item.customerName}</div>
-            <div style={{ display: "flex", gap: 4, alignItems: "center", minWidth: 0, flexWrap: "wrap" }}>{reklamace}{stitek}</div>
+            <div className="kl-bunka-stitky" style={{ display: "flex", gap: 4, alignItems: "center", minWidth: 0, flexWrap: "wrap" }}>{reklamace}{stitek}</div>
             <div>{technik && item.assignedTo && <TechnikAvatar userId={item.assignedTo} jmeno={technik} />}</div>
             <div className="kl-akce">
               {item.isBooking ? (

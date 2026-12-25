@@ -63,10 +63,10 @@ export function nazevMesice(index: number): string {
   return new Date(2024, index, 1).toLocaleDateString(localeJazyka(), { month: "long" });
 }
 
-/** Částka na obrazovku bez haléřů navíc („1 490 Kč“). Měna i zápis patří k zemi servisu, jazyk je nemění. */
+/** Částka na obrazovku bez haléřů navíc („1 490 Kč“), s haléři vždy na dvě místa („1 999,90 Kč“). Měna i zápis patří k zemi servisu, jazyk je nemění. */
 export function kcText(n: number, volby?: Intl.NumberFormatOptions): string {
   // bez-prekladu: měna servisu
-  return `${n.toLocaleString("cs-CZ", volby)} Kč`;
+  return `${n.toLocaleString("cs-CZ", volby ?? (Number.isInteger(n) ? undefined : { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} Kč`;
 }
 
 /** Počet kusů: „1 ks“, „5 ks“ / „1 pc“, „5 pcs“. Znaménko u rozdílu zůstává („+2 ks“). */

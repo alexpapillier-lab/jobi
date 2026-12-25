@@ -292,7 +292,8 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         return false;
       }
       const payload: Record<string, any> = { status: newStatusKey };
-      if (completedAt) payload.completed_at = completedAt;
+      // null = reklamace se vrátila do práce: staré datum vyřízení nesmí zůstat (kalendář, výdejka).
+      if (completedAt !== undefined) payload.completed_at = completedAt;
       const zapsano = primyZapis("warranty_claims", claimId);
       const { data, error } = await (supabase.from("warranty_claims") as any)
         .update(payload)

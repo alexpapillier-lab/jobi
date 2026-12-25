@@ -1,6 +1,7 @@
 import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useEffect, useMemo, useState, useCallback, useDeferredValue, useRef } from "react";
+import { useStrankaAktivni } from "../lib/strankaAktivni";
 import { showToast } from "../components/Toast";
 import { reportError } from "../lib/reportError";
 import { supabase } from "../lib/supabaseClient";
@@ -146,6 +147,7 @@ export default function Customers({
   /** Dotažení po výpadku (id servisu): už načtený seznam zůstane na obrazovce, i kdyby se nepovedlo. */
   const tiseRef = useRef<string | null>(null);
   const nactenoRef = useRef<string | null>(null);
+  const nactenoVRef = useRef(0);
   useObnovaPoVypadku("zakaznici", !!customersError, () => setReloadTick((t) => t + 1));
 
   // Při přepnutí servisu nesmí zůstat otevřená karta ani filtr z cizího adresáře.
@@ -212,6 +214,7 @@ export default function Customers({
         if (zruseno) return;
         if (error) throw error;
         nactenoRef.current = activeServiceId;
+        nactenoVRef.current = Date.now();
         // Štítky jsou doplněk: když se nenačtou, seznam funguje dál bez nich.
         setStitky(
           stitkyOdpoved.error || !stitkyOdpoved.data
@@ -327,15 +330,34 @@ export default function Customers({
   const [customerHistory, setCustomerHistory] = useState<CustomerHistoryEntry[]>([]);
   const [customerHistoryLoading, setCustomerHistoryLoading] = useState(false);
   const [ticketsTick, setTicketsTick] = useState(0);
+  /** Čí zakázky jsou na kartě – opakované načtení téhož zákazníka neproblikne. */
+  const zakazkyKohoRef = useRef<string | null>(null);
+
+  /* Stránka zůstává na pozadí a zakázky realtime nemá: po dokončení zakázky
+     otevřené z karty by karta po návratu dál ukazovala starý stav. */
+  const strankaAktivni = useStrankaAktivni();
+  const bylaAktivni = useRef(strankaAktivni);
+  useEffect(() => {
+    const navrat = strankaAktivni && !bylaAktivni.current;
+    bylaAktivni.current = strankaAktivni;
+    if (!navrat) return;
+    setTicketsTick((t) => t + 1);
+    // Celý adresář je větší dotaz – potichu a nejvýš jednou za minutu.
+    if (activeServiceId && nactenoRef.current === activeServiceId && Date.now() - nactenoVRef.current > 60_000) {
+      tiseRef.current = activeServiceId;
+      setReloadTick((t) => t + 1);
+    }
+  }, [strankaAktivni, activeServiceId]);
 
   useEffect(() => {
     if (!openId || !activeServiceId || !supabase) {
+      zakazkyKohoRef.current = null;
       setCustomerTickets([]);
       setCustomerTicketsLoading(false);
       return;
     }
     let zruseno = false;
-    setCustomerTicketsLoading(true);
+    setCustomerTicketsLoading(zakazkyKohoRef.current !== openId);
     void (supabase.from("tickets") as any)
       .select(SLOUPCE_ZAKAZKY_KARTY)
       .eq("service_id", activeServiceId)
@@ -345,7 +367,16 @@ export default function Customers({
       .then(({ data, error }: { data: any[] | null; error: unknown }) => {
         if (zruseno) return;
         if (error) console.error("[Customers] Error loading customer tickets:", error);
-        setCustomerTickets(error || !data ? [] : data.map(mapTicket));
+        const nactene = error || !data ? [] : data.map(mapTicket);
+        zakazkyKohoRef.current = error ? null : openId;
+        setCustomerTickets(nactene);
+        // Počty v seznamu (otevřené, poslední) ať sedí s kartou.
+        if (!error) {
+          setZakazkyServisu((prev) => [
+            ...prev.filter((z) => z.customerId !== openId),
+            ...nactene.map((t) => ({ id: t.id, customerId: openId, title: t.deviceLabel, serial: t.serialOrImei ?? null, status: t.status, createdAt: t.createdAt })),
+          ]);
+        }
         setCustomerTicketsChyba(!!error);
         setCustomerTicketsLoading(false);
       });
@@ -427,6 +458,7 @@ export default function Customers({
 
   /** Stav karty, na jehož souběžnou změnu už jsme upozornili – druhé uložení projde. */
   const upozornenoNaKolizi = useRef<string | null>(null);
+  const upravovanyIdRef = useRef<string | null>(null);
   const ulozFormular = async (d: EditDraft): Promise<boolean> => {
     setKolize(null);
     if (formular === "novy") {
@@ -436,10 +468,16 @@ export default function Customers({
       otevrit(id);
       return true;
     }
-    if (!selectedCustomer) return false;
+    /* Formulář patří zákazníkovi, u kterého se otevřel. Přes ⌘K nebo chat jde
+       pod otevřeným oknem přejít na jiného a úprava se pak zapsala k němu. */
+    const upravovany = customers.find((c) => c.id === upravovanyIdRef.current);
+    if (!upravovany) {
+      showToast(tr("Zákazník nenalezen"), "error");
+      return false;
+    }
     /* Karta na obrazovce se mění živě, formulář drží stav z otevření. Když kolega
        mezitím přepsal totéž pole, verze už by sedla a jeho text by zmizel. */
-    const ted = draftFromCustomer(selectedCustomer);
+    const ted = draftFromCustomer(upravovany);
     const otisk = JSON.stringify(ted);
     const kolize = (Object.keys(d) as (keyof EditDraft)[]).some((k) => d[k] !== vychoziFormulare[k] && ted[k] !== vychoziFormulare[k] && ted[k] !== d[k]);
     if (kolize && upozornenoNaKolizi.current !== otisk) {
@@ -447,10 +485,11 @@ export default function Customers({
       showToast(tr("Zákazníka mezitím upravil někdo jiný. Vaše rozepsané údaje jsem nechal v okně – zkontrolujte je a uložte znovu."), "error");
       return false;
     }
-    const ok = await saveEdit(selectedCustomer, d, vychoziFormulare);
+    const ok = await saveEdit(upravovany, d, vychoziFormulare);
     if (!ok) return false;
     setFormular(null);
-    setCustomerHistory(await nactiHistorii(selectedCustomer.id));
+    // Historie patří ke kartě na obrazovce; když je tam mezitím jiný zákazník, svou si načetl sám.
+    if (openId === upravovany.id) setCustomerHistory(await nactiHistorii(upravovany.id));
     return true;
   };
 
@@ -664,7 +703,7 @@ export default function Customers({
         existujiciTelefony={new Set(customers.map((c) => normalizePhone(c.phone)).filter((p): p is string => !!p))}
         onHotovo={(v) => {
           setReloadTick((t) => t + 1);
-          showToast(v.novych > 0 ? trN(v.novych, "Založeno {n} zákazníků", "Založeno {n} zákazníků", "Založeno {n} zákazníků") : tr("Žádný nový zákazník"), v.chyb > 0 ? "error" : "success");
+          showToast(v.novych > 0 ? trN(v.novych, "Založen {n} zákazník", "Založeni {n} zákazníci", "Založeno {n} zákazníků") : tr("Žádný nový zákazník"), v.chyb > 0 ? "error" : "success");
         }}
       />
 
@@ -717,7 +756,7 @@ export default function Customers({
               smiUpravovat={smiUpravovat}
               isNarrow={isNarrow}
               onZpet={() => setOpenId(null)}
-              onUpravit={() => { setKolize(null); setFormular("upravit"); }}
+              onUpravit={() => { upravovanyIdRef.current = openId; setKolize(null); setFormular("upravit"); }}
               onOtevritZakaznika={otevrit}
               onOpenTicket={onOpenTicket}
               onOpenSmsChat={onOpenSmsChat}

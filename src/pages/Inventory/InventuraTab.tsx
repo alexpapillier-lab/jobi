@@ -191,6 +191,8 @@ export function InventuraTab({
   const retezRef = useRef<Map<string, Promise<unknown>>>(new Map());
   const verzeRef = useRef<Map<string, number>>(new Map());
   const cekaRef = useRef<Map<string, number>>(new Map());
+  /** Díly, které se čtečkou právě přidávají do inventury (id produktu). */
+  const pridavamRef = useRef<Map<string, Promise<void>>>(new Map());
   const bufferRef = useRef<Map<string, PolozkaInventury>>(new Map());
   const flushRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hlavickaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -242,6 +244,10 @@ export function InventuraTab({
     aplikovatInventury(await nactiInventury(activeServiceId));
   }, [activeServiceId, aplikovatInventury]);
 
+  /** Čerstvé řádky ze serveru; počet, který se právě ukládá, drží obrazovka (server ho ještě nemá). */
+  const sRozdelanymi = (cerstve: PolozkaInventury[]): PolozkaInventury[] =>
+    cerstve.map((c) => ((cekaRef.current.get(c.id) ?? 0) > 0 ? polozkyRef.current.find((x) => x.id === c.id) ?? c : c));
+
   const aplikovatPolozky = useCallback((id: string, r: Awaited<ReturnType<typeof nactiPolozky>>) => {
     if (vybranaRef.current !== id) return;
     if (r.error) {
@@ -249,8 +255,9 @@ export function InventuraTab({
       setNactenoPolozky(true);
       return;
     }
-    polozkyRef.current = r.data;
-    setPolozky(r.data);
+    const radky = sRozdelanymi(r.data);
+    polozkyRef.current = radky;
+    setPolozky(radky);
     setNactenoPolozky(true);
   }, [activeServiceId]);
 
@@ -524,6 +531,9 @@ export function InventuraTab({
     const k = kod.trim();
     if (!k || !vybrana || vybrana.status !== "open") return;
     setKod("");
+    const produkt = najdiProduktPodleKodu(products, k);
+    // Druhé pípnutí dílu, který se do inventury teprve přidává: počkat na jeho řádek, jinak by se kus ztratil.
+    if (produkt) await pridavamRef.current.get(produkt.id);
     const radek = najdiPodleKodu(polozkyRef.current, k);
     if (radek) {
       if (radek.id in rozepsaneRef.current) {
@@ -535,7 +545,6 @@ export function InventuraTab({
       if (ok) zvyraznit(radek.id);
       return;
     }
-    const produkt = najdiProduktPodleKodu(products, k);
     if (!produkt) {
       showToast(tr("Kód „{k}“ nepatří žádnému produktu ve skladu.", { k }), "error");
       return;
@@ -546,7 +555,9 @@ export function InventuraTab({
       if (ok) zvyraznit(existujici.id);
       return;
     }
-    await pridatDoInventury(produkt.id, 1);
+    const pridani = pridatDoInventury(produkt.id, 1).finally(() => pridavamRef.current.delete(produkt.id));
+    pridavamRef.current.set(produkt.id, pridani);
+    await pridani;
   };
 
   const pridatDoInventury = async (productId: string, pocet: number | null) => {
@@ -558,7 +569,10 @@ export function InventuraTab({
     }
     const polozkyRes = await nactiPolozky(vybrana.id);
     if (vybranaRef.current !== vybrana.id) return;
-    if (!polozkyRes.error) zmenPolozky(() => polozkyRes.data);
+    if (!polozkyRes.error) {
+      const radky = sRozdelanymi(polozkyRes.data);
+      zmenPolozky(() => radky);
+    }
     const nova = polozkyRes.data.find((p) => p.id === r.data);
     if (nova && pocet !== null) await ulozitRadek(nova, pocet);
     if (nova) {
