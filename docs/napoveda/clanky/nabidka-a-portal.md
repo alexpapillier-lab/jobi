@@ -68,6 +68,8 @@ Rozhodnutí se okamžitě objeví v zakázce i s časem. Nemusíte zákazníkovi
 
 Rozhodnutí může zapsat jen zákazník v portálu. V jobi nabídku za zákazníka schválit ani zamítnout nejde a nabídku, o které už rozhodl, nejde dodatečně změnit ani zrušit. Když se cena změní, pošlete mu novou nabídku tlačítkem **Poslat novou nabídku**. Původní rozhodnutí zůstane v historii portálu.
 
+Jakmile zakázku vydáte nebo stornujete, nabídka bez odpovědi zákazníkovi z portálu zmizí a schválit ji už nejde. Když zakázku znovu otevřete, nabídka se vrátí.
+
 ## Upozornění na rozhodnutí zákazníka
 
 Když zákazník schválí nebo zamítne nabídku nebo podepíše převzetí, jobi vám to hned ukáže v aplikaci. Uvidíte bublinu s kódem zakázky a tlačítkem **Otevřít zakázku**. Když máte povolená systémová oznámení (například kvůli chatu týmu) a jobi zrovna nemáte v popředí, přijde i systémové oznámení. Upozornění uvidí jen ti, kdo mají přístup k pobočce zakázky.
