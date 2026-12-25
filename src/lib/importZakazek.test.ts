@@ -12,6 +12,7 @@ import {
   radkyHistorie,
   zapisZakazky,
   type KlientZapisu,
+  type RadekZakazky,
   type StavServisu,
 } from "./importZakazek";
 
@@ -268,6 +269,33 @@ describe("importZakazek – zápis po dávkách", () => {
   });
 });
 
+describe("importZakazek – ztracená odpověď serveru", () => {
+  it("uložená dávka se nezaloží podruhé, počítá se jako založená a má historii", async () => {
+    const zakazky = new Map<string, { code: string }>();
+    const historie: Array<{ ticket_id: string }> = [];
+    let ztrat = true;
+    const klient: KlientZapisu = {
+      from: (tabulka) => ({
+        insert: async (radky) => {
+          const pole = (Array.isArray(radky) ? radky : [radky]) as Array<{ id: string; code: string; ticket_id: string }>;
+          if (tabulka === "ticket_history") { historie.push(...pole); return { error: null }; }
+          if (pole.some((r) => zakazky.has(r.id))) return { error: { code: "23505", message: 'duplicate key value violates unique constraint "tickets_pkey"' } };
+          if (pole.some((r) => r.code === "CIZI")) return { error: { code: "23505", message: 'duplicate key value violates unique constraint "tickets_service_code_uq"' } };
+          for (const r of pole) zakazky.set(r.id, r);
+          if (ztrat) { ztrat = false; return { error: { message: "Failed to fetch" } }; }
+          return { error: null };
+        },
+      }),
+    };
+    const radek = (code: string) => ({ code }) as RadekZakazky;
+    const zmeny = [{ created_at: "2024-01-01T00:00:00.000Z", status: "received", stavText: "Přijato", kdo: null }];
+    const v = await zapisZakazky(klient, "svc", [radek("A"), radek("B"), radek("CIZI")], undefined, 2, { A: zmeny });
+    expect(v).toMatchObject({ novych: 2, preskoceno: 1, chyb: 0, historie: { zapsano: 1, chyb: 0 } });
+    expect([...zakazky.values()].map((z) => z.code)).toEqual(["A", "B"]);
+    expect(zakazky.get(historie[0].ticket_id)?.code).toBe("A");
+  });
+});
+
 describe("importZakazek – historie stavů", () => {
   const ted = () => "2026-09-26T10:00:00.000Z";
 
@@ -302,7 +330,7 @@ describe("importZakazek – historie stavů", () => {
     ]);
   });
 
-  it("zápis: id zakázek z insert…select, historie po zakázkách, chyba historie nezruší zakázky", async () => {
+  it("zápis: id zakázek z aplikace, historie po zakázkách, chyba historie nezruší zakázky", async () => {
     const vlozeno: Record<string, unknown[]> = { tickets: [], ticket_history: [] };
     let historieSpadne = false;
     const klient: KlientZapisu = {
@@ -311,10 +339,7 @@ describe("importZakazek – historie stavů", () => {
           const pole = (Array.isArray(radky) ? radky : [radky]) as Array<Record<string, unknown>>;
           const chyba = tabulka === "ticket_history" && historieSpadne ? { message: "rls" } : null;
           if (!chyba) vlozeno[tabulka].push(...pole);
-          const vysledek = { error: chyba };
-          return Object.assign(Promise.resolve(vysledek), {
-            select: async () => ({ data: pole.map((r, i) => ({ id: `id-${String(r.code)}-${i}`, code: String(r.code) })), error: null }),
-          });
+          return Promise.resolve({ error: chyba });
         },
       }),
     };
@@ -326,13 +351,13 @@ describe("importZakazek – historie stavů", () => {
     const historie = { A: [{ created_at: "2024-01-01T00:00:00.000Z", status: "received", stavText: "Přijato", kdo: null }, { created_at: "2024-01-02T00:00:00.000Z", status: "issued", stavText: "Vydáno", kdo: null }] };
     const v = await zapisZakazky(klient, "svc", [radek("A"), radek("B")], undefined, 200, historie);
     expect(v).toMatchObject({ novych: 2, historie: { zapsano: 2, chyb: 0 } });
-    expect(vlozeno.ticket_history.map((r) => (r as { ticket_id: string }).ticket_id)).toEqual(["id-A-0", "id-A-0"]);
+    expect(vlozeno.ticket_history.map((r) => (r as { ticket_id: string }).ticket_id)).toEqual([(vlozeno.tickets[0] as { id: string }).id, (vlozeno.tickets[0] as { id: string }).id]);
 
     historieSpadne = true;
     const v2 = await zapisZakazky(klient, "svc", [radek("C")], undefined, 200, { C: historie.A });
     expect(v2).toMatchObject({ novych: 1, historie: { zapsano: 0, chyb: 2 } });
 
-    // Bez historie se select nevolá a výsledek je stejný jako dřív.
+    // Bez historie je výsledek stejný jako dřív.
     const v3 = await zapisZakazky(klient, "svc", [radek("D")]);
     expect(v3).toEqual({ novych: 1, preskoceno: 0, chyb: 0, chyby: [] });
   });

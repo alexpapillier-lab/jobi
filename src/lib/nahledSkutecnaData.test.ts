@@ -9,8 +9,9 @@
  * 12 měsíců a zaplacené faktuře nechal QR platbu.
  */
 import { describe, it, expect } from "vitest";
-import { invoiceToData, ticketToData } from "../../jobidocs/api/recent";
-import { ticketDocumentData, invoiceDocumentData } from "./documentData";
+import { claimToData, invoiceToData, ticketToData } from "../../jobidocs/api/recent";
+import { claimDocumentData, ticketDocumentData, invoiceDocumentData } from "./documentData";
+import type { WarrantyClaimRow } from "../pages/Orders/hooks/useWarrantyClaims";
 import { mapSupabaseTicketToTicketEx } from "../pages/Orders/mapovani";
 import { delkaZarukyOpravy, nastaveniZarukyZConfigu } from "./zarukaOpravy";
 
@@ -132,5 +133,36 @@ describe("náhled na skutečných datech = skutečný tisk", () => {
     const d = invoiceToData({ ...FAKTURA, status: "paid", paid_at: "2026-12-06T10:00:00.000Z", payment_method: "card" }, POLOZKY, SERVIS);
     expect(d.payment?.spayd).toBeUndefined();
     expect(d.note).toContain("Uhrazeno 6. 12. 2026 kartou");
+  });
+});
+
+describe("náhled reklamace = tisk", () => {
+  const REKLAMACE = {
+    id: "r1", code: "R26000007", source_ticket_id: "t1",
+    customer_name: "Jana Vzorná", customer_company: "Vzor s.r.o.", customer_ico: "87654321", customer_email: "jana@example.cz",
+    customer_address_street: "Dlouhá 5", customer_address_city: "Brno", customer_address_zip: "602 00",
+    device_label: null, device_brand: "Apple", device_model: "iPhone 13", device_imei: "350000000000001", device_passcode: "bez kódu",
+    device_condition: "Oděrky", device_accessories: "Kryt", device_note: "Spěchá", notes: "Znovu nenabíjí",
+    received_at: "2026-12-01T09:00:00.000Z", created_at: "2026-12-01T09:00:00.000Z", completed_at: "2026-12-05T15:00:00.000Z", released_at: null,
+    expected_completion_at: "2026-12-06T12:00:00.000Z", handoff_method: "osobně",
+    claimed_repairs: [{ id: "a", name: "Výměna konektoru", price: 1490 }, { id: "b", name: "Čištění" }],
+    resolution_summary: JSON.stringify([{ id: "x", name: "Výměna konektoru", price: 0, cost: 200 }]),
+  };
+
+  it.each([
+    ["prijemka_reklamace", REKLAMACE],
+    ["vydejka_reklamace", REKLAMACE],
+    ["vydejka_reklamace", { ...REKLAMACE, customer_ico: null, released_at: "2026-12-07T10:00:00.000Z" }],
+    ["vydejka_reklamace", { ...REKLAMACE, resolution_summary: "Reklamace neuznána" }],
+  ] as const)("%s", (docType, radek) => {
+    const zaruka = nastaveniZarukyZConfigu({});
+    const claim = radek as unknown as WarrantyClaimRow;
+    const tisk = claimDocumentData(claim, FIRMA, "Z-2026-0042", docType === "vydejka_reklamace"
+      ? { warrantyMonths: delkaZarukyOpravy([], () => null, !!radek.customer_ico, zaruka), releasedAt: radek.completed_at }
+      : undefined);
+    const { service: _s, ...cekano } = tisk;
+    const { service: _n, ...nahled } = claimToData(radek, SERVIS, docType, { zaruka, rootOwnerId: null }, "Z-2026-0042");
+    expect(JSON.parse(JSON.stringify(nahled))).toEqual(JSON.parse(JSON.stringify(cekano)));
+    expect(tisk.warranty?.months).toBe(docType === "prijemka_reklamace" || !radek.resolution_summary.startsWith("[") ? undefined : radek.customer_ico ? 12 : 24);
   });
 });
