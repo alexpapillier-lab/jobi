@@ -17,7 +17,7 @@
  * se nedalo odlišit od věty, která náhodou začíná mřížkou.
  */
 
-import { podminkyHledani, vzorHledani } from "./bezDiakritiky";
+import { podminkyZaznamu, sloupceHledani } from "./hledaniZaznamu";
 import { supabase } from "./supabaseClient";
 import { devWarn } from "./devLog";
 import { tr } from "../i18n/preklad";
@@ -1013,16 +1013,17 @@ export async function napovezZminky(serviceId: string, dotaz: string): Promise<N
   const k = klient();
   const d = dotaz.trim();
   if (!k) return [];
+  const sloupce = sloupceHledani(d);
   const [zakazky, zakaznici] = await Promise.all([
     k
       .from("tickets")
       .select("id, code, customer_name, title")
       .eq("service_id", serviceId)
       .is("deleted_at", null)
-      .or(podminkyHledani(["code", "customer_name"], d).join(","))
+      .or(podminkyZaznamu(sloupce.zakazky, d))
       .order("created_at", { ascending: false })
       .limit(8),
-    k.from("customers").select("id, name, phone").eq("service_id", serviceId).filter("name", "imatch", vzorHledani(d)).limit(5),
+    k.from("customers").select("id, name, phone").eq("service_id", serviceId).or(podminkyZaznamu(sloupce.zakaznici, d)).limit(5),
   ]);
   const vysledek: NapovedaZminky[] = [];
   for (const t of ((zakazky.data ?? []) as Record<string, unknown>[])) {

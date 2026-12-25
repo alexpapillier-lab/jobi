@@ -97,7 +97,7 @@ export function useNacitaniZakazek(activeServiceId: string | null, celySeznam: b
   const [ticketsPartial, setTicketsPartial] = useState(false);
   const [ticketsError, setTicketsError] = useState<string | null>(null);
   const [cloudClaims, setCloudClaims] = useState<WarrantyClaimRow[]>([]);
-  const [claimsLoading, setClaimsLoading] = useState(false);
+  const [claimsLoading, setClaimsLoading] = useState(true);
   const [claimsError, setClaimsError] = useState<string | null>(null);
   // Refs for race condition protection
   const ticketsReqIdRef = useRef(0);

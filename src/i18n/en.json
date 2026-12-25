@@ -1799,6 +1799,7 @@
   "Reklamace§sloupec": "Claims",
   "Reklamace§zalozka": "Warranty claims",
   "Reklamaci mezitím převedl někdo jiný. Nově založenou zakázku zkontrolujte, ať není dvakrát.": "Someone else has already turned this claim into a job. Check the newly created job so it isn’t there twice.",
+  "Reklamaci se nepodařilo otevřít. Obnovte stránku a zkuste to znovu.": "Couldn’t open the claim. Refresh the page and try again.",
   "Reklamaci založíte tlačítkem „+ Nová reklamace“ nahoře – navazuje na už dokončenou zakázku.": "Create a warranty claim with the “New warranty claim” button at the top – it follows on from a completed job.",
   "Reklamovaná závada": "Claimed fault",
   "Reklamované opravy": "Repairs claimed",

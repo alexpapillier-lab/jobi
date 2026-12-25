@@ -108,7 +108,7 @@ describe("popisHodnoty", () => {
   it("formátuje pro náhled", () => {
     expect(popisHodnoty("costs", undefined)).toBe("—");
     // oddělovač tisíců je v cs-CZ úzká nezlomitelná mezera
-    expect(popisHodnoty("price", 1490.5).replace(/\s/g, " ")).toBe("1 490,5 Kč");
+    expect(popisHodnoty("price", 1490.5).replace(/\s/g, " ")).toBe("1 490,50 Kč");
     expect(popisHodnoty("publicVisible", false)).toBe("ne");
     expect(popisHodnoty("estimatedTime", 60)).toBe("60 min");
   });

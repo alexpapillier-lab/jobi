@@ -163,7 +163,7 @@ export function TicketFaktura({ cislo }: { cislo?: string | null }) {
   return (
     <span
       title={tr("Vyfakturováno v {cislo}", { cislo })}
-      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--success-text)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--pismo-stitku, var(--success-text))", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {cislo}
     </span>
@@ -176,7 +176,7 @@ export function TicketZapujcka({ nazev }: { nazev?: string | null }) {
   return (
     <span
       title={tr("Zákazník má půjčené náhradní zařízení {nazev} – při vydání si ho převezměte zpět", { nazev })}
-      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--warning-text)", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--pismo-stitku, var(--warning-text))", background: "color-mix(in srgb, currentColor 10%, transparent)", border: "1px solid color-mix(in srgb, currentColor 35%, transparent)", borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {tr("Vrátit náhradní zařízení")}
     </span>
