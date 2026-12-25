@@ -8,6 +8,7 @@ import { border, odkaz, pole, popisek, upozorneni } from "./styly";
 import { datum, kc, type Prehled } from "./typy";
 import type { AkceOdmen } from "./useOdmenyAkce";
 import { tr } from "../../i18n/preklad";
+import { nactiPodleId } from "../../lib/fetchAllPages";
 
 /** Ruční odměny čekající na schválení. Zobrazuje se, jen když je co ukázat. */
 export function KeSchvaleni({ data, akce, cekajiciJinde, otevriZakazku }: {
@@ -33,8 +34,8 @@ export function KeSchvaleni({ data, akce, cekajiciJinde, otevriZakazku }: {
       // deno-lint-ignore no-explicit-any
       const sb = supabase as any;
       const [{ data: t }, { data: u }] = await Promise.all([
-        sb.from("tickets").select("id, status, performed_repairs").in("id", ids),
-        sb.from("odmeny_upravy").select("ticket_id, polozka_id, nabidnuto, vyrazeno").in("ticket_id", ids),
+        nactiPodleId<Record<string, unknown>>(ids, (d) => sb.from("tickets").select("id, status, performed_repairs").in("id", d)),
+        nactiPodleId<Record<string, unknown>>(ids, (d) => sb.from("odmeny_upravy").select("ticket_id, polozka_id, nabidnuto, vyrazeno").in("ticket_id", d)),
       ]);
       if (zruseno) return;
       const zakazky = new Map(((t ?? []) as Record<string, unknown>[]).map((z) => [String(z.id), z]));
