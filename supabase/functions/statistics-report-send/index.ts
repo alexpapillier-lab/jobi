@@ -135,7 +135,7 @@ serve(async (req) => {
     return json({ ok: true, sent_to: prijemci, obdobi: obdobi.nazev, filename: report.nazevSouboru });
   } catch (e) {
     console.error("[statistics-report-send]", e);
-    return json({ error: e instanceof Error ? e.message : String(e) }, 500);
+    return json({ error: "Report se teď nepodařilo sestavit. Zkuste to prosím za chvíli." }, 500);
   }
 
   function json(data: unknown, status = 200) {
@@ -274,7 +274,7 @@ async function uzOdeslano(svc: Svc, serviceId: string, klic: string): Promise<bo
 }
 
 async function zapsatOdeslani(svc: Svc, z: { serviceId: string; klic: string; frekvence: string; nazevObdobi: string; prijemci: string[]; planovane: boolean; ok: boolean; chyba: string | null }) {
-  const { error } = await svc.from("statistiky_report_odeslani").insert({
+  const radek = {
     service_id: z.serviceId,
     klic: z.klic,
     frekvence: z.frekvence,
@@ -283,7 +283,10 @@ async function zapsatOdeslani(svc: Svc, z: { serviceId: string; klic: string; fr
     planovane: z.planovane,
     ok: z.ok,
     chyba: z.chyba,
-  });
+  };
+  let { error } = await svc.from("statistiky_report_odeslani").insert(radek);
+  // Bez záznamu by plánovač odeslaný report za hodinu poslal znovu.
+  if (error) ({ error } = await svc.from("statistiky_report_odeslani").insert(radek));
   if (error) console.error("[statistics-report-send] záznam o odeslání:", error.message);
 }
 
@@ -294,10 +297,13 @@ async function zapsatOdeslani(svc: Svc, z: { serviceId: string; klic: string; fr
 type ConfigServisu = { statistiky_report?: unknown; companyData?: Record<string, unknown>; abbreviation?: string } & Record<string, unknown>;
 
 async function nactiNastaveni(svc: Svc, serviceId: string): Promise<{ config: ConfigServisu; nazevServisu: string; sluzba: Record<string, unknown> | null }> {
-  const [{ data: sluzba }, { data: nast }] = await Promise.all([
+  const [{ data: sluzba, error: sluzbaErr }, { data: nast, error: nastErr }] = await Promise.all([
     svc.from("services").select("name, vat_payer, prices_include_vat, default_vat_rate").eq("id", serviceId).maybeSingle(),
     svc.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle(),
   ]);
+  // Bez plátcovství DPH a nastavení by report odešel s jinými čísly, než ukazuje aplikace.
+  if (sluzbaErr) throw new Error(`services: ${sluzbaErr.message}`);
+  if (nastErr) throw new Error(`service_settings: ${nastErr.message}`);
   return {
     config: ((nast as { config?: ConfigServisu } | null)?.config ?? {}) as ConfigServisu,
     nazevServisu: (sluzba as { name?: string } | null)?.name ?? "",
@@ -407,6 +413,10 @@ async function sestavReport(
     nactiOtevrene(svc, serviceId),
   ]);
   if (clenove.error) throw new Error(`statistiky_clenove: ${clenove.error.message}`);
+  // Bez stavů by vyšly všechny zakázky jako otevřené a zákazníci s nulovým
+  // obratem. Neúplný report se neposílá – plánovač to za hodinu zkusí znovu.
+  if (stavyServisu.error) throw new Error(`service_statuses: ${stavyServisu.error.message}`);
+  if (pobocky.error) throw new Error(`branches: ${pobocky.error.message}`);
 
   const stavy = (stavyServisu.data ?? []) as StavServisu[];
   const stavPodleKlice = new Map(stavy.map((s) => [s.key, s]));
@@ -552,10 +562,8 @@ async function pocetReklamaci(svc: Svc, serviceId: string, od: Date, doVylucne: 
     .eq("service_id", serviceId)
     .gte("created_at", od.toISOString())
     .lt("created_at", doVylucne.toISOString());
-  if (error) {
-    console.warn("[statistics-report-send] reklamace:", error.message);
-    return 0;
-  }
+  // Nula by v reportu vypadala jako měsíc bez reklamací.
+  if (error) throw new Error(`warranty_claims: ${error.message}`);
   return count ?? 0;
 }
 
@@ -595,7 +603,7 @@ async function nactiZakazkyProZebricky(svc: Svc, serviceId: string, obdobi: Obdo
       q = rezim === "prijate"
         ? q.gte("created_at", od12Iso(obdobi)).lt("created_at", doIso)
         : q.gte("completed_at", odIso).lt("completed_at", doIso);
-      const { data, error } = await q.order("created_at", { ascending: true }).range(i * strana, (i + 1) * strana - 1);
+      const { data, error } = await q.order("created_at", { ascending: true }).order("id", { ascending: true }).range(i * strana, (i + 1) * strana - 1);
       if (error) throw new Error(`tickets: ${error.message}`);
       const radky = (data ?? []) as unknown as Array<ZakazkaRadek & { id: string }>;
       for (const r of radky) podleId.set(r.id, r);
