@@ -83,7 +83,7 @@ export function HandoffOptionsSettingsSection({ activeServiceId }: { activeServi
       )}
       <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>{tr("Způsoby převzetí a předání")}</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>
-        {tr("Možnosti pro „Způsob převzetí“ a „Způsob předání“ při zakládání a úpravě zakázky. V zakázce lze vybírat pouze z tohoto seznamu (dropdown). Změny se ukládají automaticky.")}
+        {tr("Možnosti pro „Způsob převzetí“ a „Způsob předání“ při zakládání a úpravě zakázky. V zakázce jde vybrat jen z tohoto seznamu. Změny se ukládají automaticky.")}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
         <div>
