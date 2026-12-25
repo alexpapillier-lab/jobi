@@ -79,3 +79,12 @@ describe("minutový strop a události", () => {
 it("přesunutá rezervace má pro připomínku nový klíč", () => {
   expect(zdroj("supabase/functions/rezervace-pripominka/index.ts")).toMatch(/rez-pripominka-\$\{[^}]+\}-\$\{new Date\(r\.preferred_at\)\.getTime\(\)\}/);
 });
+
+it("vypršelý odkaz do portálu se do zprávy nedá, vymění se za nový se stejnou platností jako v databázi", () => {
+  const f = zdroj("supabase/functions/automations-run/index.ts");
+  expect(f).toMatch(/TICKET_COLUMNS =[^;]*portal_token_expires_at/);
+  expect(f).toMatch(/if \(stary && !odkazVyprsel\([^\n]*\)\) return stary;/);
+  const dni = Number(/PLATNOST_ODKAZU_PO_UZAVRENI_MS = (\d+) \*/.exec(f)?.[1]);
+  const sql = zdroj("supabase/migrations/20270106090000_portal_platnost_a_rozhodnuti.sql");
+  expect(sql).toContain(`interval '${dni} days'`);
+});
