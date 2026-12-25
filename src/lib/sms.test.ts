@@ -1165,7 +1165,7 @@ describe("aplikace ukáže hlášku o vyčerpaném balíčku", () => {
     const chat = readFileSync(join(KOREN, "src/components/SmsChat.tsx"), "utf8");
     expect(chat).toMatch(/const msg = \(data\.uncertain \? data\.error : data\.detail \?\? data\.error \?\? raw\)/);
     // A rozepsaný text se vrátí do políčka, ať o něj uživatel nepřijde.
-    expect(chat).toMatch(/setInput\(body\)/);
+    expect(chat).toMatch(/setInput\([^)]*\) \? `\$\{body\}\\n\$\{mezitim\}` : body\)/);
   });
 
   it("žádná cesta v aplikaci neposílá SMS mimo edge funkci", () => {
