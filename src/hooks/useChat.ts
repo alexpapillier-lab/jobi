@@ -90,11 +90,17 @@ export type UseChatVstup = {
   serviceId: string | null;
   userId: string | null;
   zapnuto: boolean;
-  /** Je panel otevřený? Podle toho se rozhoduje o upozornění a označení přečteno. */
+  /** Je panel otevřený? Podle toho se načítají zprávy. */
   otevreno: boolean;
+  /**
+   * Je vidět vlákno aktivního kanálu? Podle toho se rozhoduje o upozornění a
+   * označení přečteno. Panel může být otevřený na SMS nebo na seznamu
+   * konverzací – zpráva od kolegy se tam dřív tiše označila za přečtenou.
+   */
+  vlaknoVidet: boolean;
 };
 
-export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) {
+export function useChat({ serviceId, userId, zapnuto, otevreno, vlaknoVidet }: UseChatVstup) {
   const aktivni = !!serviceId && !!userId && zapnuto;
   const { clenove, jmeno: jmenoClena } = useClenoveServisu(serviceId, aktivni);
   /* Majitel aplikace se v chatu ostatním neukazuje (není mezi lidmi ani
@@ -127,6 +133,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   // Realtime callbacky potřebují aktuální stav bez opakovaného přihlašování odběru.
   const aktivniKanalRef = useRef(aktivniKanal);
   const otevrenoRef = useRef(otevreno);
+  const vlaknoVidetRef = useRef(vlaknoVidet);
   const kanalyRef = useRef(kanaly);
   const jmenoRef = useRef(jmeno);
   const serverZpravyRef = useRef(serverZpravy);
@@ -138,6 +145,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
   ztlumeneRef.current = ztlumene;
   aktivniKanalRef.current = aktivniKanal;
   otevrenoRef.current = otevreno;
+  vlaknoVidetRef.current = vlaknoVidet;
   kanalyRef.current = kanaly;
   jmenoRef.current = jmeno;
   serverZpravyRef.current = serverZpravy;
@@ -221,7 +229,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       setServerZpravy(zpravy);
       setMaStarsi(dalsi);
       setPripnuta(pin);
-      if (otevrenoRef.current && oknoMaFokus()) oznacAktivniPrecteno();
+      if (vlaknoVidetRef.current && oknoMaFokus()) oznacAktivniPrecteno();
     } catch (e) {
       if (id === nacteni.current) setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : tr("Zprávy se nenačetly"));
     } finally {
@@ -300,7 +308,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
         return out.slice().sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
       });
       if (dalsi) setMaStarsi(true);
-      if (otevrenoRef.current && oknoMaFokus()) oznacAktivniPrecteno();
+      if (vlaknoVidetRef.current && oknoMaFokus()) oznacAktivniPrecteno();
     } catch {
       /* zkusí se při dalším připojení */
     }
@@ -337,7 +345,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
           return;
         }
 
-        const ctu = vAktivnim && otevrenoRef.current && oknoMaFokus();
+        const ctu = vAktivnim && vlaknoVidetRef.current && oknoMaFokus();
         setPrehled((prev) => prehledPoZprave(prev, kanal, zprava, { userId, prectena: ctu }));
         if (vAktivnim) {
           setServerZpravy((prev) => slouc(prev, zprava));
@@ -353,7 +361,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
             jeCizi,
             kanal,
             aktivniKanal: aktivniKanalRef.current,
-            panelOtevren: otevrenoRef.current,
+            panelOtevren: vlaknoVidetRef.current,
             oknoMaFokus: oknoMaFokus(),
             rezim: rezimRef.current,
             ztlumeno: ztlumeneRef.current.includes(kanal),
@@ -398,7 +406,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
 
   // Návrat do okna s otevřeným panelem = přečteno.
   useEffect(() => {
-    if (!aktivni || !otevreno) return;
+    if (!aktivni || !vlaknoVidet) return;
     const naFokus = () => {
       if (oknoMaFokus() && (neprectene[aktivniKanalRef.current] ?? 0) > 0) oznacAktivniPrecteno();
     };
@@ -408,14 +416,14 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       window.removeEventListener("focus", naFokus);
       document.removeEventListener("visibilitychange", naFokus);
     };
-  }, [aktivni, otevreno, neprectene, oznacAktivniPrecteno]);
+  }, [aktivni, vlaknoVidet, neprectene, oznacAktivniPrecteno]);
 
   /* Čára „Nové zprávy“: počet nepřečtených v okamžiku otevření kanálu.
      Musí se zapamatovat dřív, než ho další efekt vynuluje. */
   useEffect(() => {
-    if (!aktivni || !otevreno) return;
+    if (!aktivni || !vlaknoVidet) return;
     setHranice({ kanal: aktivniKanal, pocet: neprecteneRef.current[aktivniKanal] ?? 0, id: null });
-  }, [aktivni, otevreno, aktivniKanal]);
+  }, [aktivni, vlaknoVidet, aktivniKanal]);
 
   // Id zprávy, nad kterou čára je – jednou po načtení zpráv kanálu, ať se
   // s dalšími příchozími zprávami neposouvá.
@@ -428,9 +436,9 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
 
   // Otevření panelu / přepnutí kanálu s nepřečtenými = přečteno.
   useEffect(() => {
-    if (!aktivni || !otevreno) return;
+    if (!aktivni || !vlaknoVidet) return;
     if ((neprectene[aktivniKanal] ?? 0) > 0 && oknoMaFokus()) oznacAktivniPrecteno();
-  }, [aktivni, otevreno, aktivniKanal, neprectene, oznacAktivniPrecteno]);
+  }, [aktivni, vlaknoVidet, aktivniKanal, neprectene, oznacAktivniPrecteno]);
 
   const odeslat = useCallback(
     (v: { text: string; mentions?: Zminka[]; attachments?: PrilohaChatu[] }) => {

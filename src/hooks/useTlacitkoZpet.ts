@@ -89,6 +89,8 @@ export function useTlacitkoZpet<T extends string>(zapnuto: boolean, stranka: T, 
         const cil = pole && okno.contains(pole) && pole.getAttribute("aria-expanded") === "true" ? pole : okno;
         cil.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
       } else if (zpet.length > 0) {
+        // Skutečné kliknutí pole opustí a tím uloží (detail zásilky); tady to musí udělat kód.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         zpet[zpet.length - 1].click();
       } else if (zasobnik.current.length > 0) {
         prejdiRef.current(zasobnik.current[zasobnik.current.length - 1] as T);

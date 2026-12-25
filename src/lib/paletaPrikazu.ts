@@ -41,13 +41,13 @@ export const MIN_DOTAZ_ZAZNAMU = 3;
 type Zaznam = { typ: string; id: string; popis: string; detail: string };
 
 /**
- * Nalezené zakázky a zákazníci jako položky palety. Patří až za ostatní:
+ * Nalezené zakázky, zákazníci a reklamace jako položky palety. Patří až za ostatní:
  * dorazí se zpožděním a nesmí změnit, co udělá Enter pod rukama.
  */
 export function prikazyZeZaznamu(zaznamy: readonly Zaznam[]): Prikaz[] {
   return zaznamy
-    .filter((z) => z.typ === "zakazka" || z.typ === "zakaznik")
-    .map((z) => ({ klic: `${z.typ}:${z.id}`, nazev: z.popis, detail: z.detail, druh: z.typ === "zakazka" ? trText("Zakázka") : trText("Zákazník") }));
+    .filter((z) => z.typ === "zakazka" || z.typ === "zakaznik" || z.typ === "reklamace")
+    .map((z) => ({ klic: `${z.typ}:${z.id}`, nazev: z.popis, detail: z.detail, druh: z.typ === "zakazka" ? trText("Zakázka") : z.typ === "reklamace" ? trText("Reklamace") : trText("Zákazník") }));
 }
 
 /* ---- předání hledaného textu seznamu zakázek ---- */

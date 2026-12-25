@@ -18,6 +18,7 @@ import {
   prepniReakci,
   pridejDoFronty,
   proberFrontu,
+  rozdelCislaZakazek,
   rozdelTextPodleZminek,
   rozlozKlic,
   seradKanaly,
@@ -254,5 +255,18 @@ describe("kdy upozornit", () => {
     expect(maUpozornit({ ...zaklad, jeCizi: true, oknoMaFokus: false })).toBe(true);
     expect(maUpozornit({ ...zaklad, jeCizi: true, panelOtevren: false })).toBe(true);
     expect(maUpozornit({ ...zaklad, jeCizi: true, aktivniKanal: "dm:x" })).toBe(true);
+  });
+});
+
+describe("čísla zakázek napsaná rukou", () => {
+  const kody = (t: string) => rozdelCislaZakazek(t).filter((c) => c.kod).map((c) => c.kod);
+  it("najde číslo s křížkem i bez něj a text zůstane celý", () => {
+    const t = "Mrkni na IRP26000050, prosím, a #SN26000012.";
+    expect(kody(t)).toEqual(["IRP26000050", "SN26000012"]);
+    expect(rozdelCislaZakazek(t).map((c) => c.text).join("")).toBe(t);
+  });
+  it("adresa, delší kód ani běžný text odkazem nejsou", () => {
+    expect(kody("https://x.cz/IRP26000050 ABCIRP260000501234 XIRPAB26000050 iPhone 13 A2633 777123456")).toEqual([]);
+    expect(rozdelCislaZakazek("ahoj")).toEqual([{ text: "ahoj", kod: null }]);
   });
 });

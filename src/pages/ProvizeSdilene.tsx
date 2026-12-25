@@ -1,5 +1,6 @@
 import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavratNaStranku } from "../hooks/useNavratNaStranku";
 import { supabase } from "../lib/supabaseClient";
 import { formatCurrency } from "../lib/invoiceMath";
 import { CoinsIcon } from "../components/icons";
@@ -39,7 +40,7 @@ type Vyuctovani = {
 const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
 const datum = (iso: string) => new Date(iso).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" });
 
-export function ProvizeSdilene({ activeServiceId, onOpenTicket }: { activeServiceId: string | null; onOpenTicket?: (ticketId: string) => void }) {
+export function ProvizeSdilene({ activeServiceId, onOpenTicket, aktivni = true }: { activeServiceId: string | null; onOpenTicket?: (ticketId: string) => void; aktivni?: boolean }) {
   const [data, setData] = useState<{ polozky: Polozka[]; vyuctovani: Vyuctovani[] } | null>(null);
   const [chyba, setChyba] = useState<string | null>(null);
   const [nacitam, setNacitam] = useState(false);
@@ -65,6 +66,7 @@ export function ProvizeSdilene({ activeServiceId, onOpenTicket }: { activeServic
     setFiltr("nevyuctovane");
     void nacti();
   }, [nacti]);
+  useNavratNaStranku(aktivni, () => void nacti());
 
   const nevyuctovane = useMemo(() => (data?.polozky ?? []).filter((p) => p.vyuctovani_id === null), [data]);
   const soucet = nevyuctovane.reduce((s, p) => s + Number(p.provize), 0);

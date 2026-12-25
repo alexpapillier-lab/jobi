@@ -1141,13 +1141,16 @@ export default function App() {
   // Navigace ze zkratek – Orders posílá jobsheet:navigate (window i document)
   useEffect(() => {
     const onNav = (e: Event) => {
-      const ev = e as CustomEvent<{ page: NavKey; subsection?: string; openTicketId?: string; openCustomerId?: string; openShipmentId?: string; returnToPage?: NavKey; openSmsPhone?: string; openSmsName?: string }>;
+      const ev = e as CustomEvent<{ page: NavKey; subsection?: string; openTicketId?: string; openClaimId?: string; openCustomerId?: string; openShipmentId?: string; returnToPage?: NavKey; openSmsPhone?: string; openSmsName?: string }>;
       const page = ev.detail?.page;
       // Zmínka v chatu (#SN26000012, #Pavel Konečný) otevře rovnou detail.
       // `returnToPage` (stránka Dnes): po zavření detailu zpátky tam.
       if (page === "orders" && typeof ev.detail?.openTicketId === "string") {
         const zpet = ev.detail.returnToPage;
         setOpenTicketIntent({ ticketId: ev.detail.openTicketId, mode: "detail", ...(zpet === "dnes" ? { returnToPage: zpet } : {}) });
+      }
+      if (page === "orders" && typeof ev.detail?.openClaimId === "string") {
+        setOpenClaimIntent({ claimId: ev.detail.openClaimId });
       }
       if (page === "zasilky" && typeof ev.detail?.openShipmentId === "string") {
         setOtevritZasilku({ id: ev.detail.openShipmentId, n: Date.now() });
@@ -1800,6 +1803,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           {canViewStatistics && visitedPages.has("statistics") && (
             <div data-tour="page-statistics" style={{ display: activePage === "statistics" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "statistics"}>
               <Statistics
+                aktivni={activePage === "statistics"}
                 activeServiceId={activeServiceId}
                 obdobiZOdkazu={obdobiZOdkazuStatistik}
                 onOpenTicket={(ticketId) => {
@@ -1831,6 +1835,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           {provizeAvailable && visitedPages.has("provize") && (
             <div data-tour="page-provize" style={{ display: activePage === "provize" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "provize"}>
               <ProvizeSdilene
+                aktivni={activePage === "provize"}
                 activeServiceId={activeServiceId}
                 onOpenTicket={(ticketId) => {
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "provize" });

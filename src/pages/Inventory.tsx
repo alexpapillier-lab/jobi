@@ -1491,7 +1491,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       rezervovano: (id) => reservations.get(id) ?? 0,
     });
     stahnoutSoubor(csv, `sklad-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
-    showToast(tr("Exportováno {pocet} dílů", { pocet: filteredProducts.length }), "success");
+    showToast(trN(filteredProducts.length, "Exportován {n} díl", "Exportovány {n} díly", "Exportováno {n} dílů"), "success");
   };
 
   const addWarehouse = (name: string) => {
@@ -1592,8 +1592,11 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
     cekaHlaska.current = tr("Díl upraven");
   };
 
+  /** Formulář, jak se otevřel – podle něj se pozná rozepsaná úprava. */
+  const vychoziUprava = useRef("");
+  const upravaZmenena = !!editingProduct && JSON.stringify({ ...editProductData, modelSearch: "" }) !== vychoziUprava.current;
   const zacitUpravu = (p: Product) => {
-    setEditProductData({
+    const vychozi = {
       name: p.name,
       stock: String(p.stock),
       price: String(p.price),
@@ -1609,7 +1612,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       minStock: p.minStock == null ? "" : String(p.minStock),
       supplierId: p.supplierId || "",
       supplierSku: p.supplierSku || "",
-    });
+    };
+    vychoziUprava.current = JSON.stringify(vychozi);
+    setEditProductData(vychozi);
     setEditingProduct(p.id);
   };
 
@@ -3264,6 +3269,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       <InventoryDialog
         open={!!upravovany}
         onClose={() => setEditingProduct(null)}
+        rozepsano={upravaZmenena}
         title={tr("Upravit díl")}
         subtitle={tr("Počet kusů měníte v detailu dílu (+/−, Příjem, Výdej, Přesun) – zapíše se do historie.")}
         width={600}

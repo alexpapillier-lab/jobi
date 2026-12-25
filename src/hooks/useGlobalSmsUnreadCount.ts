@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { showIncomingSmsToast } from "../components/Toast";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { normalizePhone } from "../lib/phone";
-import { smsDoNotNotifyRef } from "./useSmsNotifications";
-import { naSmsPrecteno } from "../lib/smsPrecteni";
+import { jeKonverzaceVidet, naSmsPrecteno } from "../lib/smsPrecteni";
 import { nactiNeprecteneCelkem, type KlientPrehledu } from "../lib/smsPrehled";
 import { odebirejZmeny } from "../lib/zivyOdber";
 import { tr } from "../i18n/preklad";
@@ -75,7 +74,6 @@ export function useGlobalSmsUnreadCount(
         if (row.direction !== "inbound") return;
         const convId = row.conversation_id;
         if (!convId) return;
-        if (smsDoNotNotifyRef.conversationId === convId) return;
 
         const { data: conv, error: convErr } = await client
           .from("sms_conversations")
@@ -85,13 +83,7 @@ export function useGlobalSmsUnreadCount(
         if (convErr || !conv || conv.service_id !== serviceRef.current) return;
 
         const phoneNorm = normalizePhone(conv.customer_phone);
-        if (
-          smsDoNotNotifyRef.panelCustomerPhoneNorm &&
-          phoneNorm &&
-          phoneNorm === smsDoNotNotifyRef.panelCustomerPhoneNorm
-        ) {
-          return;
-        }
+        if (jeKonverzaceVidet(convId, phoneNorm ?? null)) return;
 
         let preview = String(row.body ?? "").trim().replace(/\s+/g, " ");
         if (preview.length > 120) preview = preview.slice(0, 117) + "…";

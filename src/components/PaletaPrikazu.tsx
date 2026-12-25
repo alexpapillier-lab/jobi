@@ -41,8 +41,11 @@ export function PaletaPrikazu({ prikazy, serviceId, onVyber }: { prikazy: Prikaz
     if (!otevreno || !serviceId || hledany.length < MIN_DOTAZ_ZAZNAMU) return;
     let zruseno = false;
     const t = window.setTimeout(() => {
-      void import("../lib/chat")
-        .then((m) => m.napovezZminky(serviceId, hledany))
+      void Promise.all([
+        import("../lib/chat").then((m) => m.napovezZminky(serviceId, hledany)),
+        import("../lib/hledaniZaznamu").then((m) => m.najdiReklamace(serviceId, hledany)),
+      ])
+        .then((z) => z.flat())
         .then((z) => { if (!zruseno) setZaznamy({ dotaz: hledany, servis: serviceId, polozky: prikazyZeZaznamu(z) }); })
         .catch(() => { /* Bez spojení zůstává hledání v seznamu zakázek. */ });
     }, 250);

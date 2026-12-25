@@ -45,7 +45,7 @@ export type OrdersProps = {
   openTicketIntent: OpenTicketIntent | null;
   onOpenTicketIntentConsumed: () => void;
 
-  openClaimIntent?: { claimId: string } | null;
+  openClaimIntent?: { claimId: string; returnToPage?: NavKey } | null;
   onOpenClaimIntentConsumed?: () => void;
 
   onOpenCustomer?: (customerId: string) => void;

@@ -5,7 +5,7 @@ import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "./Toast";
 import { klicOdeslani, odeslaniPotvrzeno } from "../lib/idempotence";
-import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, type KlientPrecteni } from "../lib/smsPrecteni";
+import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, registrujOtevrenyChat, type KlientPrecteni } from "../lib/smsPrecteni";
 import { poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
 import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
 import { vlozitText } from "../lib/rychleOdpovedi";
@@ -171,6 +171,13 @@ export function SmsChat({
     onInboundMarkedReadRef.current?.();
   }, []);
 
+  /** Vlákno je na obrazovce: okno v popředí a stránka s chatem není schovaná (display: none). */
+  const jeVidet = useCallback(() => chatJeVidet() && (scrollContainerRef.current?.getClientRects().length ?? 0) > 0, []);
+  useEffect(
+    () => registrujOtevrenyChat({ conversationId, telefon: phoneNorm, videt: jeVidet }),
+    [conversationId, phoneNorm, jeVidet],
+  );
+
   const messagesRef = useRef(messages);
   useEffect(() => {
     messagesRef.current = messages;
@@ -285,7 +292,7 @@ export function SmsChat({
           .map((r) => ({ ...r, direction: r.direction as "inbound" | "outbound", pending: false }));
         return nove.length === 0 ? prev : [...prev, ...nove].sort((a, b) => Date.parse(a.sent_at) - Date.parse(b.sent_at));
       });
-      if (zmeskane.some((r) => r.direction === "inbound" && !r.read_at) && chatJeVidet()) void oznacPrectene(conversationId);
+      if (zmeskane.some((r) => r.direction === "inbound" && !r.read_at) && jeVidet()) void oznacPrectene(conversationId);
     };
     const odhlasit = odebirejZmeny(`sms_messages:${conversationId}`, (kanal) => kanal
       .on(
@@ -310,7 +317,7 @@ export function SmsChat({
           scrollToBottom();
           // Zpráva přišla do otevřeného chatu: obsluha ji má před očima, takže
           // je přečtená. Dřív zůstala nepřečtená a odznak „1“ nezmizel.
-          if (row.direction === "inbound" && !row.read_at && chatJeVidet()) {
+          if (row.direction === "inbound" && !row.read_at && jeVidet()) {
             void oznacPrectene(conversationId);
           }
         }
@@ -325,7 +332,7 @@ export function SmsChat({
         }
       ), () => void dotahni());
     return () => { zruseno = true; odhlasit(); };
-  }, [conversationId, scrollToBottom, oznacPrectene]);
+  }, [conversationId, scrollToBottom, oznacPrectene, jeVidet]);
 
   // Zpráva, která přišla, když bylo okno na pozadí, se označí po návratu.
   /** Načte znovu stav odchozích zpráv, u kterých ještě nepřišla konečná doručenka. */
@@ -351,17 +358,24 @@ export function SmsChat({
   useEffect(() => {
     if (!conversationId || typeof document === "undefined") return;
     const poNavratu = () => {
-      if (chatJeVidet() && maNeprectenePrichozi(messagesRef.current)) void oznacPrectene(conversationId);
+      if (jeVidet() && maNeprectenePrichozi(messagesRef.current)) void oznacPrectene(conversationId);
       // Doručenky, které přišly, když bylo okno na pozadí (realtime mohl vypadnout).
       void obnovStavy(conversationId);
     };
     document.addEventListener("visibilitychange", poNavratu);
     window.addEventListener("focus", poNavratu);
+    // Návrat na schovanou stránku nebo zakázku: vlákno se znovu vykreslí (změní velikost z nuly).
+    const box = scrollContainerRef.current;
+    const pozorovatel = box && typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => { if (jeVidet() && maNeprectenePrichozi(messagesRef.current)) void oznacPrectene(conversationId); })
+      : null;
+    if (box) pozorovatel?.observe(box);
     return () => {
+      pozorovatel?.disconnect();
       document.removeEventListener("visibilitychange", poNavratu);
       window.removeEventListener("focus", poNavratu);
     };
-  }, [conversationId, oznacPrectene, obnovStavy]);
+  }, [conversationId, oznacPrectene, obnovStavy, jeVidet, loading]);
 
   /*
    * Posun na konec vlákna. Dřív se volal jen při změně počtu zpráv – ten se

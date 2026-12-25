@@ -5,6 +5,11 @@ import { pripojBackend, vytvorData } from "./mock/backend";
 test("hledání ⌘K otevře nalezenou zakázku a Enter nemění význam", async ({ page }) => {
   const data = vytvorData(5) as Record<string, Record<string, unknown>[]>;
   const kod = String(data.tickets[2].code);
+  const t = data.tickets[1];
+  data.warranty_claims = [{
+    id: "99999999-0000-4000-8000-000000000031", service_id: t.service_id, branch_id: null, code: "R26000031", source_ticket_id: null, status: "received",
+    customer_name: "Reklamující", device_label: "iPhone 13", notes: "Nejde zvuk", created_at: "2026-12-01T09:00:00Z", updated_at: "2026-12-01T09:00:00Z",
+  }];
   await pripojBackend(page, data as never, { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
@@ -22,4 +27,9 @@ test("hledání ⌘K otevře nalezenou zakázku a Enter nemění význam", async
   await zakazka.click();
   await expect(paleta).toBeHidden();
   await expect(page.getByRole("button", { name: /Přidat opravu/ }).first()).toBeVisible();
+
+  await page.keyboard.press("ControlOrMeta+k");
+  await paleta.getByRole("combobox").fill("R26000031");
+  await paleta.getByRole("option").filter({ hasText: "R26000031 · " }).click();
+  await expect(page.getByText("Nejde zvuk").first()).toBeVisible();
 });

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button, Field, Select } from "../../components/ui";
 import { PoleCisla } from "../Zasilky/spolecne";
 import { InventoryDialog } from "./InventoryDialog";
@@ -43,17 +44,25 @@ export function PrijemSkenem({
   /** Servis bez skladu: založí výchozí a vrátí jeho id (null = nejde). */
   zajistiSklad: () => Promise<string | null>;
 }) {
+  /* Naskenovaný seznam nesmí zmizet omylem (Esc, klik vedle okna, Zrušit). */
+  const [kusu, setKusu] = useState(0);
+  const [zahodit, setZahodit] = useState(false);
+  const zavrit = () => (kusu > 0 ? setZahodit(true) : onZavrit());
+  const hotovo = () => { setKusu(0); setZahodit(false); onZavrit(); };
   return (
+    <>
     <InventoryDialog
       open={open}
-      onClose={onZavrit}
+      onClose={zavrit}
       title={tr("Příjem zboží")}
       subtitle={tr("Naskenujte čárový kód nebo napište název. Každý sken přidá 1 kus.")}
       width={560}
     >
       {open && (
         <Formular
-          onZavrit={onZavrit}
+          onZavrit={zavrit}
+          onPrijato={hotovo}
+          onKusu={setKusu}
           dily={dily}
           hledani={hledani}
           sklady={sklady}
@@ -65,11 +74,24 @@ export function PrijemSkenem({
         />
       )}
     </InventoryDialog>
+    <ConfirmDialog
+      open={open && zahodit}
+      title={tr("Zahodit naskenovaný příjem?")}
+      message={trN(kusu, "Do skladu se zatím nic nezapsalo. V příjmu je {n} kus.", "Do skladu se zatím nic nezapsalo. V příjmu jsou {n} kusy.", "Do skladu se zatím nic nezapsalo. V příjmu je {n} kusů.")}
+      confirmLabel={tr("Zahodit")}
+      cancelLabel={tr("Pokračovat v příjmu")}
+      variant="danger"
+      onConfirm={hotovo}
+      onCancel={() => setZahodit(false)}
+    />
+    </>
   );
 }
 
 function Formular({
   onZavrit,
+  onPrijato,
+  onKusu,
   dily,
   hledani,
   sklady,
@@ -80,6 +102,10 @@ function Formular({
   zajistiSklad,
 }: {
   onZavrit: () => void;
+  /** Přijato do skladu – zavřít bez ptaní. */
+  onPrijato: () => void;
+  /** Kolik kusů je v rozdělaném příjmu. */
+  onKusu: (ks: number) => void;
   dily: DilSkladu[];
   hledani: Map<string, string>;
   sklady: { id: string; name: string }[];
@@ -132,6 +158,7 @@ function Formular({
   };
 
   const celkem = radky.reduce((a, r) => a + r.ks, 0);
+  useEffect(() => onKusu(celkem), [celkem, onKusu]);
 
   const prijmout = async () => {
     if (radky.length === 0 || pracuje) return;
@@ -154,7 +181,7 @@ function Formular({
       const dilu = trN(radky.length, "{n} díl", "{n} díly", "{n} dílů");
       const nazev = sklady.find((s) => s.id === kam)?.name ?? "";
       onHotovo(r.data, sklady.length > 1 ? tr("Přijato {ks} ({dilu}) do skladu {sklad}", { ks: ksText(celkem), dilu, sklad: nazev }) : tr("Přijato {ks} ({dilu})", { ks: ksText(celkem), dilu }));
-      onZavrit();
+      onPrijato();
     } finally {
       setPracuje(false);
     }
