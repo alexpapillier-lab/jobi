@@ -10,11 +10,13 @@ import {
   nactiStavProNahled,
   naplanuj,
   popisPlanu,
+  popisPreskoceneho,
   pouzijPlan,
   pouziteObory,
   type StavNahledu,
 } from "../../lib/oborPridat";
 import { formatCZ } from "../../components/tickets";
+import { tr, trD, type TextKPrekladu } from "../../i18n/preklad";
 
 /**
  * Nastavení → Zařízení a obory → Obory a šablony (E3).
@@ -53,16 +55,16 @@ export function OboryServisuSettingsSection({ activeServiceId }: { activeService
     setUkladam(true);
     try {
       await pouzijPlan(activeServiceId, stav.otisk, plan);
-      showToast("Obor přidán. Nic stávajícího se nezměnilo.", "success");
+      showToast(tr("Obor přidán. Nic stávajícího se nezměnilo."), "success");
       setObory([]);
       // Ostatní části aplikace (Zakázky, stavy) si změnu přečtou z realtime.
       window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
       await nacti();
     } catch (e) {
       if (e instanceof ZmenaBehemNahledu) {
-        showToast("Nastavení se mezitím změnilo. Zkontrolujte nový náhled a potvrďte znovu.", "info");
+        showToast(tr("Nastavení se mezitím změnilo. Zkontrolujte nový náhled a potvrďte znovu."), "info");
         await nacti();
-      } else showToast("Obor se nepodařilo přidat: " + (e instanceof Error ? e.message : String(e)), "error");
+      } else showToast(tr("Obor se nepodařilo přidat: ") + (e instanceof Error ? e.message : String(e)), "error");
     } finally {
       setUkladam(false);
     }
@@ -70,9 +72,9 @@ export function OboryServisuSettingsSection({ activeServiceId }: { activeService
 
   return (
     <Card>
-      <div style={{ fontWeight: 800, fontSize: 15 }}>Obory a šablony</div>
+      <div style={{ fontWeight: 800, fontSize: 15 }}>{tr("Obory a šablony")}</div>
       <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4, marginBottom: 12 }}>
-        Rozšiřujete služby? Přidejte další obor. Uvidíte přesně, co přibude; nic stávajícího se nepřepíše ani nesmaže.
+        {tr("Rozšiřujete služby? Přidejte další obor. Uvidíte přesně, co přibude; nic stávajícího se nepřepíše ani nesmaže.")}
       </div>
 
       {chyba && (
@@ -83,55 +85,55 @@ export function OboryServisuSettingsSection({ activeServiceId }: { activeService
 
       {pouzite.length > 0 && (
         <div style={{ marginBottom: 14, fontSize: 13 }}>
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>Použité šablony</div>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>{tr("Použité šablony")}</div>
           {pouzite.map((p) => (
             <div key={p.obor} style={{ color: "var(--text)" }}>
-              {p.nazev} <span style={{ color: "var(--muted)" }}>· verze {p.verze}{p.pouzito ? ` · ${formatCZ(p.pouzito)}` : ""}</span>
-              {p.novejsi && <span style={{ color: "var(--accent)", fontWeight: 600 }}> · je k dispozici novější verze, můžete ji přidat znovu</span>}
+              {trD(p.nazev as TextKPrekladu)} <span style={{ color: "var(--muted)" }}>· {tr("verze {verze}", { verze: p.verze })}{p.pouzito ? ` · ${formatCZ(p.pouzito)}` : ""}</span>
+              {p.novejsi && <span style={{ color: "var(--accent)", fontWeight: 600 }}> {tr("· je k dispozici novější verze, můžete ji přidat znovu")}</span>}
             </div>
           ))}
         </div>
       )}
 
-      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Přidat obor</div>
+      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>{tr("Přidat obor")}</div>
       <VyberOboru hodnota={obory} onZmena={setObory} vzhled="aplikace" disabled={!stav || ukladam} bezVlastniho />
 
       {vybrane.length > 0 && (
         <>
-          <div style={{ fontWeight: 700, fontSize: 13, margin: "14px 0 6px" }}>Co z šablony použít</div>
+          <div style={{ fontWeight: 700, fontSize: 13, margin: "14px 0 6px" }}>{tr("Co z šablony použít")}</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
             {VSECHNY_CASTI.map((c) => (
               <label key={c} style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
                 <input type="checkbox" checked={casti.includes(c)} onChange={(e) => setCasti((p) => (e.target.checked ? [...p, c] : p.filter((x) => x !== c)))} />
-                {NAZVY_CASTI[c]}
+                {trD(NAZVY_CASTI[c])}
               </label>
             ))}
           </div>
 
           <div style={{ marginTop: 14, padding: 12, borderRadius: 12, background: "var(--panel-2)", fontSize: 13 }}>
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>Náhled změn</div>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>{tr("Náhled změn")}</div>
             {popis.length === 0 ? (
-              <div style={{ color: "var(--muted)" }}>Nic nového – všechno z vybraných částí už servis má.</div>
+              <div style={{ color: "var(--muted)" }}>{tr("Nic nového – všechno z vybraných částí už servis má.")}</div>
             ) : (
               <div style={{ display: "grid", gap: 8 }}>
                 {popis.map((p) => (
                   <div key={p.cast}>
-                    <div style={{ fontWeight: 600 }}>{p.cast} <span style={{ color: "var(--muted)", fontWeight: 500 }}>(+{p.polozky.length})</span></div>
+                    <div style={{ fontWeight: 600 }}>{trD(p.cast)} <span style={{ color: "var(--muted)", fontWeight: 500 }}>(+{p.polozky.length})</span></div>
                     <div style={{ color: "var(--muted)" }}>{p.polozky.join(" · ")}</div>
                   </div>
                 ))}
               </div>
             )}
             {plan && plan.preskoceno.length > 0 && (
-              <div style={{ marginTop: 8, color: "var(--muted)" }}>Ponecháno beze změny: {plan.preskoceno.join(", ")}</div>
+              <div style={{ marginTop: 8, color: "var(--muted)" }}>{tr("Ponecháno beze změny: {preskoceno}", { preskoceno: plan.preskoceno.map(popisPreskoceneho).join(", ") })}</div>
             )}
           </div>
 
           <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
             <Button variant="primary" disabled={ukladam || !plan || (popis.length === 0 && !plan.config.obory)} onClick={() => void pouzij()}>
-              {ukladam ? "Přidávám…" : "Přidat do servisu"}
+              {ukladam ? tr("Přidávám…") : tr("Přidat do servisu")}
             </Button>
-            <Button variant="ghost" disabled={ukladam} onClick={() => setObory([])}>Zrušit</Button>
+            <Button variant="ghost" disabled={ukladam} onClick={() => setObory([])}>{tr("Zrušit")}</Button>
           </div>
         </>
       )}

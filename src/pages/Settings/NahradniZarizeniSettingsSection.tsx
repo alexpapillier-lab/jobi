@@ -9,6 +9,7 @@ import { showToast } from "../../components/Toast";
 import { supabase } from "../../lib/supabaseClient";
 import { NahradniZarizeniDetail } from "./NahradniZarizeniDetail";
 import { useBranches } from "../../context/BranchContext";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Nastavení → Doplňkové služby → Náhradní zařízení: stálý seznam toho, co servis
@@ -42,7 +43,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
   const zaznam = (akce: "pridano" | "presun", branchId: string | undefined) => ({
     akce, kdy: new Date().toISOString(), kdo: mojeId ?? undefined, jmeno: jmenoClena(mojeId) ?? undefined, branchId,
   });
-  const nazevPobocky = (id: string | undefined) => (id ? branches.find((b) => b.id === id)?.name ?? "smazaná pobočka" : "Společné");
+  const nazevPobocky = (id: string | undefined) => (id ? branches.find((b) => b.id === id)?.name ?? tr("smazaná pobočka") : tr("Společné"));
   /** Otevřený detail zařízení (id). */
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = seznam.find((z) => z.id === detailId) ?? null;
@@ -104,7 +105,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
         if (zruseno) return;
         if (error || !Array.isArray(data)) { console.error("[NahradniZarizeni] půjčená zařízení", error); return; }
         const out: Record<string, string> = {};
-        for (const r of data) if (r?.loaner?.katalogId && !r.loaner.vraceno) out[r.loaner.katalogId] = r.code ?? "zakázka";
+        for (const r of data) if (r?.loaner?.katalogId && !r.loaner.vraceno) out[r.loaner.katalogId] = r.code ?? tr("zakázka");
         setPujcene(out);
         setPujceneNacteno(true);
       });
@@ -122,7 +123,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
       if (r.error) throw new Error(r.error);
     } catch (e) {
       console.error("[NahradniZarizeni] uložení selhalo", e);
-      showToast("Seznam se nepodařilo uložit", "error");
+      showToast(tr("Seznam se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, nacteno]);
 
@@ -134,7 +135,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
     if (r.error) {
       console.error("[NahradniZarizeni] uložení přepínače selhalo", r.error);
       setVratitPriVydaniZap(predtim);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
     }
   };
 
@@ -163,7 +164,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
   const mrizka: React.CSSProperties = { display: "grid", gridTemplateColumns: pobocky ? "2fr 1.4fr 1.4fr 0.8fr 1.2fr auto" : "2fr 1.4fr 1.4fr 0.8fr auto", gap: 8, alignItems: "center" };
   const vyberPobocky = (hodnota: string | undefined, ariaLabel: string, onChange: (id: string | undefined) => void) => (
     <select className="ui-input ui-input--sm" value={hodnota ?? ""} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value || undefined)} style={input}>
-      <option value="">Společné</option>
+      <option value="">{tr("Společné")}</option>
       {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
     </select>
   );
@@ -174,24 +175,24 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
     <Card data-config-nacteno={nacteno ? "1" : "0"}>
       <span ref={viditelnostRef} aria-hidden style={{ display: "block", height: 1 }} />
       <div style={{ marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>Náhradní zařízení</div>
+        <div style={{ fontWeight: 800, fontSize: 15 }}>{tr("Náhradní zařízení", undefined, "seznam")}</div>
         <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
-          Co půjčujete zákazníkům na dobu opravy. V zakázce se zařízení vybere ze seznamu, formulář se vyplní a u půjčeného je vidět, ve které zakázce právě je.
-          {pobocky ? " U zařízení vyberte pobočku, kde fyzicky je – v zakázce se napřed nabídnou zařízení z její pobočky. „Společné“ se nabízí všude." : ""}
+          {tr("Co půjčujete zákazníkům na dobu opravy. V zakázce se zařízení vybere ze seznamu, formulář se vyplní a u půjčeného je vidět, ve které zakázce právě je.")}
+          {pobocky ? tr(" U zařízení vyberte pobočku, kde fyzicky je – v zakázce se napřed nabídnou zařízení z její pobočky. „Společné“ se nabízí všude.") : ""}
         </div>
       </div>
       {chybaNacteni && (
         <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
-          Seznam se nepodařilo načíst. Dokud se nenačte, nejde ho měnit – jinak by se uložil prázdný.
+          {tr("Seznam se nepodařilo načíst. Dokud se nenačte, nejde ho měnit – jinak by se uložil prázdný.")}
         </div>
       )}
       <div style={{ display: "grid", gap: 8 }}>
         {seznam.length > 0 && (
           <div aria-hidden className="nast-nahradni-zahlavi" style={{ ...radek, padding: "0 13px", fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--muted)" }}>
-            <span>Zařízení</span>
-            <span>Sériové číslo</span>
-            {pobocky && <span>Pobočka</span>}
-            {pujceneNacteno && <span style={{ justifySelf: "end" }}>Stav</span>}
+            <span>{tr("Zařízení")}</span>
+            <span>{tr("Sériové číslo")}</span>
+            {pobocky && <span>{tr("Pobočka")}</span>}
+            {pujceneNacteno && <span style={{ justifySelf: "end" }}>{tr("Stav")}</span>}
           </div>
         )}
         {seznam.map((z, i) => {
@@ -205,7 +206,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
               className="nast-nahradni-radek"
               data-nazev={z.nazev}
               onClick={() => setDetailId(z.id)}
-              title="Otevřít detail: stav, historie zápůjček, úpravy"
+              title={tr("Otevřít detail: stav, historie zápůjček, úpravy")}
               style={{ ...radek, width: "100%", textAlign: "left", padding: "9px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontFamily: "inherit", fontSize: 13, cursor: "pointer" }}
             >
               <span style={{ ...bunka, fontWeight: 700 }}>{z.nazev}</span>
@@ -216,29 +217,29 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
                   data-testid="nahradni-stav-seznam"
                   style={{ justifySelf: "end", whiteSpace: "nowrap", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: kod ? "var(--accent-soft)" : "var(--panel-2)", color: kod ? "var(--accent)" : "var(--muted)" }}
                 >
-                  {kod ? `Půjčeno – ${kod}` : "Volné"}
+                  {kod ? tr("Půjčeno – {kod}", { kod }) : tr("Volné")}
                 </span>
               )}
             </button>
           );
         })}
-        {seznam.length > 0 && <div style={{ fontSize: 12, color: "var(--muted)", padding: "4px 4px 0" }}>Nové zařízení:</div>}
+        {seznam.length > 0 && <div style={{ fontSize: 12, color: "var(--muted)", padding: "4px 4px 0" }}>{tr("Nové zařízení:")}</div>}
         <div data-tour="settings-nahradni-nove" className="nast-nahradni-nove" style={mrizka}>
-          <input className="ui-input ui-input--sm" type="text" value={novy.nazev} onChange={(e) => setNovy({ ...novy, nazev: e.target.value })} placeholder="např. iPhone SE 2020, černý" aria-label="Nové zařízení" style={input} onKeyDown={(e) => { if (e.key === "Enter") pridat(); }} />
-          <input className="ui-input ui-input--sm" type="text" value={novy.seriove ?? ""} onChange={(e) => setNovy({ ...novy, seriove: e.target.value })} placeholder="SN / IMEI" aria-label="Nové sériové číslo" style={input} />
-          <input className="ui-input ui-input--sm" type="text" value={novy.prislusenstvi ?? ""} onChange={(e) => setNovy({ ...novy, prislusenstvi: e.target.value })} placeholder="nabíječka, kryt" aria-label="Nové příslušenství" style={input} />
-          <input className="ui-input ui-input--sm" type="number" min={0} step={100} value={novy.kauce ?? ""} onChange={(e) => setNovy({ ...novy, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder="kauce" aria-label="Nová kauce" style={input} />
-          {pobocky && vyberPobocky(novy.branchId, "Pobočka nového zařízení", (id) => setNovy({ ...novy, branchId: id }))}
-          <Button data-tour="settings-nahradni-pridat" size="sm" variant="soft" onClick={pridat} disabled={!novy.nazev.trim() || !nacteno}>Přidat</Button>
+          <input className="ui-input ui-input--sm" type="text" value={novy.nazev} onChange={(e) => setNovy({ ...novy, nazev: e.target.value })} placeholder={tr("např. iPhone SE 2020, černý")} aria-label={tr("Nové zařízení")} style={input} onKeyDown={(e) => { if (e.key === "Enter") pridat(); }} />
+          <input className="ui-input ui-input--sm" type="text" value={novy.seriove ?? ""} onChange={(e) => setNovy({ ...novy, seriove: e.target.value })} placeholder={tr("SN / IMEI")} aria-label={tr("Nové sériové číslo")} style={input} />
+          <input className="ui-input ui-input--sm" type="text" value={novy.prislusenstvi ?? ""} onChange={(e) => setNovy({ ...novy, prislusenstvi: e.target.value })} placeholder={tr("nabíječka, kryt")} aria-label={tr("Nové příslušenství")} style={input} />
+          <input className="ui-input ui-input--sm" type="number" min={0} step={100} value={novy.kauce ?? ""} onChange={(e) => setNovy({ ...novy, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder={tr("kauce")} aria-label={tr("Nová kauce")} style={input} />
+          {pobocky && vyberPobocky(novy.branchId, tr("Pobočka nového zařízení"), (id) => setNovy({ ...novy, branchId: id }))}
+          <Button data-tour="settings-nahradni-pridat" size="sm" variant="soft" onClick={pridat} disabled={!novy.nazev.trim() || !nacteno}>{tr("Přidat")}</Button>
         </div>
       </div>
       <div style={{ marginTop: 12, paddingTop: 4, borderTop: "1px solid var(--border)" }}>
         <SettingRows>
           <SettingRow
             clickable
-            label="Při vydání zakázky označit náhradní zařízení jako vrácené"
-            description="Když zakázku přepnete do koncového stavu vydání (ne storno ani vrácení bez opravy), doplní se u půjčeného zařízení datum vrácení. Platí i pro hromadnou změnu stavu, pokladnu a automatizace. Ručně zadané datum vrácení se nemění."
-            control={<input type="checkbox" checked={vratitPriVydaniZap} disabled={!nacteno} aria-label="Při vydání zakázky označit náhradní zařízení jako vrácené" onChange={(e) => void ulozVratitPriVydani(e.target.checked)} />}
+            label={tr("Při vydání zakázky označit náhradní zařízení jako vrácené")}
+            description={tr("Když zakázku přepnete do koncového stavu vydání (ne storno ani vrácení bez opravy), doplní se u půjčeného zařízení datum vrácení. Platí i pro hromadnou změnu stavu, pokladnu a automatizace. Ručně zadané datum vrácení se nemění.")}
+            control={<input type="checkbox" checked={vratitPriVydaniZap} disabled={!nacteno} aria-label={tr("Při vydání zakázky označit náhradní zařízení jako vrácené")} onChange={(e) => void ulozVratitPriVydani(e.target.checked)} />}
           />
         </SettingRows>
       </div>

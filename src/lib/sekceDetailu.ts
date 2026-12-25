@@ -10,6 +10,7 @@
  * nepoužívá, si je vypne v Nastavení (service_settings.config.skryte_sekce_detailu)
  * – sdílené pro celý servis, stejně jako přidělování technika.
  */
+import { trText, type TextKPrekladu } from "../i18n/preklad";
 
 export type SekceDetailu =
   | "zakaznik"
@@ -40,10 +41,10 @@ export const BARVA_SEKCE: Record<SekceDetailu, string> = {
 /** Které sekce jde v Nastavení skrýt. Technik se řídí přidělováním technika (config.pridelovani_technika). */
 export type SkrytelnaSekce = Extract<SekceDetailu, "portal" | "nahradni" | "kontrola">;
 
-export const SKRYTELNE_SEKCE: ReadonlyArray<{ klic: SkrytelnaSekce; nazev: string; popis: string }> = [
-  { klic: "portal", nazev: "Zákaznický portál", popis: "Odkaz pro zákazníka, cenová nabídka ke schválení, podpis převzetí. Bez portálu zmizí i krok „Nabídka zákazníkovi“ z postupu zakázky." },
-  { klic: "nahradni", nazev: "Náhradní zařízení", popis: "Zápůjčka zařízení na dobu opravy a smlouva k ní." },
-  { klic: "kontrola", nazev: "Kontrola po opravě", popis: "Kontrolní seznam před předáním. Bez něj zmizí i krok „Kontrola po opravě“ z postupu zakázky." },
+export const SKRYTELNE_SEKCE: ReadonlyArray<{ klic: SkrytelnaSekce; nazev: TextKPrekladu; popis: TextKPrekladu }> = [
+  { klic: "portal", nazev: trText("Zákaznický portál"), popis: trText("Odkaz pro zákazníka, cenová nabídka ke schválení, podpis převzetí. Bez portálu zmizí i krok „Nabídka zákazníkovi“ z postupu zakázky.") },
+  { klic: "nahradni", nazev: trText("Náhradní zařízení"), popis: trText("Zápůjčka zařízení na dobu opravy a smlouva k ní.") },
+  { klic: "kontrola", nazev: trText("Kontrola po opravě"), popis: trText("Kontrolní seznam před předáním. Bez něj zmizí i krok „Kontrola po opravě“ z postupu zakázky.") },
 ];
 
 const SKRYTELNE = new Set<string>(SKRYTELNE_SEKCE.map((s) => s.klic));

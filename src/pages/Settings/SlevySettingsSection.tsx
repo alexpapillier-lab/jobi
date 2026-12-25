@@ -4,6 +4,7 @@ import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "
 import { useConfigNacteno } from "./useConfigNacteno";
 import { MAX_PREDNASTAVENYCH_SLEV, hodnotaSlevy, normalizujSlevy, type PrednastavenaSleva } from "../../lib/prednastaveneSlevy";
 import { showToast } from "../../components/Toast";
+import { tr } from "../../i18n/preklad";
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -63,7 +64,7 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
       hint.show();
     } catch (e) {
       console.error("[Slevy] uložení selhalo", e);
-      showToast("Slevy se nepodařilo uložit", "error");
+      showToast(tr("Slevy se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, nacteno, hint]);
 
@@ -90,26 +91,26 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
   return (
     <Card data-config-nacteno={nacteno ? "1" : "0"}>
       <CardHeader
-        title="Přednastavené slevy"
-        description="V detailu zakázky se u ceny oprav ukážou jako tlačítka – sleva se pak dá jedním klepnutím, bez vypisování. Ruční zadání zůstává."
+        title={tr("Přednastavené slevy")}
+        description={tr("V detailu zakázky se u ceny oprav ukážou jako tlačítka – sleva se pak dá jedním klepnutím, bez vypisování. Ruční zadání zůstává.")}
         right={hint.node}
       />
       {chybaNacteni && (
         <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
-          Slevy se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložil prázdný seznam.
+          {tr("Slevy se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložil prázdný seznam.")}
         </div>
       )}
       <div style={{ display: "grid", gap: 8 }}>
         {slevy.length > 0 && (
           <div className="nast-sleva-zahlavi" style={{ ...mrizka, fontSize: 12, color: "var(--muted)", padding: "0 4px" }}>
-            <span>Typ</span><span>Hodnota</span><span>Popisek (nepovinný)</span><span />
+            <span>{tr("Typ")}</span><span>{tr("Hodnota")}</span><span>{tr("Popisek (nepovinný)")}</span><span />
           </div>
         )}
         {slevy.map((s, i) => (
           <div key={s.id} className="nast-sleva" style={mrizka} data-testid="prednastavena-sleva" data-tour={i === 0 ? "settings-slevy-prvni" : undefined}>
             <select className="ui-input ui-input--sm"
               value={s.typ}
-              aria-label={`Typ slevy ${hodnotaSlevy(s)}`}
+              aria-label={tr("Typ slevy {s}", { s: hodnotaSlevy(s) })}
               onChange={(e) => {
                 const typ = e.target.value as "percentage" | "amount";
                 const hodnota = typ === "percentage" ? Math.min(100, s.hodnota) : s.hodnota;
@@ -117,15 +118,15 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
               }}
               style={input}
             >
-              <option value="percentage">Procenta</option>
-              <option value="amount">Kč</option>
+              <option value="percentage">{tr("Procenta")}</option>
+              <option value="amount">{tr("Kč")}</option>
             </select>
             <input className="ui-input ui-input--sm"
               type="number"
               min={0}
               step={s.typ === "percentage" ? 1 : 10}
               defaultValue={s.hodnota}
-              aria-label={`Hodnota slevy ${hodnotaSlevy(s)}`}
+              aria-label={tr("Hodnota slevy {s}", { s: hodnotaSlevy(s) })}
               onBlur={(e) => {
                 const n = parseFloat(e.target.value.replace(",", "."));
                 if (!Number.isFinite(n) || n <= 0 || (s.typ === "percentage" && n > 100)) { e.target.value = String(s.hodnota); return; }
@@ -136,24 +137,24 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
             <input className="ui-input ui-input--sm"
               type="text"
               defaultValue={s.nazev ?? ""}
-              placeholder="např. Stálý zákazník"
-              aria-label={`Popisek slevy ${hodnotaSlevy(s)}`}
+              placeholder={tr("např. Stálý zákazník")}
+              aria-label={tr("Popisek slevy {s}", { s: hodnotaSlevy(s) })}
               onBlur={(e) => {
                 const v = e.target.value.trim() || undefined;
                 if (v !== s.nazev) void ulozit(slevy.map((x) => (x.id === s.id ? { ...x, nazev: v } : x)));
               }}
               style={input}
             />
-            <Button size="sm" variant="ghost" onClick={() => void ulozit(slevy.filter((x) => x.id !== s.id))}>Smazat</Button>
+            <Button size="sm" variant="ghost" onClick={() => void ulozit(slevy.filter((x) => x.id !== s.id))}>{tr("Smazat")}</Button>
           </div>
         ))}
         {slevy.length === 0 && !chybaNacteni && (
-          <div style={{ color: "var(--muted)", fontSize: 13 }}>Zatím žádná. Přidejte třeba 10 % pro stálé zákazníky nebo 200 Kč za dlouhé čekání.</div>
+          <div style={{ color: "var(--muted)", fontSize: 13 }}>{tr("Zatím žádná. Přidejte třeba 10 % pro stálé zákazníky nebo 200 Kč za dlouhé čekání.")}</div>
         )}
         <div data-tour="settings-slevy-nova" className="nast-sleva" style={{ ...mrizka, paddingTop: 8, borderTop: slevy.length > 0 ? "1px solid var(--border)" : "none" }}>
-          <select className="ui-input ui-input--sm" value={novaTyp} onChange={(e) => setNovaTyp(e.target.value as "percentage" | "amount")} aria-label="Typ nové slevy" style={input}>
-            <option value="percentage">Procenta</option>
-            <option value="amount">Kč</option>
+          <select className="ui-input ui-input--sm" value={novaTyp} onChange={(e) => setNovaTyp(e.target.value as "percentage" | "amount")} aria-label={tr("Typ nové slevy")} style={input}>
+            <option value="percentage">{tr("Procenta")}</option>
+            <option value="amount">{tr("Kč")}</option>
           </select>
           <input className="ui-input ui-input--sm"
             type="number"
@@ -161,8 +162,8 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
             step={novaTyp === "percentage" ? 1 : 10}
             value={novaHodnota}
             onChange={(e) => setNovaHodnota(e.target.value)}
-            placeholder={novaTyp === "percentage" ? "např. 10" : "např. 200"}
-            aria-label="Hodnota nové slevy"
+            placeholder={novaTyp === "percentage" ? tr("např. 10") : tr("např. 200")}
+            aria-label={tr("Hodnota nové slevy")}
             style={input}
             onKeyDown={(e) => { if (e.key === "Enter") pridat(); }}
           />
@@ -170,12 +171,12 @@ export function SlevySettingsSection({ activeServiceId }: { activeServiceId: str
             type="text"
             value={novaNazev}
             onChange={(e) => setNovaNazev(e.target.value)}
-            placeholder="popisek, např. Stálý zákazník"
-            aria-label="Popisek nové slevy"
+            placeholder={tr("popisek, např. Stálý zákazník")}
+            aria-label={tr("Popisek nové slevy")}
             style={input}
             onKeyDown={(e) => { if (e.key === "Enter") pridat(); }}
           />
-          <Button data-tour="settings-slevy-pridat" size="sm" variant="soft" onClick={pridat} disabled={!novaPlatna || !nacteno || plno} title={plno ? `Nejvýš ${MAX_PREDNASTAVENYCH_SLEV} slev` : undefined}>Přidat</Button>
+          <Button data-tour="settings-slevy-pridat" size="sm" variant="soft" onClick={pridat} disabled={!novaPlatna || !nacteno || plno} title={plno ? tr("Nejvýš {MAX_PREDNASTAVENYCH_SLEV} slev", { MAX_PREDNASTAVENYCH_SLEV }) : undefined}>{tr("Přidat")}</Button>
         </div>
       </div>
     </Card>

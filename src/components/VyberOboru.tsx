@@ -1,5 +1,6 @@
 import { VOLBY_OBORU, normalizujVyberOboru, type OborKlic } from "../../supabase/functions/_shared/obory";
 import { B, PISMO } from "./vstupniVzhled";
+import { tr, trD, type TextKPrekladu } from "../i18n/preklad";
 
 /**
  * Výběr oborů servisu při založení (E1). Povinný, jde vybrat víc oborů
@@ -29,7 +30,7 @@ export function VyberOboru({ hodnota, onZmena, vzhled = "vstup", disabled = fals
   };
 
   return (
-    <div role="group" aria-label="Obor servisu" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 8, fontFamily: vzhled === "vstup" ? PISMO : undefined }}>
+    <div role="group" aria-label={tr("Obor servisu")} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 8, fontFamily: vzhled === "vstup" ? PISMO : undefined }}>
       {VOLBY_OBORU.filter((v) => !bezVlastniho || v.obor !== "vlastni").map((v) => {
         const vybrano = hodnota.includes(v.obor);
         return (
@@ -62,9 +63,9 @@ export function VyberOboru({ hodnota, onZmena, vzhled = "vstup", disabled = fals
                   <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 )}
               </span>
-              {v.nazev}
+              {trD(v.nazev as TextKPrekladu)}
             </div>
-            <div style={{ marginTop: 4, marginLeft: 24, fontSize: 12, lineHeight: 1.4, color: barvy.popis }}>{v.popis}</div>
+            <div style={{ marginTop: 4, marginLeft: 24, fontSize: 12, lineHeight: 1.4, color: barvy.popis }}>{trD(v.popis as TextKPrekladu)}</div>
           </button>
         );
       })}
