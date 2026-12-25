@@ -15,6 +15,9 @@ test("rozepsané náhradní zařízení se nepřenese na další zakázku", asyn
   await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 20_000 });
   const otevri = (id: unknown) => page.evaluate((i) => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders", openTicketId: i } })), id);
   const detail = page.locator(".zk-detail").first();
+  // Obě zakázky už jednou otevřené: teprve pak se detail přepne bez nového vykreslení.
+  await otevri(b.id);
+  await expect(detail.getByText("ZKB0002").first()).toBeVisible();
   await otevri(a.id);
   await expect(detail.getByText("ZKA0001").first()).toBeVisible();
   await detail.getByRole("button", { name: "Půjčit náhradní zařízení" }).click();
