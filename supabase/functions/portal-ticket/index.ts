@@ -23,6 +23,7 @@ type Svc = SupabaseClient<any, any, any>;
 import {
   deviceLabel,
   kontaktPoVyprseni,
+  nabidkaPropadla,
   nabidkaSeZmenila,
   odkazVyprsel,
   otiskAkce,
@@ -266,14 +267,17 @@ async function nactiZdrojeServisu(svc: Svc, t: TicketRow): Promise<ZdrojeServisu
   };
 }
 
+const nactiStav = (svc: Svc, t: TicketRow) =>
+  svc
+    .from("service_statuses")
+    .select("key, label, bg, fg, is_final")
+    .eq("service_id", t.service_id)
+    .eq("key", t.status)
+    .maybeSingle();
+
 async function buildPayload(svc: Svc, t: TicketRow) {
   const [statusRes, zdroje, fakturyRes] = await Promise.all([
-    svc
-      .from("service_statuses")
-      .select("key, label, bg, fg, is_final")
-      .eq("service_id", t.service_id)
-      .eq("key", t.status)
-      .maybeSingle(),
+    nactiStav(svc, t),
     nactiZdrojeServisu(svc, t),
     svc.from("invoice_tickets").select("invoices!inner(id)").eq("ticket_id", t.id).eq("aktivni", true)
       .eq("invoices.kind", "invoice").eq("invoices.status", "paid").is("invoices.deleted_at", null).limit(1),
@@ -455,6 +459,10 @@ serve(async (req) => {
     if (action === "approve" || action === "reject") {
       if (ticket.quote_status !== "sent") {
         return json({ error: "Nabídka už není k rozhodnutí." }, 409);
+      }
+      const [stavRes, zdroje] = await Promise.all([nactiStav(svc, ticket), nactiZdrojeServisu(svc, ticket)]);
+      if (nabidkaPropadla(zdroje.config, (stavRes.data ?? null) as StavRow, ticket.quote_status)) {
+        return json({ error: "Zakázka už je uzavřená, nabídka neplatí. S dotazem se prosím ozvěte servisu." }, 409);
       }
       // Zákazník rozhoduje o tom, co viděl. Když servis mezitím poslal jinou
       // nabídku, nesmí se jeho „Potvrdit“ připsat té nové (viz nabidkaSeZmenila).

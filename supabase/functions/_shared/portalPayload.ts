@@ -378,7 +378,7 @@ export function sestavPayload(z: Zdroje) {
     discount,
     totalPrice,
     estimatedPrice: toNumber(t.estimated_price),
-    quote: {
+    quote: nabidkaPropadla(z.config, z.stav, t.quote_status) ? { amount: null, items: [], note: null, status: "none", sentAt: null, decidedAt: null } : {
       amount: quoteAmount,
       // Rozpis nabídky – zákazník má vidět, za co platí, ne jen součet.
       items: parseRepairs(t.quote_items),
@@ -428,6 +428,15 @@ export function sestavPayload(z: Zdroje) {
 
 // ---------------------------------------------------------------------------
 // Rozhodnutí o nabídce: o čem zákazník rozhodoval
+
+/**
+ * Neschválená nabídka u vydané nebo zrušené zakázky. Není o čem rozhodovat:
+ * portál ji neukáže a funkce rozhodnutí nepřijme. Dřív zákazník dál viděl
+ * „Potřebujeme vaše vyjádření“ a mohl schválit opravu, která už neproběhne.
+ */
+export function nabidkaPropadla(config: Record<string, unknown> | null | undefined, stav: StavRow, quoteStatus: string | null): boolean {
+  return quoteStatus === "sent" && jeVydanoNeboZruseno(config, stav);
+}
 
 /**
  * Změnil servis nabídku od chvíle, kdy ji zákazník viděl?
