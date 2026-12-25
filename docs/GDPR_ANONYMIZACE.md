@@ -34,6 +34,9 @@ Kde: **Nastavení → Firma → Ochrana údajů** (jen majitel a správce servis
 - **Zakázky bez karty zákazníka** (jméno a telefon jen na zakázce, typicky
   staré importy) se posuzují každá sama za sebe stejnými pravidly.
 
+- **Reklamace bez karty i bez zdrojové zakázky** – pravidlo je připravené, ale
+  **vypnuté** (viz oddíl 7).
+
 ## 2. Co se smaže a co zůstane
 
 ### Smaže se (nebo nahradí)
@@ -198,10 +201,55 @@ Pořadí je jedno, ale bez funkce se nemažou soubory a bez migrace nefunguje ni
   v protokolu servisu. `Orders.tsx` se v tomhle kroku neměnil.
 - **Online rezervace a objednávka z webu, ze které nikdy nevznikla zakázka,** se nepočítá – nemá
   vazbu na zákazníka. Rezervace mají krátký život, ale pravidlo pro ně chybí.
-- **Reklamace bez karty i bez zdrojové zakázky** se neanonymizují.
+- **Reklamace bez karty i bez zdrojové zakázky** se neanonymizují, dokud je
+  majitel aplikace nepovolí (oddíl 7).
+- **Elektronický souhlas z webu** (`intake_consent`, `web_objednavky.souhlas`:
+  jméno podepsaného, IP adresa, prohlížeč, obrázek podpisu) u zakázek a u
+  reklamací s kartou nebo zakázkou zatím zůstává. U reklamací z oddílu 7 se čistí.
 - **`ticket_documents`** (uložené PDF) aplikace dnes nepoužívá; kdyby se
   začala používat, patří do mazání souborů.
 - Nic z toho není vyzkoušené proti skutečnému Supabase: SQL je ověřené na
   čistém Postgresu 17 s napodobeným schématem (výběr, anonymizace, historie,
   SMS, soubory, oprávnění, cron pojistka), edge funkce a UI jen typovou
   kontrolou.
+
+## 7. Reklamace bez zakázky i karty zákazníka (vypnuté)
+
+Výběr kandidátů zná jen karty a zakázky a reklamace bere až přes ně. Reklamace,
+která nemá `customer_id` ani `source_ticket_id`, se proto nevybrala nikdy.
+Migrace `20270225130000_anonymizace_reklamaci_bez_karty.sql` pravidlo doplňuje,
+ale **po nasazení je vypnuté a nic se nemění**.
+
+Po zapnutí platí totéž co u zakázek: počet let a zapnutí podle servisu, první
+běh ručně potvrzený správcem, zámek, protokol a fronta souborů.
+
+- **Lhůta** se počítá od nejpozdějšího data: založení, přijetí, vydání,
+  dokončení nebo převod.
+- **Nikdy** otevřená reklamace; neznámý stav se bere jako otevřený.
+- **Převedená na zakázku** čeká, dokud není anonymizovaná ta zakázka – chrání ji
+  tak i otevřená zakázka a nezaplacená faktura.
+- **Smaže se** totéž co u reklamace zákazníka a navíc: z elektronického souhlasu
+  jméno, IP adresa, prohlížeč a podpis (kdy a jak byl dán, zůstává), soubory ve
+  složce reklamace a stará SMS konverzace na její telefon, pokud číslo nemá žádná
+  ponechaná karta, zakázka ani reklamace.
+- **Zůstane** číslo, stav, historie, zařízení včetně IMEI, firma, IČO a volný text
+  (popis závady, poznámky, řešení). Faktury se nemění.
+
+### Zapnutí
+
+1. Spustit `scripts/anonymizace-reklamaci-pocty.sql` (jen `SELECT`, jen počty)
+   a výsledek ukázat majiteli.
+2. Teprve po jeho výslovném souhlasu v SQL editoru:
+
+   ```sql
+   insert into public.app_nastaveni (klic, hodnota)
+   values ('anonymizace_reklamaci_bez_karty', 'zapnuto')
+   on conflict (klic) do update set hodnota = excluded.hodnota, updated_at = now();
+   ```
+
+**Pozor:** od té chvíle nejbližší noční úloha (2:40 UTC) nevratně zpracuje
+reklamace u všech servisů, které mají pravidlo zapnuté a už dřív ručně
+potvrzené. Nové potvrzení si nevyžádá.
+
+Vypnutí: stejný příkaz s hodnotou `vypnuto`. Zastaví další běhy, už anonymizované
+údaje nevrátí.
