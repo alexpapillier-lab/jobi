@@ -377,7 +377,10 @@ export async function startApiServer(port: number = PORT, userDataPath?: string,
       data = sampleData(req.docType, req.sample, contextService);
     } else {
       data = normalizeData(req.data);
-      data.service = { ...contextService, ...Object.fromEntries(Object.entries(data.service).filter(([, v]) => v != null && v !== "")) };
+      // Jobi posílá hotového dodavatele (firmu zakázky s adresou pobočky). Co mu
+      // chybí, chybí schválně – doplněním z hlavní firmy by druhá firma měla na
+      // dokladu cizí DIČ. Kontext slouží jen dokladu, který dodavatele nemá vůbec.
+      if (!data.service.name) data.service = { ...contextService, ...Object.fromEntries(Object.entries(data.service).filter(([, v]) => v != null && v !== "")) };
     }
     return renderDocument({ template, data, brand: documents.brand, theme: documents.theme, options: { mode: req.mode ?? "print", showPlaceholders: req.showPlaceholders } });
   }

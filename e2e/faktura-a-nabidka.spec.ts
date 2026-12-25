@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { nahodnyTelefon, prihlasSe, rozbalSekci, SERVIS, testovaciJmeno, vidZakazku, zalozZakazku } from "./pomocnici";
 
 /**
@@ -8,6 +8,9 @@ import { nahodnyTelefon, prihlasSe, rozbalSekci, SERVIS, testovaciJmeno, vidZaka
  * v aplikaci.
  */
 test.describe.configure({ mode: "serial" });
+
+/** Otevřené okno se zákazníkem. Stejně pojmenovaná pole má i nová zakázka, která zůstává v DOM. */
+const formular = (page: Page) => page.locator('[data-upravy-zakaznika="otevreno"]');
 
 const zakaznik = testovaciJmeno("Faktura");
 let kod = "";
@@ -221,11 +224,11 @@ test("faktura ze zakázky firmy: odběratel je firma a DIČ se vezme z karty", a
   await prihlasSe(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers" } })));
   await page.locator("[data-novy-zakaznik]:visible").click({ timeout: 30_000 });
-  await page.getByLabel("Jméno a příjmení").fill(osoba);
-  await page.getByLabel("Telefon").fill(nahodnyTelefon());
-  await page.getByLabel("IČO", { exact: true }).fill("12345679");
-  await page.getByLabel("DIČ", { exact: true }).fill("CZ12345679");
-  await page.getByLabel("Firma", { exact: true }).fill(firma);
+  await formular(page).getByLabel("Jméno a příjmení").fill(osoba);
+  await formular(page).getByLabel("Telefon").fill(nahodnyTelefon());
+  await formular(page).getByLabel("IČO", { exact: true }).fill("12345679");
+  await formular(page).getByLabel("DIČ", { exact: true }).fill("CZ12345679");
+  await formular(page).getByLabel("Firma", { exact: true }).fill(firma);
   await page.getByRole("button", { name: "Založit zákazníka" }).click();
   const karta = page.locator("[data-karta-zakaznika]:visible").first();
   await expect(karta.getByRole("heading", { name: osoba })).toBeVisible({ timeout: 20_000 });

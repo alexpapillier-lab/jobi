@@ -482,8 +482,57 @@ export function sloucSklad(zaklad: InventoryData, moje: InventoryData, jejich: I
  * paměti by se rozdíl přičetl podruhé.
  */
 /** zaklad: počet, od kterého se rozdíl ještě nezapsal; chci/cil: poslední pokus. */
-type PokusStavu = { zaklad: number; chci: number; cil: number };
+export type PokusStavu = { zaklad: number; chci: number; cil: number };
 const pokusyStavu = new WeakMap<InventoryData, Map<string, PokusStavu>>();
+
+/** Pokusy o zápis počtů od daného snímku – k uložení vedle rozdělaných změn. */
+export function pokusyUlozeni(snimek: InventoryData): Record<string, PokusStavu> {
+  return Object.fromEntries(pokusyStavu.get(snimek) ?? []);
+}
+
+/**
+ * Rozdělané změny (po obnovení stránky nebo při změně od kolegy) přenesené na
+ * čerstvá data. Zápis počtů mohl doběhnout, i když se o tom stránka už
+ * nedozvěděla: je-li v databázi přesně to, co se zapisovalo, rozdíl tam už je
+ * a podruhé se nepřičte. Pokud ještě dorazí později, pozná to uložení podle
+ * pokusů předaných novému snímku.
+ */
+export function obnovRozdelane(
+  rozdelano: { data: InventoryData; zaklad: InventoryData; pokusy?: Record<string, PokusStavu> },
+  zDb: InventoryData,
+): InventoryData {
+  const pokusy = rozdelano.pokusy ?? {};
+  if (Object.keys(pokusy).length === 0) return sloucSklad(rozdelano.zaklad, rozdelano.data, zDb);
+  const vDb = new Map(zDb.products.map((p) => [p.id, p.stockByWarehouse ?? {}]));
+  const zaklad: InventoryData = {
+    ...rozdelano.zaklad,
+    products: rozdelano.zaklad.products.map((p) => {
+      const kusy = { ...p.stockByWarehouse };
+      let zmena = false;
+      for (const [klic, pokus] of Object.entries(pokusy)) {
+        const [produkt, sklad] = klic.split("|");
+        if (produkt !== p.id) continue;
+        kusy[sklad] = (vDb.get(p.id)?.[sklad] ?? 0) === pokus.cil ? pokus.chci : pokus.zaklad;
+        zmena = true;
+      }
+      return zmena ? { ...p, stockByWarehouse: kusy, stock: Object.values(kusy).reduce((a, b) => a + b, 0) } : p;
+    }),
+  };
+  const spojeno = sloucSklad(zaklad, rozdelano.data, zDb);
+  const vysledek = new Map(spojeno.products.map((p) => [p.id, p.stockByWarehouse ?? {}]));
+  const cekajici = pokusyStavu.get(zDb) ?? new Map<string, PokusStavu>();
+  for (const [klic, pokus] of Object.entries(pokusy)) {
+    const [produkt, sklad] = klic.split("|");
+    const ted = vDb.get(produkt)?.[sklad] ?? 0;
+    // Potvrzený nebo už viditelný zápis nemá co dorazit.
+    if (ted === pokus.cil || pokus.zaklad === pokus.chci) continue;
+    // Od toho, co se zapisovalo, se mohlo ještě kliknout: rozdíl zůstane.
+    const novejsi = (rozdelano.data.products.find((p) => p.id === produkt)?.stockByWarehouse?.[sklad] ?? 0) - pokus.chci;
+    cekajici.set(klic, { zaklad: ted, chci: (vysledek.get(produkt)?.[sklad] ?? 0) - novejsi, cil: pokus.cil });
+  }
+  if (cekajici.size > 0) pokusyStavu.set(zDb, cekajici);
+  return spojeno;
+}
 
 /**
  * Uloží data skladu do databáze.
@@ -506,6 +555,8 @@ async function ulozitStavy(
   /** Co klient viděl naposledy; bez toho se zapisují počty tak, jak jsou. */
   drive?: InventoryData,
   serviceId = "",
+  /** Těsně před zápisem: co se zapíše, ať se to dá poznat i po obnovení stránky. */
+  predZapisem?: () => void,
 ): Promise<string | undefined> {
   /* Zapisuje se rozdíl proti tomu, co je v databázi teď, ne počet z obrazovky.
      Když kolega mezitím odepsal kus na zakázku, klik na „+“ ho jinak vrátil. */
@@ -537,6 +588,7 @@ async function ulozitStavy(
       });
     keZmene = chci.filter((r) => r.quantity > 0);
     keSmazani = chci.filter((r) => r.quantity === 0);
+    if (chci.length > 0) predZapisem?.();
   }
   if (keZmene.length > 0) {
     const { error } = await supabase
@@ -563,6 +615,7 @@ export async function saveInventoryToDb(
   serviceId: string | null,
   data: InventoryData,
   predchozi?: InventoryData,
+  predZapisem?: () => void,
 ): Promise<{ error?: string }> {
   const supabase = getSupabaseClient();
   if (!supabase || !serviceId) {
@@ -607,7 +660,7 @@ export async function saveInventoryToDb(
       const error = await upsertProduktu(supabase, produktyKeZmene);
       if (error) return { error: error.message };
     }
-    const chyba = await ulozitStavy(supabase, stavyKeZmene, stavyKeSmazani, predchozi, serviceId);
+    const chyba = await ulozitStavy(supabase, stavyKeZmene, stavyKeSmazani, predchozi, serviceId, predZapisem);
     if (chyba) return { error: chyba };
     // Sklad se maže až nakonec – databáze nepustí smazat poslední.
     if (skladyKeSmazani.length > 0) {

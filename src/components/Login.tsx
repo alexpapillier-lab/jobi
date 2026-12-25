@@ -4,6 +4,7 @@ import { getPendingInviteToken, setPendingInviteToken, clearPendingInviteToken }
 import { registraceZOdkazu, zrusRegistraciZOdkazu } from "../lib/registraceZOdkazu";
 import { supabase } from "../lib/supabaseClient";
 import { setRememberSession } from "../lib/authStorage";
+import { zapisAktivitu } from "../lib/prepinaniUctu";
 import { prelozAuthChybu, jeNeoverenyEmail } from "../lib/authChyby";
 import { navratZOvereni, zapomenNavratZOvereni, adresaPoOvereni } from "../lib/overeniEmailu";
 import { ThemeLogo } from "./ThemeLogo";
@@ -90,6 +91,9 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
   const [rememberMe, setRememberMe] = useState(true);
   /** Google zapnutý v Supabase – podle toho má Apple pod ním vlastní čáru „nebo“, nebo ne. */
   const [googleZapnuty, setGoogleZapnuty] = useState(false);
+
+  // Nikdo není přihlášený: zámek po nečinnosti po přihlášení počítá od nuly.
+  useEffect(() => { zapisAktivitu(null); }, []);
 
   useEffect(() => {
     let zruseno = false;

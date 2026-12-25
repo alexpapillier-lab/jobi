@@ -34,7 +34,8 @@ import { STORAGE_KEYS, getInventoryKey } from "../constants/storageKeys";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { loadDevicesFromDb } from "../lib/devicesDb";
 import {
-  loadInventoryFromDb, saveInventoryToDb, sloucSklad, celkemKusu, vychoziSklad, stavyZeStarehoTvaru, minimalniZasoba,
+  loadInventoryFromDb, saveInventoryToDb, sloucSklad, obnovRozdelane, pokusyUlozeni, celkemKusu, vychoziSklad, stavyZeStarehoTvaru, minimalniZasoba,
+  type PokusStavu,
   type Warehouse,
 } from "../lib/inventoryDb";
 import { nahrajObrazekProduktu, smazObrazekProduktu } from "../lib/productImages";
@@ -107,7 +108,7 @@ function klicRozdelano(sid: string): string {
  */
 function ulozRozdelano(sid: string, data: InventoryData, zaklad: InventoryData): void {
   try {
-    localStorage.setItem(klicRozdelano(sid), JSON.stringify({ sid, ulozeno: Date.now(), data, zaklad }));
+    localStorage.setItem(klicRozdelano(sid), JSON.stringify({ sid, ulozeno: Date.now(), data, zaklad, pokusy: pokusyUlozeni(zaklad) }));
   } catch (error) {
     // Plný localStorage vypne i frontu neuložených změn, která bydlí vedle.
     // Tiché selhání by znamenalo, že obě pojistky přestanou fungovat a nikdo
@@ -124,11 +125,11 @@ function zapomenRozdelano(sid: string): void {
   }
 }
 
-function precitRozdelano(sid: string): { data: InventoryData; zaklad: InventoryData } | null {
+function precitRozdelano(sid: string): { data: InventoryData; zaklad: InventoryData; pokusy?: Record<string, PokusStavu> } | null {
   try {
     const raw = localStorage.getItem(klicRozdelano(sid));
     if (!raw) return null;
-    const z = JSON.parse(raw) as { sid?: string; ulozeno?: number; data?: InventoryData; zaklad?: InventoryData };
+    const z = JSON.parse(raw) as { sid?: string; ulozeno?: number; data?: InventoryData; zaklad?: InventoryData; pokusy?: Record<string, PokusStavu> };
     if (z?.sid !== sid || typeof z.ulozeno !== "number") return null;
     if (Date.now() - z.ulozeno > ROZDELANO_MAX_STARI_MS) return null;
     const uplny = (d: unknown): d is InventoryData =>
@@ -137,7 +138,7 @@ function precitRozdelano(sid: string): { data: InventoryData; zaklad: InventoryD
     // Useknutý záznam (plný disk, starší formát) by po dosazení do stavu
     // shodil ukládání na chybějícím poli, a to potichu v async funkci.
     if (!uplny(z.data) || !uplny(z.zaklad)) return null;
-    return { data: z.data, zaklad: z.zaklad };
+    return { data: z.data, zaklad: z.zaklad, pokusy: z.pokusy };
   } catch {
     return null;
   }
@@ -569,7 +570,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       /* Sloučení, ne dosazení: rozdělaný stav může být i den starý a mezitím
          mohl kolega přidat půl skladu. Prosté dosazení by ho při dalším
          uložení smazalo, protože sklad se ukládá jako celý snímek. */
-      const zDatabaze = rozdelano ? sloucSklad(rozdelano.zaklad, rozdelano.data, invData) : invData;
+      const zDatabaze = rozdelano ? obnovRozdelane(rozdelano, invData) : invData;
 
       /*
        * Co uživatel stihl přidat, než čtení doběhlo, se nesmí zahodit.
@@ -691,12 +692,16 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
        v inventory_stock se zapisuje až po produktech, takže reload viděl
        produkt s nulou a další uložení to vyhodnotilo jako „ubyly kusy“. */
     lastSaveAtRef.current = Date.now();
-    const r = await saveInventoryToDb(sid, k, drive);
+    // Kdyby stránka zmizela dřív, než přijde odpověď, pozná se po načtení, že kusy už zapsané jsou.
+    const zapisPokus = () => ulozRozdelano(sid, sluzbaRef.current === sid ? dataRef.current : k, drive);
+    const r = await saveInventoryToDb(sid, k, drive, zapisPokus);
     if (!r.error) {
       posledniUlozeno = { sid, data: k };
       lastSaveAtRef.current = Date.now();
       rychleUlozeni.current = false;
-      zapomenRozdelano(sid);
+      // Během zápisu mohla přibýt další změna; ta v databázi ještě není.
+      if (sluzbaRef.current === sid && dataRef.current !== k) ulozRozdelano(sid, dataRef.current, k);
+      else zapomenRozdelano(sid);
       nahlasCekani(`sklad:${sid}`, null);
       zrusOpakovaniSkladu();
       if (cekaHlaska.current) {
@@ -1132,7 +1137,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
                Dřív se tady jen naplánovalo uložení místního stavu – a protože
                se sklad ukládá jako celý snímek, smazalo to kolegovi všechno,
                co mezitím přidal. */
-            const slouceno = sloucSklad(drivejsiSnimek, dataRef.current, res.data);
+            const slouceno = obnovRozdelane({ data: dataRef.current, zaklad: drivejsiSnimek, pokusy: pokusyUlozeni(drivejsiSnimek) }, res.data);
             dataRef.current = slouceno;
             setData(slouceno);
             naplanujOpakovaniSkladu(300);

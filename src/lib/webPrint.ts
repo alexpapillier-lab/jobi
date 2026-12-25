@@ -146,7 +146,28 @@ function ziskatTiskovyIframe(): { iframe: HTMLIFrameElement; novy: boolean } {
  * Safari ho čte při otevření sheetu a vrací se hned; v obou případech
  * stačí titulek vrátit hned po návratu z `print()`.
  */
-export async function printHtmlInBrowser(html: string, nazevSouboru?: string): Promise<void> {
+export function printHtmlInBrowser(html: string, nazevSouboru?: string): Promise<void> {
+  // Iframe je jeden: druhý doklad by přepsal první dřív, než se vytiskne
+  // (zakázkový list + záruční list při téže změně stavu). Tiskne se po jednom.
+  const uloha = frontaTisku.then(() => vytiskni(html, nazevSouboru));
+  frontaTisku = uloha.then((r) => r.zavreno, () => undefined);
+  return uloha.then(() => undefined);
+}
+
+let frontaTisku: Promise<unknown> = Promise.resolve();
+
+/** Déle na zavření dialogu nečekat – další doklad by jinak mohl uváznout. */
+const NEJDELSI_CEKANI_NA_DIALOG = 30_000;
+
+/** Chrome během `print()` stojí, Safari se vrací hned a dialog zavře až `afterprint`. */
+function pockejNaZavreni(win: Window): Promise<void> {
+  return new Promise((hotovo) => {
+    const casovac = window.setTimeout(hotovo, NEJDELSI_CEKANI_NA_DIALOG);
+    win.addEventListener("afterprint", () => { window.clearTimeout(casovac); window.setTimeout(hotovo, 500); }, { once: true });
+  });
+}
+
+async function vytiskni(html: string, nazevSouboru?: string): Promise<{ zavreno: Promise<void> }> {
   const { iframe, novy } = ziskatTiskovyIframe();
 
   const loaded = new Promise<void>((resolve) => {
@@ -181,12 +202,14 @@ export async function printHtmlInBrowser(html: string, nazevSouboru?: string): P
     document.title = nazevSouboru;
     doc.title = nazevSouboru;
   }
+  const zavreno = pockejNaZavreni(win);
   try {
     win.focus();
     win.print();
   } finally {
     if (nazevSouboru) document.title = puvodniTitulek;
   }
+  return { zavreno };
 }
 
 /** Sestaví dokument a rovnou otevře tiskový dialog. */

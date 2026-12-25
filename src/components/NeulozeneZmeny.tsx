@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { naFrontu, odesliFrontu, type PolozkaFronty } from "../lib/frontaZapisu";
+import { ciziZmena, naFrontu, odesliFrontu, zahodZmenu, type PolozkaFronty } from "../lib/frontaZapisu";
 import { tr, trN } from "../i18n/preklad";
 
 /**
@@ -13,6 +13,8 @@ export function NeulozeneZmeny() {
   const [polozky, setPolozky] = useState<PolozkaFronty[]>([]);
   const [rozbaleno, setRozbaleno] = useState(false);
   const [odesila, setOdesila] = useState(false);
+  /** Zahození se potvrzuje druhým kliknutím – změna je pak pryč. */
+  const [zahoditId, setZahoditId] = useState<string | null>(null);
 
   useEffect(() => naFrontu(setPolozky), []);
 
@@ -90,13 +92,27 @@ export function NeulozeneZmeny() {
         <div style={{ padding: "0 14px 12px", display: "grid", gap: 8 }}>
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6, maxHeight: 220, overflowY: "auto" }}>
             {polozky.map((p) => (
-              <li key={p.klic} style={{ fontSize: 12, color: "var(--muted)" }}>
+              <li key={p.poradi ?? p.klic} style={{ fontSize: 12, color: "var(--muted)" }}>
                 <span style={{ color: "var(--text)" }}>{p.popis}</span>
                 {p.zaseknuto && (
                   <span style={{ color: "var(--danger, #dc2626)" }}>
                     {" "}
                     {p.posledniChyba ? tr("· nedaří se uložit: {chyba}", { chyba: p.posledniChyba }) : tr("· nedaří se uložit")}
                   </span>
+                )}
+                {ciziZmena(p) && ` ${tr("· uloží se, až se přihlásí ten, kdo ji udělal")}`}
+                {p.zaseknuto && !ciziZmena(p) && p.poradi && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (zahoditId !== p.poradi) { setZahoditId(p.poradi ?? null); return; }
+                      setZahoditId(null);
+                      zahodZmenu(p);
+                    }}
+                    style={{ marginLeft: 6, padding: 0, border: "none", background: "none", color: "var(--danger, #dc2626)", textDecoration: "underline", cursor: "pointer", font: "inherit", fontSize: 12 }}
+                  >
+                    {zahoditId === p.poradi ? tr("Opravdu zahodit?") : tr("Zahodit")}
+                  </button>
                 )}
               </li>
             ))}

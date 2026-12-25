@@ -34,19 +34,27 @@ function client(auth: SupabaseAuth) {
   });
 }
 
-async function loadRowFromSupabase(serviceId: string, auth: SupabaseAuth): Promise<{ config: Rec; version: number; updated_at: string | null } | null> {
+type Radek = { config: Rec; version: number; updated_at: string | null };
+
+/** Řádek šablon; `chyba` = nepodařilo se přečíst (není totéž co „servis ještě nic nemá“). */
+async function nactiRadek(serviceId: string, auth: SupabaseAuth): Promise<{ radek: Radek | null; chyba?: string }> {
   try {
     const { data, error } = await client(auth).from("service_document_settings").select("config, version, updated_at").eq("service_id", serviceId).maybeSingle();
-    if (error || !data) return null;
+    if (error) return { radek: null, chyba: error.message };
+    if (!data) return { radek: null };
     const row = data as { config: unknown; version?: number; updated_at?: string };
-    return {
+    return { radek: {
       config: (row.config && typeof row.config === "object" ? row.config : {}) as Rec,
       version: typeof row.version === "number" ? row.version : 1,
       updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
-    };
-  } catch {
-    return null;
+    } };
+  } catch (e) {
+    return { radek: null, chyba: e instanceof Error ? e.message : String(e) };
   }
+}
+
+async function loadRowFromSupabase(serviceId: string, auth: SupabaseAuth): Promise<Radek | null> {
+  return (await nactiRadek(serviceId, auth)).radek;
 }
 
 export async function loadDocuments(serviceId: string, auth: SupabaseAuth | null, contextConfig: unknown): Promise<LoadedDocuments> {
@@ -104,7 +112,9 @@ export async function saveDocuments(serviceId: string, docs: DocumentsV2, ifVers
       // assety zůstanou jako data URL; uloží se, jen budou větší
     }
     const sb = client(auth);
-    const row = await loadRowFromSupabase(serviceId, auth);
+    const { radek: row, chyba } = await nactiRadek(serviceId, auth);
+    // Bez přečteného řádku by zápis přepsal celé nastavení dokumentů (automatický tisk…).
+    if (chyba) return { ok: false, error: `Šablony se nepodařilo uložit, zkuste to znovu (${chyba}).` };
     if (row && ifVersion != null && row.version !== ifVersion) {
       return { ok: false, conflict: true, version: row.version, updated_at: row.updated_at };
     }

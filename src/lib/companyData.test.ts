@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { safeLoadCompanyData, defaultCompanyData } from "./companyData";
+const loadServiceConfig = vi.fn();
+vi.mock("./serviceSettingsSync", () => ({ loadServiceConfig: (...a: unknown[]) => loadServiceConfig(...a) }));
+
+import { safeLoadCompanyData, defaultCompanyData, doplnFiremniUdajeZDb, nastavServisOkna, ulozKopiiFirmy } from "./companyData";
 
 const mockStorage: Record<string, string> = {};
 const mockLocalStorage = {
@@ -57,5 +60,41 @@ describe("safeLoadCompanyData", () => {
     const data = safeLoadCompanyData();
     expect(data.name).toBe("");
     expect(data.ico).toBe("");
+  });
+});
+
+describe("doplnFiremniUdajeZDb", () => {
+  beforeEach(() => {
+    for (const k in mockStorage) delete mockStorage[k];
+    vi.stubGlobal("localStorage", mockLocalStorage);
+    nastavServisOkna("s1");
+  });
+  afterEach(() => { nastavServisOkna(null); vi.unstubAllGlobals(); });
+
+  it("obnoví i kopii, která servisu už patří", async () => {
+    ulozKopiiFirmy("s1", { name: "Servis", addressCity: "Stará" });
+    loadServiceConfig.mockResolvedValueOnce({ companyData: { name: "Servis", addressCity: "Nová" } });
+    await doplnFiremniUdajeZDb("s1");
+    expect(safeLoadCompanyData().addressCity).toBe("Nová");
+  });
+
+  it("pozdní odpověď nepřepíše to, co se mezitím uložilo, ani jiný servis", async () => {
+    ulozKopiiFirmy("s1", { name: "Servis" });
+    loadServiceConfig.mockImplementationOnce(async () => { ulozKopiiFirmy("s1", { name: "Přejmenovaný" }); return { companyData: { name: "Servis" } }; });
+    await doplnFiremniUdajeZDb("s1");
+    expect(safeLoadCompanyData().name).toBe("Přejmenovaný");
+    loadServiceConfig.mockImplementationOnce(async () => { nastavServisOkna("s2"); return { companyData: { name: "Cizí" } }; });
+    await doplnFiremniUdajeZDb("s1");
+    nastavServisOkna("s1");
+    expect(safeLoadCompanyData().name).toBe("Přejmenovaný");
+  });
+
+  it("výpadek ani prázdná odpověď údaje nesmaže", async () => {
+    ulozKopiiFirmy("s1", { name: "Servis" });
+    loadServiceConfig.mockResolvedValueOnce(null);
+    await doplnFiremniUdajeZDb("s1");
+    loadServiceConfig.mockResolvedValueOnce({ companyData: {} });
+    await doplnFiremniUdajeZDb("s1");
+    expect(safeLoadCompanyData().name).toBe("Servis");
   });
 });

@@ -12,7 +12,7 @@ import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetS
 import { supabase } from "../../../lib/supabaseClient";
 import { devLog } from "../../../lib/devLog";
 import { removeToast, showPersistentToast, showToast } from "../../../components/Toast";
-import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
+import { ulozNaPozdeji, jeTrvalaChyba, primyZapis, zapamatujZaklad } from "../../../lib/frontaZapisu";
 import { zacniZapis, ukonciZapis } from "../../../lib/slouceniZakazky";
 import { vychoziNabidnuto, type PravidloOdmeny } from "../../../lib/odmeny";
 import { releaseReservations, type reserveForRepair, type ReserveShortage } from "../../../lib/purchaseOrders";
@@ -240,6 +240,9 @@ export function useZapisyZakazky({
       const ticket = cloudTicketsRef.current.find((t) => t.id === ticketId);
       if (!ticket) return;
       const next = uprava(ticket.performedRepairs ?? []);
+      // Stav před první neuloženou změnou: podle něj fronta po výpadku spojí moje opravy s kolegovými.
+      const nicNeceka = !odlozeneZapisyOpravRef.current.has(ticketId) && !neulozeneOpravyRef.current.has(ticketId) && !rozpracovaneZapisyOpravRef.current.has(ticketId);
+      zapamatujZaklad("tickets", ticketId, "performed_repairs", ticket.performedRepairs ?? [], nicNeceka);
       // Do ref hned, aby další volání ve stejném kliknutí stavělo na tomhle výsledku.
       cloudTicketsRef.current = cloudTicketsRef.current.map((t) => (t.id === ticketId ? { ...t, performedRepairs: next } : t));
       setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, performedRepairs: next } : t)));
