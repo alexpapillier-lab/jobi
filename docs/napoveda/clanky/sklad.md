@@ -5,8 +5,8 @@ nazev: Sklad, díly a marže
 shrnuti: Díly a nákupní ceny, příjem skenem, historie pohybů, rezervace, minimum a doobjednání, marže a Statistiky (tržby, zisk, DPH, díly, doba opravy, členové).
 obrazovky: [inventory, statistics]
 pruvodci: [sklad, sklad-objednavky, statistiky]
-klicova_slova: [díl, náhradní díl, zásoby, minimum, objednávka, marže, EAN, čárový kód, čtečka, příjem zboží, výdej, přesun, historie pohybů, export, statistiky, tržby, zisk, dph, medián, doba opravy, členové, technik]
-overeno: 2026-12-24
+klicova_slova: [díl, náhradní díl, zásoby, minimum, objednávka, marže, EAN, čárový kód, čtečka, sklad pobočky, příjem zboží, výdej, přesun, historie pohybů, export, statistiky, tržby, zisk, dph, medián, doba opravy, členové, technik]
+overeno: 2026-12-25
 ---
 
 Ve skladu jsou produkty, jejich počty a nákupní ceny. Produkt jde navázat na model zařízení i na konkrétní opravu, takže se při zadání opravy sám nabídne.
@@ -25,6 +25,9 @@ Počet kusů mění jen člen s právem upravovat množství ve skladu, díly za
 
 
 Díl se na zakázce **rezervuje**, ne hned odepisuje. Ze skladu zmizí, až se zakázka dostane do konečného stavu. Do té doby je vidět, že je zamluvený, a nikdo ho nepoužije na jinou opravu.
+
+
+Máte **víc poboček**? Díl se zarezervuje a odečte ze skladu pobočky, ke které zakázka patří. Výchozí sklad pobočky má přednost před jejími dalšími sklady. Když tam není dost volných kusů, vezme se ze skladu, kde je ho nejvíc, takže se dokončení zakázky nezastaví. Přesun zakázky na jinou pobočku už zarezervované díly nemění: odejdou ze skladu, kde jsou zarezervované. Odkud díl odešel, ukáže historie pohybů v jeho detailu.
 
 
 U produktu se dá nastavit **minimum**. Když počet klesne pod něj, jobi to označí a díl můžete doobjednat u dodavatele přímo z aplikace.
