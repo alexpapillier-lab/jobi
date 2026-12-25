@@ -1,6 +1,6 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { POBOCKA, SERVIS, UZIVATEL, type Tabulky } from "./mock/backend";
-import { TECHNIK2, den, prohlidka, zakladniData, type Scena } from "./mock/preklad";
+import { TECHNIK2, den, klik, krokBezHlasek, posun, potvrd, prohlidka, zakladniData, type Scena } from "./mock/preklad";
 
 /** Překlad: Nastavení → Tým a oprávnění, Odměny za opravy a stránka Odměny (docs/PREKLAD.md). */
 const BRNO = "bbbbbbbb-0000-4000-8000-0000000000b2";
@@ -146,24 +146,7 @@ async function server(page: Page, data: Tabulky): Promise<void> {
 
 const OBSAH = ".settings-obsah";
 const VLASTNI = ["Pavel Dvořák", "Chtěl to sám", "Už je na zakázce", "Čištění", "Zkušební", "zkušební sklo", "Výkonnostní servis"];
-/** Klik i tam, kde na telefonu leží hláška z předchozího kroku nebo je tlačítko zašedlé. */
-const klik = (co: Locator) => co.evaluate((e: HTMLElement) => e.click());
-/** Hlášky mizí po čase, další snímky by se proto lišily běh od běhu. Po každém kroku se zavřou. */
-const krokBezHlasek = (s: Scena) => async (jmeno: string) => {
-  await s.krok(jmeno);
-  for (let i = 0; i < 8; i++) {
-    const zavrit = s.page.locator("[data-hlasky] .hl__x, [data-hlasky]:not(.hl-sloupec) div[title], [data-hlasky]:not(.hl-sloupec) button[aria-label]");
-    if (!(await zavrit.count())) break;
-    await klik(zavrit.first()).catch(() => {});
-    await s.page.waitForTimeout(350);
-  }
-};
-const potvrd = (s: Scena) => s.page.locator("[role=dialog] button, [role=alertdialog] button").filter({ visible: true }).last().click();
 const znovu = async (s: Scena, stranka: string, detail: Record<string, unknown> = {}) => { await s.prejdi("orders"); await s.prejdi(stranka, detail); };
-const posun = async (s: Scena, koren: string) => {
-  await s.page.locator(koren).last().evaluate((e) => { let p: HTMLElement | null = e as HTMLElement; while (p && p.scrollHeight <= p.clientHeight + 1) p = p.parentElement; p?.scrollBy(0, 700); });
-};
-
 prohlidka("tym", { data: priprav, server, vlastni: VLASTNI, prevedeno: `${OBSAH}, #test-dotaz, [role=dialog], [role=menu], [data-branch-menu], [role=alert], [role=status]`, nejmene: 18 }, async (s) => {
   const { page } = s, krok = krokBezHlasek(s);
   const p = pomery.get(page)!;

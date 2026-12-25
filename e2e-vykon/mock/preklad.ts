@@ -194,3 +194,20 @@ export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Pro
     });
   }
 }
+
+/** Klik i tam, kde na telefonu leží hláška z předchozího kroku nebo je tlačítko zašedlé. */
+export const klik = (co: Locator) => co.evaluate((e: HTMLElement) => e.click());
+/** Hlášky mizí po čase, další snímky by se proto lišily běh od běhu. Po každém kroku se zavřou. */
+export const krokBezHlasek = (s: Scena) => async (jmeno: string) => {
+  await s.krok(jmeno);
+  for (let i = 0; i < 8; i++) {
+    const zavrit = s.page.locator("[data-hlasky] .hl__x, [data-hlasky]:not(.hl-sloupec) div[title], [data-hlasky]:not(.hl-sloupec) button[aria-label]");
+    if (!(await zavrit.count())) break;
+    await klik(zavrit.first()).catch(() => {});
+    await s.page.waitForTimeout(350);
+  }
+};
+export const potvrd = (s: Scena) => s.page.locator("[role=dialog] button, [role=alertdialog] button").filter({ visible: true }).last().click();
+export const posun = async (s: Scena, koren: string) => {
+  await s.page.locator(koren).last().evaluate((e) => { let p: HTMLElement | null = e as HTMLElement; while (p && p.scrollHeight <= p.clientHeight + 1) p = p.parentElement; p?.scrollBy(0, 700); });
+};
