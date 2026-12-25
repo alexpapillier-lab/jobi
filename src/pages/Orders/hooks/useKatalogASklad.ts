@@ -10,8 +10,10 @@ import { loadDevicesFromDb } from "../../../lib/devicesDb";
 import { nazevSeZnackou, opravyProZarizeni } from "../../../lib/nazevZarizeni";
 import { loadInventoryFromDb, type Product as SkladProdukt } from "../../../lib/inventoryDb";
 import { loadReservations, loadTicketOrderItems, type TicketOrderItem } from "../../../lib/purchaseOrders";
-import { safeLoadDevicesData, type DevicesData, type InventoryData, type DeviceRepair } from "../../../lib/catalogStorage";
+import { type DevicesData, type InventoryData, type DeviceRepair } from "../../../lib/catalogStorage";
 import type { ModelWithHierarchy } from "../typy";
+
+const PRAZDNY_CENIK: DevicesData = { brands: [], categories: [], models: [], repairs: [] };
 
 export function useKatalogASklad(activeServiceId: string | null, detailId: string | null) {
   // Ceník oprav (Zařízení a opravy) žije v DB. Dřív se tu četl jednou při
@@ -19,14 +21,24 @@ export function useKatalogASklad(activeServiceId: string | null, detailId: strin
   // Zařízení – v čistém prohlížeči byl proto katalog v zakázkách prázdný
   // („Vybrat z katalogu“ nic nenabídlo). Teď se načte z DB a při změně
   // ceníku se obnoví.
-  const [devicesData, setDevicesData] = useState<DevicesData>(() => safeLoadDevicesData());
+  const [devicesData, setDevicesData] = useState<DevicesData>(PRAZDNY_CENIK);
   useEffect(() => {
     if (!activeServiceId) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // Než dorazí ceník tohohle servisu, nesmí se nabízet ceny předchozího.
+    setDevicesData(PRAZDNY_CENIK);
+    let neuspechu = 0;
     const load = async () => {
       const res = await loadDevicesFromDb(activeServiceId);
-      if (cancelled || res.error) return;
+      if (cancelled) return;
+      if (res.error) {
+        // Bez opakování by příjem až do obnovení stránky nenabízel žádné opravy.
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => { void load(); }, Math.min(60_000, 3_000 * 2 ** neuspechu++));
+        return;
+      }
+      neuspechu = 0;
       setDevicesData(res.data);
     };
     const scheduleReload = () => {
