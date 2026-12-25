@@ -1430,6 +1430,7 @@
   "Nepodařilo se vrátit z archivu": "Couldn’t restore from the archive",
   "Nepodařilo se vytvořit QR pro focení.": "Couldn’t create the QR code for photos.",
   "Nepodařilo se zapnout.": "Couldn’t enable.",
+  "Nepodařilo se zjistit, jestli se má doklad vytisknout sám. Zkontrolujte tiskárnu a případně ho vytiskněte ručně.": "Couldn’t check whether the document should print automatically. Check the printer and print it manually if needed.",
   "Nepodařilo vytvořit QR odkaz.": "Couldn’t create the QR link.",
   "Nepodporovaná komprese v ZIP archivu (metoda {metoda}).": "Unsupported ZIP compression (method {metoda}).",
   "Neposílat žádosti o recenzi": "Don’t send review requests",
