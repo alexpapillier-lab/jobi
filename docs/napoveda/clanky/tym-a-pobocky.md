@@ -6,7 +6,7 @@ shrnuti: Pozvání kolegů, role a práva, přístup k pobočkám, odměny za op
 obrazovky: [settings:service_team, settings:service_branches, settings:service_odmeny, odmeny]
 pruvodci: [nastaveni-tym, nastaveni-pobocky, nastaveni-odmeny, odmeny]
 klicova_slova: [kolega, zaměstnanec, technik, role, oprávnění, pozvánka, pobočka, odměny, prémie, provize, nabídnuto navíc, žebříček]
-overeno: 2026-12-23
+overeno: 2026-12-25
 ---
 
 Technikovi, který má pracovat jen s některými pobočkami, vyberete v **{{nastaveni:service_team}}** pobočky, ke kterým má přístup: zakázky, reklamace a faktury ostatních poboček neuvidí. Správce a majitel vidí vždy všechno. Hlídá to databáze, ne jen aplikace.
@@ -38,3 +38,5 @@ Odměny jsou prémie pro tým za opravy, které zákazníkovi **nabídne navíc*
 - **Ruční odměny bez schvalování** – zaměstnanec si může na stránce Odměny přidat odměnu ručně; započítá se, až ji schválíte. Komu tu zaškrtnete, tomu se schválí rovnou.
 
 U opravy, na kterou sedí pravidlo, se v detailu zakázky ukáže přepínač **Nabídnuto navíc?** – kdo opravu zákazníkovi prodal, ho zapne. Starší zakázky bez tohoto příznaku se nepočítají. Přehled za měsíc, vyplácení a zaměstnance měsíce najdete na stránce Odměny.
+
+**Vyplacený měsíc je uzavřený.** Jakmile u člověka zvolíte **Označit vyplaceno**, jeho odměny za ten měsíc zůstanou, jak byly: změna pravidla, ceny opravy ani storno zakázky je už nepřepočítá. Nevyplacené měsíce se dál počítají podle platných pravidel. Co do vyplaceného měsíce přibude až potom, třeba zakázka vydaná poslední den, se přičte k další výplatě. Když potřebujete vyplacené odměny opravit, zrušte vyplacení tlačítkem **Zpět**: měsíc se odemkne a spočítá znovu podle dnešních pravidel.

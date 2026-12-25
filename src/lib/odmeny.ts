@@ -381,6 +381,10 @@ export type RucniOdmena = {
   /** Jen správci a u vlastních odměn. */
   zakaznik: string | null;
   zarizeni: string | null;
+  /** Vyplacená – nejde zamítnout ani smazat, dokud se výplata nezruší. */
+  uzavreno?: boolean;
+  /** Přibyla až po vyplacení svého měsíce. */
+  doplatek?: boolean;
 };
 
 
@@ -423,6 +427,8 @@ export function normalizujRucni(raw: unknown): RucniOdmena[] {
       kod: textNeboNull(r.kod),
       zakaznik: textNeboNull(r.zakaznik),
       zarizeni: textNeboNull(r.zarizeni),
+      ...(r.uzavreno === true ? { uzavreno: true } : {}),
+      ...(r.doplatek === true ? { doplatek: true } : {}),
     });
   }
   return vysledek;
