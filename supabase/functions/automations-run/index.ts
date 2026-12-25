@@ -709,7 +709,9 @@ async function actionEmail(
   ].join("");
 
   const payload: Record<string, unknown> = { from: fromEmail, to: [to], subject, text, html };
-  if (ctx.serviceEmail.includes("@")) payload.reply_to = ctx.serviceEmail;
+  // Odpověď zákazníka patří pobočce, která má zařízení; bez jejího e-mailu servisu.
+  const odpovedet = [ticket.branch_id ? ctx.branches.get(ticket.branch_id)?.email ?? "" : "", ctx.serviceEmail].find((e) => e.includes("@"));
+  if (odpovedet) payload.reply_to = odpovedet;
   if (moznosti.hlavicky) payload.headers = moznosti.hlavicky;
 
   try {

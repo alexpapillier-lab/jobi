@@ -661,6 +661,8 @@
   "Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Komunikace se zákazníkem → Online rezervace.": "No bookings for today. Turn on online booking in Settings → Customer communication → Online booking.",
   "Na dnešek žádný termín. Kalendář ukáže, co je naplánované na další dny.": "Nothing is due today. The Calendar shows what’s planned for the coming days.",
   "Na dodavatele „{name}“ se odkazuje {pocet} produktů. Nejdřív jim v editoru produktu nastavte jiného dodavatele, nebo dodavatele odeberte.": "Products using supplier “{name}”: {pocet}. First choose a different supplier for them in the product editor, or remove the supplier.",
+  "Na dokladu chybí fotky ({chybi} z {celkem}) – nepodařilo se je stáhnout. Zkuste tisk zopakovat.": "Photos are missing from the document ({chybi} of {celkem}) – they could not be downloaded. Try printing again.",
+  "Na dokladu chybí podpis zákazníka – nepodařilo se ho stáhnout. Zkuste tisk zopakovat.": "The customer’s signature is missing from the document – it could not be downloaded. Try printing again.",
   "Na díl nic nečeká. Díl objednaný z detailu zakázky („Objednat u dodavatele“) se tu objeví sám.": "Nothing is waiting for a part. Parts ordered from the job details (“Order from supplier”) appear here automatically.",
   "Na jiných pobočkách": "At other branches",
   "Na kartu „{jmeno}“ přejde: <b>{co}</b>.": "Moving to “{jmeno}”: <b>{co}</b>.",

@@ -2342,13 +2342,18 @@ export default function Orders({
             });
         }
         const config = await loadDocumentsConfigFromDB(activeServiceId);
-        if (first && config?.autoPrint?.ticketListOnCreate) {
-          // Zápůjčka zadaná při příjmu: smlouva se tiskne hned za zakázkovým listem.
-          printTicket(first, activeServiceId).then(() => (first.loaner ? printZapujcku(first, activeServiceId) : undefined));
-        }
-        if (first && config?.autoPrint?.warrantyOnCreate) {
-          printWarranty(first, activeServiceId).then(() => {});
-        }
+        // Víc zařízení najednou = víc zakázek a každá potřebuje svůj list. Tiskne se
+        // postupně, ať vyjedou ve stejném pořadí, v jakém se zadaly.
+        void (async () => {
+          for (const t of tickets) {
+            if (config?.autoPrint?.ticketListOnCreate) {
+              await printTicket(t, activeServiceId);
+              // Zápůjčka zadaná při příjmu: smlouva se tiskne hned za zakázkovým listem.
+              if (t.loaner) await printZapujcku(t, activeServiceId);
+            }
+            if (config?.autoPrint?.warrantyOnCreate) await printWarranty(t, activeServiceId);
+          }
+        })();
         if (activeServiceId) {
           for (const t of tickets) void runTicketCreatedAutomations(activeServiceId, t.id);
         }
@@ -2489,7 +2494,7 @@ export default function Orders({
     const original = (cloudTickets.find((t) => t.id === claim.source_ticket_id) ??
       (serverSeznamRef.current && claim.source_ticket_id ? (await zajistiPlnouZakazku(claim.source_ticket_id)) ?? undefined : undefined)) as TicketEx | undefined;
     // Údaje pobočky reklamace mají přednost (stejně jako u zakázkových dokladů).
-    // Výdejka se tiskne při vrácení zařízení – bez zapsaného data vydání je to
+    // Datum výdejky je den vyřízení reklamace (i při pozdějším dotisku); bez něj je to
     // dnešek. Záruka na provedené úkony má stejnou délku jako na záručním listu.
     const zaruka = docType === "vydejka_reklamace" ? zarucniDobaProTisk(sid) : undefined;
     // Nenačtená firma reklamace nesmí potichu skončit jako hlavní firma.
@@ -2504,7 +2509,7 @@ export default function Orders({
       claim,
       companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(sid, claim.branch_id)), firmaReklamace),
       original?.code ?? "",
-      docType === "vydejka_reklamace" ? { warrantyMonths: zaruka?.months, warrantyDays: zaruka?.days, releasedAt: new Date().toISOString() } : undefined
+      docType === "vydejka_reklamace" ? { warrantyMonths: zaruka?.months, warrantyDays: zaruka?.days, releasedAt: claim.completed_at ?? new Date().toISOString() } : undefined
     );
     const soubor = docType === "vydejka_reklamace" ? `vydejka-reklamace-${claim.code}.pdf` : `prijemka-reklamace-${claim.code}.pdf`;
     if (isWeb()) {

@@ -9,6 +9,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 let ctenaOdpoved: { data: unknown; error: unknown } = { data: null, error: null };
 const zapsano: unknown[] = [];
+/** Kolikrát zápis narazí na to, že řádek mezitím uložil někdo jiný. */
+let konfliktu = 0;
+let poKonfliktu: { data: unknown; error: unknown } | null = null;
 let zapisChyba: unknown = null;
 
 vi.mock("./supabaseClient", () => ({
@@ -21,6 +24,14 @@ vi.mock("./supabaseClient", () => ({
               return { maybeSingle: async () => ctenaOdpoved };
             },
           };
+        },
+        update(radek: { config: unknown }) {
+          return { eq: (_s: string, id: string) => ({ eq: () => ({ select: async () => {
+            if (zapisChyba) return { data: null, error: zapisChyba };
+            if (konfliktu > 0) { konfliktu--; if (poKonfliktu) ctenaOdpoved = poKonfliktu; return { data: [], error: null }; }
+            zapsano.push({ service_id: id, config: radek.config });
+            return { data: [{ version: 4 }], error: null };
+          } }) }) };
         },
         upsert(radek: unknown) {
           if (zapisChyba) return Promise.resolve({ error: zapisChyba });
@@ -41,6 +52,8 @@ const SID = "11111111-1111-4111-8111-111111111111";
 beforeEach(() => {
   zapsano.length = 0;
   zapisChyba = null;
+  konfliktu = 0;
+  poKonfliktu = null;
   ctenaOdpoved = { data: null, error: null };
 });
 
@@ -53,6 +66,17 @@ describe("nastavení dokumentů", () => {
       service_id: SID,
       config: { sablony: ["A"], companyData: { ico: "123" }, autoPrint: { warrantyOnCreate: true } },
     });
+  });
+
+  it("šablony, které mezitím uložil kolega, nepřepíše", async () => {
+    ctenaOdpoved = { data: { config: { v2: "stará" }, version: 3 }, error: null };
+    konfliktu = 1;
+    poKonfliktu = { data: { config: { v2: "kolegova" }, version: 4 }, error: null };
+    expect(await saveDocumentsConfigAutoPrint(SID, { warrantyOnCreate: true })).toBe(true);
+    expect(zapsano).toEqual([{ service_id: SID, config: { v2: "kolegova", autoPrint: { warrantyOnCreate: true } } }]);
+    // Bez práva zápis neprojde nikdy – nesmí se tvářit jako uložený.
+    konfliktu = 99;
+    expect(await saveDocumentsConfigAutoPrint(SID, { warrantyOnCreate: false })).toBe(false);
   });
 
   it("při chybě čtení radši neuloží nic", async () => {

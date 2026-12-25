@@ -35,6 +35,10 @@ describe("záruční doba z nastavení dokumentů", () => {
     expect(zarucniDobaZNastaveni(nastaveni({ warrantyType: "custom", warrantyCustomText: "Záruka dle dohody.", warrantyUnifiedDuration: 12 }))).toBeUndefined();
   });
 
+  it("záruka po položkách ze starého editoru společnou délku nemá", () => {
+    expect(zarucniDobaZNastaveni(nastaveni({ warrantyType: "separate", warrantyUnifiedDuration: 2 }))).toBeUndefined();
+  });
+
   it("zapamatovaná záruka patří jen svému servisu", () => {
     zapamatujZarukuServisu("servis-A", nastaveni({ warrantyUnifiedDuration: 12 }));
     expect(zarucniDobaProTisk("servis-A")).toEqual({ months: 12 });

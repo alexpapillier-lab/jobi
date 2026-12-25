@@ -18,7 +18,7 @@ import { novyVzhledZVoleb, ulozVolbuVzhledu, volbaVzhledu, zapisVolbyVzhledu, ty
 import { STATUS_COLOR_PALETTE, getContrastText } from "../utils/statusColors";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
-import { safeLoadCompanyData, defaultCompanyData, companyCacheBelongsTo, setCompanyCacheOwner, ulozKopiiFirmy } from "../lib/companyData";
+import { safeLoadCompanyData, defaultCompanyData, companyCacheBelongsTo, companyCacheHasOwner, ulozKopiiFirmy } from "../lib/companyData";
 import { useActiveRole } from "../hooks/useActiveRole";
 import { useSettingsActions } from "./Settings/hooks/useSettingsActions";
 import { TeamSettings } from "./Settings/TeamSettings";
@@ -578,8 +578,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       const prazdne = defaultCompanyData();
       setCompanyData(prazdne);
       companySavedRef.current = prazdne;
-      try { localStorage.removeItem(STORAGE_KEYS.COMPANY); } catch { /* ignore */ }
-      setCompanyCacheOwner(activeServiceId);
+      // Kopii převezme až ulozKopiiFirmy po načtení. Převzít ji hned prázdnou by
+      // znamenalo doklady bez údajů firmy, dokud (a jestli) databáze odpoví.
+      if (!companyCacheHasOwner()) { try { localStorage.removeItem(STORAGE_KEYS.COMPANY); } catch { /* ignore */ } }
     }
 
     const loadServiceSettings = async () => {
