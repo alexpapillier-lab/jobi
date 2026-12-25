@@ -105,6 +105,7 @@ export function DetailOpravy({
                 } : undefined}
                 devicesData={devicesData}
                 inventoryData={inventoryData}
+                opravyZarizeni={availableRepairs}
                 odmenaMozna={najdiPravidlo(pravidlaOdmen, repair.name) !== null}
               />
               <DilyOpravy

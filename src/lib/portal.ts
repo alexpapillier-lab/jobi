@@ -219,9 +219,17 @@ export async function loadPortalTicketFields(ticketId: string): Promise<PortalTi
   }
 }
 
+/** Nabídka na serveru není v tom stavu, který obsluha viděla (už odešla, zákazník rozhodl…). */
+export class NabidkaSeZmenila extends Error {
+  constructor() {
+    super(tr("Nabídka se mezitím změnila. Zkontrolujte, co je na ní teď."));
+    this.name = "NabidkaSeZmenila";
+  }
+}
+
 /** Uloží nabídku a přepne ji do stavu „čeká na schválení“. Verzi zakázky zvedá trigger v DB. */
-export async function sendQuote(params: { ticketId: string; amount: number; note?: string; items?: QuoteItem[] }): Promise<PortalTicketFields> {
-  const { ticketId, amount, note, items } = params;
+export async function sendQuote(params: { ticketId: string; amount: number; note?: string; items?: QuoteItem[]; videnyStav: string }): Promise<PortalTicketFields> {
+  const { ticketId, amount, note, items, videnyStav } = params;
   const nabidka = {
     quote_amount: amount,
     quote_items: items ?? [],
@@ -236,9 +244,12 @@ export async function sendQuote(params: { ticketId: string; amount: number; note
     .from("tickets")
     .update(nabidka)
     .eq("id", ticketId)
+    // Opakované odeslání po výpadku nesmí přepsat rozhodnutí, které zákazník mezitím udělal.
+    .eq("quote_status", videnyStav)
     .select(PORTAL_TICKET_COLUMNS.join(","))
-    .single();
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new NabidkaSeZmenila();
   zapsano(nabidka);
   return mapPortalTicketFields(data);
 }

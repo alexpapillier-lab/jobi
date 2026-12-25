@@ -11,6 +11,7 @@
  * Značka, kategorie a modely se z sešitu neberou: jsou tam pro orientaci
  * a struktura ceníku se mění ve stromu, ne v tabulce.
  */
+import { parsujCastku } from "../../lib/importZakazek";
 import type { DevicesData, Repair } from "./types";
 import type { HodnotaBunky } from "../../lib/xlsxCteni";
 import { tr, trText } from "../../i18n/preklad";
@@ -56,10 +57,11 @@ function klic(s: unknown): string {
 export function prectiCislo(h: HodnotaBunky | undefined): number | null | "chyba" {
   if (h === undefined || h === "") return null;
   if (typeof h === "number") return Number.isFinite(h) ? h : "chyba";
-  const t = String(h).replace(/kč|czk/gi /* bez-prekladu: měna v buňce */, "").replace(/\s/g, "").replace(",", ".");
+  const t = String(h).trim();
   if (t === "" || t === "-" || t === "—") return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : "chyba";
+  // Společné čtení částek: „4.490 Kč“ je čtyři tisíce, ne 4,49.
+  const n = parsujCastku(t);
+  return n !== null && Number.isFinite(n) ? n : "chyba";
 }
 
 function prectiAnoNe(h: HodnotaBunky | undefined): boolean | null | "chyba" {

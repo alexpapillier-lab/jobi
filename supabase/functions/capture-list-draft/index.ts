@@ -69,9 +69,8 @@ serve(async (req) => {
       .select("id, service_id")
       .eq("token", token)
       .is("ticket_id", null)
-      // Platnost se kontroluje i tady; `capture-upload` to dělá, tyhle dvě
-      // funkce ne, takže odkaz na focení platil, dokud ho někdo nesmazal.
-      .gt("expires_at", new Date().toISOString())
+      // Platnost omezuje nahrávání (`capture-upload`). Tady je přihlášený člen
+      // servisu a fotky už existují: příjem delší než 15 minut o ně přicházel.
       .single();
 
     if (tokenErr || !tokenRow) {

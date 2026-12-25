@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import { supabase, supabaseUrl, supabaseFetch, resetTauriFetchState } from "../../../lib/supabaseClient";
+import { supabase, supabaseUrl, resetTauriFetchState } from "../../../lib/supabaseClient";
+import { pripojFotkyZTelefonu } from "../fotkyZTelefonu";
 import { devLog, devWarn } from "../../../lib/devLog";
 import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { normalizePhone } from "../../../lib/phone";
@@ -628,22 +629,8 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
       onSuccess(createdTickets);
 
       if (draftCaptureToken && createdTickets.length > 0 && supabase && supabaseUrl) {
-        try {
-          const { data: session } = await supabase.auth.getSession();
-          const authToken = session?.session?.access_token;
-          if (authToken) {
-            const res = await supabaseFetch(`${supabaseUrl.replace(/\/$/, "")}/functions/v1/capture-claim-draft`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
-              body: JSON.stringify({ token: draftCaptureToken, ticketId: createdTickets[0].id }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-              console.warn("[createTicket] capture-claim-draft failed:", (data as { error?: string })?.error ?? res.status);
-            }
-          }
-        } catch (e) {
-          console.warn("[createTicket] capture-claim-draft error:", e);
+        if (!(await pripojFotkyZTelefonu(draftCaptureToken, createdTickets[0].id))) {
+          showToast(tr("Zakázka je založená, ale fotky z telefonu se k ní nepodařilo připojit. Vyfoťte je prosím znovu v detailu zakázky."), "error");
         }
       }
 

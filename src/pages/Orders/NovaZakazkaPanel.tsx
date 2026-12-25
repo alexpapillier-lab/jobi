@@ -1017,14 +1017,16 @@ export function NovaZakazkaPanel({
                       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/capture-create-token`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}`, apikey: supabaseAnonKey },
-                        body: JSON.stringify({ draft: true, serviceId: activeServiceId, isBefore: true }),
+                        body: JSON.stringify({ draft: true, serviceId: activeServiceId, isBefore: true, token: draftCaptureTokenRef.current ?? undefined }),
                       });
                       const raw = await res.text();
                       const data: { url?: string; token?: string; error?: string } = raw ? JSON.parse(raw) : {};
                       if (!res.ok) throw new Error(data.error || res.statusText);
-                      setDraftCapturePreviewUrls([]);
-                      setDraftCaptureLiveCount(0);
-                      if (data.token) draftCaptureTokenRef.current = data.token;
+                      if (data.token && data.token !== draftCaptureTokenRef.current) {
+                        setDraftCapturePreviewUrls([]);
+                        setDraftCaptureLiveCount(0);
+                        draftCaptureTokenRef.current = data.token;
+                      }
                       if (data.url) {
                         setCaptureQRItems([{ deviceLabel: tr("Přijímací fotky (před vytvořením zakázky)"), url: popisDoOdkazu(data.url, { servis: serviceName }) }]);
                       }

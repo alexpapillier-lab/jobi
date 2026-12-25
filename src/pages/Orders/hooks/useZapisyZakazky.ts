@@ -1,3 +1,4 @@
+import { zmenyRezervaci } from "../../../lib/zmenyRezervaci";
 /**
  * Okamžité zápisy z detailu zakázky do databáze: provedené opravy (hned nebo
  * s odkladem), schválená nabídka, náhradní zařízení, technik, Find My,
@@ -79,7 +80,9 @@ export function useZapisyZakazky({
     async (ticketId: string, repairsVstup: PerformedRepair[]) => {
       // Schválená položka z cenové nabídky = nabídnuto a přijato; příznak se
       // doplní jen tam, kde chybí a kde sedí pravidlo odměn.
-      const pozadovana = cloudTicketsRef.current.find((t) => t.id === ticketId)?.requestedRepair;
+      const zakazka = cloudTicketsRef.current.find((t) => t.id === ticketId);
+      const puvodni = zakazka?.performedRepairs ?? [];
+      const pozadovana = zakazka?.requestedRepair;
       // Čas přidání (odměny „po přidání opravy“) jen tam, kde chybí – položka,
       // která na zakázce už byla, si svůj původní čas nechá.
       const ted = new Date().toISOString();
@@ -115,8 +118,19 @@ export function useZapisyZakazky({
       } finally {
         ukonciZapis(rozpracovaneZapisyOpravRef.current, ticketId);
       }
+      // Díly: co ze zakázky vypadlo, ať je nedrží; co přibylo, ať se zarezervuje
+      // (jinak by se při dokončení ze skladu neodečetlo).
+      const { uvolnit, rezervovat } = zmenyRezervaci(puvodni, repairs);
+      for (const id of uvolnit) await releaseReservations(ticketId, id);
+      const chybi: ReserveShortage[] = [];
+      for (const r of rezervovat) {
+        const res = await reserveEntryProducts(ticketId, r.id, r.productIds);
+        if (res) chybi.push(...res.shortages);
+      }
+      if (uvolnit.length > 0) void refreshTicketReservations(ticketId);
+      if (chybi.length > 0) toastReserveShortages(chybi);
     },
-    []
+    [refreshTicketReservations, reserveEntryProducts, toastReserveShortages]
   );
   /**
    * Zápis provedených oprav do databáze.

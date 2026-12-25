@@ -96,8 +96,6 @@ export function useNovaReklamaceKoncept({
 
   // Focení přes QR ke konceptu (stejné edge funkce jako u příjmu zakázky).
   const qrTokenRef = useRef<string | null>(null);
-  /** Odkaz posledního QR – další klik ukáže stejný, ať se fotky sčítají do jedné sady. */
-  const qrOdkazRef = useRef<string | null>(null);
   const [qrFotky, setQrFotky] = useState<string[]>([]);
   const [qrPocet, setQrPocet] = useState(0);
   const [qrPolozky, setQrPolozky] = useState<PolozkaQrFoceni[] | null>(null);
@@ -197,7 +195,6 @@ export function useNovaReklamaceKoncept({
 
   const vycisti = useCallback(() => {
     qrTokenRef.current = null;
-    qrOdkazRef.current = null;
     setQrFotky([]);
     setQrPocet(0);
     setKoncept(vychoziKoncept(vychoziPrevzeti()));
@@ -365,10 +362,6 @@ export function useNovaReklamaceKoncept({
   }, []);
 
   const vyfotitZTelefonu = useCallback(async () => {
-    if (qrTokenRef.current && qrOdkazRef.current) {
-      setQrPolozky([{ deviceLabel: tr("Přijímací fotky reklamace"), url: qrOdkazRef.current }]);
-      return;
-    }
     if (!supabase || !supabaseUrl || !supabaseAnonKey || !activeServiceId) {
       showToast(tr("Chybí připojení nebo aktivní služba."), "error");
       return;
@@ -382,20 +375,19 @@ export function useNovaReklamaceKoncept({
       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/capture-create-token`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}`, apikey: supabaseAnonKey },
-        body: JSON.stringify({ draft: true, serviceId: activeServiceId, isBefore: true }),
+        // Dřívější odkaz konceptu se jen prodlouží – platí 15 minut a fotky z něj musí zůstat.
+        body: JSON.stringify({ draft: true, serviceId: activeServiceId, isBefore: true, token: qrTokenRef.current ?? undefined }),
       });
       const raw = await res.text();
       const data: { url?: string; token?: string; error?: string } = raw ? JSON.parse(raw) : {};
       if (!res.ok) throw new Error(data.error || res.statusText);
-      if (data.token) {
+      if (data.token && data.token !== qrTokenRef.current) {
         qrTokenRef.current = data.token;
         setQrFotky([]);
         setQrPocet(0);
       }
       if (data.url) {
-        const odkaz = popisDoOdkazu(data.url, { servis: serviceName });
-        qrOdkazRef.current = odkaz;
-        setQrPolozky([{ deviceLabel: tr("Přijímací fotky reklamace"), url: odkaz }]);
+        setQrPolozky([{ deviceLabel: tr("Přijímací fotky reklamace"), url: popisDoOdkazu(data.url, { servis: serviceName }) }]);
       }
     } catch (err) {
       showToast(normalizeError(err) || tr("Nepodařilo se vytvořit QR pro focení."), "error");

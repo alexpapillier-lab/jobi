@@ -17,6 +17,7 @@ import {
   loadPortalTicketFields,
   logPortalEvent,
   mapPortalEventRow,
+  NabidkaSeZmenila,
   NabidkaUzRozhodnuta,
   odkazPortaluVyprsel,
   portalEventLabel,
@@ -311,7 +312,7 @@ export function PortalCard({
     return [];
   }, [fields.quoteItems, ticket.performedRepairs, ticket.estimatedPrice]);
 
-  const showQuoteForm = quoteStatus === "none" || (quoteStatus === "rejected" && composing);
+  const showQuoteForm = quoteStatus === "none" || ((quoteStatus === "rejected" || quoteStatus === "approved") && composing);
 
   useEffect(() => {
     if (!showQuoteForm) return;
@@ -360,7 +361,10 @@ export function PortalCard({
         polozky.map((i) => ({
           id: i.id,
           name: i.name,
-          type: i.type === "selected" ? "selected" : "manual",
+          type: i.type ?? "manual",
+          hodiny: i.hodiny,
+          sazba: i.sazba,
+          technik: i.technik,
           repairId: i.repairId,
           price: i.price,
           costs: i.costs,
@@ -397,7 +401,7 @@ export function PortalCard({
     }
     setBusy("quote");
     try {
-      const next = await sendQuote({ ticketId, amount, note: noteInput, items: polozky });
+      const next = await sendQuote({ ticketId, amount, note: noteInput, items: polozky, videnyStav: quoteStatus });
       applyFields(next);
       setComposing(false);
       await logPortalEvent(ticketId, serviceId, "quote_sent", { amount, items: polozky.length, note: noteInput.trim() || undefined });
@@ -426,33 +430,31 @@ export function PortalCard({
       }
       void refreshEvents();
     } catch (error) {
+      if (error instanceof NabidkaSeZmenila) {
+        await refreshFields();
+        showToast(error.message, "info");
+        return;
+      }
       /*
-       * Rozpis nabídky žije jen ve stavu téhle karty. Když zápis neprojde
-       * kvůli spojení, stačilo zavřít detail zakázky a položky, které nad
-       * nimi technik seděl deset minut, byly pryč – karta si je při dalším
-       * otevření předvyplní znovu z oprav a jeho ceny jsou fuč. Fronta drží
-       * cílový stav řádku a nabídku dopíše sama; formulář zůstává otevřený,
-       * ať je do té doby vidět, co v ní je.
+       * Do fronty jde jen rozpis, ne odeslání: nabídka dopsaná až po obnovení
+       * spojení by se tvářila jako odeslaná, ale zákazník by o ní nevěděl
+       * (SMS jde až po uložení). Rozpis se tím neztratí ani po zavření detailu.
+       * U zamítnuté nebo schválené nabídky databáze rozpis bez nového odeslání
+       * měnit nedovolí – tam zůstává jen ve formuláři.
        */
       if (!jeTrvalaChyba(error)) {
-        ulozNaPozdeji({
-          klic: `tickets:${ticketId}:nabidka`,
-          tabulka: "tickets",
-          id: ticketId,
-          data: {
-            quote_amount: amount,
-            quote_items: polozky,
-            quote_note: noteInput.trim() || null,
-            quote_status: "sent",
-            quote_sent_at: new Date().toISOString(),
-            quote_decided_at: null,
-            quote_decision_meta: null,
-          },
-          popis: tr("Cenová nabídka · {code}", { code }),
-          serviceId,
-          chyba: error,
-        });
-        showToast(tr("Spojení vypadlo – nabídka se uloží sama, jakmile bude připojení. Rozepsané položky se neztratí."), "info");
+        if (quoteStatus === "none") {
+          ulozNaPozdeji({
+            klic: `tickets:${ticketId}:nabidka`,
+            tabulka: "tickets",
+            id: ticketId,
+            data: { quote_items: polozky, quote_note: noteInput.trim() || null },
+            popis: tr("Cenová nabídka · {code}", { code }),
+            serviceId,
+            chyba: error,
+          });
+        }
+        showToast(tr("Spojení vypadlo – nabídka se zákazníkovi neodeslala. Položky zůstaly ve formuláři, pošlete ji znovu, až bude připojení."), "error");
         return;
       }
       reportError({ code: "portal.quote_send_failed", error, userMessage: tr("Nabídku se nepodařilo odeslat"), source: "PortalCard", serviceId, context: { ticketId } });
@@ -603,7 +605,7 @@ export function PortalCard({
                 <QuoteSummary items={fields.quoteItems} amount={fields.quoteAmount} />
               </div>
             )}
-            {quoteStatus === "approved" && (
+            {quoteStatus === "approved" && !composing && (
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
                   <Pill color="var(--success-text)" icon={<CheckIcon size={12} />}>
@@ -615,6 +617,9 @@ export function PortalCard({
                       {busy === "prenest" ? tr("Přenáším…") : tr("Přenést do provedených oprav")}
                     </Button>
                   )}
+                  <Button size="sm" variant="ghost" onClick={() => setComposing(true)} disabled={busy !== null} title={tr("Když se rozsah opravy změnil: nová nabídka nahradí schválenou a zákazník rozhodne znovu.")}>
+                    {tr("Poslat novou nabídku")}
+                  </Button>
                 </div>
                 <QuoteSummary items={fields.quoteItems} amount={fields.quoteAmount} />
               </div>
@@ -644,7 +649,7 @@ export function PortalCard({
                   <Input value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder={tr("Např. displej je originální, oprava do dvou dnů")} />
                 </div>
                 <div style={{ display: "flex", gap: "var(--space-2)", justifyContent: "flex-end" }}>
-                  {quoteStatus === "rejected" && (
+                  {quoteStatus !== "none" && (
                     <Button size="sm" variant="ghost" onClick={() => setComposing(false)} disabled={busy !== null}>
                       {tr("Zpět")}
                     </Button>

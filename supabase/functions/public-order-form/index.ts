@@ -202,10 +202,11 @@ serve(async (req) => {
   if (typeof v === "string") return json({ error: v }, 400);
 
   // Odpověď se cestou ztratila a zákazník odeslal totéž znovu: dostane číslo
-  // té první objednávky, druhá nevznikne.
+  // té první objednávky, druhá nevznikne. Jiné sériové číslo, model nebo oprava
+  // = druhé zařízení, ne opakování.
   let stejna = svc.from("web_objednavky").select("externi_cislo").eq("service_id", servis.id).eq("zdroj", "formulář Jobi").eq("stav", "nova")
     .gte("created_at", new Date(Date.now() - OKNO_OPAKOVANI_MS).toISOString());
-  for (const k of ["zakaznik_jmeno", "zakaznik_telefon", "zakaznik_email", "zarizeni", "popis_zavady", "doprava_tam", "adresa_zpet", "poznamka"]) {
+  for (const k of ["zakaznik_jmeno", "zakaznik_telefon", "zakaznik_email", "zarizeni", "popis_zavady", "doprava_tam", "adresa_zpet", "poznamka", "sn_imei", "model_id", "repair_id"]) {
     const h = v.hodnoty[k];
     stejna = typeof h === "string" ? stejna.eq(k, h) : stejna.is(k, null);
   }

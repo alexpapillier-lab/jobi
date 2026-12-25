@@ -205,7 +205,8 @@ export function NovaZakazkaZarizeni({
                       {(() => {
                         const catalog = repairsForDeviceLabel(dev.deviceLabel);
                         const planned = dev.plannedRepairs ?? [];
-                        const mimoCenik = planned.filter((r) => r.type !== "selected");
+                        // I opravy z ceníku jiného zařízení (po opravě názvu zařízení) – jinak by byly v ceně, ale nešly odebrat.
+                        const mimoCenik = planned.filter((r) => r.type !== "selected" || !catalog.some((c) => c.id === r.repairId));
                         const rozepsana = dalsiOprava[idx] ?? { name: "", price: "" };
                         const pridejDalsi = () => {
                           if (addManualPlannedRepair(idx, rozepsana.name, rozepsana.price || "0")) setDalsiOprava((p) => ({ ...p, [idx]: { name: "", price: "" } }));

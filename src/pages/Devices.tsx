@@ -1,3 +1,4 @@
+import { jeNazevObsazeny, pouzijKoncept } from "./Devices/upravy";
 import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
 import { castkaZTextu } from "../lib/castkaZPole";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
@@ -189,6 +190,8 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
   const [editingRepair, setEditingRepair] = useState<string | null>(null);
   const [editRepairData, setEditRepairData] = useState<RepairDraft>(EMPTY_REPAIR_DRAFT);
+  /** Jak úprava opravy začala – uloží se jen pole, která uživatel opravdu změnil. */
+  const puvodniKonceptRef = useRef<RepairDraft | null>(null);
   const [addingRepair, setAddingRepair] = useState(false);
   const [newRepair, setNewRepair] = useState<RepairDraft>(EMPTY_REPAIR_DRAFT);
   const [repairSearchQuery, setRepairSearchQuery] = useState("");
@@ -388,13 +391,17 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       justLoadedRef.current = false;
       saveDevicesToDb(activeServiceId, data, snimek ?? undefined).then((r) => {
         if (r.error) {
-          showToast(tr("Chyba uložení ceníku: {chyba} Zkouším dál, změny se neztratí.", { chyba: r.error }), "error");
+          showToast(jeTrvalaChyba(r.error)
+            ? tr("Ceník se nepodařilo uložit: {chyba}", { chyba: r.error })
+            : tr("Chyba uložení ceníku: {chyba} Zkouším dál, změny se neztratí.", { chyba: r.error }), "error");
           nahlasCekani(`zarizeni:${activeServiceId}`, tr("Ceník a zařízení · neuložené změny"), r.error);
           // Chybu, kterou opakování nespraví, nemá smysl zkoušet donekonečna.
           if (!jeTrvalaChyba(r.error)) naplanujOpakovaniZarizeni(OPAKOVAT_PO_MS);
           return;
         }
         snimekZarizeni = { sid: activeServiceId, data };
+        // Ceník už v databázi je – od teď se musí uložit i smazání poslední položky.
+        if (hasAnyData) loadedEmptyRef.current = false;
         zapomenRozdelanaZarizeni(activeServiceId);
         nahlasCekani(`zarizeni:${activeServiceId}`, null);
         if (opakovaniZarizeni) {
@@ -549,6 +556,11 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const addNode = (kind: NodeKind, parentId: string | null, name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
+    if (kind !== "brand" && !parentId) return;
+    if (jeNazevObsazeny(data, kind, parentId, trimmed)) {
+      showToast(tr("„{name}“ už v seznamu je.", { name: trimmed }), "error");
+      return;
+    }
     const id = uuid();
     if (kind === "brand") {
       const brand: Brand = { id, name: trimmed, createdAt: now() };
@@ -570,6 +582,10 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
   const renameNode = (sel: Selection, name: string) => {
     const key = KIND_KEY[sel.kind];
+    if (jeNazevObsazeny(data, sel.kind, parentOf(sel)?.id ?? null, name, sel.id)) {
+      showToast(tr("„{name}“ už v seznamu je.", { name: name.trim() }), "error");
+      return;
+    }
     setData(
       (d) =>
         ({
@@ -725,7 +741,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
   const startEditRepair = (r: Repair) => {
     setAddingRepair(false);
-    setEditRepairData({
+    const koncept: RepairDraft = {
       name: r.name,
       price: String(r.price),
       time: String(r.estimatedTime),
@@ -737,7 +753,9 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
       hiddenModelIds: r.publicHiddenModelIds || [],
       productSearch: "",
       modelSearch: "",
-    });
+    };
+    puvodniKonceptRef.current = koncept;
+    setEditRepairData(koncept);
     setEditingRepair(r.id);
   };
 
@@ -761,25 +779,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   const updateRepair = (id: string, repairData: RepairDraft) => {
     const next: DevicesData = {
       ...data,
-      repairs: data.repairs.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              modelIds: repairData.modelIds,
-              name: repairData.name.trim(),
-              price: parseFloat(repairData.price) || 0,
-              estimatedTime: parseInt(repairData.time) || 0,
-              details: repairData.details.trim(),
-              costs: parseFloat(repairData.costs) || undefined,
-              warrantyMonths: normalizujMesice(repairData.warranty),
-              productIds: repairData.productIds.length > 0 ? repairData.productIds : undefined,
-              // výjimka nemá smysl u modelu, který k opravě už nepatří
-              publicHiddenModelIds: repairData.hiddenModelIds.filter((mid) =>
-                repairData.modelIds.includes(mid),
-              ),
-            }
-          : r
-      ),
+      repairs: data.repairs.map((r) => (r.id === id ? pouzijKoncept(r, repairData, puvodniKonceptRef.current) : r)),
     };
     setData(next);
     setEditingRepair(null);
