@@ -8,7 +8,7 @@ import { prihlasSe, nahodnyTelefon, testovaciJmeno } from "./pomocnici";
 test("CSV se zákazníky se naimportuje a duplicitní telefon se přeskočí", async ({ page }) => {
   await prihlasSe(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers" } })));
-  await page.getByRole("button", { name: "Import ze souboru" }).click();
+  await page.getByRole("button", { name: "Import ze souboru" }).first().click();
 
   const jmeno = testovaciJmeno("Import");
   const telefon = nahodnyTelefon();
@@ -33,8 +33,8 @@ test("CSV se zákazníky se naimportuje a duplicitní telefon se přeskočí", a
   await expect(dialog).toContainText("1 už máte");
   await expect(dialog).toContainText("1 bez telefonu");
 
-  await dialog.getByRole("button", { name: /Importovat 2 zákazníků/ }).click();
-  await expect(dialog).toContainText("Založeno 2 zákazníků", { timeout: 30_000 });
+  await dialog.getByRole("button", { name: /Importovat 2 zákazníky/ }).click();
+  await expect(dialog).toContainText("Založeno 2 zákazníky", { timeout: 30_000 });
   // V dialogu jsou dvě „Zavřít“ (v hlavičce a u výsledku).
   await dialog.getByRole("button", { name: "Zavřít" }).last().click();
 
