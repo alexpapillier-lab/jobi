@@ -31,6 +31,7 @@ import {
 } from "../../lib/portal";
 import type { PerformedRepair } from "./types";
 import type { DeviceRepair } from "../../lib/catalogStorage";
+import { opravyZNabidky } from "../../lib/nabidkaDoOprav";
 import { QuoteBuilder, RadekSlevy, soucetPolozek } from "./QuoteBuilder";
 import { konecnaCena, korunami } from "../../lib/slevaZakazky";
 import { zkopirovat } from "../../lib/schranka";
@@ -373,19 +374,7 @@ export function PortalCard({
     try {
       await onQuoteApprovedRepairs(
         ticketId,
-        polozky.map((i) => ({
-          id: i.id,
-          name: i.name,
-          type: i.type ?? "manual",
-          hodiny: i.hodiny,
-          sazba: i.sazba,
-          technik: i.technik,
-          repairId: i.repairId,
-          price: i.price,
-          costs: i.costs,
-          estimatedTime: i.estimatedTime,
-          productIds: i.productIds,
-        })),
+        opravyZNabidky(polozky, (ticket.performedRepairs ?? []) as PerformedRepair[], fields.quoteSentAt),
       );
       showToast(tr("Položky přeneseny do provedených oprav"), "success");
     } catch (error) {

@@ -8,7 +8,7 @@ export type PerformedRepair = {
   hodiny?: number;
   sazba?: number;
   technik?: string;
-  /** Účet technika, když je to přihlášený člověk (jméno jde přepsat, účet zůstává pro KPI). */
+  /** Účet technika, když je to přihlášený člověk (podle něj se počítají statistiky); po přepsání jména se účet odpojí. */
   technikUserId?: string;
   /** Hodinová práce vznikla z karty „Čas na opravě“ – aby se z měření nepřidala dvakrát. */
   zMereni?: boolean;
