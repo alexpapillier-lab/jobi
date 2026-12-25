@@ -34,7 +34,7 @@ import { zapniHlaseniCsp } from "./lib/cspHlaseni";
 import { oznacProstredi } from "./lib/prostredi";
 import { zapniOchranuCiselnychPoli } from "./lib/ciselnaPole";
 import { hlidejDvojklik } from "./lib/dvojklik";
-import { hlidejZavreniKarty } from "./lib/rozdelano";
+import { hlidejPsani, hlidejZavreniKarty } from "./lib/rozdelano";
 import { isWeb } from "./lib/platform";
 import { jazyk } from "./i18n/jazyk";
 import { nactiSlovnik } from "./i18n/preklad";
@@ -51,7 +51,10 @@ zapniOchranuCiselnychPoli(document);
 // Druhá půlka dvojkliku nesmí zavřít okno, které první otevřela.
 hlidejDvojklik();
 // Zavření karty s rozepsaným formulářem: prohlížeč se zeptá (v desktopu okno řídí aplikace).
-if (isWeb()) hlidejZavreniKarty();
+if (isWeb()) {
+  hlidejZavreniKarty();
+  hlidejPsani();
+}
 
 const vykresli = () => ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

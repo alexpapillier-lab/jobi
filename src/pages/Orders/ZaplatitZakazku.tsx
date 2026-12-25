@@ -36,6 +36,7 @@ export function ZaplatitZakazku({
   stav,
   verze,
   nastaveni,
+  dopisCenu,
 }: {
   ticketId: string;
   serviceId: string;
@@ -45,6 +46,8 @@ export function ZaplatitZakazku({
   /** Otisk ceny zakázky (opravy, sleva, verze) – po změně se částka načte znovu. */
   verze: string;
   nastaveni: NastaveniPokladny;
+  /** Doručí odložené zápisy oprav a slevy, ať se nečte stará cena. */
+  dopisCenu: (ticketId: string) => Promise<void>;
 }) {
   const { activeBranchId } = useBranches();
   const { statuses, getByKey } = useStatuses();
@@ -85,6 +88,7 @@ export function ZaplatitZakazku({
   /** Do okna platby jde vždy čerstvá cena, ne ta z otevření detailu. */
   const otevri = async () => {
     setOteviram(true);
+    await dopisCenu(ticketId);
     const ok = await nacti();
     setOteviram(false);
     if (ok) setOtevreno(true);

@@ -1,3 +1,4 @@
+import { formatKc } from "./kcSkladu";
 import { useEffect, useState } from "react";
 import { Button, Segmented } from "../../components/ui";
 import { InboxIcon, WarningIcon } from "../../components/icons";
@@ -8,7 +9,6 @@ import { OrderDetail, StavPill, formatDatum } from "./OrderDetail";
 import { tr, trD, trN } from "../../i18n/preklad";
 import { ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 
 type Filtr = "active" | PurchaseOrderStatus | "all";
 

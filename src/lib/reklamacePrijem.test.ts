@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   LHUTA_VYRIZENI_DNI,
+  terminZaLhutou,
   STAV_PREVEDENO,
   chybyReklamace,
   diagnostikaZReklamace,
@@ -198,6 +199,12 @@ describe("koncept → řádek reklamace", () => {
     expect(r.branch_id).toBe("b-1");
     expect(r.customer_id).toBe("c-1");
     expect(r.received_at).toBe(prijato.toISOString());
+  });
+
+  it("termín po zákonné lhůtě se pozná, poslední den ještě ne", () => {
+    const prijato = new Date(2026, 11, 1, 9, 0);
+    expect(terminZaLhutou(prijato, new Date(2026, 11, 31, 18, 0))).toBe(false);
+    expect(terminZaLhutou(prijato, new Date(2027, 0, 1, 8, 0))).toBe(true);
   });
 
   it("bez termínu se uloží zákonná lhůta 30 dní, ručně zadaný termín má přednost", () => {

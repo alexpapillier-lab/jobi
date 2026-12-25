@@ -1,3 +1,4 @@
+import { formatKc } from "./kcSkladu";
 import { PoleCastky } from "../../components/ui/PoleCastky";
 import { hledac } from "../../lib/bezDiakritiky";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +18,6 @@ import { zkopirovat } from "../../lib/schranka";
 import { tr, trD, trText } from "../../i18n/preklad";
 import { datumText, ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 
 export const STAV_OBJEDNAVKY: Record<PurchaseOrderStatus, { popisek: string; barva?: string }> = {
   draft: { popisek: trText("Návrh") },

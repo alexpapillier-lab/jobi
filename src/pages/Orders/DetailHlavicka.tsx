@@ -49,6 +49,7 @@ type Props = {
   activeServiceId: string | null;
   /** Pokladna zapnutá a povolená členovi → v hlavičce je tlačítko „Zaplatit“. */
   pokladna?: NastaveniPokladny | null;
+  dopisCenu: (ticketId: string) => Promise<void>;
   detailedClaim: WarrantyClaimRow | undefined;
   /** Otevřená zakázka tak, jak ji zná seznam – číslo umí i bez dotažení. */
   otevrenaZeSeznamu: TicketEx | undefined;
@@ -124,6 +125,7 @@ export function DetailHlavicka({
   isNarrow,
   activeServiceId,
   pokladna = null,
+  dopisCenu,
   detailedClaim,
   otevrenaZeSeznamu,
   detailedTicket,
@@ -489,6 +491,7 @@ export function DetailHlavicka({
                 stav={detailedTicket.status ?? null}
                 verze={JSON.stringify([detailedTicket.performedRepairs, detailedTicket.discountType, detailedTicket.discountValue, detailedTicket.version])}
                 nastaveni={pokladna}
+                dopisCenu={dopisCenu}
               />
             )}
 

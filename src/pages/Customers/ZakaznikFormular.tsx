@@ -103,7 +103,7 @@ export function ZakaznikFormular({ open, rezim, vychozi, ukladam, onUlozit, onZa
   const nactiAres = async () => {
     const ico = normalizujIco(draft.ico);
     if (!ico) {
-      setAres({ stav: "chyba", zprava: tr("Zadejte 8místné IČO.") });
+      setAres({ stav: "chyba", zprava: tr("IČO musí mít 8 číslic a platnou kontrolní číslici.") });
       return;
     }
     setAres({ stav: "nacitam" });

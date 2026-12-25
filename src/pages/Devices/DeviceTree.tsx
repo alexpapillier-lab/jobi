@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Input, MenuItem } from "../../components/ui";
 import {
@@ -12,7 +12,7 @@ import {
   XIcon,
 } from "../../components/icons";
 import { ApiPill, IconButton } from "./shared";
-import { KIND_LABEL, type DevicesData, type NodeKind, type Selection } from "./types";
+import { KIND_ACCUSATIVE, type DevicesData, type NodeKind, type Selection } from "./types";
 import { zdedeneSkrytiStromu } from "./viditelnost";
 import { tr, trD, trN } from "../../i18n/preklad";
 
@@ -179,7 +179,7 @@ const STYLE = `
 .devtree-drag { display: inline-flex; align-items: center; color: var(--muted); cursor: grab; padding: 0 2px; }
 .devtree-add { display: flex; align-items: center; gap: var(--space-2); min-height: 30px; border: none; background: none; color: var(--muted); font-size: var(--text-sm); font-weight: 600; cursor: pointer; border-radius: var(--radius-xs); width: 100%; text-align: left; font-family: inherit; padding-right: var(--space-2); }
 .devtree-add:hover, .devtree-add:focus-visible { color: var(--accent); background: var(--panel-2); outline: none; }
-.devtree-menu { position: absolute; right: var(--space-2); top: calc(100% + 2px); z-index: 30; min-width: 180px; padding: var(--space-1); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-soft); }
+.devtree-menu { position: fixed; z-index: 1300; min-width: 180px; padding: var(--space-1); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-soft); }
 `;
 
 export function DeviceTree({
@@ -236,12 +236,32 @@ export function DeviceTree({
   useEffect(() => {
     if (!menuFor) return;
     const close = (e: MouseEvent) => {
-      const el = containerRef.current;
-      if (el && e.target instanceof Node && !el.contains(e.target)) setMenuFor(null);
-      else if (e.target instanceof Element && !e.target.closest(".devtree-menu, .devtree-actions")) setMenuFor(null);
+      if (e.target instanceof Element && !e.target.closest(".devtree-menu, .devtree-actions")) setMenuFor(null);
     };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
+  }, [menuFor]);
+
+  /* Nabídka je v portálu: v krátkém stromu ji ořízla karta a byla vidět jen
+     první položka. Při posunu stránky se zavře, ať nezůstane viset jinde. */
+  const menuRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    const radek = containerRef.current?.querySelector('[data-menu="true"]')?.getBoundingClientRect();
+    if (!menuFor || !menu || !radek) return;
+    const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")) || 1;
+    const m = menu.getBoundingClientRect();
+    const dolu = radek.bottom + 2;
+    const top = dolu + m.height <= window.innerHeight - 8 ? dolu : Math.max(8, radek.top - m.height - 2);
+    menu.style.top = `${top / z}px`;
+    menu.style.left = `${Math.max(8, radek.right - m.width - 8) / z}px`;
+    const zavri = () => setMenuFor(null);
+    window.addEventListener("scroll", zavri, true);
+    window.addEventListener("resize", zavri);
+    return () => {
+      window.removeEventListener("scroll", zavri, true);
+      window.removeEventListener("resize", zavri);
+    };
   }, [menuFor]);
 
   const toggleOpen = (id: string) =>
@@ -580,8 +600,8 @@ export function DeviceTree({
                       onClick={() => setMenuFor((cur) => (cur === node.id ? null : node.id))}
                     />
                   </span>
-                  {menuFor === node.id && (
-                    <div className="devtree-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+                  {menuFor === node.id && createPortal(
+                    <div ref={menuRef} className="devtree-menu" role="menu" onClick={(e) => e.stopPropagation()}>
                       <MenuItem
                         disabled={index === 0 || searching}
                         onClick={() => {
@@ -621,9 +641,10 @@ export function DeviceTree({
                           onDelete(sel);
                         }}
                       >
-                        {tr("Smazat {uzel}", { uzel: trD(KIND_LABEL[node.kind], undefined, "jedna").toLowerCase() })}
+                        {tr("Smazat {uzel}", { uzel: trD(KIND_ACCUSATIVE[node.kind]) })}
                       </MenuItem>
-                    </div>
+                    </div>,
+                    document.body,
                   )}
                 </>
               )}

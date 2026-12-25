@@ -131,6 +131,18 @@ export function NapovedaPanel({
     return () => { window.removeEventListener("online", zmena); window.removeEventListener("offline", zmena); };
   }, []);
 
+  // Esc zavře panel; v poli s textem nejdřív smaže hledání (viz onKeyDown pole).
+  useEffect(() => {
+    if (!open) return;
+    const naKlavesu = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", naKlavesu);
+    return () => window.removeEventListener("keydown", naKlavesu);
+  }, [open, onClose]);
+
   // Bez agenta je hledání jediné pole v panelu – kurzor rovnou do něj.
   useEffect(() => {
     if (!open) return;

@@ -1,3 +1,4 @@
+import { formatKc } from "./kcSkladu";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
@@ -13,7 +14,6 @@ import type { DruhPohybu } from "./PohybDialog";
 import { tr, trD, trN } from "../../i18n/preklad";
 import { datumCasText, ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 const kdy = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : datumCasText(d, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });

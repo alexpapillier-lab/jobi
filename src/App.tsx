@@ -1000,41 +1000,50 @@ export default function App() {
     return () => clearTimeout(t);
   }, []);
 
+  /* Po obnovení webu se moduly a práva teprve načítají a chvíli vypadají jako
+     vypnuté – z Faktur nebo Pokladny by to uživatele odhodilo na Zakázky. */
+  const [cekaNaModuly, setCekaNaModuly] = useState(startovni.obnovena);
+  useEffect(() => {
+    if (!cekaNaModuly) return;
+    const t = window.setTimeout(() => setCekaNaModuly(false), 10_000);
+    return () => window.clearTimeout(t);
+  }, [cekaNaModuly]);
+
   // Když je fakturační modul vypnutý a uživatel je na Fakturách, přesměruj na Zakázky
   useEffect(() => {
-    if (!invoicesAvailable && activePage === "invoices") {
+    if (!cekaNaModuly && !invoicesAvailable && activePage === "invoices") {
       setActivePage("orders");
     }
-  }, [invoicesAvailable, activePage]);
+  }, [invoicesAvailable, activePage, cekaNaModuly]);
 
   useEffect(() => {
-    if (smsEnabled === false && activePage === "sms") {
+    if (!cekaNaModuly && smsEnabled === false && activePage === "sms") {
       setActivePage("orders");
     }
-  }, [smsEnabled, activePage]);
+  }, [smsEnabled, activePage, cekaNaModuly]);
 
   useEffect(() => {
-    if (!zasilkyAvailable && activePage === "zasilky") {
+    if (!cekaNaModuly && !zasilkyAvailable && activePage === "zasilky") {
       setActivePage("orders");
     }
-  }, [zasilkyAvailable, activePage]);
+  }, [zasilkyAvailable, activePage, cekaNaModuly]);
   useEffect(() => {
-    if (!pokladnaAvailable && activePage === "pokladna") setActivePage("orders");
-  }, [pokladnaAvailable, activePage]);
+    if (!cekaNaModuly && !pokladnaAvailable && activePage === "pokladna") setActivePage("orders");
+  }, [pokladnaAvailable, activePage, cekaNaModuly]);
 
   // Člen bez práva na statistiky na nich nesmí zůstat (po přepnutí servisu,
   // po odebrání práva za běhu).
   useEffect(() => {
-    if (!canViewStatistics && activePage === "statistics") {
+    if (!cekaNaModuly && !canViewStatistics && activePage === "statistics") {
       setActivePage("orders");
     }
-  }, [canViewStatistics, activePage]);
+  }, [canViewStatistics, activePage, cekaNaModuly]);
   useEffect(() => {
-    if (!provizeAvailable && activePage === "provize") setActivePage("orders");
-  }, [provizeAvailable, activePage]);
+    if (!cekaNaModuly && !provizeAvailable && activePage === "provize") setActivePage("orders");
+  }, [provizeAvailable, activePage, cekaNaModuly]);
   useEffect(() => {
-    if (!odmenyAvailable && activePage === "odmeny") setActivePage("orders");
-  }, [odmenyAvailable, activePage]);
+    if (!cekaNaModuly && !odmenyAvailable && activePage === "odmeny") setActivePage("orders");
+  }, [odmenyAvailable, activePage, cekaNaModuly]);
 
   /*
    * Stránka po přihlášení (Nastavení → Rozhraní → Po přihlášení otevřít).
@@ -2130,7 +2139,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
         {aktualizaceWebu.novaVerze && (
           <div
             role="status"
-            style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}
+            style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", width: "max-content", maxWidth: "calc(100vw - 32px)" }}
           >
             <span>{tr("Je připravená nová verze jobi.")}</span>
             <button

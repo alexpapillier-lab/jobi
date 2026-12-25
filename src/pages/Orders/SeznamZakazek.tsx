@@ -905,6 +905,10 @@ export function SeznamZakazek({
                         ? tr("Zkuste změnit vyhledávání nebo vytvořte reklamaci")
                         : tr("Zkuste změnit filtry nebo vytvořte novou zakázku")}
                   </div>
+                  {!nicNeexistuje && !jeReklamace && query.trim() !== "" && (activeGroup !== "all" || activeStatusKey) && (
+                    // Hledá se jen v otevřené záložce: dokončená zakázka v „Aktivních“ jinak vypadá, že neexistuje.
+                    <Button variant="primary" onClick={() => { setActiveStatusKey(null); setActiveGroup("all"); }}>{tr("Hledat ve všech zakázkách")}</Button>
+                  )}
                   {nicNeexistuje && !jeReklamace && (
                     // Jiný popis než tlačítko v liště schválně: dvě tlačítka se
                     // stejným názvem na jedné obrazovce se nedají rozlišit ani

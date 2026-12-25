@@ -108,7 +108,7 @@ describe("importCeniku", () => {
 
     expect(v).toEqual({ znacek: 2, kategorii: 2, modelu: 2, oprav: 2, rozsireno: 1, chyby: [] });
     expect(postup).toEqual([25, 50, 75, 100]);
-    expect(vlozeno.device_brands).toEqual([{ service_id: "svc", name: "Samsung" }, { service_id: "svc", name: "Xiaomi" }]);
+    expect(vlozeno.device_brands).toEqual([{ service_id: "svc", name: "Samsung", order_index: 100000 }, { service_id: "svc", name: "Xiaomi", order_index: 100001 }]);
     // Kategorie Ostatní míří na skutečné id Samsungu, model Galaxy na skutečné id kategorie.
     expect(vlozeno.device_categories).toEqual([
       { service_id: "svc", brand_id: "b-apple", name: "Tablety", order_index: 100000 },
