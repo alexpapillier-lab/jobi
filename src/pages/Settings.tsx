@@ -665,6 +665,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       setSmsPhoneLoading(false);
       return;
     }
+    let zruseno = false;
+    setSmsPhoneRow(null);
     setSmsPhoneLoading(true);
     client
       .from("service_phone_numbers")
@@ -672,6 +674,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       .eq("service_id", activeServiceId)
       .maybeSingle()
       .then(({ data, error }) => {
+        if (zruseno) return; // mezitím je otevřený jiný servis
         setSmsPhoneLoading(false);
         if (error) {
           setSmsPhoneRow(null);
@@ -679,6 +682,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         }
         setSmsPhoneRow(data ?? null);
       });
+    return () => { zruseno = true; };
   }, [activeServiceId]);
 
   useEffect(() => {

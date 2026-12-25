@@ -74,6 +74,9 @@ export function useHistorieZakazky(ticketHistoryModalOpen: boolean, detailId: st
       return;
     }
     const ticketId = detailId;
+    // Zavřít a otevřít historii jiné zakázky: pomalejší první odpověď ji nesmí přepsat.
+    let zruseno = false;
+    setTicketHistoryEntries([]);
     setTicketHistoryLoading(true);
     setTicketHistoryError(null);
     (async () => {
@@ -101,10 +104,12 @@ export function useHistorieZakazky(ticketHistoryModalOpen: boolean, detailId: st
           .sort((a, b) => b.created_at.localeCompare(a.created_at));
         const userIds = [...new Set(entries.map((e) => e.changed_by).filter(Boolean))] as string[];
         const nicknames = await nactiPrezdivkyClenu(activeServiceId, userIds);
+        if (zruseno) return;
         setTicketHistoryEntries(
           entries.map((e) => ({ ...e, nickname: (e.changed_by && nicknames[e.changed_by]) || null }))
         );
       } catch (err) {
+        if (zruseno) return;
         console.error("[Orders] ticket history load error", err);
         const code = (err as { code?: string })?.code;
         const msg = code === "PGRST205"
@@ -113,9 +118,10 @@ export function useHistorieZakazky(ticketHistoryModalOpen: boolean, detailId: st
         setTicketHistoryError(msg);
         setTicketHistoryEntries([]);
       } finally {
-        setTicketHistoryLoading(false);
+        if (!zruseno) setTicketHistoryLoading(false);
       }
     })();
+    return () => { zruseno = true; };
   }, [ticketHistoryModalOpen, detailId, activeServiceId, supabase, mojeId]);
 
   return { ticketHistoryEntries, ticketHistoryLoading, ticketHistoryError, ticketHistoryExpandedId, setTicketHistoryExpandedId };

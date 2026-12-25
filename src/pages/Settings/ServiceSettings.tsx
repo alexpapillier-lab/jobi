@@ -41,6 +41,7 @@ export function ServiceSettings({ activeServiceId, onSave }: ServiceSettingsProp
       return;
     }
     
+    let zruseno = false;
     setServiceSettingsLoading(true);
     setServiceSettingsError(null);
 
@@ -57,6 +58,7 @@ export function ServiceSettings({ activeServiceId, onSave }: ServiceSettingsProp
           .eq("service_id", activeServiceId)
           .maybeSingle();
 
+        if (zruseno) return; // zkratka jiného servisu sem nepatří
         if (error) throw error;
 
         if (data?.config?.abbreviation) {
@@ -69,6 +71,7 @@ export function ServiceSettings({ activeServiceId, onSave }: ServiceSettingsProp
 
         setServiceSettingsLoading(false);
       } catch (err) {
+        if (zruseno) return;
         console.error("[Settings] Error loading service settings:", err);
         setServiceSettingsError(err instanceof Error ? srozumitelnaChyba(err.message) : "Neznámá chyba");
         setServiceSettingsLoading(false);
@@ -76,6 +79,7 @@ export function ServiceSettings({ activeServiceId, onSave }: ServiceSettingsProp
     };
 
     loadServiceSettings();
+    return () => { zruseno = true; };
   }, [activeServiceId]);
 
   return (
