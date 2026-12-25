@@ -1,11 +1,14 @@
 /**
  * Vyplácení odměn: kdo má za měsíc kolik dostat a co se převádí z dřívějška.
  *
- * Převod: do už vyplaceného měsíce může něco přibýt (ruční odměna schválená
- * později, úprava řádku, vyplacení před koncem měsíce) nebo z něj ubýt
- * (storno, vyřazení). Vyplacené částky se nepřepisují; rozdíl se počítá jako
+ * Vyplacený měsíc je uzavřený: databáze si při vyplacení uloží snímek odměn
+ * (odmeny_zamek, migrace 20270225115000) a jeho součet se už nemění.
  *
- *   součet vyplacených měsíců − vyplaceno − odepsáno
+ * Převod: do vyplaceného měsíce může něco přibýt (ruční odměna schválená
+ * později, vyplacení před koncem měsíce). To je doplatek – do součtu měsíce
+ * se nepočítá a převede se. Rozdíl se počítá jako
+ *
+ *   součet vyplacených měsíců + doplatky − vyplaceno − odepsáno
  *
  * a přičte se k další výplatě. Do ní zapsaná částka rozdíl obsahuje, takže
  * se tím sám vyrovná. Vše se počítá z měsíční řady za posledních 12 měsíců
@@ -25,7 +28,7 @@ export type VyplataZaznam = {
   pokladnaPohybId: string | null;
 };
 
-export type MesicniSoucet = { mesic: string; userId: string | null; jmeno: string; pocet: number; castka: number };
+export type MesicniSoucet = { mesic: string; userId: string | null; jmeno: string; pocet: number; castka: number; /** Přibylo až po vyplacení měsíce; v `castka` není. */ doplatek?: number };
 
 export type Prevod = { castka: number; zMesicu: string[] };
 
@@ -59,7 +62,8 @@ export function prevodCloveka(userId: string, mesice: readonly MesicniSoucet[], 
   let zustatek = 0;
   let zMesicu: string[] = [];
   for (const v of moje) {
-    const rozdil = na2((soucetMesice(mesice, userId, v.obdobi)?.castka ?? 0) - v.castka - v.odepsano);
+    const soucet = soucetMesice(mesice, userId, v.obdobi);
+    const rozdil = na2((soucet?.castka ?? 0) + (soucet?.doplatek ?? 0) - v.castka - v.odepsano);
     if (rozdil === 0) continue;
     zustatek = na2(zustatek + rozdil);
     // Co se mezi sebou vyrovnalo (převod už vyplacený v pozdějším měsíci), se nejmenuje.
