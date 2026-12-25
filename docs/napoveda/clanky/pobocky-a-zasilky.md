@@ -6,12 +6,12 @@ shrnuti: Více provozoven v jednom servisu, přepínání poboček, přístup ko
 obrazovky: [zasilky, settings:service_branches, settings:orders_zasilky]
 pruvodci: [nastaveni-pobocky, zasilky, zasilky-prevzit, zasilky-z-detailu]
 klicova_slova: [pobočka, provozovna, více poboček, zásilka, přesun, poslat na pobočku, převzít zásilku, předávací protokol, čtečka čárových kódů, sledovací číslo, svoz ppl, výchozí dopravce, jet domů, vrátit na pobočku, stav k odeslání]
-overeno: 2026-12-11
+overeno: 2026-12-25
 ---
 
 ## K čemu jsou pobočky
 
-Máte víc provozoven? Každá zakázka patří pobočce. Na doklady jde adresa pobočky, její zkratka je v čísle zakázky a v Zakázkách, Skladu i Statistikách pobočka funguje jako filtr. Pobočka může být i jiná firma s vlastním IČO a bankovním účtem. {{dostupnost:pobocky}}
+Máte víc provozoven? Každá zakázka patří pobočce. Na doklady jde adresa pobočky, její zkratka je v čísle zakázky a v Zakázkách, Skladu i Statistikách pobočka funguje jako filtr. Pobočka může být i jiná firma s vlastním IČO a bankovním účtem. Díly na zakázku se berou přednostně ze skladu její pobočky, viz [Sklad, díly a marže](/napoveda/sklad). {{dostupnost:pobocky}}
 
 ## Přidání pobočky
 
