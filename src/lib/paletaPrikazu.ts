@@ -3,8 +3,9 @@
  *
  * Jedno pole, do kterého se dá napsat název stránky, akce nebo cokoli ze
  * zakázky (číslo, jméno, zařízení). Stránky a akce se filtrují tady;
- * hledání v zakázkách se předá seznamu zakázek, který už hledat umí –
- * žádné druhé hledání vedle něj nevzniká.
+ * hledání v zakázkách se předá seznamu zakázek, který už hledat umí.
+ * Pod ním paleta nabídne pár konkrétních zakázek a zákazníků – stejným
+ * dotazem, jakým je našeptává chat po `#`.
  */
 import { tr, trText, type TextKPrekladu } from "../i18n/preklad";
 export type Prikaz = {
@@ -14,6 +15,8 @@ export type Prikaz = {
   druh: TextKPrekladu;
   /** Klávesová zkratka, jen pro zobrazení. */
   zkratka?: string | null;
+  /** Upřesnění za názvem (jméno a zařízení u zakázky). */
+  detail?: string;
 };
 
 const bezDiakritiky = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -30,6 +33,21 @@ export function filtrujPrikazy(prikazy: readonly Prikaz[], dotaz: string): Prika
   const zacina = shody.filter((p) => bezDiakritiky(p.nazev).startsWith(d));
   const obsahuje = shody.filter((p) => !bezDiakritiky(p.nazev).startsWith(d));
   return [...zacina, ...obsahuje, { klic: KLIC_HLEDANI, nazev: tr("Hledat „{text}“ v zakázkách", { text }), druh: trText("Hledání") }];
+}
+
+/** Od kolika znaků se ptá databáze; kratší text by našel skoro všechno. */
+export const MIN_DOTAZ_ZAZNAMU = 3;
+
+type Zaznam = { typ: string; id: string; popis: string; detail: string };
+
+/**
+ * Nalezené zakázky a zákazníci jako položky palety. Patří až za ostatní:
+ * dorazí se zpožděním a nesmí změnit, co udělá Enter pod rukama.
+ */
+export function prikazyZeZaznamu(zaznamy: readonly Zaznam[]): Prikaz[] {
+  return zaznamy
+    .filter((z) => z.typ === "zakazka" || z.typ === "zakaznik")
+    .map((z) => ({ klic: `${z.typ}:${z.id}`, nazev: z.popis, detail: z.detail, druh: z.typ === "zakazka" ? trText("Zakázka") : trText("Zákazník") }));
 }
 
 /* ---- předání hledaného textu seznamu zakázek ---- */
