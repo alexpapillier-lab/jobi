@@ -2528,6 +2528,7 @@
   "Připomínka odejde {vyslednyDatum} mezi 9. a 19. hodinou.": "The reminder will be sent on {vyslednyDatum} between 9:00 and 19:00.",
   "Připomínka změněna.": "Reminder changed.",
   "Připomínka zrušena.": "Reminder cancelled.",
+  "Připomínku se nepodařilo načíst.": "The reminder could not be loaded.",
   "Připomínku se nepodařilo uložit.": "Couldn’t save the reminder.",
   "Připomínku se nepodařilo zrušit.": "Couldn’t cancel the reminder.",
   "Připomínky servisu": "Service reminders",

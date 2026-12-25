@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Segmented, type SegmentedOption } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { getCachedFirmy } from "../../lib/firmy";
@@ -42,19 +42,26 @@ export function useObjednavky(activeServiceId: string | null, upozornitNaNove = 
   const [objednavky, setObjednavky] = useState<WebObjednavka[]>([]);
   const [nacteno, setNacteno] = useState(false);
 
+  /** Pořadí dotazu a servis, jehož objednávky jsou vidět. */
+  const dotaz = useRef(0);
+  const zobrazenyServis = useRef<string | null>(null);
+
   const nacti = useCallback(async () => {
-    if (!activeServiceId) {
+    const moje = ++dotaz.current;
+    if (zobrazenyServis.current !== activeServiceId) {
+      zobrazenyServis.current = activeServiceId;
       setObjednavky([]);
-      return;
     }
+    if (!activeServiceId) return;
     try {
-      setObjednavky(await nactiObjednavky(activeServiceId));
+      const nove = await nactiObjednavky(activeServiceId);
+      // Odpověď předchozího servisu nebo staršího dotazu už neplatí.
+      if (moje === dotaz.current) setObjednavky(nove);
     } catch (e) {
-      // Tabulka nemusí ještě existovat (starší databáze) – panel se jen neukáže.
+      // Co už je vidět, zůstane: výpadek není „žádné objednávky“ a do minuty se načte znovu.
       console.warn("[objednavky] načtení selhalo", e);
-      setObjednavky([]);
     } finally {
-      setNacteno(true);
+      if (moje === dotaz.current) setNacteno(true);
     }
   }, [activeServiceId]);
 

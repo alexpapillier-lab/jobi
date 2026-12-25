@@ -4,7 +4,7 @@ import { fetchAllPages } from "../../lib/fetchAllPages";
 import { reportSilent } from "../../lib/reportError";
 import { nactiZakazkySDilemNaCeste } from "../../lib/dilyNaCeste";
 import { nactiKanaly, nactiNeprectene } from "../../lib/chat";
-import { UDALOST_ZMENY_CONFIGU, loadServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
+import { UDALOST_ZMENY_CONFIGU, nactiConfigAzPujde, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { SLOUPCE_REZERVACE, type Rezervace } from "../../lib/rezervace";
 import {
   mapujZakazkuDnes,
@@ -293,14 +293,16 @@ export function usePridelovaniTechnika(serviceId: string | null): boolean {
   const [zapnuto, setZapnuto] = useState(true);
   useEffect(() => {
     if (!serviceId) return;
-    let zruseno = false;
+    let prestan = () => {};
     const nacti = () => {
-      void loadServiceConfig(serviceId).then((config) => {
-        if (!zruseno) setZapnuto((config as { pridelovani_technika?: unknown } | null)?.pridelovani_technika !== false);
+      prestan();
+      prestan = nactiConfigAzPujde(serviceId, (config) => {
+        setZapnuto((config as { pridelovani_technika?: unknown } | null)?.pridelovani_technika !== false);
       });
     };
     nacti();
     const odhlasit = subscribeServiceConfig(serviceId, (config) => {
+      prestan();
       setZapnuto((config as { pridelovani_technika?: unknown } | null)?.pridelovani_technika !== false);
     }, "dnes");
     const naZmenu = (e: Event) => {
@@ -308,7 +310,7 @@ export function usePridelovaniTechnika(serviceId: string | null): boolean {
       if (d?.serviceId === serviceId && d.patch && "pridelovani_technika" in d.patch) nacti();
     };
     window.addEventListener(UDALOST_ZMENY_CONFIGU, naZmenu);
-    return () => { zruseno = true; odhlasit(); window.removeEventListener(UDALOST_ZMENY_CONFIGU, naZmenu); };
+    return () => { prestan(); odhlasit(); window.removeEventListener(UDALOST_ZMENY_CONFIGU, naZmenu); };
   }, [serviceId]);
   return zapnuto;
 }

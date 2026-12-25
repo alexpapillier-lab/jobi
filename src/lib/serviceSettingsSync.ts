@@ -163,6 +163,29 @@ function dotahniConfig(serviceId: string): Promise<NactenyServiceConfig> {
   return p;
 }
 
+/** Pauzy mezi pokusy, když se config nenačte; pak už jen po poslední z nich. */
+const PAUZY_NACTENI_MS = [3_000, 10_000, 30_000, 60_000];
+
+/**
+ * Načte config a při výpadku to zkouší dál. Bez toho by zapnutý modul zmizel
+ * (nebo vypnutý se objevil) až do obnovení stránky. Při prvním neúspěchu dostane
+ * `onConfig` null, ať platí výchozí stav a ne hodnota předchozího servisu.
+ * Vrací funkci na ukončení.
+ */
+export function nactiConfigAzPujde(serviceId: string, onConfig: (config: ServiceConfig | null) => void): () => void {
+  let zruseno = false;
+  let casovac: ReturnType<typeof setTimeout> | undefined;
+  const zkus = async (pokus: number) => {
+    const r = await nactiServiceConfig(serviceId);
+    if (zruseno) return;
+    if (r.stav !== "chyba") { onConfig(r.stav === "ok" ? r.config : null); return; }
+    if (pokus === 0) onConfig(null);
+    casovac = setTimeout(() => void zkus(pokus + 1), PAUZY_NACTENI_MS[Math.min(pokus, PAUZY_NACTENI_MS.length - 1)]);
+  };
+  void zkus(0);
+  return () => { zruseno = true; if (casovac) clearTimeout(casovac); };
+}
+
 /**
  * Realtime odběr změn configu daného servisu. Vrací funkci na odhlášení.
  * `onChange` dostane celý nový config (ne jen patch) při KAŽDÉ změně –
