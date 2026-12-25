@@ -1,12 +1,10 @@
-import { STORAGE_KEYS } from "../constants/storageKeys";
-
 /**
- * Typy a načítání katalogu zařízení a skladu z localStorage.
+ * Typy katalogu zařízení a skladu, jak je používá detail zakázky.
  *
  * Pozor: tvary tady NEJSOU totožné s těmi v devicesDb.ts / inventoryDb.ts.
  * Zařízení sedí strukturálně (jen jiné názvy), ale InventoryData je jinde
  * { productCategories, products }, kdežto tady { brands, categories, models,
- * products }. Jde o starší localStorage formát, proto se nesloučily.
+ * products }.
  */
 
 export type DeviceRepair = {
@@ -48,22 +46,6 @@ export type DevicesData = {
   repairs: DeviceRepair[];
 };
 
-export function safeLoadDevicesData(): DevicesData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.DEVICES);
-    if (!raw) return { brands: [], categories: [], models: [], repairs: [] };
-    const parsed = JSON.parse(raw) as DevicesData;
-    return {
-      brands: Array.isArray(parsed.brands) ? parsed.brands : [],
-      categories: Array.isArray(parsed.categories) ? parsed.categories : [],
-      models: Array.isArray(parsed.models) ? parsed.models : [],
-      repairs: Array.isArray(parsed.repairs) ? parsed.repairs : [],
-    };
-  } catch {
-    return { brands: [], categories: [], models: [], repairs: [] };
-  }
-}
-
 export type InventoryProduct = {
   id: string;
   name: string;
@@ -83,25 +65,3 @@ export type InventoryData = {
   models: DeviceModel[];
   products: InventoryProduct[];
 };
-
-export function safeLoadInventoryData(): InventoryData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.INVENTORY);
-    if (!raw) return { brands: [], categories: [], models: [], products: [] };
-    const parsed = JSON.parse(raw) as InventoryData;
-    return {
-      brands: Array.isArray(parsed.brands) ? parsed.brands : [],
-      categories: Array.isArray(parsed.categories) ? parsed.categories : [],
-      models: Array.isArray(parsed.models) ? parsed.models : [],
-      products: Array.isArray(parsed.products) ? parsed.products : [],
-    };
-  } catch {
-    return { brands: [], categories: [], models: [], products: [] };
-  }
-}
-
-export function safeSaveInventoryData(data: InventoryData) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(data));
-  } catch {}
-}

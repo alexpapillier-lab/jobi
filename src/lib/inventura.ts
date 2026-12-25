@@ -209,6 +209,29 @@ export function souhrnInventury(polozky: readonly PolozkaInventury[]): SouhrnInv
   return s;
 }
 
+/**
+ * Řádky dočtené po výpadku spojení do rozdělané obrazovky. Přednost má řádek
+ * z obrazovky, když se změnil během čtení (`ted` se liší od `pred`) nebo jeho
+ * počet teprve čeká na uložení – odpověď databáze je u něj starší.
+ */
+export function slouciPoVypadku(
+  zeServeru: readonly PolozkaInventury[],
+  pred: readonly PolozkaInventury[],
+  ted: readonly PolozkaInventury[],
+  ceka: (id: string) => boolean,
+): PolozkaInventury[] {
+  const puvodni = new Map(pred.map((p) => [p.id, p]));
+  const naObrazovce = new Map(ted.map((p) => [p.id, p]));
+  const vysledek = zeServeru.map((s) => {
+    const t = naObrazovce.get(s.id);
+    return t && (ceka(s.id) || puvodni.get(s.id) !== t) ? t : s;
+  });
+  // Díl přidaný během čtení v odpovědi ještě být nemusí.
+  const vOdpovedi = new Set(zeServeru.map((s) => s.id));
+  for (const t of ted) if (!vOdpovedi.has(t.id) && !puvodni.has(t.id)) vysledek.push(t);
+  return vysledek;
+}
+
 /** Průběh „X/Y spočítáno“ a procento (celé číslo, 100 jen když je hotovo všechno). */
 export function prubehInventury(polozky: readonly PolozkaInventury[]): { hotovo: number; celkem: number; procento: number } {
   const z = zive(polozky);

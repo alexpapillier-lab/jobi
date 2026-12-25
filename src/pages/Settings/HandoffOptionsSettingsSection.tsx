@@ -1,5 +1,5 @@
 import { Card } from "../../lib/settingsUi";
-import { getHandoffOptions, setHandoffOptions, type HandoffOptions } from "../../lib/handoffOptions";
+import { getHandoffOptions, prevezmiZpusobyServisu, setHandoffOptions, type HandoffOptions } from "../../lib/handoffOptions";
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../components/Toast";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
@@ -14,11 +14,6 @@ export function HandoffOptionsSettingsSection({ activeServiceId }: { activeServi
   const { nacteno, oznacNacteno } = useConfigNacteno(activeServiceId);
   const [chybaNacteni, setChybaNacteni] = useState(false);
 
-  const applyRemote = useCallback((remote: HandoffOptions) => {
-    setHandoffOptions(remote);
-    setOptions(getHandoffOptions());
-  }, []);
-
   useEffect(() => {
     if (!activeServiceId) return;
     let zruseno = false;
@@ -31,14 +26,14 @@ export function HandoffOptionsSettingsSection({ activeServiceId }: { activeServi
         return;
       }
       setChybaNacteni(false);
-      if (r.stav === "ok" && (r.config as any)?.handoffOptions) applyRemote((r.config as any).handoffOptions as HandoffOptions);
+      setOptions(prevezmiZpusobyServisu(activeServiceId, r.stav === "ok" ? r.config : null));
       oznacNacteno();
     });
     const unsubscribe = subscribeServiceConfig(activeServiceId, (config) => {
-      if (config.handoffOptions) applyRemote(config.handoffOptions as HandoffOptions);
+      setOptions(prevezmiZpusobyServisu(activeServiceId, config));
     });
     return () => { zruseno = true; unsubscribe(); };
-  }, [activeServiceId, applyRemote, oznacNacteno]);
+  }, [activeServiceId, oznacNacteno]);
 
   const ulozit = useCallback((next: HandoffOptions) => {
     // Viz useConfigNacteno: bez načteného configu by se uložil výchozí seznam.

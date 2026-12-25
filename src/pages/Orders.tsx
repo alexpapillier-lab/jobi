@@ -67,7 +67,7 @@ import { safeLoadCompanyData } from "../lib/companyData";
 import { zarukaZNastaveniProTisk } from "../lib/zarukaProTisk";
 import { useTicketViewers, useTicketViewersMap, setPresenceTicket } from "../lib/presence";
 import {
-  loadDocumentsConfigFromDB,
+  nactiKonfiguraciProTisk,
   dokladyReklamaceProStav,
 } from "../lib/documentHelpers";
 
@@ -160,6 +160,13 @@ const PRAZDNE_ZAKAZKY: TicketEx[] = [];
 /** Sbalené sekce v detailu zakázky – stav se pamatuje na zařízení. */
 const DETAIL_PORTAL_OPEN_KEY = "jobsheet_detail_portal_open_v1";
 const DETAIL_DIAGNOSTIKA_OPEN_KEY = "jobsheet_detail_diagnostika_open_v1";
+/** Nastavení automatického tisku; když se nenačte, obsluha se dozví, že má doklad zkontrolovat. */
+async function konfiguraceTisku(serviceId: string | null) {
+  const { config, chyba } = await nactiKonfiguraciProTisk(serviceId);
+  if (chyba) showToast(tr("Nepodařilo se zjistit, jestli se má doklad vytisknout sám. Zkontrolujte tiskárnu a případně ho vytiskněte ručně."), "error");
+  return config;
+}
+
 export default function Orders({
   activeServiceId,
   serviceName = null,
@@ -1205,7 +1212,7 @@ export default function Orders({
       setDetailClaimId(claim.id);
       // Protokol o přijetí reklamace podle Nastavení → Dokumenty → Automatický
       // tisk (stejně jako zakázkový list po založení zakázky).
-      const config = await loadDocumentsConfigFromDB(activeServiceId);
+      const config = await konfiguraceTisku(activeServiceId);
       if (config?.autoPrint?.prijetiReklamaceOnCreate && activeServiceId) {
         const zdrojKod = claim.source_ticket_id ? (cloudTicketsRef.current.find((t) => t.id === claim.source_ticket_id)?.code ?? "") : "";
         // Nenačtená firma reklamace nesmí potichu skončit jako hlavní firma.
@@ -1556,7 +1563,7 @@ export default function Orders({
     // a vydání reklamace při přepnutí do zvoleného stavu. Jen po úspěšné změně
     // a jen když se stav opravdu změnil.
     if (ok && activeServiceId && prev && prev.status !== next) {
-      const config = await loadDocumentsConfigFromDB(activeServiceId);
+      const config = await konfiguraceTisku(activeServiceId);
       for (const doklad of dokladyReklamaceProStav(config?.autoPrint, next)) {
         await runClaimDocument("print", doklad, claimId);
       }
@@ -1760,7 +1767,7 @@ export default function Orders({
           showToast(tr("Díly odečtené ze skladu se vrácením stavu nevracejí – případně je naskladněte ručně."), "info");
         }
 
-        const config = await loadDocumentsConfigFromDB(activeServiceId);
+        const config = await konfiguraceTisku(activeServiceId);
         /* Automatický tisk i automatizace pracují s celou zakázkou – adresa,
            stav zařízení, kontrola po opravě, cena. Ze seznamu se stav mění
            u řádku, který má jen sloupce seznamu, takže se zbytek dotáhne.
@@ -2410,7 +2417,7 @@ export default function Orders({
               showToast(tr("Zakázka je založená, ale objednávku se nepodařilo označit jako převedenou."), "error");
             });
         }
-        const config = await loadDocumentsConfigFromDB(activeServiceId);
+        const config = await konfiguraceTisku(activeServiceId);
         // Víc zařízení najednou = víc zakázek a každá potřebuje svůj list. Tiskne se
         // postupně, ať vyjedou ve stejném pořadí, v jakém se zadaly.
         void (async () => {
@@ -2501,7 +2508,7 @@ export default function Orders({
           setDetailClaimId(null);
           setDetailId(t.id);
           if (uzavrena) showToast(tr("Reklamace {code} je převedená na zakázku {code2}", { code: claim.code, code2: t.code ?? "" }), "success");
-          const config = await loadDocumentsConfigFromDB(activeServiceId);
+          const config = await konfiguraceTisku(activeServiceId);
           if (config?.autoPrint?.ticketListOnCreate) printTicket(t, activeServiceId).then(() => {});
           if (activeServiceId) void runTicketCreatedAutomations(activeServiceId, t.id);
         },

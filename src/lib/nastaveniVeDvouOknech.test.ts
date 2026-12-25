@@ -9,6 +9,7 @@ let zapisy = 0;
 let cteniSelze = false;
 const kanaly: string[] = [];
 const odhlasene: string[] = [];
+const stavy: Array<(s: string) => void> = [];
 
 vi.mock("./supabaseClient", () => ({
   supabase: {
@@ -21,10 +22,10 @@ vi.mock("./supabaseClient", () => ({
     },
     channel: (jmeno: string) => {
       kanaly.push(jmeno);
-      const k = { jmeno, on: () => k, subscribe: () => k };
+      const k = { jmeno, on: () => k, subscribe: (cb: (s: string) => void) => { stavy.push(cb); return k; } };
       return k;
     },
-    removeChannel: (k: { jmeno: string }) => { odhlasene.push(k.jmeno); },
+    removeChannel: async (k: { jmeno: string }) => { odhlasene.push(k.jmeno); },
   },
 }));
 
@@ -37,7 +38,7 @@ vi.stubGlobal("localStorage", {
   get length() { return pamet.size; },
 });
 
-const { subscribeServiceConfig, ulozZmenuCasti } = await import("./serviceSettingsSync");
+const { nactiServiceConfig, subscribeServiceConfig, ulozZmenuCasti } = await import("./serviceSettingsSync");
 const { nastavServisOkna, safeLoadCompanyData, ulozKopiiFirmy } = await import("./companyData");
 const { clearOnServiceChange } = await import("./storageInvalidation");
 
@@ -85,6 +86,39 @@ it("dvě místa odebírající stejné nastavení mají každé svůj kanál", (
   expect(new Set(kanaly).size).toBe(2);
   pryc();
   expect(odhlasene).toEqual([kanaly[0]]);
+});
+
+describe("nastavení po výpadku spojení", () => {
+  const chvili = () => new Promise((r) => setTimeout(r, 5));
+  async function otevri(servis: string) {
+    const zmeny: unknown[] = [];
+    const pryc = subscribeServiceConfig(servis, (c) => zmeny.push(c));
+    const stav = stavy[stavy.length - 1];
+    await nactiServiceConfig(servis);
+    stav("SUBSCRIBED");
+    await chvili();
+    return { zmeny, stav, pryc };
+  }
+
+  it("změna od kolegy během výpadku se dočte", async () => {
+    config = { chat: false };
+    const o = await otevri("v1");
+    expect(o.zmeny).toEqual([]);
+    config = { chat: true };
+    o.stav("SUBSCRIBED");
+    await chvili();
+    expect(o.zmeny).toEqual([{ chat: true }]);
+    o.pryc();
+  });
+
+  it("beze změny se rozepsaný formulář nepřepíše", async () => {
+    config = { chat: false };
+    const o = await otevri("v2");
+    o.stav("SUBSCRIBED");
+    await chvili();
+    expect(o.zmeny).toEqual([]);
+    o.pryc();
+  });
 });
 
 describe("firemní údaje podle okna", () => {

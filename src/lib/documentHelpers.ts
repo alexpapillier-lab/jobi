@@ -145,7 +145,23 @@ const DEFAULT_DOCUMENTS_CONFIG = {
 };
 
 export async function loadDocumentsConfigFromDB(serviceId: string | null): Promise<any | null> {
-  if (!supabase || !serviceId) return null;
+  return (await nactiKonfiguraciDokumentu(serviceId)).config;
+}
+
+/**
+ * Nastavení pro automatický tisk. Výpadek hned po založení zakázky se jednou
+ * zopakuje; `chyba` = neví se, jestli se mělo tisknout, a obsluha to má vědět.
+ */
+export async function nactiKonfiguraciProTisk(serviceId: string | null, pauzaMs = 1500): Promise<{ config: any | null; chyba: boolean }> {
+  const prvni = await nactiKonfiguraciDokumentu(serviceId);
+  if (!prvni.chyba) return prvni;
+  await new Promise((ok) => setTimeout(ok, pauzaMs));
+  return nactiKonfiguraciDokumentu(serviceId);
+}
+
+async function nactiKonfiguraciDokumentu(serviceId: string | null): Promise<{ config: any | null; chyba: boolean }> {
+  if (!supabase || !serviceId) return { config: null, chyba: false };
+  const nic = { config: null, chyba: false };
 
   try {
     const { data, error } = await supabase
@@ -154,13 +170,14 @@ export async function loadDocumentsConfigFromDB(serviceId: string | null): Promi
       .eq("service_id", serviceId)
       .maybeSingle();
 
-    if (error || !data) return null;
+    if (error) return { config: null, chyba: true };
+    if (!data) return nic;
 
     const typedData = data as { config: any };
-    if (!typedData.config) return null;
+    if (!typedData.config) return nic;
     const parsed = typedData.config as any;
 
-    return {
+    const config = {
       ticketList: {
         includeServiceInfo: typeof parsed?.ticketList?.includeServiceInfo === "boolean" ? parsed.ticketList.includeServiceInfo : DEFAULT_DOCUMENTS_CONFIG.ticketList.includeServiceInfo,
         includeCustomerInfo: typeof parsed?.ticketList?.includeCustomerInfo === "boolean" ? parsed.ticketList.includeCustomerInfo : DEFAULT_DOCUMENTS_CONFIG.ticketList.includeCustomerInfo,
@@ -201,8 +218,9 @@ export async function loadDocumentsConfigFromDB(serviceId: string | null): Promi
         vydaniReklamaceOnStatusKey: parsed.autoPrint.vydaniReklamaceOnStatusKey ?? null,
       } : undefined,
     };
+    return { config, chyba: false };
   } catch {
-    return null;
+    return { config: null, chyba: true };
   }
 }
 

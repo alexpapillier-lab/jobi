@@ -20,11 +20,10 @@ import { showToast } from "../components/Toast";
 import { nahlasCekani, jeTrvalaChyba } from "../lib/frontaZapisu";
 import { logError } from "../lib/errorLog";
 import { sloucData } from "../lib/sloucitSnimky";
-import { STORAGE_KEYS, getDevicesKey, getInventoryKey } from "../constants/storageKeys";
 import { loadDevicesFromDb, saveDevicesToDb } from "../lib/devicesDb";
 import { normalizujMesice } from "../lib/zarukaOpravy";
 import { oznamZmenuKatalogu } from "../lib/webhookPing";
-import { loadInventoryFromDb, saveInventoryToDb, celkemKusu, vychoziSklad, stavyZeStarehoTvaru } from "../lib/inventoryDb";
+import { loadInventoryFromDb } from "../lib/inventoryDb";
 import { supabase, resetTauriFetchState } from "../lib/supabaseClient";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { DeviceTree, DeviceTreeSheet, TreeTriggerButton } from "./Devices/DeviceTree";
@@ -69,28 +68,6 @@ const radekNahledu = (r: { name: string; price: number; time: number; costs?: nu
   return `${r.name} (${r.price} Kč, ${r.time} min${naklady})`; // bez-prekladu: měna servisu
 };
 const ceskyKlic = (radek: string) => radek.replace(/^([A-Z]+):/, (cele, k: string) => (KLICE_TXT[k] ? `${KLICE_TXT[k]}:` : cele));
-
-function loadDevicesFromKey(key: string): DevicesData {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return { brands: [], categories: [], models: [], repairs: [] };
-    const parsed = JSON.parse(raw) as DevicesData;
-    if (parsed.repairs) {
-      parsed.repairs = parsed.repairs.map((r: any) => {
-        if (r.modelId && !r.modelIds) {
-          return { ...r, modelIds: [r.modelId], modelId: undefined };
-        }
-        if (!r.modelIds) {
-          return { ...r, modelIds: [] };
-        }
-        return r;
-      });
-    }
-    return parsed;
-  } catch {
-    return { brands: [], categories: [], models: [], repairs: [] };
-  }
-}
 
 const EMPTY_DEVICES: DevicesData = { brands: [], categories: [], models: [], repairs: [] };
 
@@ -212,17 +189,6 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
     products: InventoryProduct[];
   };
 
-  function loadInventoryFromKey(key: string | null): InventoryData {
-    if (!key) return { brands: [], categories: [], models: [], products: [] };
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) return { brands: [], categories: [], models: [], products: [] };
-      return JSON.parse(raw) as InventoryData;
-    } catch {
-      return { brands: [], categories: [], models: [], products: [] };
-    }
-  }
-
   const [inventoryData, setInventoryData] = useState<InventoryData>({ brands: [], categories: [], models: [], products: [] });
 
   const [devicesLoading, setDevicesLoading] = useState(false);
@@ -247,7 +213,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
   /** Právě jsme načetli z DB – přeskočit následující save (data jsou již v DB, snižuje tlak na pool). */
   const justLoadedRef = useRef(false);
 
-  // Load devices and inventory from DB when active service changes (with localStorage migration)
+  // Load devices and inventory from DB when active service changes
   useEffect(() => {
     if (!activeServiceId) {
       initialLoadDoneRef.current = false;
@@ -275,33 +241,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
         setDevicesLoading(false);
         return;
       }
-      let devicesData = loadRes.data;
-      const hasDbDevices =
-        devicesData.brands.length > 0 ||
-        devicesData.categories.length > 0 ||
-        devicesData.models.length > 0 ||
-        devicesData.repairs.length > 0;
-      if (!hasDbDevices) {
-        const fromStorage = loadDevicesFromKey(getDevicesKey(activeServiceId));
-        const legacy = loadDevicesFromKey(STORAGE_KEYS.DEVICES);
-        const merged =
-          fromStorage.brands.length > 0 ||
-          fromStorage.categories.length > 0 ||
-          fromStorage.models.length > 0 ||
-          fromStorage.repairs.length > 0
-            ? fromStorage
-            : legacy;
-        const hasStorage =
-          merged.brands.length > 0 ||
-          merged.categories.length > 0 ||
-          merged.models.length > 0 ||
-          merged.repairs.length > 0;
-        if (hasStorage) {
-          await saveDevicesToDb(activeServiceId, merged);
-          devicesData = merged;
-        }
-      }
-      if (cancelled) return;
+      const devicesData = loadRes.data;
       const hadData =
         devicesData.brands.length > 0 ||
         devicesData.categories.length > 0 ||
@@ -318,46 +258,11 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
          smazalo, protože ceník se ukládá jako celý snímek. */
       setData(rozdelano ? sloucData(rozdelano.zaklad, rozdelano.data, devicesData) : devicesData);
       initialLoadDoneRef.current = true;
-      const invDb = invRes.data;
-
-      let invProducts = invDb.products;
-      const hasDbInventory = invDb.productCategories.length > 0 || invDb.products.length > 0;
-      // Jen když se sklad opravdu přečetl. Po výpadku by se stará kopie z localStorage
-      // zapsala jako celý snímek – přes skutečné zásoby (viz Inventory.tsx).
-      if (!hasDbInventory && !invRes.error) {
-        const fromStorage = loadInventoryFromKey(getInventoryKey(activeServiceId)) as {
-          productCategories?: { id: string; name: string; modelIds?: string[]; createdAt: string }[];
-          products?: { id: string; name: string; modelIds: string[]; stock: number; price: number; sku?: string; description?: string; imageUrl?: string; repairIds?: string[]; categoryId?: string; createdAt: string }[];
-        };
-        const legacy = loadInventoryFromKey(STORAGE_KEYS.INVENTORY) as typeof fromStorage;
-        const merged =
-          (fromStorage.products?.length ?? 0) > 0 || (fromStorage.productCategories?.length ?? 0) > 0
-            ? fromStorage
-            : legacy;
-        const hasStorage =
-          (merged.products?.length ?? 0) > 0 || (merged.productCategories?.length ?? 0) > 0;
-        if (hasStorage) {
-          const productCategories = (merged.productCategories ?? []).map((c) => ({
-            ...c,
-            modelIds: c.modelIds ?? [],
-          }));
-          /* Data z localStorage znají jen jedno číslo `stock`. Sklady přijdou
-             z databáze a zásoba padne do výchozího – jinak by se ztratila. */
-          const vychozi = vychoziSklad(invDb.warehouses);
-          const products = (merged.products ?? []).map((p) => {
-            const stavy = stavyZeStarehoTvaru(p, vychozi);
-            return { ...p, stockByWarehouse: stavy, stock: celkemKusu(stavy) };
-          });
-          await saveInventoryToDb(activeServiceId, { productCategories, products, warehouses: invDb.warehouses });
-          invProducts = products;
-        }
-      }
-      if (cancelled) return;
       setInventoryData({
         brands: devicesData.brands,
         categories: devicesData.categories,
         models: devicesData.models,
-        products: invProducts,
+        products: invRes.data.products,
       });
       } finally {
         if (!cancelled) setDevicesLoading(false);

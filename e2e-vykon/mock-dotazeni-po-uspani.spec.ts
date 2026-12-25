@@ -81,3 +81,25 @@ test("Zákazníci a komentáře zakázky dotáhnou zmeškané změny", async ({ 
   await navratSite(page);
   await expect(page.locator(".zk-detail").getByText("Zmeškaný komentář")).toBeVisible({ timeout: 12_000 });
 });
+
+test("Inventura dotáhne, co mezitím napočítal kolega", async ({ page }) => {
+  const uid = (n: number) => `cccccccc-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const data = vytvorData(5) as Record<string, Record<string, unknown>[]>;
+  data.inventory_warehouses = [{ id: uid(1), service_id: SERVIS, name: "Hlavní", is_default: true, order_index: 0, branch_id: null, created_at: cas(9999) }];
+  data.inventory_product_categories = [];
+  data.inventory_products = [];
+  data.inventory_stocktakes = [{ id: uid(3), service_id: SERVIS, warehouse_id: uid(1), branch_id: null, cislo: "INV-1", sklad_nazev: "Hlavní", status: "open", poznamka: null, zahajil: null, zahajeno_at: cas(60), uzavrel: null, uzavreno_at: null, nespocitane_beze_zmeny: false, souhrn: null, created_at: cas(60) }];
+  const radek = (n: number, nazev: string) => ({ id: uid(n), service_id: SERVIS, stocktake_id: uid(3), product_id: uid(n + 10), nazev, sku: null, nakupni_cena: 50, ocekavano: 3, rezervovano: 0, napocitano: null as number | null, stav_pri_pocitani: null as number | null, napocital: null, napocitano_at: null, stav_pred_uzavrenim: null, zapsany_rozdil: null, pridano_rucne: false });
+  const kabel = radek(4, "Kabel zkušební");
+  data.inventory_stocktake_items = [kabel, radek(5, "Sklo zkušební")];
+  await start(page, data as never);
+  await jdi(page, { page: "inventory" });
+  await page.locator('[data-tour="inventory-inventura"]').click();
+  await page.locator('[data-tour="inventura-prvni-rozdelana"]').click();
+  await expect(page.getByText("Kabel zkušební").first()).toBeVisible();
+  const pocet = page.locator('input[aria-label*="Kabel zkušební"]').first();
+  await expect(pocet).toHaveValue("");
+  Object.assign(kabel, { napocitano: 7, stav_pri_pocitani: 3 });
+  await navratSite(page);
+  await expect(pocet).toHaveValue("7", { timeout: 10_000 });
+});

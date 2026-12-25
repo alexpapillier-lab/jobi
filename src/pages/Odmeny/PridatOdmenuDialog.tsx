@@ -31,7 +31,7 @@ type Zakazka = { id: string; kod: string; detail: string };
 type OpravyZakazky = { ticketId: string; storno: boolean; opravy: unknown; upravy: UpravaOdmeny[] };
 
 const pole: React.CSSProperties = { padding: "8px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit", width: "100%", boxSizing: "border-box" };
-const popisek: React.CSSProperties = { display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" };
+const popisek: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, fontSize: 12, color: "var(--muted)" };
 
 export function PridatOdmenuDialog({
   open,
@@ -192,7 +192,7 @@ export function PridatOdmenuDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pridat-odmenu-titulek"
-        style={{ background: "var(--panel)", borderRadius: 16, padding: 20, maxWidth: 480, width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 25px 60px rgba(0,0,0,0.3)", border: "1px solid var(--border)", display: "grid", gap: 12, color: "var(--text)" }}
+        style={{ background: "var(--panel)", borderRadius: 16, padding: 20, maxWidth: 480, width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 25px 60px rgba(0,0,0,0.3)", border: "1px solid var(--border)", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, color: "var(--text)" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div>
@@ -236,7 +236,7 @@ export function PridatOdmenuDialog({
               {zakazka ? (
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text)" }}>
                   <b>{zakazka.kod}</b>
-                  <span style={{ color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{zakazka.detail}</span>
+                  <span style={{ color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>{zakazka.detail}</span>
                   <Button size="sm" variant="ghost" onClick={() => { setZakazka(null); setOpravyZakazky(null); }}>{tr("Odebrat")}</Button>
                 </div>
               ) : (
@@ -262,8 +262,8 @@ export function PridatOdmenuDialog({
                 <div role="alert" data-testid="odmena-dvoji" style={{ color: "var(--text)", fontSize: 13, lineHeight: 1.5, padding: 10, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.45)", borderRadius: 8 }}>
                   {trN(oznacene.length,
                     "Pozor, dvojí odměna: na zakázce {kod} je oprava {opravy} označená „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ni počítá sama – ruční by byla navíc.",
-                    "Pozor, dvojí odměna: na zakázce {kod} je opravy {opravy} označené „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ně počítá sama – ruční by byla navíc.",
-                    "Pozor, dvojí odměna: na zakázce {kod} je opravy {opravy} označené „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ně počítá sama – ruční by byla navíc.",
+                    "Pozor, dvojí odměna: na zakázce {kod} jsou opravy {opravy} označené „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ně počítá sama – ruční by byla navíc.",
+                    "Pozor, dvojí odměna: na zakázce {kod} jsou opravy {opravy} označené „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ně počítá sama – ruční by byla navíc.",
                     { kod: zakazka.kod, opravy: oznacene.map((n) => tr("„{text}“", { text: n })).join(", "), pravidlo: pravidlo?.nazev ?? "" })}
                 </div>
               ) : (

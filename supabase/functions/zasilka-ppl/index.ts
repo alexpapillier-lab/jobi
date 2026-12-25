@@ -137,7 +137,8 @@ async function ucetPpl(svc: Svc, serviceId: string): Promise<Ucet> {
 }
 
 async function zivaZasilka(svc: Svc, shipmentId: string): Promise<Radek | null> {
-  const { data } = await svc.from("ticket_shipment_ppl").select(SLOUPCE).in("status", [...ZIVE, "delivered"]).eq("shipment_id", shipmentId).maybeSingle();
+  const { data, error } = await svc.from("ticket_shipment_ppl").select(SLOUPCE).in("status", [...ZIVE, "delivered"]).eq("shipment_id", shipmentId).maybeSingle();
+  if (error) throw new Chyba("Přepravu PPL se nepodařilo načíst. Zkuste to prosím znovu.", 503);
   return data as Radek | null;
 }
 
@@ -187,7 +188,9 @@ async function vytvorit(svc: Svc, uid: string, body: Record<string, unknown>) {
   if (!z) throw new Chyba("Zásilka nenalezena.", 404);
   if (z.status !== "draft" && z.status !== "sent") throw new Chyba("Přepravu jde objednat jen ke konceptu nebo k odeslané zásilce.");
   if (await zivaZasilka(svc, z.id)) throw new Chyba("Zásilka už má založenou přepravu PPL.", 409);
-  const { data: dpd } = await svc.from("ticket_shipment_dpd").select("id").eq("shipment_id", z.id).neq("status", "cancelled").limit(1);
+  const { data: dpd, error: chybaDpd } = await svc.from("ticket_shipment_dpd").select("id").eq("shipment_id", z.id).neq("status", "cancelled").limit(1);
+  // Neověřeno není „nic objednaného“ – vznikla by druhá placená přeprava.
+  if (chybaDpd) throw new Chyba("Nepodařilo se ověřit, jestli zásilka už nemá objednanou přepravu. Zkuste to prosím znovu.", 503);
   if ((dpd ?? []).length > 0) throw new Chyba("Zásilka už má objednanou přepravu DPD – nejdřív ji zrušte.", 409);
   const zamceni = await zamceniServisu(svc, z.service_id, uid);
   if (zamceni.zamceno) throw new Chyba(zamceni.duvod, statusZamceni(zamceni));

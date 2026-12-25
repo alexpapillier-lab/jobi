@@ -44,3 +44,17 @@ it("hromadné sledování bere nejdéle nesledované a staré štítky vynechá"
     expect(vse).toContain("created_at.gte.");
   }
 });
+
+it("neověřená přeprava u druhého dopravce objednávku zastaví dřív, než se zavolá dopravce", () => {
+  for (const [d, chyba, volani] of [["dpd", "if (chybaPpl) throw", 'dpdFetch(dpd, "/shipments"'], ["ppl", "if (chybaDpd) throw", '"/shipment/batch", {']]) {
+    const f = readFileSync(`supabase/functions/zasilka-${d}/index.ts`, "utf8");
+    const vytvorit = f.slice(f.indexOf("async function vytvorit("));
+    expect(vytvorit.indexOf(chyba), d).toBeGreaterThan(-1);
+    expect(vytvorit.indexOf(chyba), d).toBeLessThan(vytvorit.indexOf(volani));
+  }
+});
+
+it("DPD: neuložené zrušení se nevydává za hotové", () => {
+  const f = readFileSync("supabase/functions/zasilka-dpd/index.ts", "utf8");
+  expect(f.slice(f.indexOf("async function zrusit("))).toContain("Svoz je u DPD zrušený, ale nepodařilo se to uložit.");
+});

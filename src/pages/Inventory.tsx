@@ -30,7 +30,7 @@ import { useEntitlements } from "../hooks/useEntitlements";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { useStrankaAktivni } from "../lib/strankaAktivni";
 import { useBranches } from "../context/BranchContext";
-import { STORAGE_KEYS, getInventoryKey } from "../constants/storageKeys";
+import { STORAGE_KEYS } from "../constants/storageKeys";
 import { dekodujText } from "../lib/tabulkaZeSouboru";
 import { loadDevicesFromDb } from "../lib/devicesDb";
 import {
@@ -288,35 +288,6 @@ function celeNeboNull(s: string): number | null {
   return s.trim() === "" || !Number.isFinite(n) ? null : Math.max(0, n);
 }
 
-/* Data z localStorage můžou být z verze před sklady – tam měl produkt jen
-   `stock`. Sklady se dopočítají až v `sladitSeSklady`, kdy je známe. */
-function parseInventoryRaw(parsed: InventoryData & Record<string, unknown>): InventoryData {
-  const produkty = (parsed.products || []).map((p: any) => ({ ...p, stockByWarehouse: p.stockByWarehouse ?? {} }));
-  const sklady = Array.isArray(parsed.warehouses) ? parsed.warehouses : [];
-  if ("brands" in parsed || "categories" in parsed || "models" in parsed) {
-    return { productCategories: (parsed.productCategories || []).map((c: any) => ({ ...c, modelIds: c.modelIds || [] })), products: produkty, warehouses: sklady };
-  }
-  if (!parsed.productCategories) {
-    return { productCategories: [], products: produkty, warehouses: sklady };
-  }
-  return {
-    ...parsed,
-    productCategories: parsed.productCategories.map((c: any) => ({ ...c, modelIds: c.modelIds || [] })),
-    products: produkty,
-    warehouses: sklady,
-  };
-}
-
-function loadInventoryFromKey(key: string): InventoryData {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return EMPTY_INVENTORY;
-    return parseInventoryRaw(JSON.parse(raw) as InventoryData & Record<string, unknown>);
-  } catch {
-    return EMPTY_INVENTORY;
-  }
-}
-
 /**
  * Doplní produktům stavy po skladech a převezme seznam skladů z databáze.
  *
@@ -505,7 +476,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   } | null>(null);
 
 
-  // Load inventory and devices from DB when active service changes (with localStorage migration)
+  // Load inventory and devices from DB when active service changes
   useEffect(() => {
     if (!activeServiceId) {
       setData(EMPTY_INVENTORY);
@@ -539,25 +510,9 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
         loadRes = await loadInventoryFromDb(activeServiceId);
       }
       if (cancelled) return;
-      let invData = loadRes.data;
-      const hasDb = (invData.productCategories.length > 0 || invData.products.length > 0);
-      if (!hasDb) {
-        const fromStorage = loadInventoryFromKey(getInventoryKey(activeServiceId));
-        const legacy = loadInventoryFromKey(STORAGE_KEYS.INVENTORY);
-        const merged =
-          fromStorage.productCategories.length > 0 || fromStorage.products.length > 0
-            ? fromStorage
-            : legacy;
-        const hasStorage = merged.productCategories.length > 0 || merged.products.length > 0;
-        if (hasStorage) {
-          /* Sklady bere z databáze – ta je zakládá sama a localStorage o nich
-             nemusí vědět. Bez toho by zásoba ze starých dat neměla kam jít. */
-          const sladeno = sladitSeSklady(merged, invData.warehouses);
-          await saveInventoryToDb(activeServiceId, sladeno);
-          invData = sladeno;
-        }
-      }
-      if (cancelled) return;
+      /* Prázdný sklad zůstane prázdný. Dřív se do něj zapsala stará kopie
+         z prohlížeče, i ta bez určení servisu – mohla být z jiného. */
+      const invData = loadRes.data;
       // Snímek toho, co je v databázi – od něj se počítá rozdíl při ukládání.
       posledniUlozeno = { sid: activeServiceId, data: invData };
       /* Rozdělané změny z minulého běhu (zavřená aplikace, přenačtení

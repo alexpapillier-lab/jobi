@@ -3,7 +3,7 @@ import { modelyProZarizeni } from "../../lib/nazevZarizeni";
 import { hledac } from "../../lib/bezDiakritiky";
 import { useEffect, useState } from "react";
 import { Segmented } from "../ui";
-import { type DevicesData, type InventoryData, type DeviceRepair, safeLoadInventoryData } from "../../lib/catalogStorage";
+import { type DevicesData, type InventoryData, type DeviceRepair } from "../../lib/catalogStorage";
 import { RepairPicker } from "./RepairPicker";
 import { tr } from "../../i18n/preklad";
 import { cisloText, kcText } from "../../i18n/format";
@@ -13,7 +13,7 @@ export function PerformedRepairAdder({
   onAdd,
   deviceLabel,
   devicesData,
-  inventoryData: inventoryDataProp,
+  inventoryData,
   vychoziSazba,
   vychoziTechnik,
   vychoziTechnikId,
@@ -30,7 +30,7 @@ export function PerformedRepairAdder({
   deviceLabel?: string;
   devicesData?: DevicesData;
   /** Produkty skladu z databáze; bez nich se sáhne do starší kopie v localStorage. */
-  inventoryData?: InventoryData;
+  inventoryData: InventoryData;
   onAddToModel?: (repairData: { name: string; modelId: string; price?: number; costs?: number; estimatedTime?: number; productIds?: string[] }) => void;
 }) {
   const [mode, setMode] = useState<"select" | "manual" | "hourly">("select");
@@ -56,9 +56,7 @@ export function PerformedRepairAdder({
   const [manualRepairProductIds, setManualRepairProductIds] = useState<string[]>([]);
   const [manualRepairProductSearch, setManualRepairProductSearch] = useState<string>("");
   
-  // Produkty pro výběr dílů: z databáze (prop), záložně ze starší kopie v localStorage.
-  const [lokalniInventar] = useState<InventoryData>(() => safeLoadInventoryData());
-  const inventoryData = inventoryDataProp ?? lokalniInventar;
+
   
   // Find matching model
   const matchingModel = devicesData ? modelyProZarizeni(deviceLabel, devicesData.models)[0]?.[0] ?? null : null;

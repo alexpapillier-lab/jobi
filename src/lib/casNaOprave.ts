@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { nactiPrezdivkyClenu } from "./profilyClenu";
+import { odebirejZmeny } from "./zivyOdber";
 import { tr } from "../i18n/preklad";
 
 /**
@@ -56,14 +57,10 @@ export async function smazUsek(usekId: string): Promise<void> {
 }
 
 export function sledujUseky(ticketId: string, onZmena: () => void): () => void {
-  if (!supabase) return () => {};
-  const channel = supabase
-    .channel(`work:${ticketId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "ticket_work_sessions", filter: `ticket_id=eq.${ticketId}` }, () => onZmena())
-    .subscribe();
-  return () => {
-    void supabase?.removeChannel(channel);
-  };
+  // Po výpadku se dočte znovu – jinak by běžely stopky, které kolega mezitím zastavil.
+  return odebirejZmeny(`work:${ticketId}`, (kanal) =>
+    kanal.on("postgres_changes", { event: "*", schema: "public", table: "ticket_work_sessions", filter: `ticket_id=eq.${ticketId}` }, () => onZmena()),
+  () => onZmena());
 }
 
 /** Délka úseku v sekundách; běžící se počítá do teď. */

@@ -55,3 +55,24 @@ export function setHandoffOptions(options: Partial<HandoffOptions>): void {
   };
   localStorage.setItem(STORAGE_KEYS.HANDOFF_OPTIONS, JSON.stringify(next));
 }
+
+const KLIC_SERVISU = `${STORAGE_KEYS.HANDOFF_OPTIONS}_servis`;
+
+/**
+ * Převezme způsoby z nastavení servisu do kopie, ze které čte příjem a úprava
+ * zakázky. Dřív to dělala jen sekce v Nastavení, takže na počítači, kde ji
+ * nikdo neotevřel, příjem dál nabízel výchozí „Osobně“ a „Poštou“.
+ *
+ * Servis bez vlastních způsobů dostane výchozí, pokud kopie patří jinému servisu;
+ * jinak zůstane, co na tomto počítači je.
+ */
+export function prevezmiZpusobyServisu(serviceId: string, config: Record<string, unknown> | null | undefined): HandoffOptions {
+  try {
+    const zeServisu = config?.handoffOptions;
+    const vlastnik = localStorage.getItem(KLIC_SERVISU);
+    if (zeServisu && typeof zeServisu === "object") setHandoffOptions({ ...DEFAULT_OPTIONS, ...(zeServisu as Partial<HandoffOptions>) });
+    else if (vlastnik && vlastnik !== serviceId) setHandoffOptions(DEFAULT_OPTIONS);
+    if (vlastnik !== serviceId) localStorage.setItem(KLIC_SERVISU, serviceId);
+  } catch { /* plné nebo zakázané úložiště – platí, co je v kopii */ }
+  return getHandoffOptions();
+}

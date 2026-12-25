@@ -5,13 +5,15 @@
  */
 import { seradPodleModelu } from "../../../lib/poradiOprav";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "../../../lib/supabaseClient";
+import { jenPoVypadku, odebirejZmeny } from "../../../lib/zivyOdber";
 import { loadDevicesFromDb } from "../../../lib/devicesDb";
 import { nazevSeZnackou, opravyProZarizeni } from "../../../lib/nazevZarizeni";
 import { loadInventoryFromDb, type Product as SkladProdukt } from "../../../lib/inventoryDb";
 import { loadReservations, loadTicketOrderItems, type TicketOrderItem } from "../../../lib/purchaseOrders";
-import { safeLoadDevicesData, type DevicesData, type InventoryData, type DeviceRepair } from "../../../lib/catalogStorage";
+import { type DevicesData, type InventoryData, type DeviceRepair } from "../../../lib/catalogStorage";
 import type { ModelWithHierarchy } from "../typy";
+
+const PRAZDNY_CENIK: DevicesData = { brands: [], categories: [], models: [], repairs: [] };
 
 export function useKatalogASklad(activeServiceId: string | null, detailId: string | null) {
   // Ceník oprav (Zařízení a opravy) žije v DB. Dřív se tu četl jednou při
@@ -19,14 +21,24 @@ export function useKatalogASklad(activeServiceId: string | null, detailId: strin
   // Zařízení – v čistém prohlížeči byl proto katalog v zakázkách prázdný
   // („Vybrat z katalogu“ nic nenabídlo). Teď se načte z DB a při změně
   // ceníku se obnoví.
-  const [devicesData, setDevicesData] = useState<DevicesData>(() => safeLoadDevicesData());
+  const [devicesData, setDevicesData] = useState<DevicesData>(PRAZDNY_CENIK);
   useEffect(() => {
     if (!activeServiceId) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // Než dorazí ceník tohohle servisu, nesmí se nabízet ceny předchozího.
+    setDevicesData(PRAZDNY_CENIK);
+    let neuspechu = 0;
     const load = async () => {
       const res = await loadDevicesFromDb(activeServiceId);
-      if (cancelled || res.error) return;
+      if (cancelled) return;
+      if (res.error) {
+        // Bez opakování by příjem až do obnovení stránky nenabízel žádné opravy.
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => { void load(); }, Math.min(60_000, 3_000 * 2 ** neuspechu++));
+        return;
+      }
+      neuspechu = 0;
       setDevicesData(res.data);
     };
     const scheduleReload = () => {
@@ -34,21 +46,19 @@ export function useKatalogASklad(activeServiceId: string | null, detailId: strin
       timer = setTimeout(() => { void load(); }, 800);
     };
     void load();
-    const channel = supabase
-      ? supabase
-          .channel(`orders-devices:${activeServiceId}`)
+    const odhlasit = odebirejZmeny(`orders-devices:${activeServiceId}`, (kanal) => kanal
           // Tabulka se jmenuje `repairs`; pod názvem „device_repairs“ žádná
           // neexistuje, takže se odběr tiše navázal a nikdy nic neposlal –
           // změna ceníku se v otevřené zakázce neprojevila až do načtení
           // stránky znovu. Supabase na neznámou tabulku nijak neupozorní.
           .on("postgres_changes", { event: "*", schema: "public", table: "repairs", filter: `service_id=eq.${activeServiceId}` }, scheduleReload)
-          .on("postgres_changes", { event: "*", schema: "public", table: "device_models", filter: `service_id=eq.${activeServiceId}` }, scheduleReload)
-          .subscribe()
-      : null;
+          .on("postgres_changes", { event: "*", schema: "public", table: "device_models", filter: `service_id=eq.${activeServiceId}` }, scheduleReload),
+    // Cena změněná, zatímco počítač spal, se jinak v příjmu ukázala až po obnovení stránky.
+    jenPoVypadku(scheduleReload));
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      if (channel && supabase) void supabase.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
   /**
