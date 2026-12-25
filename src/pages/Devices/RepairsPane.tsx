@@ -36,6 +36,8 @@ export type RepairsPaneProps = {
 
   /** Přidat opravu jde jen s vybraným modelem nebo kategorií. */
   canAdd: boolean;
+  /** Vysvětlení, když přidat nejde – v bublině i v prázdném seznamu. */
+  procNejdePridat: string;
   adding: boolean;
   onOpenAdd: () => void;
   onCancelAdd: () => void;
@@ -193,7 +195,7 @@ export function RepairsPane(p: RepairsPaneProps) {
               </Button>
             </div>
           )}
-          <span title={p.canAdd ? undefined : tr("Nejdřív vyberte model nebo kategorii ve stromu vlevo.")} style={{ display: "inline-flex" }}>
+          <span title={p.canAdd ? undefined : p.procNejdePridat} style={{ display: "inline-flex" }}>
             <Button
               data-tour="devices-pridat-opravu"
               variant="primary"
@@ -350,6 +352,7 @@ export function RepairsPane(p: RepairsPaneProps) {
         {p.repairs.length === 0 && (
           <Card style={{ padding: "var(--space-8) var(--space-4)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)", display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)" }}>
             <span>{emptyText}</span>
+            {!p.canAdd && data.brands.length > 0 && !p.nenacteno && !p.search.trim() && <span>{p.procNejdePridat}</span>}
             {/* Prázdný ceník: hromadný import, nebo průvodce (spouští App.tsx přes jobsheet:pruvodce). */}
             {data.brands.length === 0 && !p.nenacteno && !p.search.trim() && (
               <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>

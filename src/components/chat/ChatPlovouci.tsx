@@ -185,6 +185,17 @@ function PrepinacSekci({ sekce, onZmena, tym, sms }: { sekce: Sekce; onZmena: (s
 
 export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta, sms = null, odsazeni }: ChatPlovouciProps) {
   const [otevreno, setOtevrenoState] = useState<boolean>(() => nactiOtevreno());
+  const panelRef = useRef<HTMLDivElement>(null);
+  /* Po otevření patří klávesnice chatu, jinak Esc nic nezavře. Do pole zprávy se
+     neskáče (na telefonu by vyjela klávesnice) a rozepsaný text jinde se nepřeruší. */
+  const bylOtevreny = useRef(otevreno);
+  useEffect(() => {
+    const prave = otevreno && !bylOtevreny.current;
+    bylOtevreny.current = otevreno;
+    const kde = document.activeElement;
+    if (!prave || kde?.closest("[data-chat-panel], input, textarea, select, [contenteditable]")) return;
+    panelRef.current?.focus({ preventScroll: true });
+  }, [otevreno]);
   const setOtevreno = useCallback((v: boolean) => {
     setOtevrenoState(v);
     ulozOtevreno(v);
@@ -453,7 +464,9 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       role="complementary"
       aria-label={tr("Chat týmu")}
       data-chat-panel
-      // Esc zavře chat, jen když se píše v něm; rozepsaná zpráva zůstává uložená.
+      ref={panelRef}
+      tabIndex={-1}
+      // Esc zavře chat, jen když je v něm kurzor (po otevření hned); rozepsaná zpráva zůstává uložená.
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.defaultPrevented || volbyUpozorneni) return;
         e.preventDefault();
@@ -462,6 +475,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       }}
       style={{
         ...panelStyl,
+        outline: "none",
         display: "flex",
         flexDirection: "column",
         // Na telefonu (přes celou obrazovku) bývá rozostření vypnuté (--blur: none)
