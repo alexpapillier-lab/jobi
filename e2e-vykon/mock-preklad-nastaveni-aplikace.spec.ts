@@ -1,8 +1,12 @@
 import type { Page } from "@playwright/test";
 import { SERVIS, type Tabulky } from "./mock/backend";
+import { KAPITOLY } from "../src/lib/napovedaOdkazy";
+import { PRUVODCI } from "../src/lib/pruvodci";
 import { den, prohlidka, zakladniData, type Scena } from "./mock/preklad";
 
 /** Překlad Nastavení: Settings.tsx a sekce, které přímo vykresluje (docs/PREKLAD.md). */
+/** Průvodci a nápověda jsou zatím česky, jejich názvy se vypisují v „Nápověda a podpora“. */
+const pruvodci = [...PRUVODCI.flatMap((p) => [p.nazev, p.popis]), ...KAPITOLY.map((k) => k.nazev)];
 const hlavicky = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const vypadek = new WeakMap<Page, Set<string>>();
 
@@ -45,7 +49,7 @@ const stranka = async (s: Scena, sekce: string) => {
 const klik = async (s: Scena, co: string, i = 0) => { await s.page.locator(`${OBSAH} ${co}`).nth(i).click(); };
 const PREVEDENO = `${OBSAH}, #test-dotaz, [role=dialog], [role=alert], [role=status]`;
 
-prohlidka("nastaveni-aplikace", { data: () => priprav(), server, prevedeno: PREVEDENO, nejmene: 20 }, async (s) => {
+prohlidka("nastaveni-aplikace", { data: () => priprav(), server, vlastni: pruvodci, prevedeno: PREVEDENO, nejmene: 20 }, async (s) => {
   const { page, krok } = s;
   await stranka(s, "profile_me");
   await stranka(s, "appearance_theme");
@@ -69,7 +73,7 @@ prohlidka("nastaveni-aplikace", { data: () => priprav(), server, prevedeno: PREV
 
 prohlidka("nastaveni-aplikace-zakazky", {
   data: () => priprav((d) => { for (const i of [3, 4]) d.tickets[i].deleted_at = den(-i, 9); d.tickets[4].title = null; }),
-  server, prevedeno: PREVEDENO, nejmene: 15,
+  server, vlastni: ["Zkušební stav"], prevedeno: PREVEDENO, nejmene: 15,
 }, async (s) => {
   const { page, krok } = s;
   await stranka(s, "orders_statuses");
@@ -78,7 +82,7 @@ prohlidka("nastaveni-aplikace-zakazky", {
   await klik(s, "[data-tour=settings-status-barva] button >> nth=-1"); await krok("status-vlastni-barva");
   await klik(s, "[data-tour=settings-status-pridat]"); await krok("status-pridany");
   const radek = page.locator("[data-tour=settings-statusy-seznam] .ui-btn");
-  await radek.nth(6).click(); await krok("status-uprava");
+  await radek.nth(6).click(); await page.waitForTimeout(900); await krok("status-uprava");
   await radek.nth(7).click(); await krok("status-smazat");
   await page.locator("[role=dialog] button").last().click(); await krok("status-smazan");
   for (const p of ["orders_filters", "orders_reklamace", "orders_prace", "orders_required_fields", "orders_tisk_dokumentu", "documents_sablony", "communication_chat", "orders_deleted"]) await stranka(s, p);
@@ -105,5 +109,5 @@ prohlidka("nastaveni-aplikace-firma", { data: () => priprav(), server, prevedeno
   await stranka(s, "communication_kontakty");
   vypadek.get(page)!.add("zapis");
   await s.prejdi("settings", { subsection: "communication_portal" });
-  await klik(s, "input[type=checkbox]"); await krok("portal-chyba");
+  await klik(s, "input[type=checkbox]"); await page.waitForTimeout(700); await krok("portal-chyba");
 });

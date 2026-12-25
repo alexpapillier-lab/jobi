@@ -232,7 +232,7 @@ describe("volba vzhledu ve vlastním klíči", () => {
     expect(sync).toMatch(/SYNCED_KEYS = \[[^\]]*KLIC_VOLBY_VZHLEDU/s);
     const nastaveni = readFileSync(new URL("../pages/Settings.tsx", import.meta.url), "utf-8");
     expect(nastaveni).toContain("ulozVolbuVzhledu(v === \"novy\")");
-    expect(nastaveni).toContain('label: "Původní"');
-    expect(nastaveni).toContain('label: "Nový"');
+    expect(nastaveni).toContain('label: tr("Původní")');
+    expect(nastaveni).toContain('label: tr("Nový")');
   });
 });
