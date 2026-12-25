@@ -10,6 +10,7 @@ import { useSmsEnabled } from "../../hooks/useSmsEnabled";
 import { useEntitlements } from "../../hooks/useEntitlements";
 import { useClenoveServisu } from "../../hooks/useClenoveServisu";
 import { supabase } from "../../lib/supabaseClient";
+import { jeStornoStav } from "../../lib/stornoStav";
 import { zkopirovat } from "../../lib/schranka";
 import { useStrankaAktivni } from "../../lib/strankaAktivni";
 import { SmsSouhlasy } from "../../components/SmsSouhlasy";
@@ -22,6 +23,7 @@ import type { BarvaStitku, Stitek } from "./slouceni";
 import type { CustomerRecord } from "./CustomerList";
 import {
   barvaAvataru, inicialy, pocetZakazek, relativneDatum, seskupZarizeni, telOdkaz, type SouhrnZakazek,
+  utracenoZakaznika,
 } from "./zakaznici";
 import { tr, trD, trN, trText } from "../../i18n/preklad";
 import { datumText, datumCasText, vyctemText } from "../../i18n/format";
@@ -193,7 +195,7 @@ export function CustomerDetail({
   const serazene = useMemo(() => [...tickets].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")), [tickets]);
   const otevrene = serazene.filter((t) => !isFinal(t.status));
   const uzavrene = serazene.filter((t) => isFinal(t.status));
-  const utraceno = uzavrene.reduce((s, t) => s + (t.cena || 0), 0);
+  const utraceno = utracenoZakaznika(tickets, isFinal, (k) => jeStornoStav(k, getByKey(k)?.label));
   const zarizeni = useMemo(() => seskupZarizeni(tickets.map((t) => ({ title: t.deviceLabel, serial: t.serialOrImei ?? null }))), [tickets]);
 
   if (!customer) {
@@ -352,7 +354,7 @@ export function CustomerDetail({
         <div className="zk-cisla">
           <div className="zk-cislo"><div className="zk-cislo__k">{tr("Zakázek")}</div><div className="zk-cislo__v">{ticketsLoading ? "…" : tickets.length || souhrn.pocet}</div></div>
           <div className="zk-cislo zk-cislo--zvyraznene"><div className="zk-cislo__k">{tr("Otevřené")}</div><div className="zk-cislo__v">{ticketsLoading ? "…" : ticketsChyba ? "—" : otevrene.length}</div></div>
-          <div className="zk-cislo" title={tr("Součet uzavřených zakázek po slevě")}><div className="zk-cislo__k">{tr("Utraceno")}</div><div className="zk-cislo__v">{
+          <div className="zk-cislo" title={tr("Součet uzavřených zakázek po slevě, bez stornovaných")}><div className="zk-cislo__k">{tr("Utraceno")}</div><div className="zk-cislo__v">{
             // bez-prekladu: částka se řídí zemí servisu
             ticketsLoading ? "…" : ticketsChyba ? "—" : <>{Math.round(utraceno).toLocaleString("cs-CZ")} <small>Kč</small></>}</div></div>
           <div className="zk-cislo"><div className="zk-cislo__k">{tr("Naposledy")}</div><div className="zk-cislo__v">{relativneDatum(serazene[0]?.createdAt ?? souhrn.posledni) || "—"}</div></div>

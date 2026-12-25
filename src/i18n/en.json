@@ -2220,7 +2220,7 @@
   "Součet kusů z objednaných a dosud nepřijatých položek.": "Total units ordered but not yet received.",
   "Součet kusů × nákupní cena za zobrazené sklady.": "Total units × purchase price for the displayed stock locations.",
   "Součet kusů × nákupní cena. U {pocet} dílů nákupní cena chybí, počítá se prodejní.": "Total units × purchase price. Parts without a purchase price: {pocet}; their sale price is used.",
-  "Součet uzavřených zakázek po slevě": "Total of closed jobs after discounts",
+  "Součet uzavřených zakázek po slevě, bez stornovaných": "Total of closed jobs after discounts, excluding cancelled ones",
   "Spojení vypadlo – kontrola se uloží sama, jakmile bude připojení. Neztratí se.": "Connection lost – the check will save itself once you’re back online. It won’t be lost.",
   "Spojení vypadlo – nabídka se zákazníkovi neodeslala. Položky zůstaly ve formuláři, pošlete ji znovu, až bude připojení.": "Connection lost – the quote was not sent to the customer. The items are still in the form; send it again once you’re back online.",
   "Spojení vypadlo – přesun se uloží sám, jakmile bude připojení.": "Connection lost – the move will save itself once you’re back online.",

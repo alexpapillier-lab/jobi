@@ -4,7 +4,9 @@ import {
   bezDiakritiky, indexHledani, inicialy, najdiDuplicity, odpovidaFiltru, pocetZakazniku, relativneDatum,
   seradZakazniky, seskupZarizeni, shodaHledani, smazanoOpravdu, souhrnyZakazek, prazdnySouhrn, telOdkaz,
   type ZakazkaZakaznika,
+  utracenoZakaznika,
 } from "./zakaznici";
+import { jeStornoStav } from "../../lib/stornoStav";
 
 const z = (p: Partial<CustomerRecord> & { id: string; name: string }): CustomerRecord => ({
   ticketIds: [], createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", ...p,
@@ -130,5 +132,15 @@ describe("drobnosti", () => {
     expect(smazanoOpravdu([])).toBe(false);
     expect(smazanoOpravdu(null)).toBe(false);
     expect(smazanoOpravdu([{ id: "x" }])).toBe(true);
+  });
+  it("utraceno nesčítá rozdělané ani stornované zakázky (i přejmenované storno)", () => {
+    const nazvy: Record<string, string> = { completed: "Vydáno", cancelled: "Storno", vlastni: "Neopraveno", received: "Přijato" };
+    const zakazky = [
+      { status: "completed", cena: 1000 },
+      { status: "cancelled", cena: 500 },
+      { status: "vlastni", cena: 300 },
+      { status: "received", cena: 200 },
+    ];
+    expect(utracenoZakaznika(zakazky, (k) => k !== "received", (k) => jeStornoStav(k, nazvy[k]))).toBe(1000);
   });
 });
