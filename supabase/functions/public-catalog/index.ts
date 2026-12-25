@@ -1,3 +1,4 @@
+import { vsechnyRadky } from "../_shared/vsechnyRadky.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sestavKatalog } from "../_shared/verejnyKatalog.ts";
@@ -110,9 +111,9 @@ serve(async (req) => {
     // device_brands jako jediná z těchhle tabulek order_index nemá
     svc.from("device_brands").select("id, name").eq("service_id", servis.id).eq("public_visible", true).order("name").order("id"),
     svc.from("device_categories").select("id, brand_id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
-    svc.from("device_models").select("id, category_id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
+    vsechnyRadky((od, po) => svc.from("device_models").select("id, category_id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id").range(od, po)),
     // costs se nevybírá záměrně
-    svc.from("repairs").select("id, name, price, estimated_time, details, model_ids, public_hidden_model_ids, model_order").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
+    vsechnyRadky((od, po) => svc.from("repairs").select("id, name, price, estimated_time, details, model_ids, public_hidden_model_ids, model_order").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id").range(od, po)),
   ]);
 
   // Když dotaz selže, .data je null a bez tohohle by ven odešel prázdný,

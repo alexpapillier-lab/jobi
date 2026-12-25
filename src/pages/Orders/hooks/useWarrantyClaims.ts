@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { reportSilent } from "../../../lib/reportError";
 import { supabase } from "../../../lib/supabaseClient";
 import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
@@ -6,6 +6,7 @@ import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
 import { nahratFotky } from "../../../lib/nahratFotky";
+import { vlozJednou, type PametPokusu } from "../../../lib/vlozJednou";
 import { NOVE_SLOUPCE_REKLAMACE, STAV_PREVEDENO, komentareProPrevod, type KomentarKPrevodu } from "../../../lib/reklamacePrijem";
 import { fetchAllPages } from "../../../lib/fetchAllPages";
 import type { Database } from "../../../types/supabase";
@@ -95,6 +96,8 @@ export type ZalozeniReklamace = {
 };
 
 export function useWarrantyClaims(activeServiceId: string | null) {
+  /** Nedokončené pokusy o založení (ztracená odpověď serveru) – viz lib/vlozJednou. */
+  const pokusyRef = useRef<PametPokusu>(new Map());
   /**
    * Založí reklamaci (se zdrojovou zakázkou i bez ní). U zakázky zapíše do
    * její historie „založena reklamace“. Na databázi bez nových sloupců
@@ -117,16 +120,17 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         intake_photos: fotkyHotove,
       };
       let novaDb = true;
-      let { data, error } = await (supabase.from("warranty_claims") as any).insert(radek).select().single();
+      const pokus = { pamet: pokusyRef.current, podpis: JSON.stringify({ ...radek, code: null, intake_photos: null, fotek: fotkyDataUrl.length }) };
+      let { data, error } = await vlozJednou<WarrantyClaimRow>(supabase, "warranty_claims", radek, pokus);
       if (error && chybiSloupec(error)) {
         novaDb = false;
-        ({ data, error } = await (supabase.from("warranty_claims") as any).insert(bezNovychSloupcu(radek)).select().single());
+        ({ data, error } = await vlozJednou<WarrantyClaimRow>(supabase, "warranty_claims", bezNovychSloupcu(radek), pokus));
       }
       if (error || !data) {
         showToast(tr("Chyba při vytváření reklamace: {message}", { message: error?.message ?? tr("neznámá chyba") }), "error");
         return null;
       }
-      let claim = data as WarrantyClaimRow;
+      let claim = data;
 
       if (claim.source_ticket_id) {
         // Chyba se vrací, nevyhazuje. Bez záznamu v historii nikdo nepozná,

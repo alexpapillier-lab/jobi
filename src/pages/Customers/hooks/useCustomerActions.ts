@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { ulozNaPozdeji, jeTrvalaChyba, primyZapis } from "../../../lib/frontaZapisu";
 import { showToast } from "../../../components/Toast";
 import { normalizePhone } from "../../../lib/phone";
+import { vlozJednou, type PametPokusu } from "../../../lib/vlozJednou";
 import { type CustomerRecord } from "../CustomerList";
 import { tr } from "../../../i18n/preklad";
 
@@ -104,28 +105,27 @@ export function useCustomerActions({ activeServiceId, onSave, onKolize }: UseCus
    * jako při příjmu zakázky (RLS insert = členství); tlačítko ale aplikace
    * ukazuje jen se správou zákazníků. Vrací id nové karty, nebo null.
    */
+  const pokusyRef = useRef<PametPokusu>(new Map());
   const createCustomer = async (d: EditDraft): Promise<string | null> => {
     if (!supabase || !activeServiceId) return null;
     setIsSaving(true);
     try {
       const telefon = d.phone.trim();
-      const { data, error } = await (supabase.from("customers") as any)
-        .insert({
-          service_id: activeServiceId,
-          name: d.name.trim(),
-          phone: telefon || null,
-          phone_norm: normalizePhone(telefon) ?? null,
-          email: d.email.trim() || null,
-          company: d.company.trim() || null,
-          ico: d.ico.trim() || null,
-          dic: d.dic.trim() || null,
-          address_street: d.addressStreet.trim() || null,
-          address_city: d.addressCity.trim() || null,
-          address_zip: d.addressZip.trim() || null,
-          note: d.info.trim() || null,
-        })
-        .select(SLOUPCE_KARTY)
-        .single();
+      const radek = {
+        service_id: activeServiceId,
+        name: d.name.trim(),
+        phone: telefon || null,
+        phone_norm: normalizePhone(telefon) ?? null,
+        email: d.email.trim() || null,
+        company: d.company.trim() || null,
+        ico: d.ico.trim() || null,
+        dic: d.dic.trim() || null,
+        address_street: d.addressStreet.trim() || null,
+        address_city: d.addressCity.trim() || null,
+        address_zip: d.addressZip.trim() || null,
+        note: d.info.trim() || null,
+      };
+      const { data, error } = await vlozJednou<any>(supabase, "customers", radek, { pamet: pokusyRef.current, podpis: JSON.stringify(radek), sloupce: SLOUPCE_KARTY });
       if (error) {
         if (error.code === "23505") {
           await ohlasKolizi(telefon);
