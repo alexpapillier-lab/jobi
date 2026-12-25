@@ -1,6 +1,8 @@
 import { formatCurrency } from "../../lib/invoiceMath";
-import { normalizujCekajiciNaZapocteni, normalizujKdyOdpovedi, normalizujPravidlaRucni, normalizujRucni, type CekajiciOdmena, type ClovekOdmeny, type PravidloRucni, type RezimOdmen, type RucniOdmena } from "../../lib/odmeny";
+import { jmenoZeServeru, normalizujCekajiciNaZapocteni, normalizujKdyOdpovedi, normalizujPravidlaRucni, normalizujRucni, type CekajiciOdmena, type ClovekOdmeny, type PravidloRucni, type RezimOdmen, type RucniOdmena } from "../../lib/odmeny";
 import type { MesicniSoucet } from "../../lib/odmenyVyplaty";
+import { datumText } from "../../i18n/format";
+import { trN } from "../../i18n/preklad";
 
 export type Radek = {
   ticketId: string;
@@ -67,12 +69,12 @@ export type Prehled = {
 };
 
 export const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
-export const datum = (iso: string) => new Date(iso).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" });
+export const datum = (iso: string) => datumText(new Date(iso), { day: "numeric", month: "numeric", year: "numeric" });
 const cislo = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 /** Server posílá `castka` i s doplatkem (starší aplikace z ní počítá převod); vyplacený měsíc ukazuje částku z chvíle výplaty. */
 const bezDoplatku = (r: Record<string, unknown>) => Math.round((cislo(r.castka) - cislo(r.doplatek)) * 100) / 100;
 /** 1 odměna, 2 odměny, 5 odměn */
-export const odmen = (n: number) => (n === 1 ? "odměna" : n >= 2 && n <= 4 ? "odměny" : "odměn");
+export const odmen = (n: number) => trN(n, "odměna", "odměny", "odměn");
 
 export function prevedPrehled(raw: unknown, pobockaNeumi = false): Prehled {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -108,8 +110,8 @@ export function prevedPrehled(raw: unknown, pobockaNeumi = false): Prehled {
       uzavreno: r.uzavreno === true,
       doplatek: r.doplatek === true,
     })),
-    lide: pole(o.lide).map((l) => ({ userId: typeof l.userId === "string" ? l.userId : null, jmeno: String(l.jmeno ?? "Kolega"), pocet: cislo(l.pocet) - cislo(l.doplatekPocet), castka: bezDoplatku(l), pocetRucnich: cislo(l.pocetRucnich) - cislo(l.doplatekRucnich) })),
-    mesice: pole(o.mesice).map((m) => ({ mesic: String(m.mesic ?? ""), userId: typeof m.userId === "string" ? m.userId : null, jmeno: String(m.jmeno ?? "Kolega"), pocet: cislo(m.pocet) - cislo(m.doplatekPocet), castka: bezDoplatku(m), doplatek: cislo(m.doplatek) })),
+    lide: pole(o.lide).map((l) => ({ userId: typeof l.userId === "string" ? l.userId : null, jmeno: jmenoZeServeru(typeof l.jmeno === "string" ? l.jmeno : null), pocet: cislo(l.pocet) - cislo(l.doplatekPocet), castka: bezDoplatku(l), pocetRucnich: cislo(l.pocetRucnich) - cislo(l.doplatekRucnich) })),
+    mesice: pole(o.mesice).map((m) => ({ mesic: String(m.mesic ?? ""), userId: typeof m.userId === "string" ? m.userId : null, jmeno: jmenoZeServeru(typeof m.jmeno === "string" ? m.jmeno : null), pocet: cislo(m.pocet) - cislo(m.doplatekPocet), castka: bezDoplatku(m), doplatek: cislo(m.doplatek) })),
     vyplaty: pole(o.vyplaty).map((v) => ({ userId: String(v.userId ?? ""), obdobi: String(v.obdobi ?? ""), castka: cislo(v.castka), vyplacenoAt: String(v.vyplacenoAt ?? "") })),
     rucni: normalizujRucni(o.rucni),
     cekajici: normalizujRucni(o.cekajici),

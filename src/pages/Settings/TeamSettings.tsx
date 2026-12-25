@@ -29,6 +29,8 @@ import {
   type StatistikyTymu,
 } from "./tym/statistikyTymu";
 import "./tym/tym.css";
+import { datumText } from "../../i18n/format";
+import { tr, trD, trN, trText, type TextKPrekladu } from "../../i18n/preklad";
 
 /** Šipka rozbalovací nabídky – nahrazuje textové ▼, které se v každém systému kreslilo jinak. */
 function ChevronDownIcon() {
@@ -58,7 +60,7 @@ export const CAPABILITY_KEYS = [
   "branch_only",
 ] as const;
 
-type CapabilityInfo = { label: string; description: string; group?: string };
+type CapabilityInfo = { label: TextKPrekladu; description: TextKPrekladu; group?: TextKPrekladu };
 
 // Sdíleno s Owner 2.0 (dialog oprávnění člena) – jeden zdroj popisků; kontrolu parity hlídá opravneniSeznam.test.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -67,84 +69,84 @@ export const CAPABILITY_INFO: Record<string, CapabilityInfo> = {
   // výběr poboček u člena (branch_ids). Klíč zůstává kvůli paritě
   // s edge funkcí a databází (test opravneniSeznam) a starým řádkům.
   branch_only: {
-    label: "Jen vlastní pobočka",
-    description: "Nahrazeno výběrem poboček u člena.",
-    group: "Pobočky",
+    label: trText("Jen vlastní pobočka"),
+    description: trText("Nahrazeno výběrem poboček u člena."),
+    group: trText("Pobočky"),
   },
   can_manage_tickets_basic: {
-    label: "Úpravy zakázek",
-    description: "Může měnit text, ceny a další údaje u zakázek (kromě stavu a mazání).",
-    group: "Zakázky",
+    label: trText("Úpravy zakázek"),
+    description: trText("Může měnit text, ceny a další údaje u zakázek (kromě stavu a mazání)."),
+    group: trText("Zakázky"),
   },
   can_change_ticket_status: {
-    label: "Změna stavu zakázky",
-    description: "Může přepínat stavy zakázky (např. V opravě → Hotovo).",
-    group: "Zakázky",
+    label: trText("Změna stavu zakázky"),
+    description: trText("Může přepínat stavy zakázky (např. V opravě → Hotovo)."),
+    group: trText("Zakázky"),
   },
   can_delete_tickets: {
-    label: "Mazat zakázky",
-    description: "Může přesunout zakázku do archivu (soft delete). Pro obnovení ze archivu je potřeba „Archiv a mazání“.",
-    group: "Zakázky",
+    label: trText("Mazat zakázky"),
+    description: trText("Může přesunout zakázku do archivu (soft delete). Pro obnovení ze archivu je potřeba „Archiv a mazání“."),
+    group: trText("Zakázky"),
   },
   can_manage_ticket_archive: {
-    label: "Archiv a mazání zakázek",
-    description: "Může mazat zakázky a obnovovat je z archivu (plná správa smazaných zakázek).",
-    group: "Zakázky",
+    label: trText("Archiv a mazání zakázek"),
+    description: trText("Může mazat zakázky a obnovovat je z archivu (plná správa smazaných zakázek)."),
+    group: trText("Zakázky"),
   },
   can_manage_customers: {
-    label: "Úpravy zákazníků",
-    description: "Může měnit údaje u existujících zákazníků (jméno, kontakt, adresa atd.).",
-    group: "Zákazníci",
+    label: trText("Úpravy zákazníků"),
+    description: trText("Může měnit údaje u existujících zákazníků (jméno, kontakt, adresa atd.)."),
+    group: trText("Zákazníci"),
   },
   can_manage_statuses: {
-    label: "Statusy zakázek v nastavení",
-    description: "Může v Nastavení přidávat, měnit a mazat stavy zakázek (V opravě, Hotovo, …).",
-    group: "Nastavení",
+    label: trText("Statusy zakázek v nastavení"),
+    description: trText("Může v Nastavení přidávat, měnit a mazat stavy zakázek (V opravě, Hotovo, …)."),
+    group: trText("Nastavení"),
   },
   can_manage_documents: {
-    label: "Dokumenty a šablony",
-    description: "Může upravovat šablony dokumentů, nastavení dokumentů a údaje firmy v JobiDocs.",
-    group: "Nastavení",
+    label: trText("Dokumenty a šablony"),
+    description: trText("Může upravovat šablony dokumentů, nastavení dokumentů a údaje firmy v JobiDocs."),
+    group: trText("Nastavení"),
   },
   can_print_export: {
-    label: "Tisk a export",
-    description: "Může tisknout a exportovat dokumenty (záruční list, diagnostika, seznam zakázek).",
-    group: "Nastavení",
+    label: trText("Tisk a export"),
+    description: trText("Může tisknout a exportovat dokumenty (záruční list, diagnostika, seznam zakázek)."),
+    group: trText("Nastavení"),
   },
   can_edit_service_settings: {
-    label: "Nastavení servisu",
-    description: "Může měnit základní a kontaktní údaje servisu v Nastavení.",
-    group: "Nastavení",
+    label: trText("Nastavení servisu"),
+    description: trText("Může měnit základní a kontaktní údaje servisu v Nastavení."),
+    group: trText("Nastavení"),
   },
   can_view_statistics: {
-    label: "Vidět statistiky",
-    description: "Může otevřít stránku Statistiky – obrat, zisk, marže a žebříčky. Po odebrání stránku v navigaci nevidí a server mu čísla nevydá. Nově pozvaní členové ji vidí, dokud jim právo neodeberete.",
-    group: "Statistiky",
+    label: trText("Vidět statistiky"),
+    description: trText("Může otevřít stránku Statistiky – obrat, zisk, marže a žebříčky. Po odebrání stránku v navigaci nevidí a server mu čísla nevydá. Nově pozvaní členové ji vidí, dokud jim právo neodeberete."),
+    group: trText("Statistiky"),
   },
   can_use_pokladna: {
-    label: "Pokladna",
-    description: "Může otevřít Pokladnu – přijímat platby za zakázky, zapisovat příjmy a výdaje, dělat uzávěrku a vidět stav a historii. Platí, jen když má servis Pokladnu zapnutou. Nově pozvaní členové ji mají, dokud jim právo neodeberete.",
-    group: "Pokladna",
+    label: trText("Pokladna"),
+    description: trText("Může otevřít Pokladnu – přijímat platby za zakázky, zapisovat příjmy a výdaje, dělat uzávěrku a vidět stav a historii. Platí, jen když má servis Pokladnu zapnutou. Nově pozvaní členové ji mají, dokud jim právo neodeberete."),
+    group: trText("Pokladna"),
   },
   can_manage_invoices: {
-    label: "Fakturace",
-    description: "Může faktury zakládat, upravovat, vystavovat, označovat jako zaplacené a stornovat. Po odebrání faktury jen čte, tiskne a vyváží. Platí, jen když má servis modul Faktury.",
-    group: "Fakturace",
+    label: trText("Fakturace"),
+    description: trText("Může faktury zakládat, upravovat, vystavovat, označovat jako zaplacené a stornovat. Po odebrání faktury jen čte, tiskne a vyváží. Platí, jen když má servis modul Faktury."),
+    group: trText("Fakturace"),
   },
   can_edit_devices: {
-    label: "Stránka Zařízení",
-    description: "Může měnit údaje na stránce Zařízení.",
-    group: "Sklad a zařízení",
+    label: trText("Stránka Zařízení"),
+    description: trText("Může měnit údaje na stránce Zařízení."),
+    group: trText("Sklad a zařízení"),
   },
   can_edit_inventory: {
-    label: "Sklad (úpravy)",
-    description: "Může upravovat skladové položky (název, cena atd.) na stránce Sklad.",
-    group: "Sklad a zařízení",
+    label: trText("Sklad (úpravy)"),
+    description: trText("Může upravovat skladové položky (název, cena atd.) na stránce Sklad."),
+    group: trText("Sklad a zařízení"),
   },
   can_adjust_inventory_quantity: {
-    label: "Úprava množství na skladu",
-    description: "Může přidávat a odebírat kusy produktů na skladě. Odpočet při přidání opravy do zakázky probíhá vždy.",
-    group: "Sklad a zařízení",
+    label: trText("Úprava množství na skladu"),
+    description: trText("Může přidávat a odebírat kusy produktů na skladě. Odpočet při přidání opravy do zakázky probíhá vždy."),
+    group: trText("Sklad a zařízení"),
   },
 };
 
@@ -171,10 +173,6 @@ function pocetPrav(caps: Record<string, boolean> | null | undefined): { zapnuto:
   return { zapnuto: NABIZENA_PRAVA.filter((k) => p[k]).length, celkem: NABIZENA_PRAVA.length };
 }
 
-function sklonuj(n: number, jeden: string, dva: string, pet: string): string {
-  return `${n} ${n === 1 ? jeden : n >= 2 && n <= 4 ? dva : pet}`;
-}
-
 type TeamSettingsProps = {
   activeServiceId: string | null;
   setActiveServiceId: (serviceId: string | null) => void;
@@ -198,7 +196,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     if (!supabase || !activeServiceId) return;
     setPridelovaniTechnika(zapnuto);
     const { error } = await (supabase as any).rpc("update_service_settings", { p_service_id: activeServiceId, p_patch: { config: { pridelovani_technika: zapnuto } } });
-    if (error) { showToast("Nastavení se nepodařilo uložit", "error"); return; }
+    if (error) { showToast(tr("Nastavení se nepodařilo uložit"), "error"); return; }
     window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
   };
   const { session } = useAuth();
@@ -227,7 +225,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     if (!branchMenuFor) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t?.closest?.('[data-branch-menu="1"]') || t?.closest?.('[aria-label="Přístup k pobočkám"]')) return;
+      if (t?.closest?.('[data-branch-menu="1"]') || t?.closest?.('[data-branch-tlacitko]')) return;
       setBranchMenuFor(null);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setBranchMenuFor(null); };
@@ -275,7 +273,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         if (res.error) {
           const zpet = fronta.potvrzeno;
           setTeamMembers((list) => list.map((m) => (m.user_id === member.user_id ? { ...m, ...zpet } : m)));
-          showToast(`Pobočky se nepodařilo uložit: ${res.error}`, "error");
+          showToast(tr("Pobočky se nepodařilo uložit: {error}", { error: res.error }), "error");
           return;
         }
         const home = fronta.potvrzeno.home_branch_id;
@@ -292,9 +290,9 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     const res = await setMemberHomeBranch(member.service_id, member.user_id, branchId);
     if (res.error) {
       setTeamMembers(prev);
-      showToast(`Pobočku se nepodařilo uložit: ${res.error}`, "error");
+      showToast(tr("Pobočku se nepodařilo uložit: {error}", { error: res.error }), "error");
     } else {
-      showToast("Domovská pobočka uložena", "success");
+      showToast(tr("Domovská pobočka uložena"), "success");
     }
   };
   const [pendingInvites, setPendingInvites] = useState<Pozvanka[]>([]);
@@ -534,7 +532,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
           try {
             bodyText = await res.clone().text();
           } catch {
-            bodyText = "(nelze přečíst tělo)";
+            bodyText = tr("(nelze přečíst tělo)");
           }
           try {
             const contentType = res.headers.get("Content-Type") || "";
@@ -559,17 +557,17 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
               message = body.message;
             }
             if (status === 403) {
-              message = "Nemáte oprávnění k tomuto servisu (owner nebo admin).";
+              message = tr("Nemáte oprávnění k tomuto servisu (owner nebo admin).");
             } else if (status === 401) {
               const detail = body && typeof body.detail === "string" && body.detail.trim() ? ` (${body.detail})` : "";
-              message = `Nejste přihlášeni nebo vypršela relace${detail}. Zkuste se odhlásit a znovu přihlásit.`;
+              message = tr("Nejste přihlášeni nebo vypršela relace{detail}. Zkuste se odhlásit a znovu přihlásit.", { detail });
             }
-            setError(message || "Chyba při načítání dat týmu");
+            setError(message || tr("Chyba při načítání dat týmu"));
           } catch (_) {
-            setError(res.status === 403 ? "Nemáte oprávnění k tomuto servisu." : (bodyText || "Chyba při načítání dat týmu"));
+            setError(res.status === 403 ? tr("Nemáte oprávnění k tomuto servisu.") : (bodyText || tr("Chyba při načítání dat týmu")));
           }
         } else {
-          setError(normalizeError(err) || "Chyba při načítání dat týmu");
+          setError(normalizeError(err) || tr("Chyba při načítání dat týmu"));
         }
         setTeamMembers([]);
         setPendingInvites([]);
@@ -655,15 +653,15 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       });
 
       if (error) {
-        throw await chybaFunkce(error, "zkuste to prosím znovu");
+        throw await chybaFunkce(error, tr("zkuste to prosím znovu"));
       }
 
       if (data?.error) {
-        showToast(`Chyba při odebírání člena: ${data.error}`, "error");
+        showToast(tr("Chyba při odebírání člena: {error}", { error: data.error }), "error");
         return;
       }
 
-      showToast("Člen odebrán", "success");
+      showToast(tr("Člen odebrán"), "success");
       setRemoveDialogOpen(false);
       setRemoveUserId(null);
       setRemoveServiceId(null);
@@ -672,7 +670,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       await reloadPendingInvites();
     } catch (err: any) {
       console.error("[TeamSettings] Error removing member:", err);
-      showToast(`Chyba při odebírání člena: ${normalizeError(err)}`, "error");
+      showToast(tr("Chyba při odebírání člena: {error}", { error: normalizeError(err) }), "error");
     }
   };
 
@@ -693,15 +691,15 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       });
 
       if (error) {
-        throw await chybaFunkce(error, "zkuste to prosím znovu");
+        throw await chybaFunkce(error, tr("zkuste to prosím znovu"));
       }
 
       if (data?.error) {
-        showToast(`Chyba při změně role: ${data.error}`, "error");
+        showToast(tr("Chyba při změně role: {error}", { error: data.error }), "error");
         return;
       }
 
-      showToast("Role změněna", "success");
+      showToast(tr("Role změněna"), "success");
       setRoleChangeDialogOpen(false);
       setRoleChangeUserId(null);
       setRoleChangeNewRole(null);
@@ -711,7 +709,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       await reloadPendingInvites();
     } catch (err: any) {
       console.error("[TeamSettings] Error updating role:", err);
-      showToast(`Chyba při změně role: ${normalizeError(err)}`, "error");
+      showToast(tr("Chyba při změně role: {error}", { error: normalizeError(err) }), "error");
     }
   };
 
@@ -755,7 +753,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
   }, [teamMembers, memberProfiles]);
 
   const border = "1px solid var(--border)";
-  const activeServiceName = services.find((s) => s.service_id === activeServiceId)?.service_name ?? "Bez názvu";
+  const activeServiceName = services.find((s) => s.service_id === activeServiceId)?.service_name ?? tr("Bez názvu");
 
   // Click outside: close service dropdown (menu je v portalu, takže musíme kontrolovat i serviceDropdownMenuRef)
   useEffect(() => {
@@ -781,7 +779,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
   const jmenoClena = (m: any): string => memberProfiles[m.user_id]?.nickname?.trim() || m.email || m.user_id;
   const pocetSpravcu = (teamMembers as any[]).filter((m) => m.role === "owner" || m.role === "admin").length;
   const pocetTechniku = teamMembers.length - pocetSpravcu;
-  const popisObdobi = OBDOBI_TYMU.find((o) => o.value === obdobi)?.popis ?? "";
+  const popisObdobi = OBDOBI_TYMU.find((o) => o.value === obdobi)?.popis;
   const maxDokonceno = Math.max(1, ...Object.values(statistiky?.podleClena ?? {}).map((s) => s.dokonceno));
   const nejblizsiKonec = pendingInvites
     .map((p) => (p.expires_at ? new Date(p.expires_at).getTime() : NaN))
@@ -807,37 +805,37 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     <>
       {/* Kotvy data-tour patří průvodci „Tým a oprávnění“ (lib/pruvodci). */}
       {!loading && !error && teamMembers.length > 0 && (
-        <div className="tym-souhrn" aria-label="Přehled týmu">
+        <div className="tym-souhrn" aria-label={tr("Přehled týmu")}>
           <div className="tym-dlazdice">
-            <div className="tym-dlazdice__nazev">Členové</div>
+            <div className="tym-dlazdice__nazev">{tr("Členové")}</div>
             <div className="tym-dlazdice__cislo">{teamMembers.length}</div>
             <div className="tym-dlazdice__popis">
-              {[pocetSpravcu ? sklonuj(pocetSpravcu, "administrátor", "administrátoři", "administrátorů") : null, pocetTechniku ? sklonuj(pocetTechniku, "člen", "členové", "členů") : null].filter(Boolean).join(" · ")}
+              {[pocetSpravcu ? trN(pocetSpravcu, "{n} administrátor", "{n} administrátoři", "{n} administrátorů") : null, pocetTechniku ? trN(pocetTechniku, "{n} člen", "{n} členové", "{n} členů") : null].filter(Boolean).join(" · ")}
             </div>
           </div>
           <div className="tym-dlazdice">
-            <div className="tym-dlazdice__nazev">Právě online</div>
+            <div className="tym-dlazdice__nazev">{tr("Právě online")}</div>
             <div className="tym-dlazdice__cislo">{clenoveOnline.length}</div>
             <div className="tym-dlazdice__popis" title={clenoveOnline.map(jmenoClena).join(", ")}>
-              {clenoveOnline.length ? clenoveOnline.map(jmenoClena).join(", ") : "nikdo z týmu"}
+              {clenoveOnline.length ? clenoveOnline.map(jmenoClena).join(", ") : tr("nikdo z týmu")}
             </div>
           </div>
           {vidiStatistiky && (
             <div className="tym-dlazdice">
-              <div className="tym-dlazdice__nazev">Zakázky {popisObdobi}</div>
-              <div className="tym-dlazdice__cislo">{statistiky ? statistiky.celkem.prijato : "…"}<small>přijato</small></div>
-              <div className="tym-dlazdice__popis">{statistiky ? `${statistiky.celkem.dokonceno} dokončeno` : "načítám"}</div>
+              <div className="tym-dlazdice__nazev">{tr("Zakázky {obdobi}", { obdobi: popisObdobi ? trD(popisObdobi) : "" })}</div>
+              <div className="tym-dlazdice__cislo">{statistiky ? statistiky.celkem.prijato : "…"}<small>{tr("přijato")}</small></div>
+              <div className="tym-dlazdice__popis">{statistiky ? tr("{n} dokončeno", { n: statistiky.celkem.dokonceno }) : tr("načítám")}</div>
             </div>
           )}
           <div className="tym-dlazdice">
-            <div className="tym-dlazdice__nazev">Čekající pozvánky</div>
+            <div className="tym-dlazdice__nazev">{tr("Čekající pozvánky")}</div>
             <div className="tym-dlazdice__cislo">{pendingInvites.length}</div>
             <div className="tym-dlazdice__popis">
               {pendingInvites.length === 0
-                ? "žádná"
+                ? tr("žádná")
                 : nejblizsiKonec
-                  ? `nejbližší vyprší ${new Date(nejblizsiKonec).toLocaleDateString("cs-CZ")}`
-                  : "čekají na přijetí"}
+                  ? tr("nejbližší vyprší {datum}", { datum: datumText(new Date(nejblizsiKonec), { day: "numeric", month: "numeric", year: "numeric" }) })
+                  : tr("čekají na přijetí")}
             </div>
           </div>
         </div>
@@ -846,7 +844,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       <Card data-tour="settings-team-clenove">
         {isRootOwner && services.length > 1 && (
           <div ref={serviceDropdownRef} style={{ marginBottom: 16, position: "relative" }}>
-            <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 6 }}>Servis</label>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 6 }}>{tr("Servis")}</label>
             <button
               ref={serviceDropdownButtonRef}
               type="button"
@@ -889,7 +887,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                       setServiceDropdownOpen(false);
                     }}
                   >
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.service_name || "Bez názvu"}</span>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.service_name || tr("Bez názvu")}</span>
                     {s.service_id === activeServiceId && <CheckIcon size={14} />}
                   </MenuItem>
                 ))}
@@ -901,9 +899,9 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
 
         <div className="tym-hlavicka">
           <div>
-            <div className="tym-hlavicka__nadpis">Členové týmu</div>
+            <div className="tym-hlavicka__nadpis">{tr("Členové týmu")}</div>
             <div className="tym-hlavicka__popis">
-              {vidiStatistiky ? "Kdo v servisu pracuje, co smí a kolik toho udělal." : "Kdo v servisu pracuje a co smí."}
+              {vidiStatistiky ? tr("Kdo v servisu pracuje, co smí a kolik toho udělal.") : tr("Kdo v servisu pracuje a co smí.")}
             </div>
           </div>
           <div className="tym-pozvat">
@@ -911,7 +909,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
               variant="primary"
               onClick={() => {
                 if (plno) {
-                  showToast(limitClenu === 1 ? "Tarif je pro jednoho člena. Další členy umí Business a vyšší." : "Tarif je plný – další členy umí vyšší tarif.", "error");
+                  showToast(limitClenu === 1 ? tr("Tarif je pro jednoho člena. Další členy umí Business a vyšší.") : tr("Tarif je plný – další členy umí vyšší tarif."), "error");
                   return;
                 }
                 setInviteDialogOpen(true);
@@ -920,16 +918,16 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
               data-tour="settings-team-pozvat"
               style={plno ? { opacity: 0.55 } : undefined}
             >
-              Pozvat člena
+              {tr("Pozvat člena")}
             </Button>
             {limitClenu != null && obsazenoMist != null && (
               <>
                 <div className={plno ? "tym-mista tym-mista--plno" : "tym-mista"}>
                   {plno
                     ? limitClenu === 1
-                      ? "Tarif je pro jednoho člověka. Další členy umí Business a vyšší – změnit ho jde v Předplatném."
-                      : `Tarif je plný: ${obsazenoMist} / ${limitClenu} členů (včetně čekajících pozvánek). Další členy umí vyšší tarif.`
-                    : `${obsazenoMist} / ${limitClenu} míst obsazeno (včetně čekajících pozvánek)`}
+                      ? tr("Tarif je pro jednoho člověka. Další členy umí Business a vyšší – změnit ho jde v Předplatném.")
+                      : tr("Tarif je plný: {obsazeno} / {limit} členů (včetně čekajících pozvánek). Další členy umí vyšší tarif.", { obsazeno: obsazenoMist, limit: limitClenu })
+                    : tr("{obsazeno} / {limit} míst obsazeno (včetně čekajících pozvánek)", { obsazeno: obsazenoMist, limit: limitClenu })}
                 </div>
                 <div className="tym-mista__ukazatel" aria-hidden="true">
                   <div style={{ width: `${Math.min(100, Math.round((obsazenoMist / Math.max(1, limitClenu)) * 100))}%` }} />
@@ -941,31 +939,31 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
 
         {vidiStatistiky && teamMembers.length > 0 && (
           <div style={{ marginBottom: 12 }}>
-            <Segmented size="sm" ariaLabel="Období statistik" value={obdobi} onChange={setObdobi} options={OBDOBI_TYMU.map((o) => ({ value: o.value, label: o.label }))} />
+            <Segmented size="sm" ariaLabel={tr("Období statistik")} value={obdobi} onChange={setObdobi} options={OBDOBI_TYMU.map((o) => ({ value: o.value, label: trD(o.label) }))} />
           </div>
         )}
 
-        {loading && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 16 }}>Načítám...</div>}
+        {loading && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 16 }}>{tr("Načítám...")}</div>}
         {error && <div style={{ color: "rgba(239,68,68,0.9)", fontSize: 13, marginBottom: 16 }}>{error}</div>}
 
         {!loading && !error && teamMembers.length === 0 && (
           <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 16 }}>
-            Zatím tu jste jen vy. Kolegy přidáte tlačítkem „Pozvat člena“ – pozvánka se objeví níž, dokud ji nepřijmou.
+            {tr("Zatím tu jste jen vy. Kolegy přidáte tlačítkem „Pozvat člena“ – pozvánka se objeví níž, dokud ji nepřijmou.")}
           </div>
         )}
         {!loading && !error && teamMembers.length > 0 && (
-          <div className="tym-tabulka" role="table" aria-label="Členové týmu">
+          <div className="tym-tabulka" role="table" aria-label={tr("Členové týmu")}>
             <div className={vidiStatistiky ? "tym-radek tym-radek--hlavicka" : "tym-radek tym-radek--hlavicka tym-radek--bez-statistik"} role="row">
-              <span role="columnheader">Člen</span>
+              <span role="columnheader">{tr("Člen")}</span>
               {vidiStatistiky && (
                 <>
-                  <span role="columnheader" style={{ textAlign: "right" }}>Přijal</span>
-                  <span role="columnheader" style={{ textAlign: "right" }}>Dokončil</span>
-                  <span role="columnheader" style={{ textAlign: "right" }}>Odpracováno</span>
-                  <span role="columnheader">Naposledy</span>
+                  <span role="columnheader" style={{ textAlign: "right" }}>{tr("Přijal")}</span>
+                  <span role="columnheader" style={{ textAlign: "right" }}>{tr("Dokončil")}</span>
+                  <span role="columnheader" style={{ textAlign: "right" }}>{tr("Odpracováno")}</span>
+                  <span role="columnheader">{tr("Naposledy", undefined, "činnost člena")}</span>
                 </>
               )}
-              <span role="columnheader" aria-label="Akce" />
+              <span role="columnheader" aria-label={tr("Akce")} />
             </div>
             {teamMembers.map((member: any) => {
               const profil = memberProfiles[member.user_id];
@@ -998,52 +996,53 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                       <div className="tym-avatar__pismeno" style={{ display: profil?.avatarUrl ? "none" : "grid" }}>
                         {(prezdivka || member.email || "?").charAt(0).toUpperCase()}
                       </div>
-                      {online && <div className="tym-avatar__online" title="Právě online" />}
+                      {online && <div className="tym-avatar__online" title={tr("Právě online")} />}
                     </div>
                     <div className="tym-clen__text">
                       <div className="tym-clen__radek">
                         <span className="tym-clen__jmeno">{prezdivka || member.email || member.user_id}</span>
                         <span className={`tym-role tym-role--${member.role}`}>{nazevRolePozvanky(member.role)}</span>
-                        {jsemTo && <span className="tym-role tym-role--vy">Vy</span>}
+                        {jsemTo && <span className="tym-role tym-role--vy">{tr("Vy")}</span>}
                       </div>
                       {prezdivka && member.email && <div className="tym-clen__email">{member.email}</div>}
                       {hasBranches && (
                         <div className="tym-cipy">
                           <select
                             className={member.home_branch_id ? "tym-cip tym-cip--domov" : "tym-cip"}
-                            aria-label="Domovská pobočka"
-                            title="Výchozí pobočka: co se členovi předvybere po přihlášení – filtr poboček a pobočka nové zakázky. Není to omezení, přepnout si může kdykoli."
+                            aria-label={tr("Domovská pobočka")}
+                            title={tr("Výchozí pobočka: co se členovi předvybere po přihlášení – filtr poboček a pobočka nové zakázky. Není to omezení, přepnout si může kdykoli.")}
                             value={member.home_branch_id ?? ""}
                             onChange={(e) => void changeHomeBranch(member, e.target.value || null)}
                           >
                             {/* „Výchozí:“ v textu volby, ať se na první pohled liší od „Přístup:“ vedle. */}
-                            <option value="">Výchozí: všechny pobočky</option>
+                            <option value="">{tr("Výchozí: všechny pobočky")}</option>
                             {(member.branch_ids ? branches.filter((b) => member.branch_ids.includes(b.id)) : branches).map((b) => (
-                              <option key={b.id} value={b.id}>Výchozí: {b.name}</option>
+                              <option key={b.id} value={b.id}>{tr("Výchozí: {name}", { name: b.name })}</option>
                             ))}
                           </select>
                           {member.role === "member" ? (
                             <button
                               type="button"
                               className="tym-cip"
-                              aria-label="Přístup k pobočkám"
+                              data-branch-tlacitko="1"
+                              aria-label={tr("Přístup k pobočkám")}
                               aria-expanded={branchMenuFor === member.user_id}
-                              title="Přístup: na které pobočky člen vůbec vidí. Zakázky, reklamace, faktury i sklady ostatních poboček se mu neukážou – hlídá to i databáze."
+                              title={tr("Přístup: na které pobočky člen vůbec vidí. Zakázky, reklamace, faktury i sklady ostatních poboček se mu neukážou – hlídá to i databáze.")}
                               disabled={member.pobocky_nezname}
                               onClick={(e) => otevritBranchMenu(member.user_id, e.currentTarget)}
                             >
-                              Přístup: {member.pobocky_nezname ? "nepodařilo se načíst" : member.branch_ids
-                                ? (branches.filter((b) => member.branch_ids.includes(b.id)).map((b) => b.name).join(", ") || "žádnou pobočku")
-                                : "všechny pobočky"} ▾
+                              {tr("Přístup: {pobocky}", { pobocky: member.pobocky_nezname ? tr("nepodařilo se načíst") : member.branch_ids
+                                ? (branches.filter((b) => member.branch_ids.includes(b.id)).map((b) => b.name).join(", ") || tr("žádnou pobočku"))
+                                : tr("všechny pobočky") })} ▾
                             </button>
                           ) : (
-                            <span className="tym-cip" style={{ cursor: "default" }} title="Správce a majitel vidí vždy všechny pobočky.">Přístup: všechny pobočky</span>
+                            <span className="tym-cip" style={{ cursor: "default" }} title={tr("Správce a majitel vidí vždy všechny pobočky.")}>{tr("Přístup: všechny pobočky")}</span>
                           )}
                           {branchMenuFor === member.user_id && branchMenuPos && createPortal(
-                            <div data-branch-menu="1" role="group" aria-label="Pobočky člena" style={{ position: "fixed", left: branchMenuPos.left, top: branchMenuPos.top, bottom: branchMenuPos.bottom, zIndex: 10000, minWidth: 220, maxHeight: "60vh", overflowY: "auto", padding: 8, borderRadius: 10, border, background: "var(--panel)", boxShadow: "var(--shadow)", display: "grid", gap: 4 }}>
+                            <div data-branch-menu="1" role="group" aria-label={tr("Pobočky člena")} style={{ position: "fixed", left: branchMenuPos.left, top: branchMenuPos.top, bottom: branchMenuPos.bottom, zIndex: 10000, minWidth: 220, maxHeight: "60vh", overflowY: "auto", padding: 8, borderRadius: 10, border, background: "var(--panel)", boxShadow: "var(--shadow)", display: "grid", gap: 4 }}>
                               <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "4px 6px", cursor: "pointer" }}>
                                 <input type="checkbox" checked={member.branch_ids == null} onChange={(e) => { if (e.target.checked) void changeMemberBranches(member, null); else void changeMemberBranches(member, member.home_branch_id ? [member.home_branch_id] : [branches[0]?.id].filter(Boolean)); }} />
-                                Všechny pobočky
+                                {tr("Všechny pobočky")}
                               </label>
                               {branches.map((b) => {
                                 const vybrane: string[] = member.branch_ids ?? branches.map((x) => x.id);
@@ -1055,7 +1054,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                                       checked={zaskrtnuto}
                                       onChange={(e) => {
                                         const dalsi = e.target.checked ? [...new Set([...vybrane, b.id])] : vybrane.filter((id) => id !== b.id);
-                                        if (dalsi.length === 0) { showToast("Aspoň jedna pobočka musí zůstat.", "error"); return; }
+                                        if (dalsi.length === 0) { showToast(tr("Aspoň jedna pobočka musí zůstat."), "error"); return; }
                                         void changeMemberBranches(member, dalsi);
                                       }}
                                     />
@@ -1074,11 +1073,11 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                   {vidiStatistiky && (
                     <>
                       <div className="tym-cislo" role="cell">
-                        <span className="tym-cislo__popisek">Přijal</span>
+                        <span className="tym-cislo__popisek">{tr("Přijal")}</span>
                         {statistiky ? (stat?.prijato ?? 0) : "…"}
                       </div>
                       <div className="tym-cislo" role="cell">
-                        <span className="tym-cislo__popisek">Dokončil</span>
+                        <span className="tym-cislo__popisek">{tr("Dokončil")}</span>
                         {statistiky ? (stat?.dokonceno ?? 0) : "…"}
                         {statistiky && (
                           <div className="tym-cislo__pruh" aria-hidden="true">
@@ -1087,28 +1086,28 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                         )}
                       </div>
                       <div className="tym-cislo" role="cell">
-                        <span className="tym-cislo__popisek">Odpracováno</span>
+                        <span className="tym-cislo__popisek">{tr("Odpracováno")}</span>
                         {statistiky ? formatHodiny(stat?.odpracovanoHodin ?? 0) : "…"}
                       </div>
                       <div className="tym-naposledy" role="cell">
-                        <span className="tym-cislo__popisek">Naposledy</span>
-                        {online ? <Pill color="var(--success-text, #067647)" dot>online</Pill> : formatNaposledy(naposledy)}
+                        <span className="tym-cislo__popisek">{tr("Naposledy", undefined, "činnost člena")}</span>
+                        {online ? <Pill color="var(--success-text, #067647)" dot>{tr("online")}</Pill> : formatNaposledy(naposledy)}
                       </div>
                     </>
                   )}
 
                   <div className="tym-akce" role="cell">
                     {member.role === "member" && prava && (
-                      <Button size="sm" onClick={() => otevritPovoleni(member)} aria-label="Oprávnění" title={`Zapnuto ${prava.zapnuto} z ${prava.celkem} oprávnění`}>
-                        Oprávnění<span className="tym-akce__pocet">{prava.zapnuto}/{prava.celkem}</span>
+                      <Button size="sm" onClick={() => otevritPovoleni(member)} aria-label={tr("Oprávnění")} title={tr("Zapnuto {zapnuto} z {celkem} oprávnění", { zapnuto: prava.zapnuto, celkem: prava.celkem })}>
+                        {tr("Oprávnění")}<span className="tym-akce__pocet">{prava.zapnuto}/{prava.celkem}</span>
                       </Button>
                     )}
-                    {member.role !== "member" && <span className="tym-akce__poznamka">{member.role === "owner" ? "Smí vše" : "Administrátor smí vše"}</span>}
+                    {member.role !== "member" && <span className="tym-akce__poznamka">{member.role === "owner" ? tr("Smí vše") : tr("Administrátor smí vše")}</span>}
                     {member.role !== "owner" && !jsemTo && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`Další akce: ${jmenoClena(member)}`}
+                        aria-label={tr("Další akce: {jmeno}", { jmeno: jmenoClena(member) })}
                         aria-haspopup="menu"
                         aria-expanded={menuClena?.userId === member.user_id}
                         onClick={(e) => otevritMenuClena(member, e.currentTarget)}
@@ -1124,11 +1123,11 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         )}
         {vidiStatistiky && teamMembers.length > 0 && (
           <div className="tym-poznamka">
-            Přijal = založené zakázky, Dokončil = kdo zakázku naposledy přepnul do hotového stavu (bez storna), Odpracováno = stopky, Naposledy = poslední změna v zakázkách. Čísla vidí jen vlastník a administrátoři a jsou stejná jako ve Statistikách → Členové.
+            {tr("Přijal = založené zakázky, Dokončil = kdo zakázku naposledy přepnul do hotového stavu (bez storna), Odpracováno = stopky, Naposledy = poslední změna v zakázkách. Čísla vidí jen vlastník a administrátoři a jsou stejná jako ve Statistikách → Členové.")}
           </div>
         )}
         {vidiStatistiky && statistikyChyba && (
-          <div className="tym-poznamka">Statistiky se nepodařilo načíst: {statistikyChyba}</div>
+          <div className="tym-poznamka">{tr("Statistiky se nepodařilo načíst: {chyba}", { chyba: statistikyChyba })}</div>
         )}
       </Card>
 
@@ -1151,7 +1150,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
               setRoleChangeDialogOpen(true);
             }}
           >
-            {menuClena.member.role === "admin" ? "Změnit na člena" : "Povýšit na administrátora"}
+            {menuClena.member.role === "admin" ? tr("Změnit na člena") : tr("Povýšit na administrátora")}
           </button>
           <hr />
           <button
@@ -1166,7 +1165,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
               setRemoveDialogOpen(true);
             }}
           >
-            Odebrat z týmu
+            {tr("Odebrat z týmu")}
           </button>
         </div>,
         document.body,
@@ -1182,12 +1181,12 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       )}
 
       <Card data-tour="settings-team-pridelovani" style={{ marginTop: 16 }}>
-        <div className="tym-hlavicka__nadpis" style={{ marginBottom: 4 }}>Nastavení týmu</div>
+        <div className="tym-hlavicka__nadpis" style={{ marginBottom: 4 }}>{tr("Nastavení týmu")}</div>
         <SettingRows>
           <SettingRow
             clickable
-            label="Přidělování zakázek technikům"
-            description="V detailu zakázky karta Technik („Přidělit mně“), v seznamu skupina Moje a jméno technika na kartě. Servis s jedním technikem to nepotřebuje."
+            label={tr("Přidělování zakázek technikům")}
+            description={tr("V detailu zakázky karta Technik („Přidělit mně“), v seznamu skupina Moje a jméno technika na kartě. Servis s jedním technikem to nepotřebuje.")}
             control={<input type="checkbox" checked={pridelovaniTechnika} onChange={(e) => { void ulozPridelovani(e.target.checked); }} />}
           />
         </SettingRows>
@@ -1247,13 +1246,14 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
           >
             <div style={{ padding: "20px 24px 14px", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
               <div id="dialog-povoleni-nadpis" style={{ fontWeight: 900, fontSize: 18, marginBottom: 4, color: "var(--text)" }}>
-                Oprávnění – {capabilitiesMember.jmeno}
+                {tr("Oprávnění – {jmeno}", { jmeno: capabilitiesMember.jmeno })}
               </div>
               <div style={{ fontSize: 13, color: "var(--muted)" }}>
-                {capabilitiesMember.jmeno !== capabilitiesMember.email && capabilitiesMember.email ? `${capabilitiesMember.email} · ` : ""}Zapnutá oprávnění platí v tomto servisu pro roli Člen. Administrátor smí vždy všechno.
+                {capabilitiesMember.jmeno !== capabilitiesMember.email && capabilitiesMember.email ? `${capabilitiesMember.email} · ` : ""}{tr("Zapnutá oprávnění platí v tomto servisu pro roli Člen. Administrátor smí vždy všechno.")}
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "18px 24px", overflowY: "auto", flex: "1 1 auto", minHeight: 0, overscrollBehavior: "contain" }}>
+              {/* bez-prekladu: klíče skupin z CAPABILITY_INFO, přeloží se až nadpis */}
               {(["Zakázky", "Zákazníci", "Nastavení", "Sklad a zařízení", "Statistiky", "Pokladna", "Fakturace"] as const).map((group) => {
                 const keysInGroup = CAPABILITY_KEYS.filter((k) => k !== "branch_only" && CAPABILITY_INFO[k]?.group === group);
                 if (keysInGroup.length === 0) return null;
@@ -1269,7 +1269,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                         marginBottom: 10,
                       }}
                     >
-                      {group}
+                      {trD(group)}
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                       {keysInGroup.map((key) => {
@@ -1313,14 +1313,14 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                             />
                             <div style={{ flex: 1, minWidth: 0, opacity: podporovano ? 1 : 0.6 }}>
                               <div style={{ fontWeight: 600, fontSize: 13, color: "var(--text)", marginBottom: 2 }}>
-                                {info?.label ?? key}
+                                {info ? trD(info.label) : key}
                               </div>
                               <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>
-                                {info?.description ?? ""}
+                                {info ? trD(info.description) : ""}
                               </div>
                               {!podporovano && (
                                 <div style={{ fontSize: 12, color: "var(--warning, #b45309)", marginTop: 4 }}>
-                                  Databáze tohle právo ještě nezná – je potřeba nasadit poslední migrace. Do té doby se neukládá.
+                                  {tr("Databáze tohle právo ještě nezná – je potřeba nasadit poslední migrace. Do té doby se neukládá.")}
                                 </div>
                               )}
                             </div>
@@ -1334,7 +1334,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", alignItems: "center", padding: "14px 24px", borderTop: "1px solid var(--border)", flexShrink: 0 }}>
               <span style={{ marginRight: "auto", fontSize: 12, color: "var(--muted)" }}>
-                {NABIZENA_PRAVA.filter((k) => capabilitiesEdit[k]).length} z {NABIZENA_PRAVA.length} zapnuto
+                {tr("{pocet} z {celkem} zapnuto", { pocet: NABIZENA_PRAVA.filter((k) => capabilitiesEdit[k]).length, celkem: NABIZENA_PRAVA.length })}
               </span>
               <button
                 type="button"
@@ -1354,7 +1354,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                   cursor: capabilitiesSaving ? "not-allowed" : "pointer",
                 }}
               >
-                Zrušit
+                {tr("Zrušit")}
               </button>
               <button
                 type="button"
@@ -1379,7 +1379,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                         },
                         ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
                       });
-                      if (fnError) throw await chybaFunkce(fnError, "Oprávnění se nepodařilo uložit.");
+                      if (fnError) throw await chybaFunkce(fnError, tr("Oprávnění se nepodařilo uložit."));
                       if (data?.error) throw new Error(data.error);
                     } else {
                       const { error: rpcError } = await (supabase as any).rpc("set_member_capabilities", {
@@ -1389,7 +1389,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                       });
                       if (rpcError) throw rpcError;
                     }
-                    showToast("Oprávnění uložena", "success");
+                    showToast(tr("Oprávnění uložena"), "success");
                     setCapabilitiesDialogOpen(false);
                     setCapabilitiesMember(null);
                     setTeamMembers((prev) =>
@@ -1400,7 +1400,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                       )
                     );
                   } catch (err) {
-                    showToast(normalizeError(err) || "Chyba při ukládání povolení", "error");
+                    showToast(normalizeError(err) || tr("Chyba při ukládání povolení"), "error");
                   } finally {
                     setCapabilitiesSaving(false);
                   }
@@ -1415,7 +1415,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                   cursor: capabilitiesSaving ? "not-allowed" : "pointer",
                 }}
               >
-                {capabilitiesSaving ? "Ukládám…" : "Uložit"}
+                {capabilitiesSaving ? tr("Ukládám…") : tr("Uložit")}
               </button>
             </div>
           </div>
@@ -1425,10 +1425,10 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
 
       <ConfirmDialog
         open={removeDialogOpen}
-        title="Odebrat člena"
-        message="Opravdu chcete odebrat tohoto člena z týmu?"
-        confirmLabel="Odebrat"
-        cancelLabel="Zrušit"
+        title={tr("Odebrat člena")}
+        message={tr("Opravdu chcete odebrat tohoto člena z týmu?")}
+        confirmLabel={tr("Odebrat")}
+        cancelLabel={tr("Zrušit")}
         variant="danger"
         onConfirm={handleRemoveMember}
         onCancel={() => {
@@ -1440,10 +1440,10 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
 
       <ConfirmDialog
         open={roleChangeDialogOpen}
-        title="Změnit roli?"
-        message={`Opravdu chcete změnit roli na ${roleChangeNewRole === "admin" ? "admin" : "člen"}?`}
-        confirmLabel="Změnit"
-        cancelLabel="Zrušit"
+        title={tr("Změnit roli?")}
+        message={roleChangeNewRole === "admin" ? tr("Opravdu chcete změnit roli na admin?") : tr("Opravdu chcete změnit roli na člen?")}
+        confirmLabel={tr("Změnit")}
+        cancelLabel={tr("Zrušit")}
         variant="default"
         onConfirm={updateRole}
         onCancel={() => {

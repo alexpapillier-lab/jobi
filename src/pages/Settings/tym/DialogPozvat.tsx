@@ -11,12 +11,14 @@ import { createPortal } from "react-dom";
 import { Button, Input, Label, Segmented } from "../../../components/ui";
 import { zkopirovat } from "../../../lib/schranka";
 import { vytvorPozvanku, type VysledekPozvani } from "../../../lib/pozvanky";
+import { tr, trD, trText, type TextKPrekladu } from "../../../i18n/preklad";
+import { Tr } from "../../../i18n/Tr";
 
 type Role = "member" | "admin";
 
-const POPIS_ROLE: Record<Role, string> = {
-  member: "Pracuje se zakázkami, zákazníky a skladem. Co smí, upravíte po přijetí v Oprávněních.",
-  admin: "Má navíc přístup k nastavení servisu a ke správě týmu.",
+const POPIS_ROLE: Record<Role, TextKPrekladu> = {
+  member: trText("Pracuje se zakázkami, zákazníky a skladem. Co smí, upravíte po přijetí v Oprávněních."),
+  admin: trText("Má navíc přístup k nastavení servisu a ke správě týmu."),
 };
 
 export function DialogPozvat({
@@ -54,7 +56,7 @@ export function DialogPozvat({
     if (zamek.current) return;
     const adresa = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresa)) {
-      setChyba("Zadejte e-mailovou adresu kolegy, např. jan.novak@firma.cz.");
+      setChyba(tr("Zadejte e-mailovou adresu kolegy, např. jan.novak@firma.cz."));
       return;
     }
     zamek.current = true;
@@ -100,17 +102,17 @@ export function DialogPozvat({
       >
         {!vysledek ? (
           <form onSubmit={odeslat} noValidate>
-            <div id="dialog-pozvat-nadpis" style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>Pozvat člena</div>
+            <div id="dialog-pozvat-nadpis" style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>{tr("Pozvat člena")}</div>
             <div style={{ fontSize: 13, color: "var(--muted)", margin: "6px 0 16px", lineHeight: 1.5 }}>
-              Kolega dostane e-mail s odkazem do servisu {nazevServisu}. Pozvánka platí 14 dní.
+              {tr("Kolega dostane e-mail s odkazem do servisu {servis}. Pozvánka platí 14 dní.", { servis: nazevServisu })}
             </div>
 
-            <Label>E-mail</Label>
+            <Label>{tr("E-mail")}</Label>
             <Input
               type="email"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setChyba(null); }}
-              placeholder="email@example.cz"
+              placeholder={tr("email@example.cz")}
               autoFocus
               autoComplete="off"
               invalid={!!chyba}
@@ -119,17 +121,17 @@ export function DialogPozvat({
             />
 
             <div style={{ marginTop: 14 }}>
-              <Label>Role</Label>
+              <Label>{tr("Role")}</Label>
               <Segmented<Role>
                 value={role}
                 onChange={setRole}
-                ariaLabel="Role pozvaného"
+                ariaLabel={tr("Role pozvaného")}
                 options={[
-                  { value: "member", label: "Člen" },
-                  { value: "admin", label: "Administrátor" },
+                  { value: "member", label: tr("Člen") },
+                  { value: "admin", label: tr("Administrátor") },
                 ]}
               />
-              <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6, lineHeight: 1.45 }}>{POPIS_ROLE[role]}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6, lineHeight: 1.45 }}>{trD(POPIS_ROLE[role])}</div>
             </div>
 
             {chyba && (
@@ -139,9 +141,9 @@ export function DialogPozvat({
             )}
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 20 }}>
-              <Button variant="ghost" onClick={onClose} disabled={odesilam}>Zrušit</Button>
+              <Button variant="ghost" onClick={onClose} disabled={odesilam}>{tr("Zrušit")}</Button>
               <Button variant="primary" type="submit" disabled={odesilam}>
-                {odesilam ? "Posílám…" : "Pozvat"}
+                {odesilam ? tr("Posílám…") : tr("Pozvat")}
               </Button>
             </div>
           </form>
@@ -149,33 +151,31 @@ export function DialogPozvat({
           <div>
             <div id="dialog-pozvat-nadpis" style={{ fontWeight: 950, fontSize: 16, color: "var(--text)" }}>
               {vysledek.email_sent
-                ? vysledek.opakovana ? "Pozvánka odeslána znovu" : "Pozvánka odeslána"
-                : "Pozvánka vytvořena, e-mail neodešel"}
+                ? vysledek.opakovana ? tr("Pozvánka odeslána znovu") : tr("Pozvánka odeslána")
+                : tr("Pozvánka vytvořena, e-mail neodešel")}
             </div>
             <div style={{ fontSize: 13, color: "var(--text)", margin: "8px 0 0", lineHeight: 1.55 }}>
               {vysledek.email_sent ? (
                 <>
-                  Na <strong>{vysledek.invite.email}</strong> odešel e-mail s odkazem.
-                  {vysledek.opakovana ? " Pozvánka na tuto adresu už čekala – odkaz zůstává stejný a platnost se prodloužila." : ""}
-                  {" "}Po přijetí se objeví v seznamu členů.
+                  <Tr t="Na <strong>{email}</strong> odešel e-mail s odkazem.{opakovana} Po přijetí se objeví v seznamu členů." strong={(o) => <strong>{o}</strong>} email={vysledek.invite.email} opakovana={vysledek.opakovana ? ` ${tr("Pozvánka na tuto adresu už čekala – odkaz zůstává stejný a platnost se prodloužila.")}` : ""} />
                 </>
               ) : (
                 <>
-                  {vysledek.email_skipped_reason ?? "E-mail se nepodařilo odeslat."} Pozvánka pro <strong>{vysledek.invite.email}</strong> ale platí – zkopírujte odkaz a pošlete ho třeba zprávou.
+                  <Tr t="{duvod} Pozvánka pro <strong>{email}</strong> ale platí – zkopírujte odkaz a pošlete ho třeba zprávou." strong={(o) => <strong>{o}</strong>} duvod={vysledek.email_skipped_reason ? trD(vysledek.email_skipped_reason) : tr("E-mail se nepodařilo odeslat.")} email={vysledek.invite.email} />
                 </>
               )}
             </div>
             <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid var(--border)", fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
-              Odkaz funguje jen pro {vysledek.invite.email}. Kdyby e-mail nedorazil (spam, překlep), pošlete ho jinou cestou.
+              {tr("Odkaz funguje jen pro {email}. Kdyby e-mail nedorazil (spam, překlep), pošlete ho jinou cestou.", { email: vysledek.invite.email })}
               <div style={{ marginTop: 8 }}>
                 <Button size="sm" variant={vysledek.email_sent ? "soft" : "primary"} onClick={() => void kopiruj()}>
-                  {zkopirovano ? "Zkopírováno ✓" : "Kopírovat odkaz"}
+                  {zkopirovano ? tr("Zkopírováno ✓") : tr("Kopírovat odkaz")}
                 </Button>
               </div>
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 20 }}>
-              <Button variant="ghost" onClick={znovu}>Pozvat dalšího</Button>
-              <Button variant="primary" onClick={onClose}>Hotovo</Button>
+              <Button variant="ghost" onClick={znovu}>{tr("Pozvat dalšího")}</Button>
+              <Button variant="primary" onClick={onClose}>{tr("Hotovo")}</Button>
             </div>
           </div>
         )}

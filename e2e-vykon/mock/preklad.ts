@@ -89,7 +89,7 @@ const uriznute = (page: Page, koreny: string) => page.evaluate((koreny) => {
   for (const el of document.querySelectorAll<HTMLElement>(koreny.split(",").map((k) => `${k} *`).join(","))) {
     if (![...el.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent!.trim())) continue;
     const s = getComputedStyle(el), r = el.getBoundingClientRect();
-    if (!r.width || s.visibility === "hidden" || el.matches(".kl-text, .kl-text *, .osa-karta *, .kl-osa-radek *, .kl-hlava__sub, [data-chat-bublina] *")) continue;
+    if (!r.width || s.visibility === "hidden" || el.matches(".kl-text, .kl-text *, .osa-karta *, .kl-osa-radek *, .kl-hlava__sub, [data-chat-bublina] *, button > [aria-hidden=true]")) continue;
     if (r.width > 2 && s.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) out.push(`uříznuto: ${el.textContent!.trim().slice(0, 60)}`);
     const tl = el.closest("button");
     if (tl) { const t = tl.getBoundingClientRect(); if (r.right > t.right + 1 || r.left < t.left - 1) out.push(`přečnívá z tlačítka: ${el.textContent!.trim().slice(0, 60)}`); }

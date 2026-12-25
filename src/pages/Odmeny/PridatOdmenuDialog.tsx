@@ -9,6 +9,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { castkaRucniOdmeny, chybaRucniOdmeny, sPobockou, serverNeznaPobocku, oznaceneOpravySPravidlem, popisPravidla, prectiCenu, type PravidloRucni, type UpravaOdmeny } from "../../lib/odmeny";
 import { jeStornoStav } from "../../lib/stornoStav";
+import { tr, trN } from "../../i18n/preklad";
 
 /**
  * Dialog „Přidat odměnu“ na stránce Odměny.
@@ -158,7 +159,7 @@ export function PridatOdmenuDialog({
 
   const ulozit = async () => {
     const c = chybaRucniOdmeny({ pravidlo, poznamka, zaklad, obdobi });
-    if (c) { setChyba(c); if (c.startsWith("Poznámka")) poznamkaRef.current?.focus(); return; }
+    if (c) { setChyba(c); if (poznamka.trim().length > 1000) poznamkaRef.current?.focus(); return; }
     if (!supabase || !pravidlo) return;
     setUkladam(true);
     setChyba(null);
@@ -177,7 +178,7 @@ export function PridatOdmenuDialog({
     // Starší databáze pobočku nezná – odměna se uloží bez ní.
     if (error && branchId && serverNeznaPobocku(error)) ({ data, error } = await rpc(parametry));
     setUkladam(false);
-    if (error) { setChyba(srozumitelnaChyba(error.message) || "Uložení selhalo."); return; }
+    if (error) { setChyba(srozumitelnaChyba(error.message) || tr("Uložení selhalo.")); return; }
     const stav = data && typeof data === "object" && typeof (data as Record<string, unknown>).stav === "string" ? String((data as Record<string, unknown>).stav) : "ceka";
     onUlozeno(stav);
   };
@@ -195,22 +196,22 @@ export function PridatOdmenuDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div>
-          <div id="pridat-odmenu-titulek" style={{ fontWeight: 900, fontSize: 18 }}>Přidat odměnu</div>
+          <div id="pridat-odmenu-titulek" style={{ fontWeight: 900, fontSize: 18 }}>{tr("Přidat odměnu")}</div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, lineHeight: 1.5 }}>
             {admin
-              ? "Odměna podle pravidla z Nastavení. Od vás je rovnou schválená a počítá se do součtů za vybraný měsíc."
+              ? tr("Odměna podle pravidla z Nastavení. Od vás je rovnou schválená a počítá se do součtů za vybraný měsíc.")
               : autoSchvalovani
-                ? "Odměna podle pravidla z Nastavení. Máte zapnuté automatické schvalování – počítá se hned po uložení."
-                : "Odměna podle pravidla z Nastavení. Do součtů se započítá, až ji majitel nebo správce schválí."}
+                ? tr("Odměna podle pravidla z Nastavení. Máte zapnuté automatické schvalování – počítá se hned po uložení.")
+                : tr("Odměna podle pravidla z Nastavení. Do součtů se započítá, až ji majitel nebo správce schválí.")}
           </div>
         </div>
 
         {pravidla.length === 0 ? (
-          <div style={{ fontSize: 13, color: "var(--muted)" }}>Servis nemá žádné aktivní pravidlo odměn – nejdřív ho musí majitel nastavit.</div>
+          <div style={{ fontSize: 13, color: "var(--muted)" }}>{tr("Servis nemá žádné aktivní pravidlo odměn – nejdřív ho musí majitel nastavit.")}</div>
         ) : (
           <>
             <label style={popisek}>
-              Pravidlo
+              {tr("Pravidlo")}
               <select value={pravidlo?.id ?? ""} onChange={(e) => setPravidloId(e.target.value)} style={pole} autoFocus>
                 {pravidla.map((p) => (
                   <option key={p.id} value={p.id}>{p.nazev} – {popisPravidla(p)}</option>
@@ -220,27 +221,27 @@ export function PridatOdmenuDialog({
 
             {pravidlo?.typ === "procento" && (
               <label style={popisek}>
-                Cena, ze které se počítá (Kč)
-                <Input inputMode="decimal" value={zakladText} onChange={(e) => setZakladText(e.target.value)} placeholder="např. 1290" />
+                {tr("Cena, ze které se počítá (Kč)")}
+                <Input inputMode="decimal" value={zakladText} onChange={(e) => setZakladText(e.target.value)} placeholder={tr("např. 1290")} />
               </label>
             )}
 
             <label style={popisek}>
-              Poznámka (nepovinná)
-              <textarea ref={poznamkaRef} value={poznamka} onChange={(e) => setPoznamka(e.target.value)} rows={3} maxLength={1000} placeholder="Za co odměna je – např. prodal ochranné sklo k telefonu u pultu" style={{ ...pole, resize: "vertical" }} />
+              {tr("Poznámka (nepovinná)")}
+              <textarea ref={poznamkaRef} value={poznamka} onChange={(e) => setPoznamka(e.target.value)} rows={3} maxLength={1000} placeholder={tr("Za co odměna je – např. prodal ochranné sklo k telefonu u pultu")} style={{ ...pole, resize: "vertical" }} />
             </label>
 
             <div style={popisek}>
-              Zakázka (nepovinné)
+              {tr("Zakázka (nepovinné)")}
               {zakazka ? (
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text)" }}>
                   <b>{zakazka.kod}</b>
                   <span style={{ color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{zakazka.detail}</span>
-                  <Button size="sm" variant="ghost" onClick={() => { setZakazka(null); setOpravyZakazky(null); }}>Odebrat</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setZakazka(null); setOpravyZakazky(null); }}>{tr("Odebrat")}</Button>
                 </div>
               ) : (
                 <div style={{ position: "relative" }}>
-                  <Input value={hledani} onChange={(e) => setHledani(e.target.value)} placeholder="Číslo zakázky nebo zákazník" aria-label="Hledat zakázku" />
+                  <Input value={hledani} onChange={(e) => setHledani(e.target.value)} placeholder={tr("Číslo zakázky nebo zákazník")} aria-label={tr("Hledat zakázku")} />
                   {viditelneNapovedy.length > 0 && (
                     <div style={{ position: "absolute", left: 0, right: 0, top: "100%", marginTop: 4, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 10, boxShadow: "0 10px 30px rgba(0,0,0,0.2)", zIndex: 1, maxHeight: 240, overflowY: "auto" }}>
                       {viditelneNapovedy.map((z) => (
@@ -259,25 +260,29 @@ export function PridatOdmenuDialog({
               )}
               {zakazka && oznacene.length > 0 ? (
                 <div role="alert" data-testid="odmena-dvoji" style={{ color: "var(--text)", fontSize: 13, lineHeight: 1.5, padding: 10, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.45)", borderRadius: 8 }}>
-                  Pozor, dvojí odměna: na zakázce {zakazka.kod} je {oznacene.length === 1 ? "oprava" : "opravy"} {oznacene.map((n) => `„${n}“`).join(", ")} {oznacene.length === 1 ? "označená" : "označené"} „Nabídnuto navíc“. Odměna „{pravidlo?.nazev}“ se za {oznacene.length === 1 ? "ni" : "ně"} počítá sama – ruční by byla navíc.
+                  {trN(oznacene.length,
+                    "Pozor, dvojí odměna: na zakázce {kod} je oprava {opravy} označená „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ni počítá sama – ruční by byla navíc.",
+                    "Pozor, dvojí odměna: na zakázce {kod} je opravy {opravy} označené „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ně počítá sama – ruční by byla navíc.",
+                    "Pozor, dvojí odměna: na zakázce {kod} je opravy {opravy} označené „Nabídnuto navíc“. Odměna „{pravidlo}“ se za ně počítá sama – ruční by byla navíc.",
+                    { kod: zakazka.kod, opravy: oznacene.map((n) => tr("„{text}“", { text: n })).join(", "), pravidlo: pravidlo?.nazev ?? "" })}
                 </div>
               ) : (
-                !zakazka && <span>Opravy označené na zakázce „Nabídnuto navíc“ se počítají samy – ručně přidávejte jen to, co na zakázce není.</span>
+                !zakazka && <span>{tr("Opravy označené na zakázce „Nabídnuto navíc“ se počítají samy – ručně přidávejte jen to, co na zakázce není.")}</span>
               )}
             </div>
 
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <label style={{ ...popisek, flex: "1 1 140px" }}>
-                Měsíc
+                {tr("Měsíc")}
                 <input type="month" value={obdobi} onChange={(e) => setObdobi(e.target.value)} style={pole} />
               </label>
               {admin && (
                 <label style={{ ...popisek, flex: "2 1 200px" }}>
-                  Komu
+                  {tr("Komu")}
                   <select value={komu} onChange={(e) => setKomu(e.target.value)} style={pole}>
-                    {ja && !clenove.some((c) => c.userId === ja) && <option value={ja}>Já</option>}
+                    {ja && !clenove.some((c) => c.userId === ja) && <option value={ja}>{tr("Já")}</option>}
                     {clenove.map((c) => (
-                      <option key={c.userId} value={c.userId}>{c.userId === ja ? `${c.jmeno} (já)` : c.jmeno}</option>
+                      <option key={c.userId} value={c.userId}>{c.userId === ja ? tr("{jmeno} (já)", { jmeno: c.jmeno }) : c.jmeno}</option>
                     ))}
                   </select>
                 </label>
@@ -285,9 +290,9 @@ export function PridatOdmenuDialog({
             </div>
 
             <div style={{ fontSize: 13 }}>
-              Odměna: <b>{nahled === null ? "—" : formatCurrency(nahled, "CZK")}</b>
-              {pravidlo?.typ === "procento" && nahled === null && <span style={{ color: "var(--muted)" }}> (zadejte cenu)</span>}
-              {jinemu && <span style={{ color: "var(--muted)" }}> · připíše se vybranému kolegovi</span>}
+              {tr("Odměna:")} <b>{nahled === null ? "—" : formatCurrency(nahled, "CZK")}</b>
+              {pravidlo?.typ === "procento" && nahled === null && <span style={{ color: "var(--muted)" }}> {tr("(zadejte cenu)")}</span>}
+              {jinemu && <span style={{ color: "var(--muted)" }}> {tr("· připíše se vybranému kolegovi")}</span>}
             </div>
           </>
         )}
@@ -297,8 +302,8 @@ export function PridatOdmenuDialog({
         )}
 
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <Button variant="soft" onClick={onClose} disabled={ukladam}>Zrušit</Button>
-          <Button variant="primary" onClick={() => void ulozit()} disabled={ukladam || pravidla.length === 0}>{ukladam ? "Ukládám…" : admin || autoSchvalovani ? "Přidat odměnu" : "Odeslat ke schválení"}</Button>
+          <Button variant="soft" onClick={onClose} disabled={ukladam}>{tr("Zrušit")}</Button>
+          <Button variant="primary" onClick={() => void ulozit()} disabled={ukladam || pravidla.length === 0}>{ukladam ? tr("Ukládám…") : admin || autoSchvalovani ? tr("Přidat odměnu") : tr("Odeslat ke schválení")}</Button>
         </div>
       </div>
     </div>
@@ -309,10 +314,10 @@ export function PridatOdmenuDialog({
       {createPortal(dialog, document.body)}
       <ConfirmDialog
         open={zahodit}
-        title="Zahodit rozepsanou odměnu?"
-        message="Odměna není uložená. Když okno zavřete, přijdete o vyplněné údaje."
-        confirmLabel="Zahodit"
-        cancelLabel="Zpět k úpravám"
+        title={tr("Zahodit rozepsanou odměnu?")}
+        message={tr("Odměna není uložená. Když okno zavřete, přijdete o vyplněné údaje.")}
+        confirmLabel={tr("Zahodit")}
+        cancelLabel={tr("Zpět k úpravám")}
         variant="danger"
         onConfirm={() => { setZahodit(false); onClose(); }}
         onCancel={() => setZahodit(false)}

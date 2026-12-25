@@ -15,6 +15,7 @@
  * (odmeny_prehled → mesice) za celý servis, bez filtru pobočky.
  */
 import { posunKlicMesice } from "./odmeny";
+import { tr } from "../i18n/preklad";
 
 export type VyplataZaznam = {
   userId: string;
@@ -94,7 +95,7 @@ export function radkyVyplaceni(
     return {
       userId,
       jmeno: soucet?.jmeno
-        ?? (userId ? (jmenaClenu.get(userId) ?? mesice.find((m) => m.userId === userId)?.jmeno ?? "Bývalý člen") : "Nepřiřazeno"),
+        ?? (userId ? (jmenaClenu.get(userId) ?? mesice.find((m) => m.userId === userId)?.jmeno ?? tr("Bývalý člen")) : tr("Nepřiřazeno")),
       pocet: soucet?.pocet ?? 0,
       zaMesic,
       vyplata,

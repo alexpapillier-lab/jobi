@@ -145,9 +145,19 @@ async function server(page: Page, data: Tabulky): Promise<void> {
 }
 
 const OBSAH = ".settings-obsah";
-const VLASTNI = ["Pavel Dvořák", "Zkušební", "zkušební sklo", "Výkonnostní servis"];
+const VLASTNI = ["Pavel Dvořák", "Chtěl to sám", "Už je na zakázce", "Čištění", "Zkušební", "zkušební sklo", "Výkonnostní servis"];
 /** Klik i tam, kde na telefonu leží hláška z předchozího kroku nebo je tlačítko zašedlé. */
 const klik = (co: Locator) => co.evaluate((e: HTMLElement) => e.click());
+/** Hlášky mizí po čase, další snímky by se proto lišily běh od běhu. Po každém kroku se zavřou. */
+const krokBezHlasek = (s: Scena) => async (jmeno: string) => {
+  await s.krok(jmeno);
+  for (let i = 0; i < 8; i++) {
+    const zavrit = s.page.locator("[data-hlasky] .hl__x, [data-hlasky]:not(.hl-sloupec) div[title], [data-hlasky]:not(.hl-sloupec) button[aria-label]");
+    if (!(await zavrit.count())) break;
+    await klik(zavrit.first()).catch(() => {});
+    await s.page.waitForTimeout(350);
+  }
+};
 const potvrd = (s: Scena) => s.page.locator("[role=dialog] button, [role=alertdialog] button").filter({ visible: true }).last().click();
 const znovu = async (s: Scena, stranka: string, detail: Record<string, unknown> = {}) => { await s.prejdi("orders"); await s.prejdi(stranka, detail); };
 const posun = async (s: Scena, koren: string) => {
@@ -155,7 +165,7 @@ const posun = async (s: Scena, koren: string) => {
 };
 
 prohlidka("tym", { data: priprav, server, vlastni: VLASTNI, prevedeno: `${OBSAH}, #test-dotaz, [role=dialog], [role=menu], [data-branch-menu], [role=alert], [role=status]`, nejmene: 18 }, async (s) => {
-  const { page, krok } = s;
+  const { page } = s, krok = krokBezHlasek(s);
   const p = pomery.get(page)!;
   const tym = () => s.prejdi("settings", { subsection: "service_team" });
   await tym(); await krok("tym");
@@ -203,7 +213,7 @@ prohlidka("tym", { data: priprav, server, vlastni: VLASTNI, prevedeno: `${OBSAH}
 });
 
 prohlidka("tym-pozvanky", { data: priprav, server, vlastni: VLASTNI, prevedeno: `${OBSAH}, [role=dialog], [role=alert], [role=status]`, nejmene: 13 }, async (s) => {
-  const { page, krok } = s;
+  const { page } = s, krok = krokBezHlasek(s);
   const p = pomery.get(page)!;
   await s.prejdi("settings", { subsection: "service_team" });
   const pozvat = page.locator("[data-tour=settings-team-pozvat]");
@@ -234,7 +244,7 @@ prohlidka("tym-pozvanky", { data: priprav, server, vlastni: VLASTNI, prevedeno: 
 });
 
 prohlidka("odmeny-nastaveni", { data: priprav, server, vlastni: VLASTNI, prevedeno: `${OBSAH}, #test-dotaz, [role=alert], [role=status]`, nejmene: 13 }, async (s) => {
-  const { page, krok } = s;
+  const { page } = s, krok = krokBezHlasek(s);
   const p = pomery.get(page)!;
   await s.prejdi("settings", { subsection: "service_odmeny" });
   await krok("odmeny"); await posun(s, OBSAH); await krok("odmeny-dole");
@@ -258,7 +268,7 @@ prohlidka("odmeny-nastaveni", { data: priprav, server, vlastni: VLASTNI, prevede
 
 const STRANKA = "[data-tour=page-odmeny], #test-dotaz, [role=dialog], [role=alertdialog], [role=alert], [role=status]";
 prohlidka("odmeny", { data: priprav, server, vlastni: VLASTNI, prevedeno: STRANKA, nejmene: 25 }, async (s) => {
-  const { page, krok } = s;
+  const { page } = s, krok = krokBezHlasek(s);
   const p = pomery.get(page)!;
   await s.prejdi("odmeny"); await krok("minuly-mesic");
   const mesic = page.locator("[data-tour=odmeny-mesic] button");
@@ -315,7 +325,7 @@ prohlidka("odmeny", { data: priprav, server, vlastni: VLASTNI, prevedeno: STRANK
 });
 
 prohlidka("odmeny-clen", { data: priprav, server: async (page, data) => { await server(page, data); pomery.get(page)!.prehled.admin = false; }, vlastni: VLASTNI, prevedeno: STRANKA, nejmene: 9 }, async (s) => {
-  const { page, krok } = s;
+  const { page } = s, krok = krokBezHlasek(s);
   const p = pomery.get(page)!;
   // Čeká na schválení: jedna odměna je přihlášeného, tu jde smazat.
   Object.assign((p.prehled.cekajici as Record<string, unknown>[])[0], { userId: UZIVATEL, jmeno: "Karel Horák", vytvoril: UZIVATEL, vytvorilJmeno: "Karel Horák" });

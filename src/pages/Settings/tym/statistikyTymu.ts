@@ -13,13 +13,15 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nactiTechnici } from "../../../lib/statistikyServer";
+import { cisloText, datumText } from "../../../i18n/format";
+import { tr, trText, type TextKPrekladu } from "../../../i18n/preklad";
 
 export type ObdobiTymu = "7d" | "30d" | "mesic";
 
-export const OBDOBI_TYMU: Array<{ value: ObdobiTymu; label: string; popis: string }> = [
-  { value: "7d", label: "7 dní", popis: "za 7 dní" },
-  { value: "30d", label: "30 dní", popis: "za 30 dní" },
-  { value: "mesic", label: "Tento měsíc", popis: "tento měsíc" },
+export const OBDOBI_TYMU: Array<{ value: ObdobiTymu; label: TextKPrekladu; popis: TextKPrekladu }> = [
+  { value: "7d", label: trText("7 dní"), popis: trText("za 7 dní") },
+  { value: "30d", label: trText("30 dní"), popis: trText("za 30 dní") },
+  { value: "mesic", label: trText("Tento měsíc"), popis: trText("tento měsíc") },
 ];
 
 export type StatistikaClena = {
@@ -104,15 +106,15 @@ export function formatNaposledy(iso: string | null | undefined, ted: Date = new 
   if (Number.isNaN(d.getTime())) return "—";
   const den = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const rozdil = Math.round((den(ted) - den(d)) / (24 * 60 * 60 * 1000));
-  if (rozdil <= 0) return `dnes ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
-  if (rozdil === 1) return "včera";
-  if (rozdil < 31) return `před ${rozdil} dny`;
-  return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+  if (rozdil <= 0) return tr("dnes {cas}", { cas: `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}` });
+  if (rozdil === 1) return tr("včera");
+  if (rozdil < 31) return tr("před {n} dny", { n: rozdil });
+  return datumText(d, { day: "numeric", month: "numeric", year: "numeric" });
 }
 
 /** Hodiny na stránce: „—“, „0,5 h“, „41 h“. */
 export function formatHodiny(h: number): string {
   if (!h || h < 0.05) return "—";
-  if (h < 10) return `${(Math.round(h * 10) / 10).toLocaleString("cs-CZ")} h`;
+  if (h < 10) return `${cisloText(Math.round(h * 10) / 10)} h`;
   return `${Math.round(h)} h`;
 }
