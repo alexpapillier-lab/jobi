@@ -2,7 +2,7 @@
  * Vyplácení odměn: kdo má za měsíc kolik dostat a co se převádí z dřívějška.
  *
  * Vyplacený měsíc je uzavřený: databáze si při vyplacení uloží snímek odměn
- * (odmeny_zamek, migrace 20270225100000) a jeho součet se už nemění.
+ * (odmeny_zamek, migrace 20270225115000) a jeho součet se už nemění.
  *
  * Převod: do vyplaceného měsíce může něco přibýt (ruční odměna schválená
  * později, vyplacení před koncem měsíce). To je doplatek – do součtu měsíce

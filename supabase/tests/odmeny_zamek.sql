@@ -1,4 +1,4 @@
--- Test migrace 20270225100000: vyplacený měsíc odměn je uzavřený. Změna
+-- Test migrace 20270225115000: vyplacený měsíc odměn je uzavřený. Změna
 -- pravidla, ceny, technika ani data vydání nezmění vyplacené částky,
 -- nevyplacené měsíce se počítají dál, zrušení výplaty měsíc odemkne.
 -- Běží proti LOKÁLNÍ databázi, nikdy proti produkci. Údaje jsou smyšlené.
