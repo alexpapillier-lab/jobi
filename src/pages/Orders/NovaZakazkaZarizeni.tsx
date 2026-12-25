@@ -339,7 +339,7 @@ export function NovaZakazkaZarizeni({
                             {planned.length > 0 && (
                               <div style={{ fontSize: 12, color: "var(--muted)" }}>
                                 {trN(planned.length, "{n} oprava", "{n} opravy", "{n} oprav")}
-                                {sum > 0 ? ` · ${kcText(sum)}` : ""} · {tr("přidají se do zakázky s touto cenou, v detailu je upravíte.")}
+                                {sum > 0 ? ` · ${kcText(sum)}` : ""} · {tr("do zakázky s touto cenou, v detailu ji upravíte.")}
                               </div>
                             )}
                           </div>

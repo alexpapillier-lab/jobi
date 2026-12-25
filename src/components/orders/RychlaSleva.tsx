@@ -102,7 +102,7 @@ export function SlevaNovaZakazka({
           className="sleva-volba"
           style={stylTlacitka(vlastniHodnota)}
         >
-          {ukazatVlastni ? tr("Bez vlastní slevy") : tr("Vlastní…")}
+          {ukazatVlastni ? tr("Zrušit vlastní slevu") : tr("Vlastní…")}
         </button>
       </TlacitkaSlev>
       {ukazatVlastni && (

@@ -197,7 +197,7 @@ test("interní komentář se uloží a po nepovedeném zápisu zůstane rozepsan
   test.setTimeout(150_000);
   await prihlasSe(page);
   await vidZakazku(page, kod).first().click();
-  const pole = page.getByPlaceholder("Napiš interní komentář k zakázce…");
+  const pole = page.getByPlaceholder("Napište interní komentář k zakázce…");
   await expect(pole).toBeVisible({ timeout: 20_000 });
 
   const komentar = `Domluveno se zákazníkem ${Date.now().toString(36)}`;
@@ -217,7 +217,7 @@ test("interní komentář se uloží a po nepovedeném zápisu zůstane rozepsan
     route.request().method() === "GET" ? route.continue() : route.abort("failed"),
   );
   const nepovedeny = `Tenhle se nezapíše ${Date.now().toString(36)}`;
-  const pole2 = page.getByPlaceholder("Napiš interní komentář k zakázce…");
+  const pole2 = page.getByPlaceholder("Napište interní komentář k zakázce…");
   await pole2.fill(nepovedeny);
   await page.getByRole("button", { name: "Přidat komentář" }).click();
   await expect(page.getByText("Nepodařilo se uložit komentář.").first()).toBeVisible({ timeout: 30_000 });

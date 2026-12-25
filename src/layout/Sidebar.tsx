@@ -769,9 +769,12 @@ export function Sidebar({
   const paleta = (
     <PaletaPrikazu
       prikazy={prikazyPalety}
+      serviceId={activeServiceId}
       onVyber={(klic, dotaz) => {
         if (klic === KLIC_HLEDANI) { pozadejHledaniVZakazkach(dotaz); onNavigate("orders"); }
         else if (klic === "akce:nova-zakazka") window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
+        else if (klic.startsWith("zakazka:")) window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders", openTicketId: klic.slice(8) } }));
+        else if (klic.startsWith("zakaznik:")) window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers", openCustomerId: klic.slice(9) } }));
         else if (klic.startsWith("nav:")) onNavigate(klic.slice(4) as NavKey);
       }}
     />

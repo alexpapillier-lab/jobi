@@ -26,7 +26,7 @@ Do jedné zakázky se vejde víc zařízení. U každého se zvlášť eviduje s
 
 Do pole nad seznamem napište číslo zakázky, jméno, telefon, zařízení, sériové číslo nebo IMEI. Nemusíte psát háčky ani mezery v telefonu: „dvorak“ najde Dvořáka a „777123“ najde +420 777 123 456. Víc slov může být v libovolném pořadí a každé se může týkat něčeho jiného – „novak iphone“ najde iPhone od pana Nováka.
 
-Odkudkoli v aplikaci funguje **Hledat nebo skočit**: stiskněte **Ctrl+K** (na Macu **⌘K**) nebo klikněte na lupu v postranní liště. Napište název stránky („fak“ → Faktury), „nová zakázka“, nebo rovnou číslo, jméno či zařízení – volba **Hledat v zakázkách** otevře seznam s vyplněným hledáním. Šipkami vyberete, Enter potvrdí, Esc okno zavře.
+Odkudkoli v aplikaci funguje **Hledat nebo skočit**: stiskněte **Ctrl+K** (na Macu **⌘K**) nebo klikněte na lupu v postranní liště. Napište název stránky („fak“ → Faktury), „nová zakázka“, nebo rovnou číslo, jméno či zařízení – volba **Hledat v zakázkách** otevře seznam s vyplněným hledáním. Od tří znaků okno nabídne i konkrétní zakázky a zákazníky; výběrem se rovnou otevřou. Šipkami vyberete, Enter potvrdí, Esc okno zavře.
 
 Ve webové verzi funguje i tlačítko **Zpět** prohlížeče (na telefonu přejetí prstem od kraje): zavře otevřené okno, zakázku nebo konverzaci, potom vrátí předchozí stránku jobi. Z aplikace odejde, až když už není kam se vracet. Neuložené změny ani neodeslaný komentář tím nezahodíte, jobi se zachová stejně jako při zavření křížkem.
 

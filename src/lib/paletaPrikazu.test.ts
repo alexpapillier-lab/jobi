@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { filtrujPrikazy, KLIC_HLEDANI, pozadejHledaniVZakazkach, vyzvedniHledaniVZakazkach, type Prikaz } from "./paletaPrikazu";
+import { filtrujPrikazy, KLIC_HLEDANI, pozadejHledaniVZakazkach, prikazyZeZaznamu, vyzvedniHledaniVZakazkach, type Prikaz } from "./paletaPrikazu";
 
 const P: Prikaz[] = [
   { klic: "orders", nazev: "Zakázky", druh: "Stránka" },
@@ -29,6 +29,14 @@ describe("paleta příkazů", () => {
     const v = filtrujPrikazy(P, " iPhone 13 ");
     expect(v).toHaveLength(1);
     expect(v[0]).toMatchObject({ klic: KLIC_HLEDANI, nazev: "Hledat „iPhone 13“ v zakázkách" });
+  });
+
+  it("nalezené záznamy nesou typ v klíči; člen týmu mezi ně nepatří", () => {
+    expect(prikazyZeZaznamu([
+      { typ: "zakazka", id: "1", popis: "ZK1", detail: "Novák · iPhone" },
+      { typ: "zakaznik", id: "2", popis: "Novák", detail: "" },
+      { typ: "clen", id: "3", popis: "Technik", detail: "" },
+    ]).map((p) => p.klic)).toEqual(["zakazka:1", "zakaznik:2"]);
   });
 
   it("hledaný text se seznamu zakázek vydá právě jednou", () => {
