@@ -95,6 +95,7 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
   const nazevServisu = useNazevServisuProSms(serviceId) ?? "";
   const [nastaveni, setNastaveni] = useState<NastaveniPripominek | null>(null);
   const [pripominka, setPripominka] = useState<Pripominka | null>(null);
+  const [nenacteno, setNenacteno] = useState(false);
   const [souhlas, setSouhlas] = useState<Partial<Record<KanalPripominky, StavSouhlasu>>>({});
   const [upravuji, setUpravuji] = useState(false);
   const [interval, setKdy] = useState<number | "datum">(12);
@@ -123,8 +124,11 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
     if (!n.zapnuto || ukazka) return;
     try {
       setPripominka(await pripominkaZakazky(ticketId));
+      setNenacteno(false);
     } catch {
-      setPripominka(null);
+      // Neví se, jestli připomínka existuje – „Bez připomínky“ by nebyla pravda.
+      setNenacteno(true);
+      return;
     }
     await nactiSouhlas();
   }, [serviceId, ticketId, ukazka, nactiSouhlas]);
@@ -132,6 +136,17 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
   useEffect(() => { void nacti(); }, [nacti]);
 
   if (!nastaveni || !nastaveni.zapnuto || ukazka) return null;
+  if (nenacteno && !upravuji) {
+    return (
+      <div id="detail-pripominka" style={styl}>
+        {nadpis}
+        <div role="alert" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+          <span style={{ color: "var(--muted)" }}>{tr("Připomínku se nepodařilo načíst.")}</span>
+          <Button variant="soft" onClick={() => void nacti()}>{tr("Zkusit znovu")}</Button>
+        </div>
+      </div>
+    );
+  }
 
   const dnes = mistniDatum(new Date(), nastaveni.casovaZona);
   const cekajici = pripominka && (pripominka.stav === "planovano" || pripominka.stav === "odesila") ? pripominka : null;
