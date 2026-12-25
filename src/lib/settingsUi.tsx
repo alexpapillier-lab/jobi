@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
+import { tr } from "../i18n/preklad";
 
 /**
  * Karta.
@@ -34,9 +35,9 @@ export function LanguagePicker({ value, onChange }: { value: string; onChange: (
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const options = [
-    { value: "cs", label: "Čeština" },
-    { value: "sk", label: "Slovenština" },
-    { value: "en", label: "Angličtina" },
+    { value: "cs", label: tr("Čeština") },
+    { value: "sk", label: tr("Slovenština") },
+    { value: "en", label: tr("Angličtina") },
   ];
 
   const selected = options.find((o) => o.value === value) || options[0];

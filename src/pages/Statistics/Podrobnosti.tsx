@@ -200,7 +200,7 @@ export function DobaKarta({ data, uzky }: { data: StatistikyPodrobnosti; uzky: b
             </div>
           </div>
           <Segmented<PodleCeho>
-            ariaLabel="Doba podle"
+            ariaLabel={tr("Doba podle")}
             size="sm"
             value={podle}
             onChange={setPodle}

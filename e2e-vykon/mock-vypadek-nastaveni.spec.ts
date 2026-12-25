@@ -34,8 +34,12 @@ test("nenačtené údaje firmy nejde uložit; po obnovení se doplní a rozepsan
   expect(ulozeno).toHaveLength(0);
 
   vypadek = false;
-  await page.getByRole("button", { name: "Načíst znovu" }).click();
-  await expect(page.locator('[data-tour="settings-firma-ico"] input').first()).toHaveValue("12345678");
+  // Po neúspěšném uložení si aplikace údaje načítá sama; tlačítko může zmizet dřív, než na něj test klikne.
+  const znovu = page.getByRole("button", { name: "Načíst znovu" });
+  await expect(async () => {
+    if (await znovu.isVisible()) await znovu.click({ timeout: 1000 });
+    await expect(page.locator('[data-tour="settings-firma-ico"] input').first()).toHaveValue("12345678", { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await expect(pole("nazev")).toHaveValue("Servis Nový");
   await page.getByRole("button", { name: /Uložit/ }).first().click();
   await expect.poll(() => ulozeno.length).toBe(1);

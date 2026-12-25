@@ -35,7 +35,7 @@ export function vyjmuteRadky(kod: string): Set<number> {
 
 /** Atributy, které člověk vidí nebo mu je přečte čtečka. */
 const VIDITELNE_ATRIBUTY = new Set([
-  "title", "label", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "nadpis", "popis",
+  "title", "label", "placeholder", "aria-label", "ariaLabel", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "nadpis", "popis",
   "popisek", "hint", "nazev", "text", "subtitle", "description", "napoveda", "poznamka", "titulek", "potvrdit", "zrusit", "confirmLabel",
   "cancelLabel", "message", "zprava", "actionLabel", "emptyText", "prazdne", "header", "podnadpis",
 ]);

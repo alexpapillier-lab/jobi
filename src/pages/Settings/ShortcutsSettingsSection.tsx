@@ -2,6 +2,7 @@ import { Card } from "../../lib/settingsUi";
 import { showToast } from "../../components/Toast";
 import { type ShortcutId, isModifierOnlyKey, keyEventToCombo, setShortcut, formatShortcutForDisplay, resetShortcuts, ALL_SHORTCUT_IDS, getShortcut, DEFAULT_SHORTCUTS, SHORTCUT_LABELS, SHORTCUTS_CHANGED_EVENT, shortcutConflicts, shortcutIdsUsing } from "../../lib/keyboardShortcuts";
 import { useState, useEffect } from "react";
+import { tr, trD } from "../../i18n/preklad";
 
 export function ShortcutsSettingsSection() {
   const [recordingId, setRecordingId] = useState<ShortcutId | null>(null);
@@ -34,13 +35,13 @@ export function ShortcutsSettingsSection() {
       const kolize = shortcutIdsUsing(combo, recordingId);
       if (kolize.length > 0) {
         setRecordingId(null);
-        showToast(`${formatShortcutForDisplay(combo)} už používá „${SHORTCUT_LABELS[kolize[0]]}“. Zvolte jinou kombinaci.`, "error");
+        showToast(tr("{combo} už používá „{akce}“. Zvolte jinou kombinaci.", { combo: formatShortcutForDisplay(combo), akce: trD(SHORTCUT_LABELS[kolize[0]]) }), "error");
         return;
       }
       setShortcut(recordingId, combo);
       setRecordingId(null);
       forceUpdate((n) => n + 1);
-      showToast(`Zkratka nastavena: ${formatShortcutForDisplay(combo)}`, "success");
+      showToast(tr("Zkratka nastavena: {combo}", { combo: formatShortcutForDisplay(combo) }), "success");
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -49,22 +50,20 @@ export function ShortcutsSettingsSection() {
   const handleReset = () => {
     resetShortcuts();
     forceUpdate((n) => n + 1);
-    showToast("Zkratky obnoveny na výchozí", "success");
+    showToast(tr("Zkratky obnoveny na výchozí"), "success");
   };
 
   const konflikty = [...shortcutConflicts().entries()];
   const border = "1px solid var(--border)";
   return (
     <Card>
-      <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Klávesové zkratky</div>
+      <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>{tr("Klávesové zkratky")}</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>
-        Klikněte na zkratku a stiskněte novou kombinaci kláves. Na macOS použijte Cmd místo Ctrl, Escape nahrávání zruší.
-        Zkratky platí, jen když nepíšete do pole.
+        {tr("Klikněte na zkratku a stiskněte novou kombinaci kláves. Na macOS použijte Cmd místo Ctrl, Escape nahrávání zruší. Zkratky platí, jen když nepíšete do pole.")}
       </div>
       {konflikty.length > 0 && (
         <div style={{ marginBottom: 16, padding: "10px 12px", borderRadius: 10, background: "var(--danger-soft)", color: "var(--danger-text)", fontSize: 12, fontWeight: 600 }}>
-          Stejnou kombinaci má víc akcí, takže část z nich nefunguje:{" "}
-          {konflikty.map(([combo, ids]) => `${formatShortcutForDisplay(combo)} → ${ids.map((i) => SHORTCUT_LABELS[i]).join(", ")}`).join(" · ")}
+          {tr("Stejnou kombinaci má víc akcí, takže část z nich nefunguje: {konflikty}", { konflikty: konflikty.map(([combo, ids]) => `${formatShortcutForDisplay(combo)} → ${ids.map((i) => trD(SHORTCUT_LABELS[i])).join(", ")}`).join(" · ") })}
         </div>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -87,7 +86,7 @@ export function ShortcutsSettingsSection() {
                 transition: "background 0.15s ease",
               }}
             >
-              <span style={{ color: "var(--text)", fontSize: 13, flex: 1 }}>{SHORTCUT_LABELS[id]}</span>
+              <span style={{ color: "var(--text)", fontSize: 13, flex: 1 }}>{trD(SHORTCUT_LABELS[id])}</span>
               <button
                 type="button"
                 onClick={() => setRecordingId(isRecording ? null : id)}
@@ -103,7 +102,7 @@ export function ShortcutsSettingsSection() {
                   minWidth: 100,
                 }}
               >
-                {isRecording ? "Stiskněte klávesy…" : formatShortcutForDisplay(current)}
+                {isRecording ? tr("Stiskněte klávesy…") : formatShortcutForDisplay(current)}
               </button>
               {!isDefault && (
                 <button
@@ -121,9 +120,9 @@ export function ShortcutsSettingsSection() {
                     fontSize: 11,
                     cursor: "pointer",
                   }}
-                  title="Obnovit výchozí"
+                  title={tr("Obnovit výchozí")}
                 >
-                  Výchozí
+                  {tr("Výchozí")}
                 </button>
               )}
             </div>
@@ -145,7 +144,7 @@ export function ShortcutsSettingsSection() {
             cursor: "pointer",
           }}
         >
-          Obnovit všechny výchozí zkratky
+          {tr("Obnovit všechny výchozí zkratky")}
         </button>
       </div>
     </Card>

@@ -5,6 +5,7 @@ import { showToast } from "../../components/Toast";
 import { useState, useEffect, type ChangeEvent } from "react";
 import { useUserProfile } from "../../hooks/useUserProfile";
 import { useRegisterUnsaved } from "./hooks/useUnsavedGuard";
+import { tr } from "../../i18n/preklad";
 
 type Draft = { nickname: string; avatarUrl: string };
 
@@ -31,12 +32,12 @@ export function ProfileSettingsSection() {
       await setProfile({ nickname: next.nickname || null, avatarUrl: next.avatarUrl || null });
       setDraft(next);
       setSnapshot(next);
-      showToast("Profil uložen", "success");
+      showToast(tr("Profil uložen"), "success");
     } catch (e) {
       reportError({
         code: "settings.save_profile_failed",
         error: e,
-        userMessage: "Nepodařilo se uložit profil",
+        userMessage: tr("Nepodařilo se uložit profil"),
         source: "Settings.saveProfile",
       });
       throw e;
@@ -53,12 +54,12 @@ export function ProfileSettingsSection() {
   return (
     <>
       <Card>
-        <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>Fotka a přezdívka</div>
+        <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>{tr("Fotka a přezdívka")}</div>
         <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-4)" }}>
-          Vaše přezdívka a fotka se zobrazí u komentářů a u aktivit v zakázkách, aby ostatní viděli, kdo co napsal nebo upravil.
+          {tr("Vaše přezdívka a fotka se zobrazí u komentářů a u aktivit v zakázkách, aby ostatní viděli, kdo co napsal nebo upravil.")}
         </div>
         {loading ? (
-          <div style={{ color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítání…</div>
+          <div style={{ color: "var(--muted)", fontSize: "var(--text-base)" }}>{tr("Načítání…")}</div>
         ) : (
           <div style={{ display: "grid", gap: "var(--space-4)" }}>
             {error && (
@@ -67,28 +68,28 @@ export function ProfileSettingsSection() {
               </div>
             )}
             <div data-tour="settings-profil-prezdivka">
-              <FieldLabel>Přezdívka (nick)</FieldLabel>
+              <FieldLabel>{tr("Přezdívka (nick)")}</FieldLabel>
               <TextInput
                 value={draft.nickname}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft((d) => ({ ...d, nickname: e.target.value }))}
-                placeholder="např. Honza, Servisák"
+                placeholder={tr("např. Honza, Servisák")}
               />
             </div>
             <div data-tour="settings-profil-fotka">
-              <FieldLabel>URL fotky (avatar)</FieldLabel>
+              <FieldLabel>{tr("URL fotky (avatar)")}</FieldLabel>
               <TextInput
                 type="url"
                 value={draft.avatarUrl}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => setDraft((d) => ({ ...d, avatarUrl: e.target.value }))}
-                placeholder="https://… nebo nechte prázdné"
+                placeholder={tr("https://… nebo nechte prázdné")}
               />
             </div>
             {draft.avatarUrl && (
               <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-                <span style={{ fontSize: "var(--text-base)", color: "var(--muted)" }}>Náhled:</span>
+                <span style={{ fontSize: "var(--text-base)", color: "var(--muted)" }}>{tr("Náhled:")}</span>
                 <img
                   src={draft.avatarUrl}
-                  alt="Avatar"
+                  alt={tr("Avatar")}
                   style={{ width: 40, height: 40, borderRadius: "var(--radius-sm)", objectFit: "cover", border }}
                   onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                 />

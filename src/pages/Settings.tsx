@@ -1,5 +1,4 @@
 import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
-import { tr } from "../i18n/preklad";
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
@@ -72,6 +71,8 @@ import { GdprAnonymizaceSection } from "./Settings/GdprAnonymizaceSection";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { isDesktop, otevriVProhlizeci } from "../lib/platform";
 import { showToast } from "../components/Toast";
+import { tr, trD, trText } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 
 /**
  * Kopírování údajů pro podporu (ID uživatele, servisu, verze, relace).
@@ -79,7 +80,7 @@ import { showToast } from "../components/Toast";
  * ošetření to byla neošetřená výjimka (E2E průzkumník, run 48057457676).
  */
 function kopirovat(text: string): void {
-  void zkopirovat(text).then((ok) => showToast(ok ? "Zkopírováno" : "Kopírování se nepovedlo", ok ? "success" : "error"));
+  void zkopirovat(text).then((ok) => showToast(ok ? tr("Zkopírováno") : tr("Kopírování se nepovedlo"), ok ? "success" : "error"));
 }
 import { getSessionId } from "../lib/errorLog";
 import { reportError } from "../lib/reportError";
@@ -130,12 +131,12 @@ function sectionFor(subsection: SettingsSubsection): SettingsSection {
 }
 
 const ACCENT_SWATCHES: { id: ThemeAccent; label: string; color: string }[] = [
-  { id: "default", label: "Výchozí", color: "#2563eb" },
-  { id: "blue", label: "Modrá", color: "#0ea5e9" },
-  { id: "green", label: "Zelená", color: "#22c55e" },
-  { id: "orange", label: "Oranžová", color: "#f97316" },
-  { id: "purple", label: "Fialová", color: "#8b5cf6" },
-  { id: "pink", label: "Růžová", color: "#ec4899" },
+  { id: "default", label: trText("Výchozí"), color: "#2563eb" },
+  { id: "blue", label: trText("Modrá"), color: "#0ea5e9" },
+  { id: "green", label: trText("Zelená"), color: "#22c55e" },
+  { id: "orange", label: trText("Oranžová"), color: "#f97316" },
+  { id: "purple", label: trText("Fialová"), color: "#8b5cf6" },
+  { id: "pink", label: trText("Růžová"), color: "#ec4899" },
 ];
 
 const THEME_PRESETS: {
@@ -146,15 +147,15 @@ const THEME_PRESETS: {
   /** Motiv, který dává smysl jen s určitým zobrazením seznamu – nastaví se spolu s ním. */
   seznam?: { displayMode: DisplayMode; zvyrazneniStavu: ZvyrazneniStavu };
 }[] = [
-  { id: "paper-mint", title: "Paper Mint", desc: "Světlé, mátový akcent, papírový dojem.", bg: "#F7FBFA", panel: "#FFFFFF", accent: "#14B8A6", text: "#0F172A" },
-  { id: "sand-ink", title: "Sand & Ink", desc: "Světlé, jantarový akcent, teplé tóny.", bg: "#FBF7F1", panel: "#FFFFFF", accent: "#F59E0B", text: "#111827" },
-  { id: "sky-blueprint", title: "Sky Blueprint", desc: "Světlé, modrý akcent, technický styl.", bg: "#F5FAFF", panel: "#FFFFFF", accent: "#2563EB", text: "#0B1220" },
-  { id: "lilac-frost", title: "Lilac Frost", desc: "Světlé, fialový akcent, jemné.", bg: "#FAF8FF", panel: "#FFFFFF", accent: "#7C3AED", text: "#111827" },
+  { id: "paper-mint", title: trText("Paper Mint"), desc: trText("Světlé, mátový akcent, papírový dojem."), bg: "#F7FBFA", panel: "#FFFFFF", accent: "#14B8A6", text: "#0F172A" },
+  { id: "sand-ink", title: trText("Sand & Ink"), desc: trText("Světlé, jantarový akcent, teplé tóny."), bg: "#FBF7F1", panel: "#FFFFFF", accent: "#F59E0B", text: "#111827" },
+  { id: "sky-blueprint", title: trText("Sky Blueprint"), desc: trText("Světlé, modrý akcent, technický styl."), bg: "#F5FAFF", panel: "#FFFFFF", accent: "#2563EB", text: "#0B1220" },
+  { id: "lilac-frost", title: trText("Lilac Frost"), desc: trText("Světlé, fialový akcent, jemné."), bg: "#FAF8FF", panel: "#FFFFFF", accent: "#7C3AED", text: "#111827" },
   /* Modul ZL: vzhled Zakázkového listu. Plné barvy řádků a seznam k němu
      patří – bez nich to není ono, proto se nastaví spolu s motivem. */
-  { id: "zl", title: "ZL", desc: "Vzhled Zakázkového listu: bílé panely, modrý akcent, tmavá lišta. Zapne i seznam s plnými barvami řádků.", bg: "#eef1f6", panel: "#FFFFFF", accent: "#1d6ff2", text: "#111827", modul: "zl", seznam: { displayMode: "list", zvyrazneniStavu: "plne" } },
+  { id: "zl", title: trText("ZL"), desc: trText("Vzhled Zakázkového listu: bílé panely, modrý akcent, tmavá lišta. Zapne i seznam s plnými barvami řádků."), bg: "#eef1f6", panel: "#FFFFFF", accent: "#1d6ff2", text: "#111827", modul: "zl", seznam: { displayMode: "list", zvyrazneniStavu: "plne" } },
   /* Jen pro majitele aplikace – neon z osmdesátek: magenta, azurová, fialová noc. */
-  { id: "synthwave", title: "Synthwave", desc: "Tmavé, neonová magenta a azur, mřížka na obzoru. Jen pro vás.", bg: "linear-gradient(180deg, #0d0821 0%, #2a0e4f 70%, #ff2bd6 140%)", panel: "rgba(22, 11, 51, 0.92)", accent: "#ff2bd6", text: "#7ef9ff", jenRootOwner: true },
+  { id: "synthwave", title: trText("Synthwave"), desc: trText("Tmavé, neonová magenta a azur, mřížka na obzoru. Jen pro vás."), bg: "linear-gradient(180deg, #0d0821 0%, #2a0e4f 70%, #ff2bd6 140%)", panel: "rgba(22, 11, 51, 0.92)", accent: "#ff2bd6", text: "#7ef9ff", jenRootOwner: true },
 ];
 
 /** Křížek – nahrazuje textové ✕, které se v každém systému kreslilo jinak. */
@@ -191,7 +192,7 @@ const ORDERS_PAGE_SIZE_CHOICES: { value: number; label: string }[] = [
   { value: 50, label: "50" },
   { value: 100, label: "100" },
   { value: 200, label: "200" },
-  { value: 0, label: "Vše" },
+  { value: 0, label: trText("Vše") },
 ];
 
 type DisplayMode = "list" | "grid" | "compact" | "compact-extra" | "timeline" | "status-grouped";
@@ -633,7 +634,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         setServiceSettingsLoading(false);
       } catch (err) {
         console.error("[Settings] Error loading service settings:", err);
-        setServiceSettingsError(err instanceof Error ? err.message : "Neznámá chyba");
+        setServiceSettingsError(err instanceof Error ? err.message : tr("Neznámá chyba"));
         setServiceSettingsLoading(false);
       }
     };
@@ -738,7 +739,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       return true;
     } catch (err) {
       console.error("[Settings] saveZaokrouhleniPrace", err);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
       return false;
     }
   }, [activeServiceId]);
@@ -754,7 +755,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       return true;
     } catch (err) {
       console.error("[Settings] saveChatZapnuty", err);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
       return false;
     }
   }, [activeServiceId]);
@@ -772,7 +773,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       return true;
     } catch (err) {
       console.error("[Settings] saveCasNaOprave", err);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
       return false;
     }
   }, [activeServiceId]);
@@ -794,7 +795,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       return true;
     } catch (err) {
       console.error("[Settings] saveHodinovaSazba", err);
-      showToast("Sazbu se nepodařilo uložit", "error");
+      showToast(tr("Sazbu se nepodařilo uložit"), "error");
       return false;
     }
   }, [activeServiceId, firmaNactenaPro]);
@@ -820,7 +821,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       return true;
     } catch (err) {
       console.error("[Settings] saveZarukaOpravy", err);
-      showToast("Záruku se nepodařilo uložit", "error");
+      showToast(tr("Záruku se nepodařilo uložit"), "error");
       return false;
     }
   }, [activeServiceId]);
@@ -834,14 +835,14 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       });
       if (error) throw new Error(error.message);
       setOrdersShowClaimsInList(value);
-      showToast("Uloženo", "success");
+      showToast(tr("Uloženo"), "success");
       window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
     } catch (err) {
       console.error("[Settings] saveOrdersShowClaimsInList", err);
       reportError({
         code: "settings.save_failed",
         error: err,
-        userMessage: "Chyba při ukládání",
+        userMessage: tr("Chyba při ukládání"),
         source: "Settings.save",
       });
     }
@@ -908,11 +909,13 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     let baseKey = label.toLowerCase();
     
     // Remove diacritics (Czech characters)
+    // bez-prekladu-od: převod názvu na klíč
     const diacriticsMap: Record<string, string> = {
       'á': 'a', 'č': 'c', 'ď': 'd', 'é': 'e', 'ě': 'e', 'í': 'i', 'ň': 'n',
       'ó': 'o', 'ř': 'r', 'š': 's', 'ť': 't', 'ú': 'u', 'ů': 'u', 'ý': 'y', 'ž': 'z'
     };
     baseKey = baseKey.replace(/[áčďéěíňóřšťúůýž]/g, (char) => diacriticsMap[char] || char);
+    // bez-prekladu-do
     
     // Replace spaces and special characters with underscores
     baseKey = baseKey.replace(/[^a-z0-9]+/g, '_');
@@ -1029,7 +1032,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
   /** Povinná pole, která při posledním pokusu o uložení chyběla – zvýrazní se přímo u pole. */
   const [chybnaPole, setChybnaPole] = useState<Set<string>>(() => new Set());
-  const chybaPole = (k: keyof CompanyData): string | undefined => (chybnaPole.has(k) ? "Vyplňte toto pole." : undefined);
+  const chybaPole = (k: keyof CompanyData): string | undefined => (chybnaPole.has(k) ? tr("Vyplňte toto pole.") : undefined);
   const upravFirmu = <K extends keyof CompanyData>(k: K, v: CompanyData[K]) => {
     setCompanyData((p) => ({ ...p, [k]: v }));
     if (chybnaPole.has(k)) setChybnaPole((prev) => { const n = new Set(prev); n.delete(k); return n; });
@@ -1040,7 +1043,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
        je ve formuláři prázdno nebo stará kopie z prohlížeče a uložení by
        přepsalo IČO, účet i kontakty. */
     if (supabase && activeServiceId && firmaNactenaPro !== activeServiceId) {
-      const zprava = "Údaje firmy se zatím nenačetly ze serveru, proto je teď nejde uložit. Zkusím je načíst znovu, vaše změny zůstanou.";
+      const zprava = tr("Údaje firmy se zatím nenačetly ze serveru, proto je teď nejde uložit. Zkusím je načíst znovu, vaše změny zůstanou.");
       showToast(zprava, "error");
       setPokusNacteni((n) => n + 1);
       throw new Error(zprava);
@@ -1183,47 +1186,47 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "service_basic" && (
         <>
           <Card>
-            <CardHeader title="Identifikace" description="Tiskne se v hlavičce zakázkového listu, faktury a protokolů. Pole s * jsou povinná." />
+            <CardHeader title={tr("Identifikace")} description={tr("Tiskne se v hlavičce zakázkového listu, faktury a protokolů. Pole s * jsou povinná.")} />
             <div className="ui-form">
               <div className="ui-field-grid">
-                <Field label="Název servisu" required error={chybaPole("name")} dataTour="settings-firma-nazev">
+                <Field label={tr("Název servisu")} required error={chybaPole("name")} dataTour="settings-firma-nazev">
                   {({ id, describedBy, invalid }) => (
-                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.name} onChange={(e) => upravFirmu("name", e.target.value)} placeholder="Servis Novák" autoComplete="organization" />
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.name} onChange={(e) => upravFirmu("name", e.target.value)} placeholder={tr("Servis Novák")} autoComplete="organization" />
                   )}
                 </Field>
-                <Field label="Zkratka" required error={chybaPole("abbreviation")} hint="Krátká značka servisu, např. SRV – z ní je číslo zakázky (SRV26000001)." dataTour="settings-firma-zkratka">
+                <Field label={tr("Zkratka")} required error={chybaPole("abbreviation")} hint={tr("Krátká značka servisu, např. SRV – z ní je číslo zakázky (SRV26000001).")} dataTour="settings-firma-zkratka">
                   {({ id, describedBy, invalid }) => (
-                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.abbreviation} onChange={(e) => upravFirmu("abbreviation", e.target.value)} placeholder="SRV" maxLength={10} />
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.abbreviation} onChange={(e) => upravFirmu("abbreviation", e.target.value)} placeholder={tr("SRV")} maxLength={10} />
                   )}
                 </Field>
               </div>
               <div className="ui-field-grid" data-tour="settings-firma-ico">
-                <Field label="IČO" required error={chybaPole("ico")}>
+                <Field label={tr("IČO")} required error={chybaPole("ico")}>
                   {({ id, describedBy, invalid }) => (
                     <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.ico} onChange={(e) => upravFirmu("ico", e.target.value)} placeholder="12345678" inputMode="numeric" />
                   )}
                 </Field>
-                <Field label="DIČ" optional hint="Jen pokud jste plátce DPH.">
+                <Field label={tr("DIČ")} optional hint={tr("Jen pokud jste plátce DPH.")}>
                   {({ id, describedBy }) => (
-                    <Input id={id} aria-describedby={describedBy} value={companyData.dic} onChange={(e) => upravFirmu("dic", e.target.value)} placeholder="CZ12345678" />
+                    <Input id={id} aria-describedby={describedBy} value={companyData.dic} onChange={(e) => upravFirmu("dic", e.target.value)} placeholder={tr("CZ12345678")} />
                   )}
                 </Field>
               </div>
 
               <div className="ui-form" data-tour="settings-firma-adresa">
-              <div className="ui-form__section">Adresa</div>
-              <Field label="Ulice a číslo popisné" required error={chybaPole("addressStreet")}>
+              <div className="ui-form__section">{tr("Adresa")}</div>
+              <Field label={tr("Ulice a číslo popisné")} required error={chybaPole("addressStreet")}>
                 {({ id, describedBy, invalid }) => (
-                  <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressStreet} onChange={(e) => upravFirmu("addressStreet", e.target.value)} placeholder="Dlouhá 12" autoComplete="street-address" />
+                  <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressStreet} onChange={(e) => upravFirmu("addressStreet", e.target.value)} placeholder={tr("Dlouhá 12")} autoComplete="street-address" />
                 )}
               </Field>
               <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(110px, 1fr)", gap: "var(--space-4)" }}>
-                <Field label="Město" required error={chybaPole("addressCity")}>
+                <Field label={tr("Město")} required error={chybaPole("addressCity")}>
                   {({ id, describedBy, invalid }) => (
-                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressCity} onChange={(e) => upravFirmu("addressCity", e.target.value)} placeholder="Praha" autoComplete="address-level2" />
+                    <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressCity} onChange={(e) => upravFirmu("addressCity", e.target.value)} placeholder={tr("Praha")} autoComplete="address-level2" />
                   )}
                 </Field>
-                <Field label="PSČ" required error={chybaPole("addressZip")}>
+                <Field label={tr("PSČ")} required error={chybaPole("addressZip")}>
                   {({ id, describedBy, invalid }) => (
                     <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.addressZip} onChange={(e) => upravFirmu("addressZip", e.target.value)} placeholder="110 00" inputMode="numeric" autoComplete="postal-code" />
                   )}
@@ -1231,15 +1234,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               </div>
               </div>
 
-              <div className="ui-form__section">Jazyk a telefon</div>
+              <div className="ui-form__section">{tr("Jazyk a telefon")}</div>
               <div className="ui-field-grid">
-                <Field label="Jazyk dokumentů" required hint="V jakém jazyce se tisknou doklady.">
+                <Field label={tr("Jazyk dokumentů")} required hint={tr("V jakém jazyce se tisknou doklady.")}>
                   <LanguagePicker
                     value={companyData.language}
                     onChange={(value) => upravFirmu("language", value)}
                   />
                 </Field>
-                <Field label="Výchozí předvolba telefonu" required error={chybaPole("defaultPhonePrefix")} hint="Doplní se k číslu zákazníka bez předvolby.">
+                <Field label={tr("Výchozí předvolba telefonu")} required error={chybaPole("defaultPhonePrefix")} hint={tr("Doplní se k číslu zákazníka bez předvolby.")}>
                   {({ id, describedBy, invalid }) => (
                     <Input id={id} aria-describedby={describedBy} invalid={invalid} value={companyData.defaultPhonePrefix} onChange={(e) => upravFirmu("defaultPhonePrefix", e.target.value)} placeholder="+420" style={{ maxWidth: 140 }} />
                   )}
@@ -1256,46 +1259,46 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "service_contact" && (
         <>
           <Card data-tour="settings-kontakty">
-            <CardHeader title="Kontakt na servis" description="Zákazník ho uvidí na dokladech, v SMS a v odkazu na stav zakázky." />
+            <CardHeader title={tr("Kontakt na servis")} description={tr("Zákazník ho uvidí na dokladech, v SMS a v odkazu na stav zakázky.")} />
             <div className="ui-form">
               <div className="ui-field-grid">
-                <Field label="Telefon" required error={chybaPole("phone")}>
+                <Field label={tr("Telefon")} required error={chybaPole("phone")}>
                   {({ id, describedBy, invalid }) => (
                     <Input id={id} type="tel" aria-describedby={describedBy} invalid={invalid} value={companyData.phone} onChange={(e) => upravFirmu("phone", e.target.value)} placeholder="+420 123 456 789" autoComplete="tel" />
                   )}
                 </Field>
-                <Field label="E-mail" required error={chybaPole("email")}>
+                <Field label={tr("E-mail")} required error={chybaPole("email")}>
                   {({ id, describedBy, invalid }) => (
-                    <Input id={id} type="email" aria-describedby={describedBy} invalid={invalid} value={companyData.email} onChange={(e) => upravFirmu("email", e.target.value)} placeholder="servis@example.cz" autoComplete="email" />
+                    <Input id={id} type="email" aria-describedby={describedBy} invalid={invalid} value={companyData.email} onChange={(e) => upravFirmu("email", e.target.value)} placeholder={tr("servis@example.cz")} autoComplete="email" />
                   )}
                 </Field>
               </div>
-              <Field label="Web" optional>
+              <Field label={tr("Web")} optional>
                 {({ id, describedBy }) => (
-                  <Input id={id} type="url" aria-describedby={describedBy} value={companyData.website} onChange={(e) => upravFirmu("website", e.target.value)} placeholder="www.example.cz" autoComplete="url" />
+                  <Input id={id} type="url" aria-describedby={describedBy} value={companyData.website} onChange={(e) => upravFirmu("website", e.target.value)} placeholder={tr("www.example.cz")} autoComplete="url" />
                 )}
               </Field>
             </div>
           </Card>
           <Card>
-            <CardHeader title="Bankovní účet" description="Tiskne se na fakturu; s vyplněným účtem dostane faktura i QR kód pro platbu." />
+            <CardHeader title={tr("Bankovní účet")} description={tr("Tiskne se na fakturu; s vyplněným účtem dostane faktura i QR kód pro platbu.")} />
             <div className="ui-form">
-              <Field label="Číslo účtu" optional hint="Ve tvaru číslo/kód banky.">
+              <Field label={tr("Číslo účtu")} optional hint={tr("Ve tvaru číslo/kód banky.")}>
                 {({ id, describedBy }) => (
                   <Input id={id} aria-describedby={describedBy} value={companyData.bankAccount} onChange={(e) => upravFirmu("bankAccount", e.target.value)} placeholder="123456789/0100" />
                 )}
               </Field>
               <UpozorneniNaUcet ucet={companyData.bankAccount} iban={companyData.iban} />
-              <Advanced label="IBAN a SWIFT (platby ze zahraničí)" defaultOpen={!!(companyData.iban || companyData.swift)}>
+              <Advanced label={tr("IBAN a SWIFT (platby ze zahraničí)")} defaultOpen={!!(companyData.iban || companyData.swift)}>
                 <div className="ui-field-grid" style={{ paddingTop: "var(--space-2)" }}>
-                  <Field label="IBAN" optional>
+                  <Field label={tr("IBAN")} optional>
                     {({ id }) => (
-                      <Input id={id} value={companyData.iban} onChange={(e) => upravFirmu("iban", e.target.value)} placeholder="CZ6508000000192000145399" />
+                      <Input id={id} value={companyData.iban} onChange={(e) => upravFirmu("iban", e.target.value)} placeholder={tr("CZ6508000000192000145399")} />
                     )}
                   </Field>
-                  <Field label="SWIFT / BIC" optional>
+                  <Field label={tr("SWIFT / BIC")} optional>
                     {({ id }) => (
-                      <Input id={id} value={companyData.swift} onChange={(e) => upravFirmu("swift", e.target.value)} placeholder="GIBACZPX" />
+                      <Input id={id} value={companyData.swift} onChange={(e) => upravFirmu("swift", e.target.value)} placeholder={tr("GIBACZPX")} />
                     )}
                   </Field>
                 </div>
@@ -1319,23 +1322,23 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
       {/* KOMUNIKACE - SMS */}
       {section.subsection === "communication_kontakty" && (
-        <KontaktyTelefonSection serviceId={activeServiceId} serviceName={services.find((x) => x.service_id === activeServiceId)?.service_name ?? "servisu"} />
+        <KontaktyTelefonSection serviceId={activeServiceId} serviceName={services.find((x) => x.service_id === activeServiceId)?.service_name ?? tr("servisu")} />
       )}
 
       {section.subsection === "service_sms" && activeServiceId && (
         <>
           <Card>
-            <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>SMS komunikace</div>
+            <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>{tr("SMS komunikace")}</div>
             <div style={{ fontSize: "var(--text-base)", color: "var(--muted)", marginBottom: 16 }}>
-              Vlastní telefonní číslo pro SMS a hovory se zákazníky
+              {tr("Vlastní telefonní číslo pro SMS a hovory se zákazníky")}
             </div>
 
             {smsPhoneLoading ? (
-              <div style={{ padding: "var(--space-4)", textAlign: "center", color: "var(--muted)" }}>Načítám…</div>
+              <div style={{ padding: "var(--space-4)", textAlign: "center", color: "var(--muted)" }}>{tr("Načítám…")}</div>
             ) : !smsPhoneRow ? (
               <>
                 <p style={{ marginBottom: 16, color: "var(--text)", fontSize: "var(--text-base)" }}>
-                  Aktivací SMS získáte vlastní telefonní číslo pro komunikaci se zákazníky.
+                  {tr("Aktivací SMS získáte vlastní telefonní číslo pro komunikaci se zákazníky.")}
                 </p>
                 <button
                   type="button"
@@ -1343,7 +1346,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   onClick={async () => {
                     const token = session?.access_token;
                     if (!token || !activeServiceId) {
-                      showToast("Přihlaste se a zvolte servis", "error");
+                      showToast(tr("Přihlaste se a zvolte servis"), "error");
                       return;
                     }
                     setSmsProvisionLoading(true);
@@ -1371,10 +1374,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       if (errMsg) throw new Error(errMsg);
                       if (data.twilio_number) {
                         setSmsPhoneRow({ twilio_number: data.twilio_number, forwarding_number: null });
-                        showToast("SMS aktivována. Číslo: " + data.twilio_number, "success");
+                        showToast(tr("SMS aktivována. Číslo: ") + data.twilio_number, "success");
                       }
                     } catch (e) {
-                      const msg = e instanceof Error ? e.message : "Nepodařilo se aktivovat SMS";
+                      const msg = e instanceof Error ? e.message : tr("Nepodařilo se aktivovat SMS");
                       showToast(msg, "error");
                     } finally {
                       setSmsProvisionLoading(false);
@@ -1391,22 +1394,22 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     cursor: smsProvisionLoading ? "not-allowed" : "pointer",
                   }}
                 >
-                  {smsProvisionLoading ? "Aktivuji…" : "Aktivovat SMS"}
+                  {smsProvisionLoading ? tr("Aktivuji…") : tr("Aktivovat SMS")}
                 </button>
               </>
             ) : (
               <>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
                   <span style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>
-                    Přidělené číslo: <strong>{smsPhoneRow.twilio_number.replace(/(\+420)(\d{3})(\d{3})(\d{3})/, "$1 $2 $3 $4")}</strong>
+                    {tr("Přidělené číslo:")} <strong>{smsPhoneRow.twilio_number.replace(/(\+420)(\d{3})(\d{3})(\d{3})/, "$1 $2 $3 $4")}</strong>
                   </span>
-                  <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--success)", background: "var(--success-muted)", padding: "4px 8px", borderRadius: 8 }}>Aktivní</span>
+                  <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--success)", background: "var(--success-muted)", padding: "4px 8px", borderRadius: 8 }}>{tr("Aktivní")}</span>
                 </div>
                 {/* Přesměrování hovorů tu bylo, ale sdílené číslo má v Twiliu jen SMS
                     (hlas ne), takže se hovor nikdy nespojí a nastavení nemělo účinek.
                     Vrátit, až bude číslo s hlasem – logika v sms-voice zůstává. */}
                 <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: 12 }}>
-                  Číslo je jen pro SMS, hovory na něj se nespojí. Do zpráv zákazníkům proto přidávejte telefon servisu.
+                  {tr("Číslo je jen pro SMS, hovory na něj se nespojí. Do zpráv zákazníkům proto přidávejte telefon servisu.")}
                 </div>
                 {isAdmin && (
                   <div
@@ -1422,7 +1425,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       onClick={async () => {
                         if (
                           !confirm(
-                            "Odpojit SMS u tohoto servisu?\n\nTento servis přestane používat přiřazené číslo. Konverzace v jobi zůstanou. U jiných servisů se stejným sdíleným číslem nic nemění."
+                            tr("Odpojit SMS u tohoto servisu?\n\nTento servis přestane používat přiřazené číslo. Konverzace v jobi zůstanou. U jiných servisů se stejným sdíleným číslem nic nemění.")
                           )
                         ) {
                           return;
@@ -1434,12 +1437,12 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                           const { error } = await client.from("service_phone_numbers").delete().eq("service_id", activeServiceId);
                           if (error) throw error;
                           setSmsPhoneRow(null);
-                          showToast("SMS odpojena. Můžete znovu aktivovat.", "success");
+                          showToast(tr("SMS odpojena. Můžete znovu aktivovat."), "success");
                         } catch (e) {
                           reportError({
                             code: "settings.sms_disconnect_failed",
                             error: e,
-                            userMessage: e instanceof Error ? e.message : "Nepodařilo se odpojit SMS",
+                            userMessage: e instanceof Error ? e.message : tr("Nepodařilo se odpojit SMS"),
                             source: "Settings.disconnectSms",
                           });
                         } finally {
@@ -1458,7 +1461,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         opacity: smsDisconnectLoading ? 0.6 : 1,
                       }}
                     >
-                      {smsDisconnectLoading ? "Odpojuji…" : "Odpojit SMS u tohoto servisu"}
+                      {smsDisconnectLoading ? tr("Odpojuji…") : tr("Odpojit SMS u tohoto servisu")}
                     </button>
                   </div>
                 )}
@@ -1472,11 +1475,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
           <div style={{ marginTop: 24 }}>
             <Card>
-              <div style={{ fontWeight: 950, fontSize: "var(--text-base)", marginBottom: 4, color: "var(--text)" }}>Automatické zprávy</div>
+              <div style={{ fontWeight: 950, fontSize: "var(--text-base)", marginBottom: 4, color: "var(--text)" }}>{tr("Automatické zprávy")}</div>
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: 12 }}>
-                Automatické SMS při změně stavu, připomínky vyzvednutí, další pravidla i rychlé odpovědi do SMS chatu nastavíte v sekci Komunikace se zákazníkem → Automatizace.
+                {tr("Automatické SMS při změně stavu, připomínky vyzvednutí, další pravidla i rychlé odpovědi do SMS chatu nastavíte v sekci Komunikace se zákazníkem → Automatizace.")}
               </div>
-              <Button size="sm" onClick={() => requestSection(sectionFor("communication_automations"))}>Otevřít Automatizace</Button>
+              <Button size="sm" onClick={() => requestSection(sectionFor("communication_automations"))}>{tr("Otevřít Automatizace")}</Button>
             </Card>
           </div>
         </>
@@ -1499,7 +1502,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "communication_report" && activeServiceId && isAdmin && (
         maModul("pdf_reporty")
           ? <StatistikyReportSection activeServiceId={activeServiceId} />
-          : <FunkceTarifu nazev="Automatické PDF reporty" />
+          : <FunkceTarifu nazev={tr("Automatické PDF reporty")} />
       )}
 
       {section.subsection === "service_subscription" && activeServiceId && isAdmin && (
@@ -1515,7 +1518,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "service_firmy" && activeServiceId && isAdmin && (
         maModul("vice_ico")
           ? <FirmySettings activeServiceId={activeServiceId} hlavniFirma={{ nazev: companyData.name, ico: companyData.ico }} />
-          : <FunkceTarifu nazev="Více firem (IČO)" />
+          : <FunkceTarifu nazev={tr("Více firem (IČO)")} />
       )}
 
       {/* FIRMA - POKLADNA: zapnutí modulu, pokladny, stav po zaplacení */}
@@ -1544,7 +1547,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
 
       {/* TÝM – ODMĚNY ZA OPRAVY: pravidla prémií (stránka Odměny je počítá ze zakázek) */}
-      {section.subsection === "service_odmeny" && !maModul("tym") && <FunkceTarifu nazev="Odměny zaměstnancům" />}
+      {section.subsection === "service_odmeny" && !maModul("tym") && <FunkceTarifu nazev={tr("Odměny zaměstnancům")} />}
       {section.subsection === "service_odmeny" && maModul("tym") && (
         <OdmenySettingsSection
           activeServiceId={activeServiceId}
@@ -1559,6 +1562,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
       {section.subsection === "service_owner" && isRootOwner && refreshServices && (
         <>
+          {/* bez-prekladu-od: jen pro majitele Jobi */}
           {/* Nový admin běží souběžně; tahle záložka zůstává, dokud ho majitel nepotvrdí. */}
           <Card>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -1569,6 +1573,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               <button type="button" className="ui-btn ui-btn--primary" onClick={() => void otevriVProhlizeci("https://appjobi.com/servisadmin/")}>Otevřít nový admin</button>
             </div>
           </Card>
+          {/* bez-prekladu-do */}
           <OwnerSettings services={services} refreshServices={refreshServices} setActiveServiceId={setActiveServiceId} />
         </>
       )}
@@ -1581,15 +1586,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           <SdilenyPocitacSection />
           <div>
             <Card>
-              <CardHeader title="Přidat servis pomocí pozvánky" description="Máte kód z e-mailu s pozvánkou do dalšího servisu? Zadejte ho a přidáte se bez odhlášení." />
+              <CardHeader title={tr("Přidat servis pomocí pozvánky")} description={tr("Máte kód z e-mailu s pozvánkou do dalšího servisu? Zadejte ho a přidáte se bez odhlášení.")} />
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
                 <div style={{ flex: "1 1 200px", minWidth: 0 }}>
-                  <FieldLabel>Kód z e-mailu</FieldLabel>
+                  <FieldLabel>{tr("Kód z e-mailu")}</FieldLabel>
                   <TextInput
                     type="text"
                     value={inviteCodeInput}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setInviteCodeInput(e.target.value)}
-                    placeholder="Vložte kód z pozvánky"
+                    placeholder={tr("Vložte kód z pozvánky")}
                     disabled={inviteAcceptLoading}
                     style={{ width: "100%" }}
                   />
@@ -1613,8 +1618,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       await refreshServices();
                       showToast(
                         r.data.uzClen
-                          ? `Do servisu ${r.data.serviceName} už patříte – najdete ho v přepínači servisů.`
-                          : `Pozvánka přijata – servis ${r.data.serviceName} najdete v přepínači servisů.`,
+                          ? tr("Do servisu {serviceName} už patříte – najdete ho v přepínači servisů.", { serviceName: r.data.serviceName })
+                          : tr("Pozvánka přijata – servis {serviceName} najdete v přepínači servisů.", { serviceName: r.data.serviceName }),
                         "success",
                       );
                     } finally {
@@ -1622,7 +1627,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     }
                   }}
                 >
-                  {inviteAcceptLoading ? "Přidávám…" : "Přidat servis"}
+                  {inviteAcceptLoading ? tr("Přidávám…") : tr("Přidat servis")}
                 </Button>
               </div>
             </Card>
@@ -1632,15 +1637,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               podporu i kvůli druhé provozovně. */}
           <div>
             <Card>
-              <CardHeader title="Založit nový servis" description="Druhá provozovna nebo firma s vlastními zakázkami, skladem a ceníkem. Prvních 30 dní bez omezení." />
+              <CardHeader title={tr("Založit nový servis")} description={tr("Druhá provozovna nebo firma s vlastními zakázkami, skladem a ceníkem. Prvních 30 dní bez omezení.")} />
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
                 <div style={{ flex: "1 1 200px", minWidth: 0 }}>
-                  <FieldLabel>Název servisu</FieldLabel>
+                  <FieldLabel>{tr("Název servisu")}</FieldLabel>
                   <TextInput
                     type="text"
                     value={novyServisNazev}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setNovyServisNazev(e.target.value)}
-                    placeholder="např. Servis Novák"
+                    placeholder={tr("např. Servis Novák")}
                     disabled={novyServisLoading}
                     style={{ width: "100%" }}
                   />
@@ -1664,19 +1669,19 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       // Přepnout rovnou do nového servisu: kdo ho zakládá, chce
                       // v něm pokračovat, ne ho pak hledat v přepínači.
                       setActiveServiceId(serviceId);
-                      showToast(`Servis „${nazev}“ je připravený`, "success");
+                      showToast(tr("Servis „{nazev}“ je připravený", { nazev }), "success");
                     } catch (err) {
-                      showToast(err instanceof Error ? err.message : "Servis se nepodařilo založit", "error");
+                      showToast(err instanceof Error ? err.message : tr("Servis se nepodařilo založit"), "error");
                     } finally {
                       setNovyServisLoading(false);
                     }
                   }}
                 >
-                  {novyServisLoading ? "Zakládám…" : "Založit servis"}
+                  {novyServisLoading ? tr("Zakládám…") : tr("Založit servis")}
                 </Button>
               </div>
               <div style={{ marginTop: 14 }}>
-                <FieldLabel>Čím se servis zabývá</FieldLabel>
+                <FieldLabel>{tr("Čím se servis zabývá")}</FieldLabel>
                 <VyberOboru hodnota={novyServisObory} onZmena={setNovyServisObory} vzhled="aplikace" disabled={novyServisLoading} />
               </div>
             </Card>
@@ -1700,30 +1705,30 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         return (
           <>
             <Card>
-              <CardHeader title="Vzhled" description="Změna se použije hned na celou aplikaci a přenese se i na ostatní zařízení." right={hintTema.node} />
+              <CardHeader title={tr("Vzhled")} description={tr("Změna se použije hned na celou aplikaci a přenese se i na ostatní zařízení.")} right={hintTema.node} />
               <SettingRows>
                 <SettingRow
-                  label="Režim"
-                  description={mode === "system" ? "Světlý nebo tmavý podle nastavení systému." : undefined}
+                  label={tr("Režim")}
+                  description={mode === "system" ? tr("Světlý nebo tmavý podle nastavení systému.") : undefined}
                   control={
                     <Segmented<"light" | "dark" | "system">
                       size="sm"
-                      ariaLabel="Režim vzhledu"
+                      ariaLabel={tr("Režim vzhledu")}
                       value={mode}
                       onChange={(m) => applyModeAccent(m, accent)}
                       options={[
-                        { value: "light", label: "Světlý" },
-                        { value: "dark", label: "Tmavý" },
-                        { value: "system", label: "Podle systému" },
+                        { value: "light", label: tr("Světlý") },
+                        { value: "dark", label: tr("Tmavý") },
+                        { value: "system", label: tr("Podle systému") },
                       ]}
                     />
                   }
                 />
                 <SettingRow
-                  label="Akcent"
-                  description={activePreset ? "Vybraná předvolba má vlastní barvy – zvolením akcentu se přepnete zpět." : undefined}
+                  label={tr("Akcent")}
+                  description={activePreset ? tr("Vybraná předvolba má vlastní barvy – zvolením akcentu se přepnete zpět.") : undefined}
                   control={
-                    <div role="radiogroup" aria-label="Akcentová barva" style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                    <div role="radiogroup" aria-label={tr("Akcentová barva")} style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
                       {ACCENT_SWATCHES.map((sw) => {
                         const selected = !activePreset && accent === sw.id;
                         return (
@@ -1732,8 +1737,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                             type="button"
                             role="radio"
                             aria-checked={selected}
-                            title={sw.label}
-                            aria-label={sw.label}
+                            title={trD(sw.label)}
+                            aria-label={trD(sw.label)}
                             onClick={() => applyModeAccent(mode, sw.id)}
                             style={{
                               width: 30, height: 30, borderRadius: "50%", border: "none", cursor: "pointer", padding: 0,
@@ -1754,9 +1759,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
               <details style={{ marginTop: "var(--space-3)" }}>
                 <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text)", padding: "var(--space-2) 0" }}>
-                  Předvolby
+                  {tr("Předvolby")}
                   <span style={{ color: "var(--muted)", fontWeight: 500, marginLeft: "var(--space-2)", fontSize: "var(--text-sm)" }}>
-                    {activePreset ? THEME_PRESETS.find((t) => t.id === activePreset)?.title : "pojmenované motivy"}
+                    {activePreset ? THEME_PRESETS.find((t) => t.id === activePreset)?.title ?? "" : tr("pojmenované motivy")}
                   </span>
                 </summary>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: "var(--space-2)", paddingTop: "var(--space-2)" }}>
@@ -1786,10 +1791,10 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         </div>
                         <div style={{ padding: "var(--space-2) var(--space-3)" }}>
                           <div style={{ fontWeight: 800, fontSize: "var(--text-sm)", color: "var(--text)", display: "flex", alignItems: "center", gap: "var(--space-1)" }}>
-                            {t.title}
+                            {trD(t.title)}
                             {selected ? <span style={{ color: "var(--accent)", display: "flex" }}><CheckIcon size={12} /></span> : null}
                           </div>
-                          <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{t.desc}</div>
+                          <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{trD(t.desc)}</div>
                         </div>
                       </button>
                     );
@@ -1808,17 +1813,17 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           <Card>
             <div ref={statusEditorRef} style={{ scrollMarginTop: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: "var(--space-2)" }}>
               <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>
-                {keyExists ? <>Upravit status <span style={{ color: "var(--accent)" }}>{statuses.find((x) => x.key === draft.key)?.label ?? draft.label}</span></> : "Přidat status"}
+                {keyExists ? <Tr t="Upravit status <span>{nazev}</span>" span={(o) => <span style={{ color: "var(--accent)" }}>{o}</span>} nazev={statuses.find((x) => x.key === draft.key)?.label ?? draft.label} /> : tr("Přidat status")}
               </div>
-              {keyExists && <Button size="sm" variant="ghost" onClick={zrusitUpravuStatusu}>Zrušit úpravu</Button>}
+              {keyExists && <Button size="sm" variant="ghost" onClick={zrusitUpravuStatusu}>{tr("Zrušit úpravu")}</Button>}
             </div>
 
             <div style={{ display: "grid", gap: 10 }}>
               <div data-tour="settings-status-nazev">
-                <FieldLabel>Název (zobrazovaný text)</FieldLabel>
+                <FieldLabel>{tr("Název (zobrazovaný text)")}</FieldLabel>
                 <TextInput
                   ref={statusNazevRef}
-                  placeholder="Přijato, V opravě, Hotovo"
+                  placeholder={tr("Přijato, V opravě, Hotovo")}
                   value={draft.label}
                   onChange={(e: any) => {
                     const newLabel = e.target.value;
@@ -1845,7 +1850,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               </div>
 
               <div data-tour="settings-status-barva">
-                <FieldLabel>Barva statusu</FieldLabel>
+                <FieldLabel>{tr("Barva statusu")}</FieldLabel>
                 <div style={{ display: "grid", gap: 12 }}>
                   {/* Paleta předvybraných barev */}
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(40px, 1fr))", gap: 8 }}>
@@ -1872,7 +1877,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                             position: "relative",
                             overflow: "hidden",
                           }}
-                          title={color.name}
+                          title={trD(color.name)}
                           onMouseEnter={(e) => {
                             if (!isSelected) {
                               e.currentTarget.style.transform = "scale(1.05)";
@@ -1933,25 +1938,25 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         boxShadow: "var(--shadow-soft)",
                       }}
                     >
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{showCustomColor ? <XIcon size={12} /> : <span aria-hidden="true">+</span>} Vlastní barva</span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{showCustomColor ? <XIcon size={12} /> : <span aria-hidden="true">+</span>} {tr("Vlastní barva")}</span>
                     </button>
                     {showCustomColor && (
                       <div style={{ display: "flex", gap: 8, flex: 1, flexWrap: "wrap" }}>
                         {/* Kolečko = nativní výběr barvy prohlížeče (na Macu barevný kruh, na
                             Windows paleta); hex vedle něj zůstává pro přesné zadání. */}
                         <div style={{ flex: 1, minWidth: 160 }}>
-                          <FieldLabel>Pozadí</FieldLabel>
+                          <FieldLabel>{tr("Pozadí")}</FieldLabel>
                           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                             <input
                               type="color"
-                              aria-label="Barva pozadí – výběr kolečkem"
-                              title="Vybrat barvu pozadí"
+                              aria-label={tr("Barva pozadí – výběr kolečkem")}
+                              title={tr("Vybrat barvu pozadí")}
                               value={hexProKolecko(draft.bg, "#dcfce7")}
                               onChange={(e) => { const bg = e.target.value.toUpperCase(); setDraft((p) => ({ ...p, bg, fg: getContrastText(bg) })); }}
                               style={{ width: 36, height: 36, padding: 0, border: "2px solid var(--border)", borderRadius: "50%", background: "transparent", cursor: "pointer", flexShrink: 0 }}
                             />
                             <TextInput
-                              placeholder="#DCFCE7"
+                              placeholder={tr("#DCFCE7")}
                               value={draft.bg ?? ""}
                               onChange={(e: any) => {
                                 const bg = e.target.value;
@@ -1961,12 +1966,12 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                           </div>
                         </div>
                         <div style={{ flex: 1, minWidth: 160 }}>
-                          <FieldLabel>Text</FieldLabel>
+                          <FieldLabel>{tr("Text")}</FieldLabel>
                           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                             <input
                               type="color"
-                              aria-label="Barva textu – výběr kolečkem"
-                              title="Vybrat barvu textu"
+                              aria-label={tr("Barva textu – výběr kolečkem")}
+                              title={tr("Vybrat barvu textu")}
                               value={hexProKolecko(draft.fg, "#14532d")}
                               onChange={(e) => { const fg = e.target.value.toUpperCase(); setDraft((p) => ({ ...p, fg })); }}
                               style={{ width: 36, height: 36, padding: 0, border: "2px solid var(--border)", borderRadius: "50%", background: "transparent", cursor: "pointer", flexShrink: 0 }}
@@ -1990,7 +1995,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   checked={!!draft.isFinal}
                   onChange={(e) => setDraft((p) => ({ ...p, isFinal: e.target.checked }))}
                 />
-                <span style={{ color: "var(--text)", fontWeight: 700, fontSize: "var(--text-base)" }}>Je finální stav</span>
+                <span style={{ color: "var(--text)", fontWeight: 700, fontSize: "var(--text-base)" }}>{tr("Je finální stav")}</span>
               </label>
 
               <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 8 }}>
@@ -2007,7 +2012,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     transition: "var(--transition-smooth)",
                   }}
                 >
-                  {draft.label || "Náhled"}
+                  {draft.label || tr("Náhled")}
                 </div>
 
                   <Button
@@ -2027,16 +2032,16 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     setShowCustomColor(false);
                   }}
                   >
-                    {keyExists ? "Aktualizovat" : "Přidat"}
+                    {keyExists ? tr("Aktualizovat") : tr("Přidat")}
                   </Button>
               </div>
             </div>
           </Card>
 
           <Card data-tour="settings-statusy-seznam">
-            <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>Existující statusy</div>
+            <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>{tr("Existující statusy")}</div>
             <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: 12 }}>
-              Fallback status (nelze smazat): <b>{fallbackKey}</b>
+              {tr("Fallback status (nelze smazat):")} <b>{fallbackKey}</b>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -2068,28 +2073,28 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     >
                       {s.label}
                     </div>
-                    {s.isFinal && <div style={{ fontSize: "var(--text-xs)", fontWeight: 900, color: "var(--muted)" }}>FINAL</div>}
+                    {s.isFinal && <div style={{ fontSize: "var(--text-xs)", fontWeight: 900, color: "var(--muted)" }}>{tr("FINAL")}</div>}
                     {s.key === fallbackKey && (
-                      <div style={{ fontSize: "var(--text-xs)", fontWeight: 900, color: "var(--accent)" }}>FALLBACK</div>
+                      <div style={{ fontSize: "var(--text-xs)", fontWeight: 900, color: "var(--accent)" }}>{tr("FALLBACK")}</div>
                     )}
                   </div>
 
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
                     {/* Pořadí statusů je i pořadí v nabídkách a ve sloupcích – šipky
                         místo tažení, ať to jde i na dotykové obrazovce. */}
-                    <Button size="sm" iconOnly icon={<span style={{ display: "inline-flex", transform: "rotate(180deg)" }}><ChevronDownIcon size={14} /></span>} aria-label="Posunout výš" title="Posunout výš" disabled={poradi === 0} onClick={() => { void moveStatus(s.key, -1); }} />
-                    <Button size="sm" iconOnly icon={<ChevronDownIcon size={14} />} aria-label="Posunout níž" title="Posunout níž" disabled={poradi === statuses.length - 1} onClick={() => { void moveStatus(s.key, 1); }} />
+                    <Button size="sm" iconOnly icon={<span style={{ display: "inline-flex", transform: "rotate(180deg)" }}><ChevronDownIcon size={14} /></span>} aria-label={tr("Posunout výš")} title={tr("Posunout výš")} disabled={poradi === 0} onClick={() => { void moveStatus(s.key, -1); }} />
+                    <Button size="sm" iconOnly icon={<ChevronDownIcon size={14} />} aria-label={tr("Posunout níž")} title={tr("Posunout níž")} disabled={poradi === statuses.length - 1} onClick={() => { void moveStatus(s.key, 1); }} />
                     <Button size="sm" onClick={() => upravitStatus(s)}>
-                      Upravit
+                      {tr("Upravit")}
                     </Button>
                     <Button
                       size="sm"
                       variant="danger"
                       onClick={() => setStatusToDelete(s)}
                       disabled={s.key === fallbackKey}
-                      title={s.key === fallbackKey ? "Fallback status nelze smazat" : "Smazat status"}
+                      title={s.key === fallbackKey ? tr("Fallback status nelze smazat") : tr("Smazat status")}
                     >
-                      Smazat
+                      {tr("Smazat")}
                     </Button>
                   </div>
                 </div>
@@ -2104,27 +2109,27 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         <>
           <Card>
             <CardHeader
-              title="Vzhled aplikace"
-              description="Vyberte si, jak má Jobi vypadat. Oba vzhledy umí totéž a o žádné nastavení nepřijdete, ať zvolíte kterýkoli."
+              title={tr("Vzhled aplikace")}
+              description={tr("Vyberte si, jak má Jobi vypadat. Oba vzhledy umí totéž a o žádné nastavení nepřijdete, ať zvolíte kterýkoli.")}
               right={hintNovyVzhled.node}
             />
             <SettingRows>
               <SettingRow
-                label="Vzhled"
-                description="Platí jen pro vás a přenese se na vaše další zařízení. Původní vzhled je ten, na který jste byli zvyklí; zůstane vám, dokud si ho sami nezměníte. Váš motiv zůstává uložený; v novém vzhledu se z něj použije světlý nebo tmavý režim a barva akcentu."
+                label={tr("Vzhled")}
+                description={tr("Platí jen pro vás a přenese se na vaše další zařízení. Původní vzhled je ten, na který jste byli zvyklí; zůstane vám, dokud si ho sami nezměníte. Váš motiv zůstává uložený; v novém vzhledu se z něj použije světlý nebo tmavý režim a barva akcentu.")}
                 control={
                   <div data-prepinac-vzhledu={uiCfg.app.novyVzhled !== false ? "novy" : "stary"}>
                     <Segmented<VolbaVzhledu>
                       size="sm"
-                      ariaLabel="Vzhled aplikace"
+                      ariaLabel={tr("Vzhled aplikace")}
                       value={uiCfg.app.novyVzhled !== false ? "novy" : "stary"}
                       onChange={(v) => {
                         ulozVolbuVzhledu(v === "novy");
                         updateUi({ ...uiCfg, app: { ...uiCfg.app, ...zapisVolbyVzhledu(v === "novy") } }, hintNovyVzhled);
                       }}
                       options={[
-                        { value: "stary", label: "Původní" },
-                        { value: "novy", label: "Nový" },
+                        { value: "stary", label: tr("Původní") },
+                        { value: "novy", label: tr("Nový") },
                       ]}
                     />
                   </div>
@@ -2133,31 +2138,31 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             </SettingRows>
           </Card>
           <Card>
-            <CardHeader title="Zobrazení zakázek" description="Způsob zobrazení seznamu na stránce Zakázky." right={hintZobrazeni.node} />
+            <CardHeader title={tr("Zobrazení zakázek")} description={tr("Způsob zobrazení seznamu na stránce Zakázky.")} right={hintZobrazeni.node} />
             {(() => {
               const bar = (w: string | number, h = 5, c = "var(--muted)", o = 0.55) => (
                 <div style={{ width: w, height: h, borderRadius: 2, background: c, opacity: o }} />
               );
               const modes: { value: DisplayMode; label: string; description: string; thumb: ReactNode }[] = [
-                { value: "list", label: "Seznam", description: "Klasické řádky pod sebou.", thumb: (
+                { value: "list", label: tr("Seznam"), description: tr("Klasické řádky pod sebou."), thumb: (
                   <div style={{ display: "flex", flexDirection: "column", gap: 4, width: "100%" }}>{bar("100%", 9)}{bar("100%", 9)}{bar("100%", 9)}</div>
                 ) },
-                { value: "grid", label: "Mřížka", description: "Karty vedle sebe.", thumb: (
+                { value: "grid", label: tr("Mřížka"), description: tr("Karty vedle sebe."), thumb: (
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, width: "100%" }}>{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}{bar("100%", 14)}</div>
                 ) },
-                { value: "compact", label: "Kompaktní", description: "Menší řádky s méně informacemi.", thumb: (
+                { value: "compact", label: tr("Kompaktní"), description: tr("Menší řádky s méně informacemi."), thumb: (
                   <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}{bar("100%", 5)}</div>
                 ) },
-                { value: "compact-extra", label: "Kompaktní extra", description: "Jeden řádek na zakázku, nejvíc zakázek na obrazovku.", thumb: (
+                { value: "compact-extra", label: tr("Kompaktní extra"), description: tr("Jeden řádek na zakázku, nejvíc zakázek na obrazovku."), thumb: (
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}{bar("100%", 3)}</div>
                 ) },
-                { value: "status-grouped", label: "Podle statusu", description: "Zakázky seskupené a seřazené podle statusu.", thumb: (
+                { value: "status-grouped", label: tr("Podle statusu"), description: tr("Zakázky seskupené a seřazené podle statusu."), thumb: (
                   <div style={{ display: "flex", flexDirection: "column", gap: 3, width: "100%" }}>
                     {bar("45%", 4, "var(--accent)", 1)}{bar("100%", 6)}{bar("100%", 6)}
                     {bar("40%", 4, "var(--warning)", 1)}{bar("100%", 6)}
                   </div>
                 ) },
-                { value: "timeline", label: "Časová osa", description: "Zakázky seskupené podle data na ose.", thumb: (
+                { value: "timeline", label: tr("Časová osa"), description: tr("Zakázky seskupené podle data na ose."), thumb: (
                   <div style={{ display: "flex", gap: 6, width: "100%" }}>
                     <div style={{ width: 2, background: "var(--border)", borderRadius: 1, position: "relative" }}>
                       <div style={{ position: "absolute", left: -2, top: 2, width: 6, height: 6, borderRadius: 3, background: "var(--accent)" }} />
@@ -2171,7 +2176,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               const selectedMode = modes.find((m) => m.value === current);
               return (
                 <>
-                  <div role="radiogroup" aria-label="Zobrazení zakázek" style={{ display: "flex", gap: "var(--space-2)", overflowX: "auto", paddingBottom: "var(--space-1)" }}>
+                  <div role="radiogroup" aria-label={tr("Zobrazení zakázek")} style={{ display: "flex", gap: "var(--space-2)", overflowX: "auto", paddingBottom: "var(--space-1)" }}>
                     {modes.map((mode) => {
                       const isSelected = current === mode.value;
                       return (
@@ -2208,13 +2213,13 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           </Card>
 
           <Card>
-            <CardHeader title="Velikost rozhraní" description="Doporučeno 100–125 %." right={hintMeritko.node} />
+            <CardHeader title={tr("Velikost rozhraní")} description={tr("Doporučeno 100–125 %.")} right={hintMeritko.node} />
             <SettingRows>
               <SettingRow
-                label={<>Měřítko <span style={{ color: "var(--accent)", marginLeft: "var(--space-2)" }}>{Math.round(uiCfg.app.uiScale * 100)}%</span></>}
+                label={<>{tr("Měřítko")} <span style={{ color: "var(--accent)", marginLeft: "var(--space-2)" }}>{Math.round(uiCfg.app.uiScale * 100)}%</span></>}
                 control={
                   <Segmented<number>
-                    ariaLabel="Měřítko rozhraní"
+                    ariaLabel={tr("Měřítko rozhraní")}
                     size="sm"
                     value={uiCfg.app.uiScale}
                     onChange={(v) => updateUi({ ...uiCfg, app: { ...uiCfg.app, uiScale: v } }, hintMeritko)}
@@ -2225,7 +2230,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             </SettingRows>
             <input
               type="range"
-              aria-label="Měřítko rozhraní (plynule)"
+              aria-label={tr("Měřítko rozhraní (plynule)")}
               min={0.85}
               max={1.35}
               step={0.05}
@@ -2236,12 +2241,12 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           </Card>
 
           <Card>
-            <CardHeader title="Ovládání a navigace" right={<>{hintFab.node}{hintZvuky.node}</>} />
+            <CardHeader title={tr("Ovládání a navigace")} right={<>{hintFab.node}{hintZvuky.node}</>} />
             <SettingRows>
               <SettingRow
                 clickable
-                label="Plovoucí tlačítko „+ Nová zakázka“"
-                description="Vpravo dole na stránkách se seznamy (ne v Nastavení a ve Fakturách). Po vypnutí zůstane jen tlačítko v záhlaví stránky Zakázky."
+                label={tr("Plovoucí tlačítko „+ Nová zakázka“")}
+                description={tr("Vpravo dole na stránkách se seznamy (ne v Nastavení a ve Fakturách). Po vypnutí zůstane jen tlačítko v záhlaví stránky Zakázky.")}
                 control={
                   <input
                     type="checkbox"
@@ -2252,8 +2257,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               />
               <SettingRow
                 clickable
-                label="Asistent postupu v detailu zakázky"
-                description="Řádek kroků od přijetí po předání s tlačítkem na další krok. Hodí se, když se s aplikací seznamujete; až postup znáte, vypněte ho a detail bude kratší."
+                label={tr("Asistent postupu v detailu zakázky")}
+                description={tr("Řádek kroků od přijetí po předání s tlačítkem na další krok. Hodí se, když se s aplikací seznamujete; až postup znáte, vypněte ho a detail bude kratší.")}
                 control={
                   <input
                     type="checkbox"
@@ -2264,8 +2269,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               />
               <SettingRow
                 clickable
-                label="Přehrávat zvuky při akcích"
-                description="Krátké zvuky při založení zakázky, uložení změn a smazání."
+                label={tr("Přehrávat zvuky při akcích")}
+                description={tr("Krátké zvuky při založení zakázky, uložení změn a smazání.")}
                 control={
                   <input
                     type="checkbox"
@@ -2281,8 +2286,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               />
               <SettingRow
                 clickable
-                label="Dnes v postranním panelu"
-                description="Přehled na jednu obrazovku: po termínu, dnešní termíny, rezervace, k převzetí, čeká na díl, přidělené vám a nepřečtené zprávy. Ve výchozím stavu v panelu není (otevře se zkratkou T nebo po přihlášení, viz níže); zapnutím se objeví v panelu jako první."
+                label={tr("Dnes v postranním panelu")}
+                description={tr("Přehled na jednu obrazovku: po termínu, dnešní termíny, rezervace, k převzetí, čeká na díl, přidělené vám a nepřečtené zprávy. Ve výchozím stavu v panelu není (otevře se zkratkou T nebo po přihlášení, viz níže); zapnutím se objeví v panelu jako první.")}
                 control={
                   <input
                     type="checkbox"
@@ -2299,33 +2304,33 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               />
               <SettingRow
                 dataTour="settings-po-prihlaseni"
-                label="Po přihlášení otevřít"
-                description="Dnes je přehled na jednu obrazovku: po termínu, dnešní termíny, rezervace, k převzetí, čeká na díl, přidělené vám a nepřečtené zprávy."
+                label={tr("Po přihlášení otevřít")}
+                description={tr("Dnes je přehled na jednu obrazovku: po termínu, dnešní termíny, rezervace, k převzetí, čeká na díl, přidělené vám a nepřečtené zprávy.")}
                 control={
                   <Segmented<"orders" | "dnes">
                     size="sm"
-                    ariaLabel="Stránka po přihlášení"
+                    ariaLabel={tr("Stránka po přihlášení")}
                     value={uiCfg.app.startPage === "dnes" ? "dnes" : "orders"}
                     onChange={(v) => updateUi({ ...uiCfg, app: { ...uiCfg.app, startPage: v } }, hintFab)}
                     options={[
-                      { value: "orders", label: "Zakázky" },
-                      { value: "dnes", label: "Dnes" },
+                      { value: "orders", label: tr("Zakázky") },
+                      { value: "dnes", label: tr("Dnes") },
                     ]}
                   />
                 }
               />
               <SettingRow
-                label="Umístění navigace"
+                label={tr("Umístění navigace")}
                 control={
                   <Segmented<SidebarPosition>
                     size="sm"
-                    ariaLabel="Umístění navigačního panelu"
+                    ariaLabel={tr("Umístění navigačního panelu")}
                     value={uiCfg.sidebar?.position ?? "left"}
                     onChange={(v) => updateUi({ ...uiCfg, sidebar: { ...uiCfg.sidebar, position: v } }, hintSidebar)}
                     options={[
-                      { value: "left", label: "Vlevo" },
-                      { value: "right", label: "Vpravo" },
-                      { value: "bottom", label: "Dole" },
+                      { value: "left", label: tr("Vlevo") },
+                      { value: "right", label: tr("Vpravo") },
+                      { value: "bottom", label: tr("Dole") },
                     ]}
                   />
                 }
@@ -2337,27 +2342,27 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           {/* Jak výrazně se ve výpisu propíše barva stavu */}
           <Card>
             <CardHeader
-              title="Zvýraznění stavu"
-              description="Jak silně se barva stavu propíše do řádku zakázky – platí pro všechny režimy zobrazení výše. Samotné barvy nastavujete u jednotlivých stavů. Kromě volby „Plné“ jsou hotové zakázky ztlumené, ať vyskočí ty, které na někoho čekají."
+              title={tr("Zvýraznění stavu")}
+              description={tr("Jak silně se barva stavu propíše do řádku zakázky – platí pro všechny režimy zobrazení výše. Samotné barvy nastavujete u jednotlivých stavů. Kromě volby „Plné“ jsou hotové zakázky ztlumené, ať vyskočí ty, které na někoho čekají.")}
               right={hintZvyrazneni.node}
             />
             {(() => {
               const volby: [ZvyrazneniStavu, string, string][] = [
-                ["jemne", "Jemné", "Řádek je lehce podbarvený barvou stavu. Doporučeno."],
-                ["vyrazne", "Výrazné", "Celý řádek se vyplní barvou stavu, hotové zakázky jsou ztlumené. Barva písma se dopočítá, ať zůstane čitelné."],
-                ["plne", "Plné", "Jako v Zakázkovém listu: každý řádek plnou barvou stavu bez průhlednosti, hotové zakázky stejně syté jako ostatní."],
-                ["zadne", "Žádné", "Jen tenký proužek vlevo a odznak vpravo."],
+                ["jemne", tr("Jemné"), tr("Řádek je lehce podbarvený barvou stavu. Doporučeno.")],
+                ["vyrazne", tr("Výrazné"), tr("Celý řádek se vyplní barvou stavu, hotové zakázky jsou ztlumené. Barva písma se dopočítá, ať zůstane čitelné.")],
+                ["plne", tr("Plné"), tr("Jako v Zakázkovém listu: každý řádek plnou barvou stavu bez průhlednosti, hotové zakázky stejně syté jako ostatní.")],
+                ["zadne", tr("Žádné"), tr("Jen tenký proužek vlevo a odznak vpravo.")],
               ];
               const aktualni = uiCfg.orders?.zvyrazneniStavu ?? VYCHOZI_ZVYRAZNENI;
               return (
                 <SettingRows>
                   <SettingRow
-                    label="Síla zvýraznění"
+                    label={tr("Síla zvýraznění")}
                     description={volby.find(([v]) => v === aktualni)?.[2]}
                     control={
                       <Segmented<ZvyrazneniStavu>
                         size="sm"
-                        ariaLabel="Zvýraznění stavu"
+                        ariaLabel={tr("Zvýraznění stavu")}
                         value={aktualni}
                         onChange={(v) => updateUi({ ...uiCfg, orders: { ...uiCfg.orders, zvyrazneniStavu: v } }, hintZvyrazneni)}
                         options={volby.map(([value, label]) => ({ value, label }))}
@@ -2372,7 +2377,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           {/* Status-grouped order configuration */}
           {uiCfg.orders?.displayMode === "status-grouped" && (
             <Card>
-              <CardHeader title="Pořadí statusů v zobrazení" description="Přesuňte statusy do požadovaného pořadí. Skryté statusy se v seznamu nezobrazí." right={hintPoradi.node} />
+              <CardHeader title={tr("Pořadí statusů v zobrazení")} description={tr("Přesuňte statusy do požadovaného pořadí. Skryté statusy se v seznamu nezobrazí.")} right={hintPoradi.node} />
               {(() => {
                 const order: string[] = uiCfg.orders?.statusGroupedOrder ?? statuses.map((s) => s.key);
                 const enabledSet = new Set(order);
@@ -2411,15 +2416,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         }}>
                           <div style={{ width: 10, height: 10, borderRadius: 5, background: color, flexShrink: 0 }} />
                           <span style={{ fontWeight: 700, fontSize: "var(--text-base)", color: "var(--text)", flex: 1 }}>{s.label}</span>
-                          <Button variant="ghost" size="sm" iconOnly aria-label="Posunout nahoru" title="Posunout nahoru" icon={<ArrowIcon dir="up" />} onClick={() => moveUp(key)} disabled={idx === 0} />
-                          <Button variant="ghost" size="sm" iconOnly aria-label="Posunout dolů" title="Posunout dolů" icon={<ArrowIcon dir="down" />} onClick={() => moveDown(key)} disabled={idx === order.length - 1} />
-                          <Button variant="ghost" size="sm" iconOnly aria-label="Skrýt status" title="Skrýt status" icon={<XIcon size={13} />} onClick={() => toggleStatus(key)} style={{ color: "var(--danger-text)" }} />
+                          <Button variant="ghost" size="sm" iconOnly aria-label={tr("Posunout nahoru")} title={tr("Posunout nahoru")} icon={<ArrowIcon dir="up" />} onClick={() => moveUp(key)} disabled={idx === 0} />
+                          <Button variant="ghost" size="sm" iconOnly aria-label={tr("Posunout dolů")} title={tr("Posunout dolů")} icon={<ArrowIcon dir="down" />} onClick={() => moveDown(key)} disabled={idx === order.length - 1} />
+                          <Button variant="ghost" size="sm" iconOnly aria-label={tr("Skrýt status")} title={tr("Skrýt status")} icon={<XIcon size={13} />} onClick={() => toggleStatus(key)} style={{ color: "var(--danger-text)" }} />
                         </div>
                       );
                     })}
                     {disabledKeys.length > 0 && (
                       <div style={{ marginTop: "var(--space-2)" }}>
-                        <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 600, marginBottom: "var(--space-1)" }}>Skryté statusy:</div>
+                        <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 600, marginBottom: "var(--space-1)" }}>{tr("Skryté statusy:")}</div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                           {disabledKeys.map((key) => {
                             const s = statuses.find((st) => st.key === key);
@@ -2441,7 +2446,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       </div>
                     )}
                     <Button variant="ghost" size="sm" onClick={() => setOrder(undefined)} style={{ alignSelf: "flex-start", marginTop: "var(--space-2)" }}>
-                      Obnovit výchozí pořadí
+                      {tr("Obnovit výchozí pořadí")}
                     </Button>
                   </div>
                 );
@@ -2451,13 +2456,13 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
           {uiCfg.orders?.displayMode === "status-grouped" && (
             <Card>
-              <CardHeader title="Pořadí zakázek ve stavech" description="Jen pro vás – ostatní v týmu mají své vlastní pořadí." right={hintRucniPoradi.node} />
+              <CardHeader title={tr("Pořadí zakázek ve stavech")} description={tr("Jen pro vás – ostatní v týmu mají své vlastní pořadí.")} right={hintRucniPoradi.node} />
               <SettingRows>
                 <SettingRow
                   clickable
                   dataTour="settings-rucni-poradi"
-                  label="Řadit zakázky ručně"
-                  description="Na počítači zakázku přetáhnete za úchyt ⋮⋮ vlevo, na telefonu šipkami. Nová zakázka, nebo zakázka přepnutá do stavu, se zařadí na konec."
+                  label={tr("Řadit zakázky ručně")}
+                  description={tr("Na počítači zakázku přetáhnete za úchyt ⋮⋮ vlevo, na telefonu šipkami. Nová zakázka, nebo zakázka přepnutá do stavu, se zařadí na konec.")}
                   control={
                     <input
                       type="checkbox"
@@ -2473,27 +2478,27 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   size="sm"
                   style={{ marginTop: "var(--space-2)" }}
                   onClick={() => {
-                    if (!window.confirm("Zapomenout ruční pořadí zakázek? Zakázky se seřadí zase od nejnovější.")) return;
+                    if (!window.confirm(tr("Zapomenout ruční pořadí zakázek? Zakázky se seřadí zase od nejnovější."))) return;
                     zrusitVsechnoPoradi();
                     hintRucniPoradi.show();
                   }}
                 >
-                  Zrušit ruční pořadí
+                  {tr("Zrušit ruční pořadí")}
                 </Button>
               )}
             </Card>
           )}
-          <Advanced label="Pokročilé: výkon a efekty">
+          <Advanced label={tr("Pokročilé: výkon a efekty")}>
           <Card>
             <CardHeader
-              title="Výkon"
-              description="Rozostření za průhlednými panely je náročné na grafiku. Pokud aplikace sekne při posouvání, omezením efektů se chod znatelně zrychlí. Na Windows a ve webové verzi je to zapnuté od začátku. Volba platí jen pro tohle zařízení – na ostatní se nepřenáší."
+              title={tr("Výkon")}
+              description={tr("Rozostření za průhlednými panely je náročné na grafiku. Pokud aplikace sekne při posouvání, omezením efektů se chod znatelně zrychlí. Na Windows a ve webové verzi je to zapnuté od začátku. Volba platí jen pro tohle zařízení – na ostatní se nepřenáší.")}
               right={hintEfekty.node}
             />
             <SettingRows>
               <SettingRow
                 clickable
-                label="Omezit efekty (rychlejší chod)"
+                label={tr("Omezit efekty (rychlejší chod)")}
                 control={
                   <input
                     type="checkbox"
@@ -2517,15 +2522,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "appearance_modules" && (
         <Card>
           <CardHeader
-            title="Moduly"
-            description="Části aplikace, které jdou vypnout, pokud je nepoužíváte."
+            title={tr("Moduly")}
+            description={tr("Části aplikace, které jdou vypnout, pokud je nepoužíváte.")}
             right={hintModuly.node}
           />
           <SettingRows>
             <SettingRow
               clickable
-              label="Faktury"
-              description="Stránka Faktury a tlačítka „Vystavit fakturu“ / „Přejít na fakturu“ u zakázek. Vypněte, pokud používáte vlastní fakturační systém."
+              label={tr("Faktury")}
+              description={tr("Stránka Faktury a tlačítka „Vystavit fakturu“ / „Přejít na fakturu“ u zakázek. Vypněte, pokud používáte vlastní fakturační systém.")}
               control={
                 <input
                   type="checkbox"
@@ -2580,24 +2585,24 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "orders_filters" && (
         <>
           <Card>
-            <CardHeader title="Stránkování" description="Počet zakázek na stránce v seznamu. „Vše“ zobrazí všechny zakázky bez stránkování." right={hintStrankovani.node} />
+            <CardHeader title={tr("Stránkování")} description={tr("Počet zakázek na stránce v seznamu. „Vše“ zobrazí všechny zakázky bez stránkování.")} right={hintStrankovani.node} />
             <SettingRows>
               <SettingRow
-                label="Zakázek na stránce"
+                label={tr("Zakázek na stránce")}
                 control={
                   <Segmented
                     size="sm"
-                    ariaLabel="Počet zakázek na stránce"
+                    ariaLabel={tr("Počet zakázek na stránce")}
                     value={uiCfg.orders.pageSize}
                     onChange={(value) => updateUi({ ...uiCfg, orders: { ...uiCfg.orders, pageSize: value } }, hintStrankovani)}
-                    options={ORDERS_PAGE_SIZE_CHOICES.map(({ value, label }) => ({ value, label }))}
+                    options={ORDERS_PAGE_SIZE_CHOICES.map(({ value, label }) => ({ value, label: trD(label) }))}
                   />
                 }
               />
             </SettingRows>
           </Card>
           <Card>
-            <CardHeader title="Rychlé filtry zakázek" description="Statusy, které se zobrazí jako rychlé filtry na stránce Zakázky." right={hintFiltry.node} />
+            <CardHeader title={tr("Rychlé filtry zakázek")} description={tr("Statusy, které se zobrazí jako rychlé filtry na stránce Zakázky.")} right={hintFiltry.node} />
             <SettingRows>
               {statuses.map((s) => {
                 const checked = selectedQuick.includes(s.key);
@@ -2616,7 +2621,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         >
                           {s.label}
                         </span>
-                        {s.isFinal && <span style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "var(--muted)" }}>FINÁLNÍ</span>}
+                        {s.isFinal && <span style={{ fontSize: "var(--text-xs)", fontWeight: 800, color: "var(--muted)" }}>{tr("FINÁLNÍ")}</span>}
                       </span>
                     }
                     control={<input type="checkbox" checked={checked} onChange={() => { toggleQuick(s.key); hintFiltry.show(); }} />}
@@ -2627,8 +2632,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           </Card>
           <Card>
             <CardHeader
-              title="Další filtry zakázek"
-              description="Filtry, které se ukážou nad seznamem zakázek vedle filtru podle stavu. V přehledu pak u každého vyberete hodnotu, třeba jen zakázky, které přišly poštou. Na začátku jsou zapnuté Převzetí a Odevzdání."
+              title={tr("Další filtry zakázek")}
+              description={tr("Filtry, které se ukážou nad seznamem zakázek vedle filtru podle stavu. V přehledu pak u každého vyberete hodnotu, třeba jen zakázky, které přišly poštou. Na začátku jsou zapnuté Převzetí a Odevzdání.")}
               right={hintDalsiFiltry.node}
             />
             <SettingRows>
@@ -2640,12 +2645,12 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     key={k}
                     clickable
                     dataTour={`settings-dalsi-filtr-${k}`}
-                    label={POPISY_FILTRU[k].nazev}
-                    description={POPISY_FILTRU[k].popis}
+                    label={trD(POPISY_FILTRU[k].nazev)}
+                    description={trD(POPISY_FILTRU[k].popis)}
                     control={
                       <input
                         type="checkbox"
-                        aria-label={`Filtr ${POPISY_FILTRU[k].nazev} v přehledu zakázek`}
+                        aria-label={tr("Filtr {nazev} v přehledu zakázek", { nazev: trD(POPISY_FILTRU[k].nazev) })}
                         checked={checked}
                         onChange={() => {
                           const dalsi = normalizujDostupneFiltry(checked ? zapnute.filter((x) => x !== k) : [...zapnute, k]);
@@ -2665,15 +2670,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "orders_reklamace" && (
         <Card data-tour="settings-zaruka-opravy">
           <CardHeader
-            title="Záruka na opravu"
-            description="Při vydání zakázky se na ni zapíše, do kdy platí záruka: datum vydání + nejdelší záruka z provedených oprav. Opravy z ceníku můžou mít vlastní délku (Zařízení → oprava → Záruka); ostatní dostanou výchozí. Při zakládání reklamace pak jobi ukáže, jestli je zakázka ještě v záruce."
+            title={tr("Záruka na opravu")}
+            description={tr("Při vydání zakázky se na ni zapíše, do kdy platí záruka: datum vydání + nejdelší záruka z provedených oprav. Opravy z ceníku můžou mít vlastní délku (Zařízení → oprava → Záruka); ostatní dostanou výchozí. Při zakládání reklamace pak jobi ukáže, jestli je zakázka ještě v záruce.")}
             right={hintZaruka.node}
           />
           <SettingRows>
             <SettingRow
               dataTour="settings-zaruka-spotrebitel"
-              label="Výchozí záruka na opravu – spotřebitel"
-              description="Zákazník bez IČO na zakázce. Zákonná lhůta pro spotřebitele je 24 měsíců."
+              label={tr("Výchozí záruka na opravu – spotřebitel")}
+              description={tr("Zákazník bez IČO na zakázce. Zákonná lhůta pro spotřebitele je 24 měsíců.")}
               control={
                 <InputWithUnit
                     type="number"
@@ -2684,16 +2689,16 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     onChange={(e) => setZarukaSpotrebitelText(e.target.value)}
                     disabled={!!supabase && firmaNactenaPro !== activeServiceId}
                     onBlur={(e) => { void saveZarukaOpravy("spotrebitel", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
-                    aria-label="Výchozí záruka na opravu pro spotřebitele v měsících"
-                    unit="měsíců"
+                    aria-label={tr("Výchozí záruka na opravu pro spotřebitele v měsících")}
+                    unit={tr("měsíců")}
                     width={150}
                   />
               }
             />
             <SettingRow
               dataTour="settings-zaruka-firma"
-              label="Výchozí záruka na opravu – firma"
-              description="Zákazník s IČO na zakázce. 0 = bez záruky."
+              label={tr("Výchozí záruka na opravu – firma")}
+              description={tr("Zákazník s IČO na zakázce. 0 = bez záruky.")}
               control={
                 <InputWithUnit
                     type="number"
@@ -2704,8 +2709,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     onChange={(e) => setZarukaFirmaText(e.target.value)}
                     disabled={!!supabase && firmaNactenaPro !== activeServiceId}
                     onBlur={(e) => { void saveZarukaOpravy("firma", e.target.value).then((ok) => { if (ok) hintZaruka.show(); }); }}
-                    aria-label="Výchozí záruka na opravu pro firmu v měsících"
-                    unit="měsíců"
+                    aria-label={tr("Výchozí záruka na opravu pro firmu v měsících")}
+                    unit={tr("měsíců")}
                     width={150}
                   />
               }
@@ -2715,12 +2720,12 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       )}
       {section.subsection === "orders_reklamace" && (
         <Card>
-          <CardHeader title="Reklamace v seznamu" description="V záložce Aktivní jsou aktivní reklamace vždy pod zakázkami v bloku „Aktivní reklamace“ – nejnovějších 20, další tlačítkem Zobrazit další. Tady nastavíte, jestli se reklamace mají navíc míchat mezi zakázky podle data i v záložkách Vše a Dokončené." right={hintReklamace.node} />
+          <CardHeader title={tr("Reklamace v seznamu")} description={tr("V záložce Aktivní jsou aktivní reklamace vždy pod zakázkami v bloku „Aktivní reklamace“ – nejnovějších 20, další tlačítkem Zobrazit další. Tady nastavíte, jestli se reklamace mají navíc míchat mezi zakázky podle data i v záložkách Vše a Dokončené.")} right={hintReklamace.node} />
           <SettingRows>
             <SettingRow
               clickable
               dataTour="settings-reklamace-v-seznamu"
-              label="Zobrazit reklamace i v záložkách Vše a Dokončené"
+              label={tr("Zobrazit reklamace i v záložkách Vše a Dokončené")}
               control={
                 <input
                   type="checkbox"
@@ -2737,22 +2742,22 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "communication_chat" && (
         <Card>
           <CardHeader
-            title="Chat týmu"
-            description="Zprávy mezi lidmi v servisu: kanál celého servisu, kanál každé pobočky (jen pro ty, kdo na ni vidí) a soukromé zprávy. Ve zprávě jde zmínit zakázku (#SN26000012) nebo zákazníka (#Pavel Konečný) a kolegu (@Aleki). Zdarma, pro každý servis."
+            title={tr("Chat týmu")}
+            description={tr("Zprávy mezi lidmi v servisu: kanál celého servisu, kanál každé pobočky (jen pro ty, kdo na ni vidí) a soukromé zprávy. Ve zprávě jde zmínit zakázku (#SN26000012) nebo zákazníka (#Pavel Konečný) a kolegu (@Aleki). Zdarma, pro každý servis.")}
           />
           <SettingRows>
             <SettingRow
               clickable
               dataTour="settings-chat-zapnuty"
-              label="Chat zapnutý"
-              description="Vpravo dole vedle tlačítka nové zakázky se ukáže bublina s obálkou a počtem nepřečtených zpráv. Vypnutí chat schová všem, zprávy zůstanou uložené."
+              label={tr("Chat zapnutý")}
+              description={tr("Vpravo dole vedle tlačítka nové zakázky se ukáže bublina s obálkou a počtem nepřečtených zpráv. Vypnutí chat schová všem, zprávy zůstanou uložené.")}
               control={<input type="checkbox" checked={chatZapnuty} onChange={(e) => { void saveChatZapnuty(e.target.checked); }} />}
             />
             <SettingRow
               dataTour="settings-chat-upozorneni"
-              label="Zvuk a upozornění"
-              description="Zvuk a systémová upozornění si každý zapíná sám v panelu chatu (ikona zvonku); platí pro jeho zařízení."
-              control={<span style={{ fontSize: 12, color: "var(--muted)" }}>v panelu chatu</span>}
+              label={tr("Zvuk a upozornění")}
+              description={tr("Zvuk a systémová upozornění si každý zapíná sám v panelu chatu (ikona zvonku); platí pro jeho zařízení.")}
+              control={<span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("v panelu chatu")}</span>}
             />
           </SettingRows>
         </Card>
@@ -2761,15 +2766,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {section.subsection === "orders_prace" && (
         <Card>
           <CardHeader
-            title="Hodinová práce"
-            description="V zakázce jde k opravám přidat položku „Hodinová práce“: hodiny × sazba, s technikem. Na fakturu a dokumenty jde jako hodiny × Kč/h."
+            title={tr("Hodinová práce")}
+            description={tr("V zakázce jde k opravám přidat položku „Hodinová práce“: hodiny × sazba, s technikem. Na fakturu a dokumenty jde jako hodiny × Kč/h.")}
             right={hintSazba.node}
           />
           <SettingRows>
             <SettingRow
               dataTour="settings-prace-sazba"
-              label="Výchozí hodinová sazba"
-              description="Předvyplní se u každé nové hodinové práce; u konkrétní zakázky ji lze přepsat. Prázdné = sazbu zadává technik pokaždé."
+              label={tr("Výchozí hodinová sazba")}
+              description={tr("Předvyplní se u každé nové hodinové práce; u konkrétní zakázky ji lze přepsat. Prázdné = sazbu zadává technik pokaždé.")}
               control={
                 <InputWithUnit
                     type="number"
@@ -2780,8 +2785,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     disabled={!!supabase && firmaNactenaPro !== activeServiceId}
                     onBlur={(e) => { void saveHodinovaSazba(e.target.value).then((ok) => { if (ok) hintSazba.show(); }); }}
                     placeholder="800"
-                    aria-label="Výchozí hodinová sazba v Kč za hodinu"
-                    unit="Kč/h"
+                    aria-label={tr("Výchozí hodinová sazba v Kč za hodinu")}
+                    unit={tr("Kč/h")}
                     width={160}
                   />
               }
@@ -2789,8 +2794,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             <SettingRow
               clickable
               dataTour="settings-prace-stopky"
-              label="Stopky na zakázce"
-              description="V detailu zakázky karta „Čas na opravě“: technik spustí a zastaví práci, vidí se, kdo právě pracuje a kolik času zakázka stála. Odpracovaný čas jde do KPI techniků ve Statistikách."
+              label={tr("Stopky na zakázce")}
+              description={tr("V detailu zakázky karta „Čas na opravě“: technik spustí a zastaví práci, vidí se, kdo právě pracuje a kolik času zakázka stála. Odpracovaný čas jde do KPI techniků ve Statistikách.")}
               control={
                 <input
                   type="checkbox"
@@ -2802,15 +2807,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             {casNaOprave && (
               <SettingRow
                 dataTour="settings-prace-zaokrouhleni"
-                label="Zaokrouhlení naměřeného času"
-                description="Když se čas ze stopek přidá do zakázky jako hodinová práce, zaokrouhlí se nahoru na započatý krok. Bez zaokrouhlení se účtují minuty (na setiny hodiny)."
+                label={tr("Zaokrouhlení naměřeného času")}
+                description={tr("Když se čas ze stopek přidá do zakázky jako hodinová práce, zaokrouhlí se nahoru na započatý krok. Bez zaokrouhlení se účtují minuty (na setiny hodiny).")}
                 control={
                   <select
-                    aria-label="Zaokrouhlení naměřeného času"
+                    aria-label={tr("Zaokrouhlení naměřeného času")}
                     value={zaokrouhleniPrace}
                     onChange={(e) => { void saveZaokrouhleniPrace(Number(e.target.value)).then((ok) => { if (ok) hintSazba.show(); }); }}
                   >
-                    {ZAOKROUHLENI_PRACE.map((z) => <option key={z.minut} value={z.minut}>{z.label}</option>)}
+                    {ZAOKROUHLENI_PRACE.map((z) => <option key={z.minut} value={z.minut}>{trD(z.label)}</option>)}
                   </select>
                 }
               />
@@ -2822,13 +2827,13 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {/* ZAKÁZKY - POVINNÁ POLE */}
       {section.subsection === "orders_required_fields" && (
         <Card>
-          <CardHeader title="Povinná pole u zakázky" description="U nové zakázky a při úpravě: která pole musí uživatel vyplnit." right={hintPovinne.node} />
+          <CardHeader title={tr("Povinná pole u zakázky")} description={tr("U nové zakázky a při úpravě: která pole musí uživatel vyplnit.")} right={hintPovinne.node} />
           <SettingRows>
             <SettingRow
               clickable
               dataTour="settings-povinny-telefon"
-              label="Telefon zákazníka povinný"
-              description="Po vypnutí lze zakázku uložit i bez telefonu (pole zůstane volitelné)."
+              label={tr("Telefon zákazníka povinný")}
+              description={tr("Po vypnutí lze zakázku uložit i bez telefonu (pole zůstane volitelné).")}
               control={
                 <input
                   type="checkbox"
@@ -2859,20 +2864,20 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           {/* Kotvy data-tour patří průvodci „JobiDocs a tisk“ (lib/pruvodci). */}
           <Card data-tour="settings-tisk-jobidocs">
             <CardHeader
-              title="Šablony dokumentů"
+              title={tr("Šablony dokumentů")}
               description={
                 <>
-                  Vzhled dokumentů (rozvržení, sekce, logo, razítko, design a vlastní texty) se upravuje v aplikaci <strong>JobiDocs</strong>.
+                  <Tr t="Vzhled dokumentů (rozvržení, sekce, logo, razítko, design a vlastní texty) se upravuje v aplikaci <strong>JobiDocs</strong>." strong={(o) => <strong>{o}</strong>} />{" "}
                   {isDesktop()
-                    ? " Zde v Nastavení se nastavuje jen automatický tisk."
-                    : " Ve webové verzi se tiskne přímo z prohlížeče a nastavený vzhled se použije; upravit ho jde tady v části Šablony dokumentů nebo v JobiDocs na počítači."}
+                    ? tr("Zde v Nastavení se nastavuje jen automatický tisk.")
+                    : tr("Ve webové verzi se tiskne přímo z prohlížeče a nastavený vzhled se použije; upravit ho jde tady v části Šablony dokumentů nebo v JobiDocs na počítači.")}
                 </>
               }
             />
             {!isDesktop() && (
               <div>
                 <Button variant="primary" onClick={() => requestSection(sectionFor("documents_sablony"))}>
-                  Upravit šablony dokumentů
+                  {tr("Upravit šablony dokumentů")}
                 </Button>
               </div>
             )}
@@ -2894,7 +2899,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     }
                   }}
                 >
-                  {jobiDocsConnected ? "Otevřít JobiDocs" : "Spustit JobiDocs"}
+                  {jobiDocsConnected ? tr("Otevřít JobiDocs") : tr("Spustit JobiDocs")}
                 </Button>
                 <span style={{
                   display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", fontWeight: 600,
@@ -2904,21 +2909,21 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     width: 8, height: 8, borderRadius: "50%", display: "inline-block",
                     background: jobiDocsConnected === true ? "var(--success)" : jobiDocsConnected === false ? "var(--muted)" : "var(--warning)",
                   }} />
-                  {jobiDocsConnected === true ? "Připojeno" : jobiDocsConnected === false ? "Nepřipojeno" : "Kontroluji…"}
+                  {jobiDocsConnected === true ? tr("Připojeno") : jobiDocsConnected === false ? tr("Nepřipojeno") : tr("Kontroluji…")}
                 </span>
               </div>
             )}
           </Card>
           <Card data-tour="settings-tisk-automaticky">
             <CardHeader
-              title="Automatický tisk"
-              description="Kdy se má automaticky otevřít dialog tisku – při vytvoření zakázky/reklamace nebo při přepnutí do stavu."
+              title={tr("Automatický tisk")}
+              description={tr("Kdy se má automaticky otevřít dialog tisku – při vytvoření zakázky/reklamace nebo při přepnutí do stavu.")}
               right={hintTisk.node}
             />
             {autoPrintFormLoading ? (
-              <div style={{ padding: "var(--space-4)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)" }}>Načítání…</div>
+              <div style={{ padding: "var(--space-4)", textAlign: "center", color: "var(--muted)", fontSize: "var(--text-base)" }}>{tr("Načítání…")}</div>
             ) : autoPrintNenacteno ? (
-              <NastaveniNenacteno co="Automatický tisk" onZnovu={() => setAutoPrintPokus((n) => n + 1)} />
+              <NastaveniNenacteno co={tr("Automatický tisk")} onZnovu={() => setAutoPrintPokus((n) => n + 1)} />
             ) : (() => {
               type AutoPrintForm = typeof autoPrintForm;
               const ulozAutoPrint = async (patch: Partial<AutoPrintForm>) => {
@@ -2928,11 +2933,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 if (ok) { hintTisk.show(); return; }
                 const zpet = Object.fromEntries(Object.keys(patch).map((k) => [k, pred[k as keyof AutoPrintForm]])) as Partial<AutoPrintForm>;
                 setAutoPrintForm((f) => ({ ...f, ...zpet }));
-                showToast("Automatický tisk se nepodařilo uložit.", "error");
+                showToast(tr("Automatický tisk se nepodařilo uložit."), "error");
               };
               const statusSelect = (value: string | null, onChange: (v: string | null) => void, label: string) => (
                 <select aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
-                  <option value="">— žádný —</option>
+                  <option value="">{tr("— žádný —")}</option>
                   {statuses.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                 </select>
               );
@@ -2941,26 +2946,26 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               );
               return (
                 <div>
-                  {skupina("Zakázkový list")}
+                  {skupina(tr("Zakázkový list"))}
                   <SettingRows>
-                    <SettingRow clickable label="Tisknout při vytvoření zakázky" control={<input type="checkbox" checked={autoPrintForm.ticketListOnCreate} onChange={(e) => ulozAutoPrint({ ticketListOnCreate: e.target.checked })} />} />
-                    <SettingRow label="Tisknout při přepnutí do stavu" control={statusSelect(autoPrintForm.ticketListOnStatusKey, (v) => ulozAutoPrint({ ticketListOnStatusKey: v }), "Zakázkový list – tisknout při přepnutí do stavu")} />
+                    <SettingRow clickable label={tr("Tisknout při vytvoření zakázky")} control={<input type="checkbox" checked={autoPrintForm.ticketListOnCreate} onChange={(e) => ulozAutoPrint({ ticketListOnCreate: e.target.checked })} />} />
+                    <SettingRow label={tr("Tisknout při přepnutí do stavu")} control={statusSelect(autoPrintForm.ticketListOnStatusKey, (v) => ulozAutoPrint({ ticketListOnStatusKey: v }), tr("Zakázkový list – tisknout při přepnutí do stavu"))} />
                   </SettingRows>
-                  {skupina("Záruční list")}
+                  {skupina(tr("Záruční list"))}
                   <SettingRows>
-                    <SettingRow clickable label="Tisknout při vytvoření zakázky" control={<input type="checkbox" checked={autoPrintForm.warrantyOnCreate} onChange={(e) => ulozAutoPrint({ warrantyOnCreate: e.target.checked })} />} />
-                    <SettingRow label="Tisknout při přepnutí do stavu" control={statusSelect(autoPrintForm.warrantyOnStatusKey, (v) => ulozAutoPrint({ warrantyOnStatusKey: v }), "Záruční list – tisknout při přepnutí do stavu")} />
+                    <SettingRow clickable label={tr("Tisknout při vytvoření zakázky")} control={<input type="checkbox" checked={autoPrintForm.warrantyOnCreate} onChange={(e) => ulozAutoPrint({ warrantyOnCreate: e.target.checked })} />} />
+                    <SettingRow label={tr("Tisknout při přepnutí do stavu")} control={statusSelect(autoPrintForm.warrantyOnStatusKey, (v) => ulozAutoPrint({ warrantyOnStatusKey: v }), tr("Záruční list – tisknout při přepnutí do stavu"))} />
                   </SettingRows>
                   {/* Obal kvůli kotvě průvodce – zvýrazní obě skupiny reklamací naráz. */}
                   <div data-tour="settings-tisk-reklamace">
-                    {skupina("Přijetí reklamace")}
+                    {skupina(tr("Přijetí reklamace"))}
                     <SettingRows>
-                      <SettingRow clickable label="Tisknout při vytvoření reklamace" control={<input type="checkbox" checked={autoPrintForm.prijetiReklamaceOnCreate} onChange={(e) => ulozAutoPrint({ prijetiReklamaceOnCreate: e.target.checked })} />} />
-                      <SettingRow label="Tisknout při přepnutí do stavu" control={statusSelect(autoPrintForm.prijetiReklamaceOnStatusKey, (v) => ulozAutoPrint({ prijetiReklamaceOnStatusKey: v }), "Přijetí reklamace – tisknout při přepnutí do stavu")} />
+                      <SettingRow clickable label={tr("Tisknout při vytvoření reklamace")} control={<input type="checkbox" checked={autoPrintForm.prijetiReklamaceOnCreate} onChange={(e) => ulozAutoPrint({ prijetiReklamaceOnCreate: e.target.checked })} />} />
+                      <SettingRow label={tr("Tisknout při přepnutí do stavu")} control={statusSelect(autoPrintForm.prijetiReklamaceOnStatusKey, (v) => ulozAutoPrint({ prijetiReklamaceOnStatusKey: v }), tr("Přijetí reklamace – tisknout při přepnutí do stavu"))} />
                     </SettingRows>
-                    {skupina("Vydání reklamace")}
+                    {skupina(tr("Vydání reklamace"))}
                     <SettingRows>
-                      <SettingRow label="Tisknout při přepnutí do stavu" control={statusSelect(autoPrintForm.vydaniReklamaceOnStatusKey, (v) => ulozAutoPrint({ vydaniReklamaceOnStatusKey: v }), "Vydání reklamace – tisknout při přepnutí do stavu")} />
+                      <SettingRow label={tr("Tisknout při přepnutí do stavu")} control={statusSelect(autoPrintForm.vydaniReklamaceOnStatusKey, (v) => ulozAutoPrint({ vydaniReklamaceOnStatusKey: v }), tr("Vydání reklamace – tisknout při přepnutí do stavu"))} />
                     </SettingRows>
                   </div>
                 </div>
@@ -2986,30 +2991,30 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 <ThemeLogo size={64} />
               </div>
               <div>
-                <div style={{ fontWeight: 950, fontSize: "var(--text-lg)", marginBottom: 4, color: "var(--text)" }}>Jobi</div>
+                <div style={{ fontWeight: 950, fontSize: "var(--text-lg)", marginBottom: 4, color: "var(--text)" }}>{tr("Jobi")}</div>
                 <div style={{ fontSize: "var(--text-base)", color: "var(--muted)" }}>
-                  Evidence zakázek a zákazníků pro servisy. Tisk a export dokumentů přes JobiDocs.
+                  {tr("Evidence zakázek a zákazníků pro servisy. Tisk a export dokumentů přes JobiDocs.")}
                 </div>
               </div>
             </div>
           </Card>
           {onStartTour && (
             <Card>
-              <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>Průvodce aplikací</div>
+              <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>{tr("Průvodce aplikací")}</div>
               <div style={{ fontSize: "var(--text-base)", color: "var(--muted)", marginBottom: 16 }}>
-                Spusťte průvodce – provede vás krok za krokem po celé aplikaci a u každé části ukáže, co a jak funguje.
+                {tr("Spusťte průvodce – provede vás krok za krokem po celé aplikaci a u každé části ukáže, co a jak funguje.")}
               </div>
-              <Button variant="primary" onClick={onStartTour}>Spustit průvodce</Button>
+              <Button variant="primary" onClick={onStartTour}>{tr("Spustit průvodce")}</Button>
             </Card>
           )}
           <Card>
-            <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>Pro podporu</div>
+            <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>{tr("Pro podporu")}</div>
             <div style={{ fontSize: "var(--text-base)", color: "var(--muted)", marginBottom: 12 }}>
-              Tyto údaje můžete poskytnout při řešení problému (kliknutím zkopírujete).
+              {tr("Tyto údaje můžete poskytnout při řešení problému (kliknutím zkopírujete).")}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, fontFamily: "ui-monospace, monospace", fontSize: "var(--text-sm)" }}>
               <div
-                title="Kliknutím zkopírovat"
+                title={tr("Kliknutím zkopírovat")}
                 onClick={() => session?.user?.id && kopirovat(session.user.id)}
                 style={{
                   padding: "8px 12px",
@@ -3021,11 +3026,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   color: "var(--text)",
                 }}
               >
-                <span style={{ color: "var(--muted)", marginRight: 8 }}>userId:</span>
+                <span style={{ color: "var(--muted)", marginRight: 8 }}>{tr("userId:")}</span>
                 {session?.user?.id ?? "—"}
               </div>
               <div
-                title="Kliknutím zkopírovat"
+                title={tr("Kliknutím zkopírovat")}
                 onClick={() => activeServiceId && kopirovat(activeServiceId)}
                 style={{
                   padding: "8px 12px",
@@ -3037,11 +3042,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   color: "var(--text)",
                 }}
               >
-                <span style={{ color: "var(--muted)", marginRight: 8 }}>serviceId:</span>
+                <span style={{ color: "var(--muted)", marginRight: 8 }}>{tr("serviceId:")}</span>
                 {activeServiceId ?? "—"}
               </div>
               <div
-                title="Kliknutím zkopírovat"
+                title={tr("Kliknutím zkopírovat")}
                 onClick={() => kopirovat(appVersion)}
                 style={{
                   padding: "8px 12px",
@@ -3053,7 +3058,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   color: "var(--text)",
                 }}
               >
-                <span style={{ color: "var(--muted)", marginRight: 8 }}>verze:</span>
+                <span style={{ color: "var(--muted)", marginRight: 8 }}>{tr("verze:")}</span>
                 {appVersion}
               </div>
 
@@ -3064,7 +3069,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                 a mohly být příčinou.
               */}
               <div
-                title="Kliknutím zkopírovat. Uveďte při hlášení problému."
+                title={tr("Kliknutím zkopírovat. Uveďte při hlášení problému.")}
                 onClick={() => kopirovat(getSessionId())}
                 style={{
                   marginTop: "var(--space-2)",
@@ -3075,7 +3080,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   color: "var(--muted)",
                 }}
               >
-                <span style={{ marginRight: 8 }}>ID relace:</span>
+                <span style={{ marginRight: 8 }}>{tr("ID relace:")}</span>
                 {getSessionId()}
               </div>
             </div>
@@ -3086,11 +3091,11 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
       {/* AKTUALIZACE (samostatná subsekce) */}
       {section.subsection === "about_updates" && (
         <Card>
-          <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>Aktualizace</div>
+          <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>{tr("Aktualizace")}</div>
           {typeof window !== "undefined" && !!(window as any).__TAURI_INTERNALS__ ? (
             <AppUpdateCard />
           ) : (
-            <div style={{ fontSize: "var(--text-base)", color: "var(--muted)" }}>Aktualizace jsou dostupné pouze v desktopové aplikaci.</div>
+            <div style={{ fontSize: "var(--text-base)", color: "var(--muted)" }}>{tr("Aktualizace jsou dostupné pouze v desktopové aplikaci.")}</div>
           )}
         </Card>
       )}
@@ -3099,9 +3104,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 
       <ConfirmDialog
         open={statusToDelete != null}
-        title="Smazat status"
-        message={`Opravdu smazat status „${statusToDelete?.label ?? ""}“? Pokud ho používají zakázky, smazání se zamítne.`}
-        confirmLabel="Smazat"
+        title={tr("Smazat status")}
+        message={tr("Opravdu smazat status „{label}“? Pokud ho používají zakázky, smazání se zamítne.", { label: statusToDelete?.label ?? "" })}
+        confirmLabel={tr("Smazat")}
         variant="danger"
         onCancel={() => setStatusToDelete(null)}
         onConfirm={async () => {
@@ -3139,9 +3144,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
 function FunkceTarifu({ nazev }: { nazev: string }) {
   return (
     <Card>
-      <CardHeader title={nazev} description="Součást tarifu Business a Enterprise." />
+      <CardHeader title={nazev} description={tr("Součást tarifu Business a Enterprise.")} />
       <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
-        Tarif změníte v Nastavení → Firma → Předplatné. Stávající data zůstanou zachovaná.
+        {tr("Tarif změníte v Nastavení → Firma → Předplatné. Stávající data zůstanou zachovaná.")}
       </div>
     </Card>
   );
