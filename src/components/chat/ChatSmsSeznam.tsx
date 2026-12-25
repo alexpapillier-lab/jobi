@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { popisZakazkySms, rozdelSmsProChat } from "../../lib/chatSms";
 import { barvaKolecka, casVSeznamu, inicialy, jmenoRadku, nahledZpravy, posledniNedorucena, type SmsPrehledRadek } from "../../lib/smsPrehled";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Seznam SMS konverzací se zákazníky v chatu týmu („Zákazníci – SMS“).
@@ -36,24 +37,24 @@ export function ChatSmsSeznam({ radky, nacitam, chyba, vybranyId, zvyraznitVybra
   const skupiny = useMemo(() => {
     const s = rozdelSmsProChat(radky);
     return [
-      { nazev: "Nová odpověď", polozky: s.nove },
-      { nazev: s.nove.length ? "Ostatní" : "", polozky: s.ostatni },
+      { nazev: tr("Nová odpověď"), polozky: s.nove },
+      { nazev: s.nove.length ? tr("Ostatní") : "", polozky: s.ostatni },
     ];
   }, [radky]);
 
   if (radky.length === 0) {
     return (
       <div style={{ color: chyba ? "var(--danger)" : "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: "24px 12px" }}>
-        {nacitam ? "Načítám…" : chyba ? "SMS konverzace se nepodařilo načíst." : "Zatím žádné SMS se zákazníky."}
+        {nacitam ? tr("Načítám…") : chyba ? tr("SMS konverzace se nepodařilo načíst.") : tr("Zatím žádné SMS se zákazníky.")}
       </div>
     );
   }
 
   return (
-    <div role="listbox" aria-label="SMS konverzace se zákazníky" data-chat-sms-seznam style={{ display: "flex", flexDirection: "column", padding: "4px 6px 8px" }}>
+    <div role="listbox" aria-label={tr("SMS konverzace se zákazníky")} data-chat-sms-seznam style={{ display: "flex", flexDirection: "column", padding: "4px 6px 8px" }}>
       {skupiny.map((s) =>
         s.polozky.length === 0 ? null : (
-          <div key={s.nazev || "vse"} role="group" aria-label={s.nazev || "Konverzace"}>
+          <div key={s.nazev || "vse"} role="group" aria-label={s.nazev || tr("Konverzace")}>
             {s.nazev && <div style={nadpisSkupiny}>{s.nazev}</div>}
             {s.polozky.map((r) => {
               const jmeno = jmenoRadku(r);
@@ -65,7 +66,7 @@ export function ChatSmsSeznam({ radky, nacitam, chyba, vybranyId, zvyraznitVybra
                   type="button"
                   role="option"
                   aria-selected={r.id === vybranyId}
-                  aria-label={`${jmeno}, ${popisZakazkySms(r)}${nep ? `, ${r.neprectene} nepřečtených` : ""}`}
+                  aria-label={`${jmeno}, ${popisZakazkySms(r)}${nep ? tr(", {pocet} nepřečtených", { pocet: r.neprectene }) : ""}`}
                   data-sms-konverzace={r.id}
                   onClick={() => onVyber(r)}
                   style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", border: "none", borderRadius: 10, padding: "7px 8px", margin: "1px 0", background: zvyraznitVybrany && r.id === vybranyId ? "var(--accent-soft)" : "transparent", color: "var(--text)", cursor: "pointer", font: "inherit" }}
@@ -80,7 +81,7 @@ export function ChatSmsSeznam({ radky, nacitam, chyba, vybranyId, zvyraznitVybra
                     </span>
                     <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{popisZakazkySms(r)}</span>
                     <span style={{ display: "block", fontSize: 12.5, color: nedorucena ? "var(--danger)" : nep ? "var(--text)" : "var(--muted)", fontWeight: nep ? 700 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {nedorucena ? "⚠ Nedoručeno · " : ""}
+                      {nedorucena ? tr("⚠ Nedoručeno · ") : ""}
                       {nahledZpravy(r, 90)}
                     </span>
                   </span>

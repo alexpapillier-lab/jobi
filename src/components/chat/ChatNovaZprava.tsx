@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Kanal } from "../../lib/chat";
 import { EditIcon } from "../icons";
 import { Avatar } from "./ChatZprava";
+import { tr } from "../../i18n/preklad";
 
 /** Lidé pro výběr: podle jména, hledání bez ohledu na velikost písmen a diakritiku. */
 export function vyberLidi(kanaly: readonly Kanal[], dotaz: string): Kanal[] {
@@ -37,12 +38,12 @@ export function ChatNovaZprava({ kanaly, onVyber, sPopiskem }: { kanaly: readonl
   const vyber = (kanal: string) => { setOtevreno(false); setDotaz(""); onVyber(kanal); };
   return (
     <div ref={ref} className="chat-nova">
-      <button type="button" className="chat-nova__tl" aria-label="Nová zpráva kolegovi" aria-haspopup="dialog" aria-expanded={otevreno} title="Napsat soukromou zprávu kolegovi" onClick={() => setOtevreno((v) => !v)}>
+      <button type="button" className="chat-nova__tl" aria-label={tr("Nová zpráva kolegovi")} aria-haspopup="dialog" aria-expanded={otevreno} title={tr("Napsat soukromou zprávu kolegovi")} onClick={() => setOtevreno((v) => !v)}>
         <EditIcon size={15} />
-        {sPopiskem && <span>Nová zpráva</span>}
+        {sPopiskem && <span>{tr("Nová zpráva")}</span>}
       </button>
       {otevreno && (
-        <div className="chat-nova__okno" role="dialog" aria-label="Komu napsat">
+        <div className="chat-nova__okno" role="dialog" aria-label={tr("Komu napsat")}>
           <input
             autoFocus
             type="search"
@@ -52,8 +53,8 @@ export function ChatNovaZprava({ kanaly, onVyber, sPopiskem }: { kanaly: readonl
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOtevreno(false); }
               if (e.key === "Enter" && lide.length > 0) { e.preventDefault(); vyber(lide[0].kanal); }
             }}
-            placeholder="Komu napsat…"
-            aria-label="Hledat kolegu"
+            placeholder={tr("Komu napsat…")}
+            aria-label={tr("Hledat kolegu")}
           />
           <div className="chat-nova__seznam">
             {lide.map((k) => (
@@ -62,9 +63,9 @@ export function ChatNovaZprava({ kanaly, onVyber, sPopiskem }: { kanaly: readonl
                 <span>{k.nazev}</span>
               </button>
             ))}
-            {lide.length === 0 && <p>Nikdo takový v servisu není.</p>}
+            {lide.length === 0 && <p>{tr("Nikdo takový v servisu není.")}</p>}
           </div>
-          <small>Soukromou zprávu vidíte jen vy dva.</small>
+          <small>{tr("Soukromou zprávu vidíte jen vy dva.")}</small>
         </div>
       )}
     </div>

@@ -47,6 +47,7 @@ import {
   type RezimUpozorneni,
 } from "../lib/chatUpozorneni";
 import { useClenoveServisu } from "./useClenoveServisu";
+import { tr, trD } from "../i18n/preklad";
 
 /**
  * Stav plovoucího chatu: kanály, nepřečtené, zprávy aktivního kanálu,
@@ -101,7 +102,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
      servisu nebo pobočky, zpráva je podepsaná „Podpora Jobi“: bez autora by
      konverzace nedávala smysl a „Systém“ by vypadal jako automat. */
   const jmeno = useCallback(
-    (id: string | null | undefined): string | null => (skrytyRootOwner(id, userId) ? JMENO_PODPORA : jmenoClena(id)),
+    (id: string | null | undefined): string | null => (skrytyRootOwner(id, userId) ? trD(JMENO_PODPORA) : jmenoClena(id)),
     [jmenoClena, userId]
   );
   const clenPodleId = useMemo(() => new Map(clenove.map((c) => [c.userId, c])), [clenove]);
@@ -181,7 +182,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
         setAktivniKanalState((cur) => (k.some((x) => x.kanal === cur) ? cur : KANAL_SERVIS));
       })
       .catch((e: unknown) => {
-        if (zivy) setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Kanály se nenačetly");
+        if (zivy) setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : tr("Kanály se nenačetly"));
       });
     void nactiSouhrn();
     return () => {
@@ -222,7 +223,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       setPripnuta(pin);
       if (otevrenoRef.current && oknoMaFokus()) oznacAktivniPrecteno();
     } catch (e) {
-      if (id === nacteni.current) setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Zprávy se nenačetly");
+      if (id === nacteni.current) setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : tr("Zprávy se nenačetly"));
     } finally {
       if (id === nacteni.current) setNacitam(false);
     }
@@ -247,7 +248,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       });
       setMaStarsi(dalsi);
     } catch (e) {
-      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Starší zprávy se nenačetly");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : tr("Starší zprávy se nenačetly"));
     } finally {
       setNacitamStarsi(false);
     }
@@ -360,9 +361,9 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
           })
         ) {
           zacinkej();
-          const odesilatel = jmenoRef.current(zprava.senderId) ?? "Kolega";
+          const odesilatel = jmenoRef.current(zprava.senderId) ?? tr("Kolega");
           const nazevKanalu = kanalyRef.current.find((k) => k.kanal === kanal)?.nazev;
-          const titulek = kanal === KANAL_SERVIS || kanal.startsWith("dm:") ? odesilatel : `${odesilatel} · ${nazevKanalu ?? "pobočka"}`;
+          const titulek = kanal === KANAL_SERVIS || kanal.startsWith("dm:") ? odesilatel : `${odesilatel} · ${nazevKanalu ?? tr("pobočka")}`;
           void upozorniNaZpravu({ titulek, text: nahledZpravy(zprava), kanal });
         }
       },
@@ -467,7 +468,7 @@ export function useChat({ serviceId, userId, zapnuto, otevreno }: UseChatVstup) 
       } catch {
         // Vrátit zpět – server to odmítl.
         setServerZpravy((prev) => prev.map((x) => (x.id === z.id ? { ...x, reakce: z.reakce } : x)));
-        throw new Error("Reakce se neuložila");
+        throw new Error(tr("Reakce se neuložila"));
       }
     },
     [userId]

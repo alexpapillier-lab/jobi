@@ -6,6 +6,8 @@ import { jmenoRadku, telefonCitelne, type SmsPrehledRadek } from "../../lib/smsP
 import { useStatuses } from "../../state/StatusesStore";
 import { ChatIcon } from "../icons";
 import { Znak } from "../Znak";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 /**
  * Vlákno SMS se zákazníkem v chatu týmu: hlavička se zakázkou a tlačítkem
@@ -51,7 +53,7 @@ export function ChatSmsVlakno({ radek, serviceId, kompaktni }: ChatSmsVlaknoProp
         </div>
         {radek.ticket_id && (
           <button type="button" className="ui-btn ui-btn--sm ui-btn--primary" onClick={() => otevriZakazkuZeSms(radek.ticket_id!)} style={{ flex: "0 0 auto" }}>
-            {kompaktni ? "Zakázka" : "Otevřít zakázku"}
+            {kompaktni ? tr("Zakázka") : tr("Otevřít zakázku")}
           </button>
         )}
       </div>
@@ -64,14 +66,15 @@ export function ChatSmsVlakno({ radek, serviceId, kompaktni }: ChatSmsVlaknoProp
           serviceId={serviceId}
           customerPhone={radek.customer_phone}
           customerName={jmenoRadku(radek)}
-          placeholder="Napište SMS zákazníkovi…"
-          popisekOdeslani="Odeslat SMS"
+          placeholder={tr("Napište SMS zákazníkovi…")}
+          popisekOdeslani={tr("Odeslat SMS")}
           upozorneniNadPsanim={
             <div data-chat-sms-placena role="note" style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "7px 10px", margin: "0 0 8px", borderRadius: 10, background: "var(--warning-soft)", color: "var(--warning-text)", fontSize: "var(--text-xs)", lineHeight: 1.4 }}>
               <span aria-hidden="true"><Znak emoji="💬" ikona={<ChatIcon size={15} />} /></span>
               <span>
-                <b>Placená SMS zákazníkovi</b>
-                {kompaktni ? "." : <> na {telefon}. Započítá se do SMS v tarifu nebo dokoupených balíčků a odejde se jménem servisu.</>}
+                {kompaktni
+                  ? <Tr t="<b>Placená SMS zákazníkovi</b>." b={(o) => <b>{o}</b>} />
+                  : <Tr t="<b>Placená SMS zákazníkovi</b> na {telefon}. Započítá se do SMS v tarifu nebo dokoupených balíčků a odejde se jménem servisu." b={(o) => <b>{o}</b>} telefon={telefon} />}
               </span>
             </div>
           }

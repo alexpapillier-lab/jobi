@@ -6,10 +6,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { nactiServiceConfig, UDALOST_ZMENY_CONFIGU } from "./serviceSettingsSync";
-import { doplnkySmsZConfigu, type DoplnkySms } from "../../supabase/functions/_shared/sms";
+import { doplnkySmsZConfigu, SMS_MAX_BODY_LENGTH, type DoplnkySms, type RozborSms } from "../../supabase/functions/_shared/sms";
+import { tr } from "../i18n/preklad";
 export {
   rozborSms,
-  hlaskaPrilisDlouha,
   DOVETEK_STOP,
   KLIC_DOPLNKU_SMS,
   VYCHOZI_DOPLNKY_SMS,
@@ -25,6 +25,11 @@ export {
   type DoplnkySms,
   type UcelSms,
 } from "../../supabase/functions/_shared/sms";
+
+/** Hláška serveru (`hlaskaPrilisDlouha` v `_shared/sms.ts`) v jazyce rozhraní; shodu hlídá test. */
+export function hlaskaPrilisDlouha(r: Pick<RozborSms, "znaku">): string {
+  return tr("Zpráva je po doplnění podpisu servisu a odhlášení příliš dlouhá ({znaku} znaků, max. {max}). Zkraťte ji prosím.", { znaku: r.znaku, max: SMS_MAX_BODY_LENGTH });
+}
 
 export type SmsNastaveni = {
   nazev: string;

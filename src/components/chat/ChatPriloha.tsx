@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { jeObrazek, podepsanaPriloha, type PrilohaChatu } from "../../lib/chat";
 import { DocumentIcon } from "../icons";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Příloha zprávy. Bucket je neveřejný, takže se odkaz nejdřív podepíše –
@@ -42,7 +43,7 @@ export function ChatPriloha({ priloha, moje }: { priloha: PrilohaChatu; moje: bo
 
   if (obrazek && url) {
     return (
-      <a href={url} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 4 }} aria-label={`Otevřít obrázek ${priloha.name}`}>
+      <a href={url} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 4 }} aria-label={tr("Otevřít obrázek {name}", { name: priloha.name })}>
         <img src={url} alt={priloha.name} loading="lazy" style={{ display: "block", maxWidth: "100%", maxHeight: 220, borderRadius: 10, border: "1px solid var(--border)", objectFit: "cover" }} />
       </a>
     );
@@ -54,7 +55,7 @@ export function ChatPriloha({ priloha, moje }: { priloha: PrilohaChatu; moje: bo
       target="_blank"
       rel="noopener noreferrer"
       aria-disabled={!url}
-      title={chyba ? "Přílohu se nepodařilo načíst" : priloha.name}
+      title={chyba ? tr("Přílohu se nepodařilo načíst") : priloha.name}
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -74,7 +75,7 @@ export function ChatPriloha({ priloha, moje }: { priloha: PrilohaChatu; moje: bo
     >
       <DocumentIcon size={16} />
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{priloha.name}</span>
-      <span style={{ opacity: 0.75, flex: "0 0 auto" }}>{chyba ? "nedostupné" : velikost(priloha.size)}</span>
+      <span style={{ opacity: 0.75, flex: "0 0 auto" }}>{chyba ? tr("nedostupné") : velikost(priloha.size)}</span>
     </a>
   );
 }

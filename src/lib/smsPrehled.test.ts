@@ -9,11 +9,17 @@ import {
   nahledZpravy,
   nazevDne,
   posledniNedorucena,
+  stavSmsText,
   telefonCitelne,
   telefonKratce,
   type KlientPrehledu,
   type SmsPrehledRadek,
 } from "./smsPrehled";
+import { hlaskaPrilisDlouha } from "./smsNahled";
+import { popisStavuSms } from "../../supabase/functions/_shared/smsDorucenky";
+import { hlaskaPrilisDlouha as hlaskaServeru, type RozborSms } from "../../supabase/functions/_shared/sms";
+import { nastavSlovnikProTest } from "../i18n/preklad";
+import en from "../i18n/en.json";
 
 const radek = (r: Partial<SmsPrehledRadek>): SmsPrehledRadek => ({
   id: "k1",
@@ -162,5 +168,23 @@ describe("nazevDne", () => {
     expect(nazevDne(new Date(2026, 11, 7, 8, 0).toISOString(), ted)).toBe("Po 7. 12.");
     expect(nazevDne(new Date(2026, 10, 20, 8, 0).toISOString(), ted)).toBe("20. 11.");
     expect(nazevDne(new Date(2025, 10, 20, 8, 0).toISOString(), ted)).toBe("20. 11. 2025");
+  });
+});
+
+describe("texty společné se serverem", () => {
+  const stavy: [string | null, string | null][] = [["delivered", null], ["undelivered", "30003"], ["failed", "99999"], ["failed", null], ["canceled", null], ["sent", null], [null, null]];
+  it("česky říkají přesně totéž co server", () => {
+    for (const [stav, kod] of stavy) expect(stavSmsText(stav, kod)).toEqual(popisStavuSms(stav, kod));
+    const r = { znaku: 1721 } as RozborSms;
+    expect(hlaskaPrilisDlouha(r)).toBe(hlaskaServeru(r));
+  });
+  it("anglicky je přeložený i neznámý kód chyby", () => {
+    nastavSlovnikProTest(en);
+    try {
+      expect(stavSmsText("failed", "99999").vysvetleni).toBe("The network didn’t deliver the message (code 99999).");
+      for (const [stav, kod] of stavy) expect(stavSmsText(stav, kod).vysvetleni).not.toBe(popisStavuSms(stav, kod).vysvetleni);
+    } finally {
+      nastavSlovnikProTest(null);
+    }
   });
 });

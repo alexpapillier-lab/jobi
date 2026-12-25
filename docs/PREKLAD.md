@@ -49,7 +49,7 @@ Kdo změní český text v převedené části, změní i klíč: kontrola si ř
 ### Co zůstává česky i v převedeném souboru
 
 - Text ukládaný do databáze (poznámka zakázky z objednávky): čtou ho i kolegové s jiným jazykem. Řádek nese `bez-prekladu: důvod`, celý úsek `bez-prekladu-od: důvod` až `bez-prekladu-do`.
-- Texty ze souborů společných se serverem (`supabase/functions/_shared`) se překládají při zobrazení přes `trD`; konstanty vyjmenovává `scripts/preklad/sdilene.json`.
+- Texty ze souborů společných se serverem (`supabase/functions/_shared`) se překládají při zobrazení přes `trD`; konstanty a funkce vyjmenovává `scripts/preklad/sdilene.json`.
 - Stavy zakázek pojmenovává servis, nepřekládají se. Karty na stránce Dnes navíc poznávají „hotovo“ a „čeká na díl“ podle českých slov v názvu nebo klíči (`src/lib/dnes.ts`): servis s anglickými názvy stavů potřebuje roli stavu uloženou v nastavení (krok 7).
 
 ## Export a import překladů
@@ -120,9 +120,10 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 
 1. **Hotovo:** základ, kontroly, export a import, Kalendář, menu, Dnes, hlášky a chyby, Zákazníci, seznam zakázek.
 2. Příjem zakázky (okno Nová zakázka), detail zakázky, reklamace a historie, První kroky – hotovo. Dál společná okna (po menších PR).
-   V detailu zůstává česky vlákno SMS (`SmsChat`, přijde se SMS chaty) a platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav, poznámky a diagnostika při převodu reklamace a texty zpráv zákazníkům; česky zůstávají i řádky automatické faktury v historii a výchozí kontrolní seznamy podle oboru.
+   V detailu zůstává česky platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav, poznámky a diagnostika při převodu reklamace a texty zpráv zákazníkům; česky zůstávají i řádky automatické faktury v historii a výchozí kontrolní seznamy podle oboru.
 3. Kódy chyb místo znění a stav s vlastností „storno“.
-4. Sklad, Zařízení, Statistiky, zásilky, SMS chaty.
+4. Sklad, Zařízení, chat týmu a SMS chaty – hotovo. Dál zásilky a Statistiky.
+   V chatech zůstává česky to, co odejde zákazníkovi: text SMS, podpis, dovětek STOP a v rychlých odpovědích i místa k doplnění („[Celková cena]“). Česky zatím přijdou i chybové odpovědi funkce `sms-send` (krok 3).
 5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.
 6. Pokladna, faktury a EET: nejdřív po náběhu EET v lednu 2027.
 7. Země servisu: měna, daně, předvolba, časové pásmo.

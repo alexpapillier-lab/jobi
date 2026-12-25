@@ -4,6 +4,7 @@
  * Viditelnost hlídá databáze (RLS: člen servisu, zakázka a její pobočka).
  */
 import type { SmsPrehledRadek } from "./smsPrehled";
+import { tr } from "../i18n/preklad";
 
 export type SkupinySms = {
   /** Konverzace s nepřečtenou odpovědí zákazníka – nahoře. */
@@ -28,8 +29,8 @@ export function rozdelSmsProChat(radky: SmsPrehledRadek[]): SkupinySms {
 
 /** Druhý řádek položky: „#SN26000123 · iPhone 13“ (bez zakázky „Bez zakázky“). */
 export function popisZakazkySms(r: Pick<SmsPrehledRadek, "ticket_id" | "ticket_code" | "ticket_zarizeni">): string {
-  if (!r.ticket_id) return "Bez zakázky";
-  return [r.ticket_code ? `#${r.ticket_code.replace(/^#/, "")}` : "Zakázka", r.ticket_zarizeni].filter(Boolean).join(" · ");
+  if (!r.ticket_id) return tr("Bez zakázky");
+  return [r.ticket_code ? `#${r.ticket_code.replace(/^#/, "")}` : tr("Zakázka"), r.ticket_zarizeni].filter(Boolean).join(" · ");
 }
 
 /** Otevře zakázku v Zakázkách – stejná cesta jako zmínka v chatu. */

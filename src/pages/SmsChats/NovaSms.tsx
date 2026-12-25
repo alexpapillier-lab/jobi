@@ -4,6 +4,7 @@ import { getTypedSupabaseClient } from "../../lib/typedSupabase";
 import { normalizePhone } from "../../lib/phone";
 import { Button, Input } from "../../components/ui";
 import { telefonCitelne } from "../../lib/smsPrehled";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Nová SMS přímo ze stránky SMS chatů: vyhledání zákazníka podle jména nebo
@@ -68,17 +69,17 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
   const cislo = jakoTelefon(dotaz);
 
   return (
-    <div className="sms-nova" role="dialog" aria-label="Nová SMS" onKeyDown={(e) => { if (e.key === "Escape") onZavrit(); }}>
+    <div className="sms-nova" role="dialog" aria-label={tr("Nová SMS")} onKeyDown={(e) => { if (e.key === "Escape") onZavrit(); }}>
       <div className="sms-nova__hlava">
-        <strong>Nová SMS</strong>
-        <Button size="sm" variant="ghost" onClick={onZavrit}>Zrušit</Button>
+        <strong>{tr("Nová SMS")}</strong>
+        <Button size="sm" variant="ghost" onClick={onZavrit}>{tr("Zrušit")}</Button>
       </div>
       <Input
         ref={pole}
         value={dotaz}
         onChange={(e) => setDotaz(e.target.value)}
-        placeholder="Jméno zákazníka nebo telefon"
-        aria-label="Komu napsat"
+        placeholder={tr("Jméno zákazníka nebo telefon")}
+        aria-label={tr("Komu napsat")}
         data-testid="sms-nova-hledat"
         onKeyDown={(e) => {
           if (e.key === "Enter" && cislo) onVybrat(cislo, "");
@@ -89,7 +90,7 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
           <button type="button" className="sms-radek" onClick={() => onVybrat(cislo, "")} data-testid="sms-nova-cislo">
             <span className="sms-kolecko" style={{ background: "var(--accent)" }} aria-hidden>#</span>
             <span className="sms-radek__tx">
-              <span className="sms-radek__jmeno">Napsat na {telefonCitelne(cislo)}</span>
+              <span className="sms-radek__jmeno">{tr("Napsat na {cislo}", { cislo: telefonCitelne(cislo) })}</span>
             </span>
           </button>
         )}
@@ -102,10 +103,10 @@ export function NovaSms({ serviceId, onVybrat, onZavrit }: {
           </button>
         ))}
         {!hledam && dotaz.trim().length >= 2 && !cislo && nalezy.length === 0 && (
-          <div className="sms-prazdne" style={{ padding: "var(--space-4)" }}>{chyba ? "Zákazníky se nepodařilo načíst. Zkuste to znovu, nebo zadejte číslo." : "Žádný zákazník s telefonem. Zadejte číslo."}</div>
+          <div className="sms-prazdne" style={{ padding: "var(--space-4)" }}>{chyba ? tr("Zákazníky se nepodařilo načíst. Zkuste to znovu, nebo zadejte číslo.") : tr("Žádný zákazník s telefonem. Zadejte číslo.")}</div>
         )}
       </div>
-      <p className="sms-nova__pozn">Zpráva se neodešle hned – otevře se chat a text napíšete vy. Platí souhlasy zákazníka se SMS.</p>
+      <p className="sms-nova__pozn">{tr("Zpráva se neodešle hned – otevře se chat a text napíšete vy. Platí souhlasy zákazníka se SMS.")}</p>
     </div>
   );
 }
