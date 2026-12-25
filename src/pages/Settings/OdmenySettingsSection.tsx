@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Advanced, Button, Card, Input, SettingRow, SettingRows, Switch, useSavedHint } from "../../components/ui";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { PoleCastky } from "../../components/ui/PoleCastky";
+import { TrashIcon } from "../../components/icons";
 import { useConfigNacteno } from "./useConfigNacteno";
 import { showToast } from "../../components/Toast";
 import { formatCurrency } from "../../lib/invoiceMath";
@@ -148,7 +149,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
   const zamceno = !nacteno || chybaNacteni;
   // Formulář nového pravidla: bez pravidel rovnou otevřený, jinak za tlačítkem.
   const formularOtevreny = formularNovy || nastaveni.pravidla.length === 0;
-  const td: React.CSSProperties = { padding: "6px 10px", borderBottom: "1px solid var(--border)" };
+  const td: React.CSSProperties = { padding: "6px", borderBottom: "1px solid var(--border)" };
 
   return (
     // minmax(0, …): široká tabulka pravidel se posouvá uvnitř karty a neroztáhne na telefonu celou stránku.
@@ -183,7 +184,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
               <thead>
                 <tr>
                   {["Název", "Když název opravy obsahuje", "Odměna", "Komu", "Aktivní", ""].map((h) => (
-                    <th key={h} style={{ textAlign: "left", padding: "8px 10px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>
+                    <th key={h} style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -191,10 +192,10 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
                 {nastaveni.pravidla.map((p, i) => (
                   <tr key={p.id} style={{ opacity: p.aktivni ? 1 : 0.55 }}>
                     <td style={td}>
-                      <input className="ui-input ui-input--sm" aria-label="Název pravidla" value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: 160 }} />
+                      <input className="ui-input ui-input--sm" aria-label="Název pravidla" value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: "100%", minWidth: 110 }} />
                     </td>
                     <td style={td}>
-                      <input className="ui-input ui-input--sm" aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: 180 }} />
+                      <input className="ui-input ui-input--sm" aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: "100%", minWidth: 120 }} />
                     </td>
                     <td style={{ ...td, whiteSpace: "nowrap" }}>
                       <PoleCastky className="ui-input ui-input--sm" aria-label="Hodnota odměny" nezaporna value={p.hodnota}
@@ -205,7 +206,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
                           if (p.hodnota <= 0) { setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: hodnotaPred.current } : x)) })); return; }
                           if (p.hodnota !== hodnotaPred.current) uprav(p.id, { hodnota: p.hodnota });
                         }}
-                        style={{ ...pole, width: 80, textAlign: "right" }} />
+                        style={{ ...pole, width: 64, textAlign: "right" }} />
                       <select className="ui-input ui-input--sm" aria-label="Typ odměny" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
                         <option value="castka">Kč</option>
                         <option value="procento">% z ceny</option>
@@ -220,10 +221,11 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
                     <td style={{ ...td, textAlign: "center" }}>
                       <Switch aria-label="Aktivní" checked={p.aktivni} onChange={(e) => uprav(p.id, { aktivni: e.target.checked })} disabled={zamceno} />
                     </td>
-                    <td style={{ ...td, whiteSpace: "nowrap" }}>
-                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, -1)} disabled={i === 0} title="Výš (pořadí rozhoduje, když sedí víc pravidel)" aria-label="Posunout výš">↑</Button>
-                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, 1)} disabled={i === nastaveni.pravidla.length - 1} title="Níž" aria-label="Posunout níž">↓</Button>
-                      <Button size="sm" variant="ghost" onClick={() => smazat(p.id)} title="Smazat">Smazat</Button>
+                    {/* V užším okně se tabulka posouvá – akce zůstávají vidět u kraje. */}
+                    <td style={{ ...td, whiteSpace: "nowrap", position: "sticky", right: 0, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)" }}>
+                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, -1)} disabled={i === 0} title="Výš (pořadí rozhoduje, když sedí víc pravidel)" aria-label="Posunout výš" style={{ padding: "4px 6px" }}>↑</Button>
+                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, 1)} disabled={i === nastaveni.pravidla.length - 1} title="Níž" aria-label="Posunout níž" style={{ padding: "4px 6px" }}>↓</Button>
+                      <Button size="sm" variant="ghost" onClick={() => smazat(p.id)} title="Smazat pravidlo" aria-label="Smazat pravidlo" style={{ padding: "4px 6px" }}><TrashIcon size={15} /></Button>
                     </td>
                   </tr>
                 ))}

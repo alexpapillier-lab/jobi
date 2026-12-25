@@ -10,10 +10,11 @@
  * by jeho pole se stejnými popisky kolidovala se schovaným příjmem zakázky.
  */
 import { bezDiakritiky } from "../../lib/bezDiakritiky";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
 import { createPortal } from "react-dom";
+import { useHlaskyPodHlavickou } from "../../hooks/useHlaskyPodHlavickou";
 import { Button } from "../../components/ui";
 import { SectionHeading } from "../../components/SectionHeading";
 import { DateTimePicker } from "../../components/DateTimePicker";
@@ -90,6 +91,9 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
   const err = (pole: string) => (r.ukazChybu(pole) ? <div style={fieldHint}>{r.chyby[pole]}</div> : null);
   const ramecek = (pole: string) => (r.ukazChybu(pole) ? borderError : border);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  useHlaskyPodHlavickou(r.otevreno, panelRef);
+
   if (!r.otevreno) return null;
 
   const zaruka = k.zdroj ? stavZarukyOpravy(k.zdroj.zarukaDo) : null;
@@ -103,6 +107,7 @@ export function NovaReklamacePanel({ r, isNarrow, naTelefonu, hasBranches, branc
       />
       <div
         // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je panel otevřený.
+        ref={panelRef}
         data-jobi-rozdelano=""
         data-tour="nova-reklamace"
         role="dialog"

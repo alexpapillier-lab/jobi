@@ -468,7 +468,7 @@ function embedSkript(slug: string): string {
         souhrn.innerHTML = "";
         souhrn.hidden = vybrane.length === 0;
         if (vybrane.length > 0) {
-          var levy = el("span", { text: vybrane.length === 1 ? "Vybraná oprava" : "Vybráno " + vybrane.length + " oprav" });
+          var levy = el("span", { text: vybrane.length === 1 ? "Vybraná oprava" : (vybrane.length < 5 ? "Vybrány " + vybrane.length + " opravy" : "Vybráno " + vybrane.length + " oprav") });
           var pravy = el("b", { text: (cena > 0 ? "cca " + fmt(cena) : "") + (minut ? (cena > 0 ? " · " : "") + cas(minut) : "") });
           souhrn.appendChild(levy); souhrn.appendChild(pravy);
         }
@@ -532,9 +532,9 @@ function embedSkript(slug: string): string {
           hotovoInfo.textContent = "Při příchodu v " + casSel.vstup.value + " počítáme s dokončením kolem " + hhmm(konecMin) + "." + pozn;
           return;
         }
-        var kdy = den.toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "numeric" });
+        var kdy = ["v neděli", "v pondělí", "v úterý", "ve středu", "ve čtvrtek", "v pátek", "v sobotu"][den.getDay()] + " " + den.getDate() + ". " + (den.getMonth() + 1) + ".";
         hotovoInfo.textContent = "Práce je zhruba na " + cas(minut) + ". Při příchodu v " + casSel.vstup.value
-          + " počítáme s dokončením v " + kdy + " kolem " + hhmm(konecMin) + "." + pozn;
+          + " počítáme s dokončením " + kdy + " kolem " + hhmm(konecMin) + "." + pozn;
       }
       if (maCenik) {
         modelSel.addEventListener("change", function () {

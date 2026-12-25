@@ -43,6 +43,17 @@ export function terminSlovy(iso: string): string {
   return `${den} v ${cas}`;
 }
 
+/** 4. pád: „(rezervaci na) středu 16. prosince 2026 v 10:00“. */
+export function terminNa(iso: string): string {
+  return terminSlovy(iso).replace(/^středa/, "středu").replace(/^sobota/, "sobotu").replace(/^neděle/, "neděli");
+}
+
+/** S předložkou: „(těšíme se na vás) ve středu 16. prosince 2026 v 10:00“. */
+export function terminKdy(iso: string): string {
+  const na = terminNa(iso);
+  return `${/^(středu|čtvrtek)/.test(na) ? "ve" : "v"} ${na}`;
+}
+
 /** „po 14. 12. v 10:00“ – pro SMS. */
 export function terminKratce(iso: string): string {
   const d = new Date(iso);
@@ -61,15 +72,15 @@ export function predmetOznameni(akce: AkceOznameni, servis: KontaktServisu): str
 function uvodniVeta(akce: AkceOznameni, r: RezervaceProOznameni): string {
   const kdy = r.preferred_at ? terminSlovy(r.preferred_at) : null;
   if (akce === "potvrzeno") {
-    return kdy ? `potvrzujeme vaši rezervaci. Těšíme se na vás ${kdy}.` : "potvrzujeme vaši rezervaci. Přesný čas s vámi domluvíme po telefonu.";
+    return r.preferred_at ? `potvrzujeme vaši rezervaci. Těšíme se na vás ${terminKdy(r.preferred_at)}.` : "potvrzujeme vaši rezervaci. Přesný čas s vámi domluvíme po telefonu.";
   }
   if (akce === "presunuto") {
     return kdy
       ? `termín vaší rezervace se změnil. Nový termín je ${kdy}. Kdyby vám nevyhovoval, dejte nám prosím vědět.`
       : "termín vaší rezervace se změnil – přesný čas s vámi domluvíme po telefonu.";
   }
-  return kdy
-    ? `vaši rezervaci na ${kdy} jsme bohužel museli zrušit. Omlouváme se. Pokud chcete domluvit jiný termín, ozvěte se nám prosím.`
+  return r.preferred_at
+    ? `vaši rezervaci na ${terminNa(r.preferred_at)} jsme bohužel museli zrušit. Omlouváme se. Pokud chcete domluvit jiný termín, ozvěte se nám prosím.`
     : "vaši rezervaci jsme bohužel museli zrušit. Omlouváme se. Pokud chcete domluvit jiný termín, ozvěte se nám prosím.";
 }
 

@@ -238,8 +238,17 @@ export function DeviceTree({
     const close = (e: MouseEvent) => {
       if (e.target instanceof Element && !e.target.closest(".devtree-menu, .devtree-actions")) setMenuFor(null);
     };
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setMenuFor(null);
+    };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", esc, true);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc, true);
+    };
   }, [menuFor]);
 
   /* Nabídka je v portálu: v krátkém stromu ji ořízla karta a byla vidět jen

@@ -32,7 +32,7 @@ import {
 } from "./statistikyDph.ts";
 import { sestavPostrehy, type Postreh, type RadekPostrehu } from "./statistikyPostrehy.ts";
 import { escapeHtml, LOGO_URL, WEB_APLIKACE } from "./jobiMail.ts";
-import type { FrekvenceReportu, HodnotnyZakaznik, ObdobiReportu, PravidelnyZakaznik } from "./statistikyReport.ts";
+import { zakazkySlovy, type FrekvenceReportu, type HodnotnyZakaznik, type ObdobiReportu, type PravidelnyZakaznik } from "./statistikyReport.ts";
 
 // ---------------------------------------------------------------------------
 // Vstup – surová data z databázových funkcí
@@ -689,7 +689,7 @@ export function emailReportu(d: ReportData, o: { zkusebni: boolean }): { predmet
         tabulka(
           ["", "Tržby", "Marže"],
           ["l", "r", "r"],
-          [...d.pobocky].sort((a, b) => b.obrat - a.obrat).map((b) => [`<b>${escapeHtml(b.nazev)}</b>${tlumene(`${escapeHtml(cele(b.pocet))} zakázek`)}`, escapeHtml(kc(b.obrat)), escapeHtml(pct(b.marzePct, 0))]),
+          [...d.pobocky].sort((a, b) => b.obrat - a.obrat).map((b) => [`<b>${escapeHtml(b.nazev)}</b>${tlumene(escapeHtml(zakazkySlovy(b.pocet)))}`, escapeHtml(kc(b.obrat)), escapeHtml(pct(b.marzePct, 0))]),
         ),
       )
     : "";
@@ -699,7 +699,7 @@ export function emailReportu(d: ReportData, o: { zkusebni: boolean }): { predmet
   const html = [
     `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(predmet)}</title><style>${STYL_TMAVY}</style></head>`,
     `<body class="bg" style="margin:0;padding:0;background:${BARVA.pozadi};font-family:${PISMO};-webkit-text-size-adjust:100%">`,
-    `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(`Tržby ${kc(k.obrat)}, zisk ${kc(k.zisk)}, přijato ${cele(k.pocet)} zakázek.`)}</div>`,
+    `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(`Tržby ${kc(k.obrat)}, zisk ${kc(k.zisk)}, přijato ${zakazkySlovy(k.pocet)}.`)}</div>`,
     `<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" style="background:${BARVA.pozadi}"><tr><td align="center" style="padding:24px 8px">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;border-radius:16px;overflow:hidden;border:1px solid ${BARVA.ramecek}">`,
     // Hlavička

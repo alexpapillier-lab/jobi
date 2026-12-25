@@ -293,7 +293,7 @@ const JS_CENIK = String.raw`  var host = document.getElementById("jobi-cenik");
           if (!dl || viceZnacek) { dl = el("div", "jobi-c__mrizka jobi-c__mrizka--kategorie"); obsah.appendChild(dl); }
           var ob = tlacitko("jobi-c__model jobi-c__model--kat", "", function () { jdi(null, OBECNE); });
           ob.appendChild(el("span", "jobi-c__model-nazev", "Ostatní služby"));
-          ob.appendChild(el("span", "jobi-c__model-od", opravy[OBECNE].length + " položek"));
+          ob.appendChild(el("span", "jobi-c__model-od", opravy[OBECNE].length + (opravy[OBECNE].length === 1 ? " položka" : opravy[OBECNE].length < 5 ? " položky" : " položek")));
           dl.appendChild(ob);
         }
       }

@@ -55,6 +55,9 @@ describe("B2 – odkaz pro zákazníka", () => {
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<script>");
     expect(html).toContain("pondělí 14. prosince 2026 v 14:00");
+    const zrusil = (kdy: string | null) => htmlZmenyServisu({ ...z, akce: "zrusil", z: kdy, na: null }, { customer_name: "A", customer_phone: "1", device_label: "B" });
+    expect(zrusil("2026-12-16T09:00:00Z")).toContain("Zákazník zrušil rezervaci na středu 16. prosince 2026 v 10:00.");
+    expect(zrusil(null)).toContain("Zákazník zrušil rezervaci bez termínu.");
     expect(popisHistorie(z)).toMatch(/^Zákazník sám přesunul termín z .* na .* – potvrďte ho · /);
     expect(popisHistorie({ ...z, akce: "zrusil" })).toMatch(/^Zákazník sám zrušil rezervaci/);
   });
