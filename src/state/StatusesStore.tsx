@@ -4,6 +4,7 @@ import { odebirejZmeny } from "../lib/zivyOdber";
 import { showToast } from "../components/Toast";
 import { normalizeError } from "../utils/errorNormalizer";
 import { tr } from "../i18n/preklad";
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 
 export type StatusKey = string;
 
@@ -254,13 +255,18 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
     
     if (existingStatus) {
       // Find the existing status in DB to get its order_index
-      const { data: existingDbStatus } = await supabase
+      const { data: existingDbStatus, error: chybaPoradi } = await supabase
         .from("service_statuses")
         .select("order_index")
         .eq("service_id", activeServiceId)
         .eq("key", key)
         .maybeSingle();
       
+      // Bez zjištěného pořadí by upravený stav skočil na konec seznamu.
+      if (chybaPoradi) {
+        showToast(tr("Chyba při ukládání statusu: {message}", { message: srozumitelnaChyba(chybaPoradi.message) || tr("Neznámá chyba") }), "error");
+        return;
+      }
       orderIndex = (existingDbStatus as any)?.order_index ?? statuses.length;
     } else {
       // New status: append to end (max order_index + 1)
@@ -295,7 +301,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
 
     if (error) {
       console.error("[Statuses] upsert failed", error);
-      showToast(tr("Chyba při ukládání statusu: {message}", { message: error.message || tr("Neznámá chyba") }), "error");
+      showToast(tr("Chyba při ukládání statusu: {message}", { message: srozumitelnaChyba(error.message) || tr("Neznámá chyba") }), "error");
       return;
     }
 

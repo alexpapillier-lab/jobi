@@ -276,25 +276,32 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   const [konsolidovane, setKonsolidovane] = useState(false);
   const [mojeServisy, setMojeServisy] = useState<Array<{ id: string; name: string }>>([]);
   const [dphServisu, setDphServisu] = useState<DphServisu | null>(null);
+  /** Servis, jehož DPH je načtené. Bez něj by se ukázaly nepřepočtené částky (nebo s DPH předchozího servisu). */
+  const [dphPro, setDphPro] = useState<string | null>(null);
+  const [dphChyba, setDphChyba] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase || !activeServiceId) return;
     let cancelled = false;
     void (async () => {
       const uid = (await prihlasenyUzivatel())?.id;
-      if (!uid) return;
-      const { data: clenstvi } = await (supabase!.from("service_memberships") as any)
+      const selhalo = (e: { message?: string }) => { if (!cancelled) setDphChyba(srozumitelnaChyba(e.message ?? "") || tr("Neznámá chyba")); };
+      if (!uid) return selhalo({});
+      const { data: clenstvi, error: chybaClenstvi } = await (supabase!.from("service_memberships") as any)
         .select("service_id")
         .eq("user_id", uid)
         // Skrytá členství (majitel aplikace v cizích servisech) do souhrnů nepatří.
         .eq("skryty", false);
       const ids = ((clenstvi ?? []) as Array<{ service_id: string }>).map((m) => m.service_id);
-      if (ids.length === 0) return;
-      const { data: servisy } = await (supabase!.from("services") as any)
+      if (chybaClenstvi) return selhalo(chybaClenstvi);
+      const { data: servisy, error: chybaServisu } = await (supabase!.from("services") as any)
         .select("id, name, vat_payer, prices_include_vat, default_vat_rate")
-        .in("id", ids);
+        .in("id", [...new Set([...ids, activeServiceId])]);
+      if (chybaServisu) return selhalo(chybaServisu);
       if (cancelled || !Array.isArray(servisy)) return;
-      setMojeServisy(servisy.map((x: any) => ({ id: String(x.id), name: String(x.name ?? "Servis") })));
+      setDphChyba(null);
+      setDphPro(activeServiceId);
+      setMojeServisy(servisy.filter((x: any) => ids.includes(String(x.id))).map((x: any) => ({ id: String(x.id), name: String(x.name ?? "Servis") })));
       const aktivni = servisy.find((x: any) => String(x.id) === activeServiceId);
       const sazba = Number(aktivni?.default_vat_rate);
       setDphServisu(
@@ -310,7 +317,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     return () => {
       cancelled = true;
     };
-  }, [activeServiceId]);
+  }, [activeServiceId, reloadToken]);
 
   /*
    * Plátce DPH: částky bez daně (výchozí), přepínač na „s DPH“. Neplátce:
@@ -877,8 +884,9 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   );
 
   // ---------- Stav načítání ----------
-  const nacitani = serverLoading || (zakazkyProZobrazeni && ticketsLoading);
-  const chybaNacteni = zakazkyProZobrazeni ? ticketsError : null;
+  const dphChybi = dphPro !== activeServiceId;
+  const chybaNacteni = (zakazkyProZobrazeni ? ticketsError : null) ?? (dphChybi ? dphChyba : null);
+  const nacitani = serverLoading || (zakazkyProZobrazeni && ticketsLoading) || (dphChybi && !dphChyba);
   useObnovaPoVypadku("statistiky", !!chybaNacteni, () => setReloadToken((t) => t + 1));
   const pocetVObdobi = serverStats ? serverStats.pocetVObdobi : skupiny.prijate.length;
   const pocetVeVyberu = serverStats ? serverStats.pocetVeVyberu : filteredSkupiny.prijate.length;
@@ -1191,7 +1199,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       )}
 
       <span className="st-lista__mezera" />
-      <ExportMenu onExport={zadejExport} bezi={exportCeka} zakazano={nacitani} />
+      <ExportMenu onExport={zadejExport} bezi={exportCeka} zakazano={nacitani || dphChybi} />
 
       {drillDown && drillLabel && (
         <span className="st-filtr">
