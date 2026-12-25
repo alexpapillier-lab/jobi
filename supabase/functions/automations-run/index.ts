@@ -328,6 +328,12 @@ function formatAdresa(street: unknown, city: unknown, zip: unknown): string {
 // ---------------------------------------------------------------------------
 // Kontext servisu
 
+/**
+ * Výpadek čtení před odesláním: nic neodešlo, akce se smí zkusit znovu.
+ * Bez rozlišení by „nenačteno“ vypadalo jako „zakázka smazaná“ a zpráva by se zrušila navždy.
+ */
+class CteniSelhalo extends Error {}
+
 async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<ServiceCtx> {
   const [statusRes, settingsRes, serviceRes, branchesRes, zamceni] = await Promise.all([
     svc.from("service_statuses").select("key, label, is_final").eq("service_id", serviceId),
@@ -336,6 +342,10 @@ async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<S
     svc.from("branches").select("id, phone, email, address_street, address_city, address_zip").eq("service_id", serviceId),
     zamceniServisu(svc, serviceId),
   ]);
+  // Bez nastavení a stavů by zákazníkovi přišla zpráva bez názvu a telefonu servisu.
+  const chyba = [statusRes, settingsRes, serviceRes, branchesRes].find((r) => r.error)?.error;
+  if (chyba) throw new CteniSelhalo(`Údaje servisu se nepodařilo načíst: ${chyba.message}`);
+  if (zamceni.zamceno && zamceni.chyba) throw new CteniSelhalo(zamceni.duvod);
   const branches = new Map<string, { phone: string; email: string; address: string }>();
   for (const b of (branchesRes.data ?? []) as { id: string; phone: string | null; email: string | null; address_street?: string | null; address_city?: string | null; address_zip?: string | null }[]) {
     branches.set(b.id, {
@@ -374,7 +384,8 @@ async function loadServiceCtx(svc: SupabaseClient, serviceId: string): Promise<S
  *  ji nikdy nesmí zpracovat (žádná SMS, e-mail ani změna stavu). */
 async function loadTicket(svc: SupabaseClient, ticketId: string): Promise<TicketRow | null> {
   const { data, error } = await svc.from("tickets").select(TICKET_COLUMNS).eq("id", ticketId).eq("ukazka", false).maybeSingle();
-  if (error || !data) return null;
+  if (error) throw new CteniSelhalo(`Zakázku se nepodařilo načíst: ${error.message}`);
+  if (!data) return null;
   return data as unknown as TicketRow;
 }
 
@@ -1405,7 +1416,7 @@ async function loadRuleById(svc: SupabaseClient, ruleId: string): Promise<Rule |
     .select("id, service_id, name, active, trigger, action, conditions, sort_order")
     .eq("id", ruleId)
     .maybeSingle();
-  if (error) throw new Error(`automation_rules: ${error.message}`);
+  if (error) throw new CteniSelhalo(`automation_rules: ${error.message}`);
   const r = data as Rule | null;
   if (!r || !r.trigger || typeof r.trigger !== "object" || !r.action || typeof r.action !== "object") return null;
   return r;
@@ -1550,6 +1561,11 @@ async function runSchedule(svc: SupabaseClient, ctxCache: Map<string, ServiceCtx
       await processScheduleRow(svc, row, ctxCache, ruleCache, now, counters);
     } catch (e) {
       counters.errors += 1;
+      const attempts = row.attempts + 1;
+      if (e instanceof CteniSelhalo && attempts < MAX_SCHEDULE_ATTEMPTS) {
+        await finishSchedule(svc, row.id, "pending", errMsg(e), { run_at: new Date(now.getTime() + SCHEDULE_RETRY_MS).toISOString(), attempts });
+        continue;
+      }
       await finishSchedule(svc, row.id, "error", errMsg(e));
     }
   }
@@ -1767,8 +1783,13 @@ async function runPripominky(svc: SupabaseClient, ctxCache: Map<string, ServiceC
       }
       await processPripominka(svc, row, ctx, nastaveni, now, counters);
     } catch (e) {
-      // Neočekávaná chyba: nevíme, v jaké fázi – bez opakování.
       counters.errors += 1;
+      const pokusy = row.pokusy + 1;
+      if (e instanceof CteniSelhalo && pokusy < MAX_SCHEDULE_ATTEMPTS) {
+        await finishPripominka(svc, row.id, "planovano", errMsg(e), { pokusy, claimed_at: now.toISOString() });
+        continue;
+      }
+      // Neočekávaná chyba: nevíme, v jaké fázi – bez opakování.
       await finishPripominka(svc, row.id, "chyba", errMsg(e), { pokusy: row.pokusy + 1, claimed_at: null });
     }
   }

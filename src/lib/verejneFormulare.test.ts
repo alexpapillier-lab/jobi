@@ -117,6 +117,17 @@ describe("výpadek čtení na veřejných adresách a u předplatného", () => {
     expect(potvrzeni.indexOf("status: 503")).toBeGreaterThan(-1);
     expect(potvrzeni.indexOf("status: 503")).toBeLessThan(potvrzeni.indexOf("Kód je neplatný"));
   });
+  it("portál neukáže platbu, když nezná firmu, pobočku nebo úhradu", () => {
+    const f = fn("portal-ticket");
+    expect(f).toMatch(/\[settingsRes, serviceRes, branchRes, firmaRes, firmyRes\]\.find\(\(r\) => r\.error\)[\s\S]+?throw new VypadekDatabaze\(\)/);
+    expect(f).toMatch(/if \(fakturyRes\.error\) \{[^}]+throw new VypadekDatabaze\(\)/);
+    expect(f).toContain("Vaše volba je uložená");
+  });
+  it("naplánovaná zpráva se při výpadku zkusí znovu, nezruší se", () => {
+    const f = fn("automations-run");
+    expect(f).toMatch(/if \(error\) throw new CteniSelhalo\(`Zakázku/);
+    expect(f.match(/e instanceof CteniSelhalo && (attempts|pokusy) < MAX_SCHEDULE_ATTEMPTS/g)?.length).toBe(2);
+  });
   it("předplatné: neověřený stav nezaloží druhé a neukončí to platné", () => {
     const koupe = fn("billing-checkout");
     expect(koupe.indexOf("if (chybaBilling) return zkusitZnovu()")).toBeGreaterThan(-1);
