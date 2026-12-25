@@ -1,4 +1,3 @@
-import { tr } from "../../i18n/preklad";
 import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Advanced, Button, Card, Input, SettingRow, SettingRows, Switch, useSavedHint } from "../../components/ui";
@@ -27,6 +26,7 @@ import {
   type PravidloOdmeny,
   type TypOdmeny,
 } from "../../lib/odmeny";
+import { tr, trD } from "../../i18n/preklad";
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -90,7 +90,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
     setNastaveni(next);
     const r = await mergeServiceConfig(activeServiceId, { odmeny: next });
     if (r.error) {
-      showToast(`Uložení selhalo: ${r.error}`, "error");
+      showToast(tr("Uložení selhalo: {error}", { error: r.error }), "error");
       return;
     }
     hint.show();
@@ -100,9 +100,9 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
   const pridat = (): boolean => {
     const hledat = nove.hledat.trim();
     const hodnota = Number(nove.hodnota.replace(/\s/g, "").replace(",", "."));
-    if (!hledat) { showToast("Zadejte, co má být v názvu opravy.", "error"); return false; }
-    if (!Number.isFinite(hodnota) || hodnota <= 0) { showToast("Zadejte kladnou částku nebo procento.", "error"); return false; }
-    if (nastaveni.pravidla.length >= MAX_PRAVIDEL_ODMEN) { showToast(`Nejvýš ${MAX_PRAVIDEL_ODMEN} pravidel.`, "error"); return false; }
+    if (!hledat) { showToast(tr("Zadejte, co má být v názvu opravy."), "error"); return false; }
+    if (!Number.isFinite(hodnota) || hodnota <= 0) { showToast(tr("Zadejte kladnou částku nebo procento."), "error"); return false; }
+    if (nastaveni.pravidla.length >= MAX_PRAVIDEL_ODMEN) { showToast(tr("Nejvýš {n} pravidel.", { n: MAX_PRAVIDEL_ODMEN }), "error"); return false; }
     const pravidlo: PravidloOdmeny = { id: noveIdPravidla(), nazev: nove.nazev.trim(), hledat, typ: nove.typ, hodnota, komu: nove.komu, aktivni: true };
     void ulozit({ ...nastaveni, pravidla: [...nastaveni.pravidla, pravidlo] });
     setNove({ nazev: "", hledat: "", typ: "castka", hodnota: "", komu: "pridal" });
@@ -129,7 +129,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
   const zvolRezim = (rezim: RezimOdmen) => {
     if (rezim === "stav") {
       const stav = nastaveni.kdy.stav ?? vychoziStavOdmen(statuses);
-      if (!stav) { showToast("Servis nemá žádný stav, který by šel vybrat.", "error"); return; }
+      if (!stav) { showToast(tr("Servis nemá žádný stav, který by šel vybrat."), "error"); return; }
       nastavKdy({ rezim: "stav", stav });
       return;
     }
@@ -143,8 +143,8 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
     if (!t) return null;
     const p = nastaveni.pravidla.find((x) => x.aktivni && t.toLowerCase().includes(x.hledat.toLowerCase()));
     return p
-      ? { sedi: true, text: `Sedí pravidlo „${p.nazev || p.hledat}“ – ${p.typ === "procento" ? `${p.hodnota} % z ceny` : formatCurrency(castkaOdmeny(p, 0), "CZK")}.` }
-      : { sedi: false, text: "Žádné pravidlo nesedí." };
+      ? { sedi: true, text: tr("Sedí pravidlo „{nazev}“ – {odmena}.", { nazev: p.nazev || p.hledat, odmena: p.typ === "procento" ? tr("{n} % z ceny", { n: p.hodnota }) : formatCurrency(castkaOdmeny(p, 0), "CZK") }) }
+      : { sedi: false, text: tr("Žádné pravidlo nesedí.") };
   })();
 
   const zamceno = !nacteno || chybaNacteni;
@@ -157,22 +157,22 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)" }}>
       {chybaNacteni && (
         <div role="alert" style={{ padding: 12, borderRadius: 10, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", fontSize: 13 }}>
-          Nastavení se nepodařilo načíst – změny se teď neukládají, ať se nepřepíše, co je v databázi.
+          {tr("Nastavení se nepodařilo načíst – změny se teď neukládají, ať se nepřepíše, co je v databázi.")}
         </div>
       )}
 
       <Card>
         <CardHeader
-          title="Pravidla"
-          description="Odměna se připíše za opravu, jejíž název obsahuje zadaný text a která je na zakázce označená „Nabídnuto navíc“. Když sedí víc pravidel, platí první."
+          title={tr("Pravidla")}
+          description={tr("Odměna se připíše za opravu, jejíž název obsahuje zadaný text a která je na zakázce označená „Nabídnuto navíc“. Když sedí víc pravidel, platí první.")}
           right={
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
               {hint.node}
-              {onOtevritOdmeny && <Button size="sm" variant="soft" onClick={onOtevritOdmeny}>Otevřít Odměny</Button>}
+              {onOtevritOdmeny && <Button size="sm" variant="soft" onClick={onOtevritOdmeny}>{tr("Otevřít Odměny")}</Button>}
               {!formularOtevreny && (
                 // Kotvy průvodce: zavřený formulář zastupuje tohle tlačítko.
                 <span data-tour="odmeny-nove-pravidlo">
-                  <Button data-tour="odmeny-pridat-pravidlo" size="sm" variant="primary" onClick={() => setFormularNovy(true)} disabled={zamceno}>+ Nové pravidlo</Button>
+                  <Button data-tour="odmeny-pridat-pravidlo" size="sm" variant="primary" onClick={() => setFormularNovy(true)} disabled={zamceno}>{tr("+ Nové pravidlo")}</Button>
                 </span>
               )}
             </span>
@@ -184,7 +184,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr>
-                  {["Název", "Když název opravy obsahuje", "Odměna", "Komu", "Aktivní", ""].map((h) => (
+                  {[tr("Název"), tr("Když název opravy obsahuje"), tr("Odměna"), tr("Komu"), tr("Aktivní", undefined, "pravidlo"), ""].map((h) => (
                     <th key={h} style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>
                   ))}
                 </tr>
@@ -193,13 +193,13 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
                 {nastaveni.pravidla.map((p, i) => (
                   <tr key={p.id} style={{ opacity: p.aktivni ? 1 : 0.55 }}>
                     <td style={td}>
-                      <input className="ui-input ui-input--sm" aria-label="Název pravidla" value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: "100%", minWidth: 110 }} />
+                      <input className="ui-input ui-input--sm" aria-label={tr("Název pravidla")} value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: "100%", minWidth: 110 }} />
                     </td>
                     <td style={td}>
-                      <input className="ui-input ui-input--sm" aria-label="Text v názvu opravy" value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: "100%", minWidth: 120 }} />
+                      <input className="ui-input ui-input--sm" aria-label={tr("Text v názvu opravy")} value={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hledat: e.target.value } : x)) }))} onBlur={(e) => { const v = e.target.value.trim(); if (v) uprav(p.id, { hledat: v }); }} style={{ ...pole, width: "100%", minWidth: 120 }} />
                     </td>
                     <td style={{ ...td, whiteSpace: "nowrap" }}>
-                      <PoleCastky className="ui-input ui-input--sm" aria-label="Hodnota odměny" nezaporna value={p.hodnota}
+                      <PoleCastky className="ui-input ui-input--sm" aria-label={tr("Hodnota odměny")} nezaporna value={p.hodnota}
                         onFocus={() => { hodnotaPred.current = p.hodnota; }}
                         onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, hodnota: Number(e.target.value) || 0 } : x)) }))}
                         onBlur={() => {
@@ -208,25 +208,25 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
                           if (p.hodnota !== hodnotaPred.current) uprav(p.id, { hodnota: p.hodnota });
                         }}
                         style={{ ...pole, width: 64, textAlign: "right" }} />
-                      <select className="ui-input ui-input--sm" aria-label="Typ odměny" value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
-                        <option value="castka">Kč</option>
-                        <option value="procento">% z ceny</option>
+                      <select className="ui-input ui-input--sm" aria-label={tr("Typ odměny")} value={p.typ} onChange={(e) => uprav(p.id, { typ: e.target.value as TypOdmeny })} style={{ ...pole, marginLeft: 6 }}>
+                        <option value="castka">{tr("Kč")}</option>
+                        <option value="procento">{tr("% z ceny")}</option>
                       </select>
                     </td>
                     <td style={td}>
-                      <select className="ui-input ui-input--sm" aria-label="Komu" value={p.komu} onChange={(e) => uprav(p.id, { komu: e.target.value as KomuOdmena })} style={pole}>
-                        <option value="pridal">Kdo opravu přidal</option>
-                        <option value="technik">Přidělený technik</option>
+                      <select className="ui-input ui-input--sm" aria-label={tr("Komu")} value={p.komu} onChange={(e) => uprav(p.id, { komu: e.target.value as KomuOdmena })} style={pole}>
+                        <option value="pridal">{tr("Kdo opravu přidal")}</option>
+                        <option value="technik">{tr("Přidělený technik")}</option>
                       </select>
                     </td>
                     <td style={{ ...td, textAlign: "center" }}>
-                      <Switch aria-label="Aktivní" checked={p.aktivni} onChange={(e) => uprav(p.id, { aktivni: e.target.checked })} disabled={zamceno} />
+                      <Switch aria-label={tr("Aktivní", undefined, "pravidlo")} checked={p.aktivni} onChange={(e) => uprav(p.id, { aktivni: e.target.checked })} disabled={zamceno} />
                     </td>
                     {/* V užším okně se tabulka posouvá – akce zůstávají vidět u kraje. */}
                     <td style={{ ...td, whiteSpace: "nowrap", position: "sticky", right: 0, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)" }}>
-                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, -1)} disabled={i === 0} title="Výš (pořadí rozhoduje, když sedí víc pravidel)" aria-label="Posunout výš" style={{ padding: "4px 6px" }}>↑</Button>
-                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, 1)} disabled={i === nastaveni.pravidla.length - 1} title="Níž" aria-label="Posunout níž" style={{ padding: "4px 6px" }}>↓</Button>
-                      <Button size="sm" variant="ghost" onClick={() => smazat(p.id)} title="Smazat pravidlo" aria-label="Smazat pravidlo" style={{ padding: "4px 6px" }}><TrashIcon size={15} /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, -1)} disabled={i === 0} title={tr("Výš (pořadí rozhoduje, když sedí víc pravidel)")} aria-label={tr("Posunout výš")} style={{ padding: "4px 6px" }}>↑</Button>
+                      <Button size="sm" variant="ghost" onClick={() => posun(p.id, 1)} disabled={i === nastaveni.pravidla.length - 1} title={tr("Níž")} aria-label={tr("Posunout níž")} style={{ padding: "4px 6px" }}>↓</Button>
+                      <Button size="sm" variant="ghost" onClick={() => smazat(p.id)} title={tr("Smazat pravidlo")} aria-label={tr("Smazat pravidlo")} style={{ padding: "4px 6px" }}><TrashIcon size={15} /></Button>
                     </td>
                   </tr>
                 ))}
@@ -238,71 +238,71 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
         {formularOtevreny && (
           <div data-tour="odmeny-nove-pravidlo" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 12, padding: 12, borderRadius: 12, background: "var(--panel-2)" }}>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-              Název (nepovinné)
-              <Input value={nove.nazev} onChange={(e) => setNove((n) => ({ ...n, nazev: e.target.value }))} placeholder="Servisní čištění" style={{ width: 170 }} />
+              {tr("Název (nepovinné)")}
+              <Input value={nove.nazev} onChange={(e) => setNove((n) => ({ ...n, nazev: e.target.value }))} placeholder={tr("Servisní čištění")} style={{ width: 170 }} />
             </label>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-              Když název opravy obsahuje
-              <Input value={nove.hledat} onChange={(e) => setNove((n) => ({ ...n, hledat: e.target.value }))} placeholder="servisní čištění" style={{ width: 190 }} />
+              {tr("Když název opravy obsahuje")}
+              <Input value={nove.hledat} onChange={(e) => setNove((n) => ({ ...n, hledat: e.target.value }))} placeholder={tr("servisní čištění")} style={{ width: 190 }} />
             </label>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-              Odměna
+              {tr("Odměna")}
               <span style={{ display: "inline-flex", gap: 6 }}>
                 <Input inputMode="decimal" value={nove.hodnota} onChange={(e) => setNove((n) => ({ ...n, hodnota: e.target.value }))} placeholder="100" style={{ width: 90, textAlign: "right" }} />
                 <select className="ui-input ui-input--sm" value={nove.typ} onChange={(e) => setNove((n) => ({ ...n, typ: e.target.value as TypOdmeny }))} style={pole}>
-                  <option value="castka">Kč</option>
-                  <option value="procento">% z ceny</option>
+                  <option value="castka">{tr("Kč")}</option>
+                  <option value="procento">{tr("% z ceny")}</option>
                 </select>
               </span>
             </label>
             <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-              Komu
+              {tr("Komu")}
               <select className="ui-input ui-input--sm" value={nove.komu} onChange={(e) => setNove((n) => ({ ...n, komu: e.target.value as KomuOdmena }))} style={pole}>
-                <option value="pridal">Kdo opravu přidal</option>
-                <option value="technik">Přidělený technik</option>
+                <option value="pridal">{tr("Kdo opravu přidal")}</option>
+                <option value="technik">{tr("Přidělený technik")}</option>
               </select>
             </label>
-            <Button data-tour="odmeny-pridat-pravidlo" variant="primary" size="sm" onClick={() => { if (pridat()) setFormularNovy(false); }} disabled={zamceno}>Přidat pravidlo</Button>
+            <Button data-tour="odmeny-pridat-pravidlo" variant="primary" size="sm" onClick={() => { if (pridat()) setFormularNovy(false); }} disabled={zamceno}>{tr("Přidat pravidlo")}</Button>
             {formularNovy && nastaveni.pravidla.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setFormularNovy(false)}>Zrušit</Button>
+              <Button variant="ghost" size="sm" onClick={() => setFormularNovy(false)}>{tr("Zrušit")}</Button>
             )}
           </div>
         )}
 
         <div data-tour="odmeny-vyzkouset" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <Input value={zkouska} onChange={(e) => setZkouska(e.target.value)} placeholder="Vyzkoušet název opravy, např. Servisní čištění + výměna filtru" aria-label="Vyzkoušet název opravy" style={{ flex: "1 1 280px", maxWidth: 460 }} />
+          <Input value={zkouska} onChange={(e) => setZkouska(e.target.value)} placeholder={tr("Vyzkoušet název opravy, např. Servisní čištění + výměna filtru")} aria-label={tr("Vyzkoušet název opravy")} style={{ flex: "1 1 280px", maxWidth: 460 }} />
           {zkouskaVysledek
             ? <span style={{ fontSize: 13, fontWeight: 600, color: zkouskaVysledek.sedi ? "var(--accent)" : "var(--muted)" }}>{zkouskaVysledek.text}</span>
-            : <span style={{ fontSize: 12, color: "var(--muted)" }}>Napište název opravy a uvidíte, které pravidlo by platilo.</span>}
+            : <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Napište název opravy a uvidíte, které pravidlo by platilo.")}</span>}
         </div>
       </Card>
 
       <Card>
-        <CardHeader title="Kdy se odměna připočítá" />
-        <div data-tour="settings-odmeny-kdy" role="radiogroup" aria-label="Kdy se odměna připočítá" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
+        <CardHeader title={tr("Kdy se odměna připočítá")} />
+        <div data-tour="settings-odmeny-kdy" role="radiogroup" aria-label={tr("Kdy se odměna připočítá")} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
           {VOLBY_KDY_ODMENY.map((v) => {
             const zvoleno = nastaveni.kdy.rezim === v.rezim;
             return (
               <label key={v.rezim} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, cursor: zamceno ? "default" : "pointer", padding: "10px 12px", borderRadius: 10, border: `1px solid ${zvoleno ? "var(--accent)" : "var(--border)"}`, background: zvoleno ? "var(--accent-soft)" : "transparent" }}>
                 <input type="radio" name="odmeny-kdy" checked={zvoleno} onChange={() => zvolRezim(v.rezim)} disabled={zamceno} style={{ marginTop: 3 }} />
                 <span>
-                  <b>{v.nazev}</b>
-                  <div style={{ color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>{v.popis}</div>
+                  <b>{trD(v.nazev)}</b>
+                  <div style={{ color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>{trD(v.popis)}</div>
                   {v.rezim === "stav" && zvoleno && (
                     <div style={{ display: "grid", gap: 4, marginTop: 6 }}>
                       <select className="ui-input ui-input--sm"
-                        aria-label="Stav, ve kterém se odměna připočítá"
+                        aria-label={tr("Stav, ve kterém se odměna připočítá")}
                         value={nastaveni.kdy.stav ?? ""}
                         onChange={(e) => { if (e.target.value) nastavKdy({ rezim: "stav", stav: e.target.value }); }}
                         disabled={zamceno}
                         style={pole}
                       >
-                        {stavNeplatny && <option value={nastaveni.kdy.stav}>{nastaveni.kdy.stav} (stav už neexistuje)</option>}
+                        {stavNeplatny && <option value={nastaveni.kdy.stav}>{tr("{stav} (stav už neexistuje)", { stav: nastaveni.kdy.stav ?? "" })}</option>}
                         {stavyKVyberu.map((s) => (
-                          <option key={s.key} value={s.key}>{s.label}{s.isFinal ? " (koncový)" : ""}</option>
+                          <option key={s.key} value={s.key}>{s.label}{s.isFinal ? ` (${tr("koncový")})` : ""}</option>
                         ))}
                       </select>
-                      {stavNeplatny && <span style={{ fontSize: 12, color: "var(--muted)" }}>Vybraný stav v servisu není – dokud nevyberete jiný, počítá se po vydání.</span>}
+                      {stavNeplatny && <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Vybraný stav v servisu není – dokud nevyberete jiný, počítá se po vydání.")}</span>}
                     </div>
                   )}
                 </span>
@@ -313,19 +313,19 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
       </Card>
 
       <Card>
-        <CardHeader title="Kdo co vidí" />
+        <CardHeader title={tr("Kdo co vidí")} />
         <SettingRows>
           <SettingRow
             clickable
             dataTour="odmeny-v-navigaci"
-            label="Odměny v menu pro celý tým"
-            description="Majitel a správce je vidí vždy (tlačítko Otevřít Odměny)."
+            label={tr("Odměny v menu pro celý tým")}
+            description={tr("Majitel a správce je vidí vždy (tlačítko Otevřít Odměny).")}
             control={<Switch checked={nastaveni.zobrazit_v_navigaci} onChange={(e) => void ulozit({ ...nastaveni, zobrazit_v_navigaci: e.target.checked })} disabled={zamceno} />}
           />
           <SettingRow
             clickable
-            label="Kolegové vidí celý žebříček"
-            description="Vypnuto: každý vidí jen své odměny."
+            label={tr("Kolegové vidí celý žebříček")}
+            description={tr("Vypnuto: každý vidí jen své odměny.")}
             control={<Switch checked={nastaveni.verejny_zebricek} onChange={(e) => void ulozit({ ...nastaveni, verejny_zebricek: e.target.checked })} disabled={zamceno} />}
           />
         </SettingRows>
@@ -334,12 +334,12 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
       <AutoSchvalovani activeServiceId={activeServiceId} />
 
       <Card>
-        <Advanced label="Jak se to počítá">
+        <Advanced label={tr("Jak se to počítá")}>
           <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13, color: "var(--muted)", lineHeight: 1.6, display: "grid", gap: 4 }}>
-            <li>Odměna je za opravu nabídnutou zákazníkovi navíc. U opravy, na kterou sedí pravidlo, se v detailu zakázky ukáže přepínač „Nabídnuto navíc?“ – výchozí je nenabídnuto, kdo opravu prodal, ho zapne. Když zákazník s opravou přišel sám, odměna není.</li>
-            <li>„Kdo opravu přidal“ = kdo opravu na zakázku zapsal (u starších zakázek podle historie, jinak kdo zakázku založil). „Přidělený technik“ = technik z karty Technik.</li>
-            <li>Na stránce Odměny jde u každého řádku změnit příjemce nebo řádek vyřadit. Starší zakázky bez příznaku se nepočítají.</li>
-            <li>Podle stejných pravidel si zaměstnanec může na stránce Odměny přidat odměnu ručně (tlačítkem s názvem pravidla, nebo s poznámkou a číslem zakázky). Do součtů se započítá po schválení; vaše ruční odměny platí hned.</li>
+            <li>{tr("Odměna je za opravu nabídnutou zákazníkovi navíc. U opravy, na kterou sedí pravidlo, se v detailu zakázky ukáže přepínač „Nabídnuto navíc?“ – výchozí je nenabídnuto, kdo opravu prodal, ho zapne. Když zákazník s opravou přišel sám, odměna není.")}</li>
+            <li>{tr("„Kdo opravu přidal“ = kdo opravu na zakázku zapsal (u starších zakázek podle historie, jinak kdo zakázku založil). „Přidělený technik“ = technik z karty Technik.")}</li>
+            <li>{tr("Na stránce Odměny jde u každého řádku změnit příjemce nebo řádek vyřadit. Starší zakázky bez příznaku se nepočítají.")}</li>
+            <li>{tr("Podle stejných pravidel si zaměstnanec může na stránce Odměny přidat odměnu ručně (tlačítkem s názvem pravidla, nebo s poznámkou a číslem zakázky). Do součtů se započítá po schválení; vaše ruční odměny platí hned.")}</li>
           </ul>
         </Advanced>
       </Card>
@@ -384,7 +384,7 @@ function AutoSchvalovani({ activeServiceId }: { activeServiceId: string | null }
       ? await tab.upsert({ service_id: activeServiceId, user_id: userId }, { onConflict: "service_id,user_id", ignoreDuplicates: true })
       : await tab.delete().eq("service_id", activeServiceId).eq("user_id", userId);
     setUkladam(null);
-    if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return; }
+    if (error) { showToast(tr("Uložení selhalo: {message}", { message: error.message }), "error"); return; }
     setZapnuti((s) => {
       const n = new Set(s);
       if (zapnout) n.add(userId); else n.delete(userId);
@@ -399,11 +399,11 @@ function AutoSchvalovani({ activeServiceId }: { activeServiceId: string | null }
     <Card>
       <div data-tour="odmeny-auto-schvaleni">
         <CardHeader
-          title="Ruční odměny bez schvalování"
-          description="Komu zaškrtnete, tomu se ručně přidaná odměna rovnou schválí (v přehledu se štítkem „schváleno automaticky“). Ostatním čeká, dokud ji neschválíte na stránce Odměny."
+          title={tr("Ruční odměny bez schvalování")}
+          description={tr("Komu zaškrtnete, tomu se ručně přidaná odměna rovnou schválí (v přehledu se štítkem „schváleno automaticky“). Ostatním čeká, dokud ji neschválíte na stránce Odměny.")}
         />
-        {chyba && <div style={{ fontSize: 13, color: "var(--muted)" }}>Nepodařilo se načíst: {chyba}</div>}
-        {!chyba && clenoveBezSpravcu.length === 0 && <div style={{ fontSize: 13, color: "var(--muted)" }}>V týmu zatím nejsou členové bez role správce.</div>}
+        {chyba && <div style={{ fontSize: 13, color: "var(--muted)" }}>{tr("Nepodařilo se načíst: {chyba}", { chyba })}</div>}
+        {!chyba && clenoveBezSpravcu.length === 0 && <div style={{ fontSize: 13, color: "var(--muted)" }}>{tr("V týmu zatím nejsou členové bez role správce.")}</div>}
         <div style={{ display: "grid", gap: 6 }}>
           {clenoveBezSpravcu.map((c) => (
             <label key={c.userId} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, cursor: "pointer" }}>

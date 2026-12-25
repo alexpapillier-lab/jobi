@@ -29,7 +29,9 @@
  */
 
 import { jeStornoStav } from "./stornoStav";
-import { tr } from "../i18n/preklad";
+import { jazyk } from "../i18n/jazyk";
+import { datumText } from "../i18n/format";
+import { tr, trN, trText, type TextKPrekladu } from "../i18n/preklad";
 
 export type TypOdmeny = "castka" | "procento";
 export type KomuOdmena = "pridal" | "technik";
@@ -110,9 +112,9 @@ export function normalizujKdy(raw: unknown): KdyOdmeny {
 
 /** Krátké popisky voleb v Nastavení (radio) – název a vysvětlení. */
 export const VOLBY_KDY_ODMENY: { rezim: RezimOdmen; nazev: string; popis: string }[] = [
-  { rezim: "vydani", nazev: "Po vydání zakázky", popis: "Doporučeno. Počítá se v měsíci vydání; za stornovanou nebo nevyzvednutou zakázku nic." },
-  { rezim: "pridani", nazev: "Hned po přidání opravy", popis: "Počítá se v měsíci přidání opravy. Když zakázka skončí ve stornu, odměna zmizí." },
-  { rezim: "stav", nazev: "Když zakázka dosáhne stavu", popis: "Počítá se v měsíci, kdy zakázka poprvé dosáhne vybraného stavu (nebo ho přeskočí dál). Storno ne." },
+  { rezim: "vydani", nazev: trText("Po vydání zakázky"), popis: trText("Doporučeno. Počítá se v měsíci vydání; za stornovanou nebo nevyzvednutou zakázku nic.") },
+  { rezim: "pridani", nazev: trText("Hned po přidání opravy"), popis: trText("Počítá se v měsíci přidání opravy. Když zakázka skončí ve stornu, odměna zmizí.") },
+  { rezim: "stav", nazev: trText("Když zakázka dosáhne stavu"), popis: trText("Počítá se v měsíci, kdy zakázka poprvé dosáhne vybraného stavu (nebo ho přeskočí dál). Storno ne.") },
 ];
 
 /**
@@ -120,12 +122,12 @@ export const VOLBY_KDY_ODMENY: { rezim: RezimOdmen; nazev: string; popis: string
  * `stavNazev` = název stavu u režimu „stav“ (z odpovědi serveru).
  */
 export function vetaKdyOdmeny(rezim: RezimOdmen, stavNazev?: string | null): string {
-  if (rezim === "pridani") return "Počítá se z oprav přidaných na zakázky v měsíci; storno nic nedostane.";
+  if (rezim === "pridani") return tr("Počítá se z oprav přidaných na zakázky v měsíci; storno nic nedostane.");
   if (rezim === "stav") {
     const s = stavNazev?.trim();
-    return s ? `Počítá se ze zakázek, které v měsíci poprvé dosáhly stavu „${s}“ (nebo stavu dál); storno nic nedostane.` : "Počítá se ze zakázek, které v měsíci dosáhly vybraného stavu; storno nic nedostane.";
+    return s ? tr("Počítá se ze zakázek, které v měsíci poprvé dosáhly stavu „{s}“ (nebo stavu dál); storno nic nedostane.", { s }) : tr("Počítá se ze zakázek, které v měsíci dosáhly vybraného stavu; storno nic nedostane.");
   }
-  return "Počítá se ze zakázek vydaných v měsíci; storno nic nedostane.";
+  return tr("Počítá se ze zakázek vydaných v měsíci; storno nic nedostane.");
 }
 
 type StavServisu = { key: string; label: string; isFinal: boolean };
@@ -196,9 +198,9 @@ export function vetaNabidnutoPriPrijmu(rezim: RezimOdmen, stavNazev: string | nu
 
 /** Nadpis sloupce s datem, podle kterého se odměna počítá (Vydáno / Přidáno / Započteno). */
 export function sloupecKdyOdmeny(rezim: RezimOdmen): string {
-  if (rezim === "pridani") return "Přidáno";
-  if (rezim === "stav") return "Započteno";
-  return "Vydáno";
+  if (rezim === "pridani") return tr("Přidáno");
+  if (rezim === "stav") return tr("Započteno");
+  return tr("Vydáno");
 }
 
 /** Tolerantní čtení pole `kdy` z odpovědi `odmeny_prehled` (platný režim po kontrole stavu). */
@@ -297,13 +299,21 @@ export function posunKlicMesice(klic: string, delta: number): string {
   return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 }
 
+// bez-prekladu: česky i do dokladů a databáze; na obrazovku je mesicOdmen()
 const MESICE = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
 
-/** „Září 2026“ */
+/** „Září 2026“ – vždy česky (faktury jobi, zápis do databáze). Na obrazovku `mesicOdmen`. */
 export function nazevMesice(klic: string): string {
   const [r, m] = klic.split("-").map(Number);
   const n = MESICE[(m ?? 1) - 1] ?? klic;
   return `${n.charAt(0).toUpperCase()}${n.slice(1)} ${r}`;
+}
+
+/** Měsíc na obrazovku: „Září 2026“, ve větě „září 2026“; anglicky vždy „September 2026“. */
+export function mesicOdmen(klic: string, veVete = false): string {
+  const [r, m] = klic.split("-").map(Number);
+  if (jazyk() !== "cs" && r && m) return datumText(new Date(r, m - 1, 1), { month: "long", year: "numeric" });
+  return veVete ? nazevMesice(klic).toLowerCase() : nazevMesice(klic);
 }
 
 /** Hranice měsíce v místním čase – začátek včetně, konec = poslední milisekunda. */
@@ -394,6 +404,14 @@ function cisloNeboNull(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Náhradní jména doplňuje databáze česky; na obrazovku patří v jazyce člověka. */
+export function jmenoZeServeru(jmeno: string | null): string {
+  // bez-prekladu: hodnoty z databáze
+  if (jmeno === null || jmeno === "Kolega") return tr("Kolega");
+  // bez-prekladu: hodnota z databáze
+  return jmeno === "Nepřiřazeno" ? tr("Nepřiřazeno") : jmeno;
+}
+
 /** Tolerantní čtení pole `rucni` / `cekajici` z odpovědi `odmeny_prehled`. Řádky bez id se zahodí. */
 export function normalizujRucni(raw: unknown): RucniOdmena[] {
   if (!Array.isArray(raw)) return [];
@@ -407,7 +425,7 @@ export function normalizujRucni(raw: unknown): RucniOdmena[] {
     vysledek.push({
       id,
       userId,
-      jmeno: textNeboNull(r.jmeno) ?? "Kolega",
+      jmeno: jmenoZeServeru(textNeboNull(r.jmeno)),
       pravidloId: String(r.pravidloId ?? ""),
       pravidlo: String(r.pravidlo ?? ""),
       castka: cislo(r.castka),
@@ -463,8 +481,9 @@ export function castkaRucniOdmeny(pravidlo: Pick<PravidloRucni, "typ" | "hodnota
 
 /** „100 Kč“ nebo „12,5 % z ceny“ – popisek pravidla v selectu. */
 export function popisPravidla(pravidlo: Pick<PravidloRucni, "typ" | "hodnota">): string {
+  // bez-prekladu: částka a měna servisu
   const n = pravidlo.hodnota.toLocaleString("cs-CZ", { maximumFractionDigits: 2 });
-  return pravidlo.typ === "procento" ? `${n} % z ceny` : `${n} Kč`;
+  return pravidlo.typ === "procento" ? tr("{n} % z ceny", { n }) : tr("{n} Kč", { n });
 }
 
 /** Cena zadaná uživatelem („1 290,50“) → číslo, prázdné nebo nesmysl = null. */
@@ -480,17 +499,17 @@ export function prectiCenu(text: string): number | null {
  * Vrací text chyby, nebo null když je vše v pořádku.
  */
 export function chybaRucniOdmeny(v: { pravidlo: PravidloRucni | null; poznamka: string; zaklad: number | null; obdobi: string }): string | null {
-  if (!v.pravidlo) return "Vyberte pravidlo.";
-  if (v.pravidlo.typ === "procento" && (v.zaklad === null || v.zaklad <= 0)) return "Zadejte cenu, ze které se odměna počítá.";
-  if (v.poznamka.trim().length > 1000) return "Poznámka je moc dlouhá (nejvýš 1000 znaků).";
-  if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(v.obdobi)) return "Vyberte měsíc.";
+  if (!v.pravidlo) return tr("Vyberte pravidlo.");
+  if (v.pravidlo.typ === "procento" && (v.zaklad === null || v.zaklad <= 0)) return tr("Zadejte cenu, ze které se odměna počítá.");
+  if (v.poznamka.trim().length > 1000) return tr("Poznámka je moc dlouhá (nejvýš 1000 znaků).");
+  if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(v.obdobi)) return tr("Vyberte měsíc.");
   return null;
 }
 
-export const POPIS_STAVU_RUCNI: Record<StavRucniOdmeny, string> = {
-  ceka: "čeká na schválení",
-  schvaleno: "schváleno",
-  zamitnuto: "zamítnuto",
+export const POPIS_STAVU_RUCNI: Record<StavRucniOdmeny, TextKPrekladu> = {
+  ceka: trText("čeká na schválení"),
+  schvaleno: trText("schváleno"),
+  zamitnuto: trText("zamítnuto"),
 };
 
 // ---------------------------------------------------------------------------
@@ -625,15 +644,17 @@ export function sPobockou<T extends Record<string, unknown>>(parametry: T, branc
  */
 export function vetaPobockyOdmen(v: { vicePobocek: boolean; nazev: string | null; serverUmi: boolean }): string | null {
   if (!v.vicePobocek) return null;
-  if (!v.nazev) return "Čísla za všechny pobočky.";
-  if (!v.serverUmi) return `Čísla jsou zatím za všechny pobočky – podle pobočky ${v.nazev} se začnou řídit po aktualizaci databáze.`;
-  return `Jen pobočka ${v.nazev}: odměny za zakázky přijaté na téhle pobočce a ruční odměny k nim nebo přidané v ní. Ruční odměny bez zakázky přidané ve „Všech pobočkách“ jsou vidět jen tam.`;
+  if (!v.nazev) return tr("Čísla za všechny pobočky.");
+  if (!v.serverUmi) return tr("Čísla jsou zatím za všechny pobočky – podle pobočky {nazev} se začnou řídit po aktualizaci databáze.", { nazev: v.nazev });
+  return tr("Jen pobočka {nazev}: odměny za zakázky přijaté na téhle pobočce a ruční odměny k nim nebo přidané v ní. Ruční odměny bez zakázky přidané ve „Všech pobočkách“ jsou vidět jen tam.", { nazev: v.nazev });
 }
 
 /** „Další 2 ruční odměny čekají…“ – čekající ruční odměny, které ve vybrané pobočce nejsou. */
 export function vetaCekajiciJinde(pocet: number): string | null {
   if (!Number.isFinite(pocet) || pocet <= 0) return null;
   const n = Math.floor(pocet);
-  const co = n === 1 ? "Další 1 ruční odměna čeká" : n <= 4 ? `Další ${n} ruční odměny čekají` : `Dalších ${n} ručních odměn čeká`;
-  return `${co} na schválení v jiné pobočce (nebo bez pobočky) – uvidíte ${n === 1 ? "ji" : "je"} po přepnutí na „Všechny pobočky“.`;
+  return trN(n,
+    "Další 1 ruční odměna čeká na schválení v jiné pobočce (nebo bez pobočky) – uvidíte ji po přepnutí na „Všechny pobočky“.",
+    "Další {n} ruční odměny čekají na schválení v jiné pobočce (nebo bez pobočky) – uvidíte je po přepnutí na „Všechny pobočky“.",
+    "Dalších {n} ručních odměn čeká na schválení v jiné pobočce (nebo bez pobočky) – uvidíte je po přepnutí na „Všechny pobočky“.");
 }

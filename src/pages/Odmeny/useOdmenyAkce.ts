@@ -3,6 +3,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { showToast } from "../../components/Toast";
 import type { CekajiciOdmena, RucniOdmena } from "../../lib/odmeny";
 import { kc, type Prehled, type Radek } from "./typy";
+import { tr } from "../../i18n/preklad";
 
 /** Zápisy nad jednotlivými odměnami: schvalování, úpravy řádků, zamítnutí. */
 export function useOdmenyAkce(activeServiceId: string | null, data: Prehled | null, nacti: () => Promise<void>) {
@@ -12,20 +13,20 @@ export function useOdmenyAkce(activeServiceId: string | null, data: Prehled | nu
     const { data: zmenene, error } = await (supabase as any).from("odmeny_rucni")
       .update({ stav, duvod_zamitnuti: stav === "zamitnuto" ? (duvod?.trim() || null) : null })
       .eq("id", r.id).select("id");
-    if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return false; }
-    if (!zmenene?.length) { showToast("Odměna se nezměnila – nemáte k tomu oprávnění, nebo ji mezitím někdo smazal.", "error"); void nacti(); return false; }
-    showToast(stav === "schvaleno" ? `Odměna pro ${r.jmeno} schválena.` : "Odměna zamítnuta.", "success");
+    if (error) { showToast(tr("Uložení selhalo: {message}", { message: error.message }), "error"); return false; }
+    if (!zmenene?.length) { showToast(tr("Odměna se nezměnila – nemáte k tomu oprávnění, nebo ji mezitím někdo smazal."), "error"); void nacti(); return false; }
+    showToast(stav === "schvaleno" ? tr("Odměna pro {jmeno} schválena.", { jmeno: r.jmeno }) : tr("Odměna zamítnuta."), "success");
     void nacti();
     return true;
   }, [data, nacti]);
 
   const smazRucni = useCallback(async (r: RucniOdmena) => {
     if (!supabase) return;
-    if (!window.confirm(`Smazat ruční odměnu „${r.pravidlo}“ (${kc(r.castka)})?`)) return;
+    if (!window.confirm(tr("Smazat ruční odměnu „{pravidlo}“ ({castka})?", { pravidlo: r.pravidlo, castka: kc(r.castka) }))) return;
     // deno-lint-ignore no-explicit-any
     const { data: smazane, error } = await (supabase as any).from("odmeny_rucni").delete().eq("id", r.id).select("id");
-    if (error) { showToast(`Smazání selhalo: ${error.message}`, "error"); return; }
-    if (!Array.isArray(smazane) || smazane.length === 0) showToast("Odměnu už nejde smazat – mezitím ji někdo schválil.", "error");
+    if (error) { showToast(tr("Smazání selhalo: {message}", { message: error.message }), "error"); return; }
+    if (!Array.isArray(smazane) || smazane.length === 0) showToast(tr("Odměnu už nejde smazat – mezitím ji někdo schválil."), "error");
     void nacti();
   }, [nacti]);
 
@@ -34,8 +35,8 @@ export function useOdmenyAkce(activeServiceId: string | null, data: Prehled | nu
     // deno-lint-ignore no-explicit-any
     const { error } = await (supabase as any).from("odmeny_auto_schvaleni")
       .upsert({ service_id: activeServiceId, user_id: userId, nastavil: data.ja }, { onConflict: "service_id,user_id", ignoreDuplicates: true });
-    if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return; }
-    showToast(`Další ruční odměny – ${jmeno} se budou schvalovat automaticky. Vypnout jde v Nastavení → Odměny za opravy.`, "success");
+    if (error) { showToast(tr("Uložení selhalo: {message}", { message: error.message }), "error"); return; }
+    showToast(tr("Další ruční odměny – {jmeno} se budou schvalovat automaticky. Vypnout jde v Nastavení → Odměny za opravy.", { jmeno }), "success");
     void nacti();
   }, [activeServiceId, data, nacti]);
 
@@ -49,7 +50,7 @@ export function useOdmenyAkce(activeServiceId: string | null, data: Prehled | nu
     const { error } = userId === null && !vyrazeno && nabidnuto === null
       ? await tab.delete().eq("ticket_id", r.ticketId).eq("polozka_id", r.polozkaId)
       : await tab.upsert({ service_id: activeServiceId, ticket_id: r.ticketId, polozka_id: r.polozkaId, user_id: userId, vyrazeno, nabidnuto, updated_by: data.ja, updated_at: new Date().toISOString() }, { onConflict: "ticket_id,polozka_id" });
-    if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return; }
+    if (error) { showToast(tr("Uložení selhalo: {message}", { message: error.message }), "error"); return; }
     void nacti();
   }, [activeServiceId, data, nacti]);
 
@@ -64,8 +65,8 @@ export function useOdmenyAkce(activeServiceId: string | null, data: Prehled | nu
     const { error } = !vyrazeno && !c.prepsano && !c.nabidnutoPrepsano
       ? await tab.delete().eq("ticket_id", c.ticketId).eq("polozka_id", c.polozkaId)
       : await tab.upsert({ service_id: activeServiceId, ticket_id: c.ticketId, polozka_id: c.polozkaId, vyrazeno, poznamka: vyrazeno ? (duvod?.trim() || null) : null, updated_by: data.ja, updated_at: new Date().toISOString() }, { onConflict: "ticket_id,polozka_id" });
-    if (error) { showToast(`Uložení selhalo: ${error.message}`, "error"); return false; }
-    showToast(vyrazeno ? "Odměna zamítnuta – po vydání se nezapočte." : "Odměna vrácena – po vydání se připíše.", "success");
+    if (error) { showToast(tr("Uložení selhalo: {message}", { message: error.message }), "error"); return false; }
+    showToast(vyrazeno ? tr("Odměna zamítnuta – po vydání se nezapočte.") : tr("Odměna vrácena – po vydání se připíše."), "success");
     void nacti();
     return true;
   }, [activeServiceId, data, nacti]);

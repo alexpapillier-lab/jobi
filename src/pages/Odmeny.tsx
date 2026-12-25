@@ -5,7 +5,7 @@ import { Button } from "../components/ui";
 import { showToast } from "../components/Toast";
 import { useClenoveServisu } from "../hooks/useClenoveServisu";
 import { useBranches } from "../context/BranchContext";
-import { kdyPripiseOdmenu, klicMesice, nadpisCekajicich, nazevMesice, posunKlicMesice, vetaCekajiciJinde, vetaPobockyOdmen } from "../lib/odmeny";
+import { kdyPripiseOdmenu, klicMesice, mesicOdmen, nadpisCekajicich, posunKlicMesice, vetaCekajiciJinde, vetaPobockyOdmen } from "../lib/odmeny";
 import { vychoziMesicSpravce } from "../lib/odmenyVyplaty";
 import { Sbalitelna } from "./Odmeny/Casti";
 import { CekaNaVydani } from "./Odmeny/CekaNaVydani";
@@ -17,9 +17,9 @@ import { Vyplaceni } from "./Odmeny/Vyplaceni";
 import { Zebricek } from "./Odmeny/Zebricek";
 import { border, odkaz, pole, popisek } from "./Odmeny/styly";
 import { kc } from "./Odmeny/typy";
-import { tr } from "../i18n/preklad";
 import { useOdmenyAkce } from "./Odmeny/useOdmenyAkce";
 import { useOdmenyData } from "./Odmeny/useOdmenyData";
+import { tr } from "../i18n/preklad";
 
 /**
  * Odměny týmu – kdo má za měsíc kolik za nabídnuté opravy.
@@ -112,11 +112,11 @@ export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevri
     window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders", openTicketId: ticketId, returnToPage: "odmeny" } }));
   }, [onOpenTicket]);
 
-  const nazevPobockyDat = data?.pobocka ? (branchById(data.pobocka)?.name ?? "vybraná pobočka") : null;
+  const nazevPobockyDat = data?.pobocka ? (branchById(data.pobocka)?.name ?? tr("vybraná pobočka")) : null;
   const zaPobocku = nazevPobockyDat ? ` · ${nazevPobockyDat}` : "";
   const vetaPobocky = vetaPobockyOdmen({
     vicePobocek,
-    nazev: activeBranchId ? (branchById(activeBranchId)?.name ?? "vybraná pobočka") : null,
+    nazev: activeBranchId ? (branchById(activeBranchId)?.name ?? tr("vybraná pobočka")) : null,
     serverUmi: !data?.pobockaNeumi,
   });
   const cekajiciJinde = data ? vetaCekajiciJinde(data.cekajiciJinde) : null;
@@ -134,46 +134,45 @@ export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevri
     <div style={{ display: "grid", gap: 14, padding: "0 0 24px", gridTemplateColumns: "minmax(0, 1fr)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ fontSize: 22, fontWeight: 950, color: "var(--text)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <GiftIcon size={22} /> Odměny
+          <GiftIcon size={22} /> {tr("Odměny")}
           {vicePobocek && (
             <span data-testid="odmeny-nadpis-pobocka" style={{ fontSize: 15, fontWeight: 800, color: activeBranchId ? "var(--accent)" : "var(--muted)" }}>
-              · {activeBranchId ? (branchById(activeBranchId)?.name ?? "vybraná pobočka") : "Všechny pobočky"}
+              · {activeBranchId ? (branchById(activeBranchId)?.name ?? tr("vybraná pobočka")) : tr("Všechny pobočky")}
             </span>
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <div data-tour="odmeny-mesic" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Button size="sm" variant="soft" onClick={() => zvolMesic(posunKlicMesice(mesic, -1))} aria-label="Předchozí měsíc">‹</Button>
-            <span data-testid="odmeny-nazev-mesice" style={{ fontWeight: 800, minWidth: 130, textAlign: "center", color: "var(--text)" }}>{nazevMesice(mesic)}</span>
-            <Button size="sm" variant="soft" onClick={() => zvolMesic(posunKlicMesice(mesic, 1))} disabled={mesic >= tentoMesic} aria-label="Další měsíc">›</Button>
+            <Button size="sm" variant="soft" onClick={() => zvolMesic(posunKlicMesice(mesic, -1))} aria-label={tr("Předchozí měsíc")}>‹</Button>
+            <span data-testid="odmeny-nazev-mesice" style={{ fontWeight: 800, minWidth: 130, textAlign: "center", color: "var(--text)" }}>{mesicOdmen(mesic)}</span>
+            <Button size="sm" variant="soft" onClick={() => zvolMesic(posunKlicMesice(mesic, 1))} disabled={mesic >= tentoMesic} aria-label={tr("Další měsíc")}>›</Button>
           </div>
-          <Button data-tour="odmeny-obnovit" size="sm" variant="ghost" onClick={() => void nacti()} disabled={nacitam}>{nacitam ? "Načítám…" : "Obnovit"}</Button>
-          {admin && onOtevritNastaveni && <Button size="sm" variant="ghost" onClick={onOtevritNastaveni}>Pravidla</Button>}
+          <Button data-tour="odmeny-obnovit" size="sm" variant="ghost" onClick={() => void nacti()} disabled={nacitam}>{nacitam ? tr("Načítám…") : tr("Obnovit")}</Button>
+          {admin && onOtevritNastaveni && <Button size="sm" variant="ghost" onClick={onOtevritNastaveni}>{tr("Pravidla")}</Button>}
           {admin && (
-            <Button data-tour="odmeny-pridat" size="sm" variant="primary" onClick={() => pridat()} disabled={data?.pravidla.length === 0} title={data?.pravidla.length === 0 ? "Servis nemá žádné aktivní pravidlo odměn" : "Přidat odměnu, která na zakázce není"}>+ Přidat odměnu</Button>
+            <Button data-tour="odmeny-pridat" size="sm" variant="primary" onClick={() => pridat()} disabled={data?.pravidla.length === 0} title={data?.pravidla.length === 0 ? tr("Servis nemá žádné aktivní pravidlo odměn") : tr("Přidat odměnu, která na zakázce není")}>{tr("+ Přidat odměnu")}</Button>
           )}
         </div>
       </div>
 
       <div style={{ ...popisek, marginTop: -8, lineHeight: 1.5 }}>
         {vetaPobocky && <span data-testid="odmeny-pobocka" style={{ color: data?.pobockaNeumi ? "var(--text)" : "var(--muted)", marginRight: 10 }}>{vetaPobocky}</span>}
-        <button type="button" className="ui-dotyk" aria-expanded={napoveda} onClick={() => setNapoveda((n) => !n)} style={{ ...odkaz, fontWeight: 500, textDecoration: "underline" }}>Jak odměny fungují?</button>
+        <button type="button" className="ui-dotyk" aria-expanded={napoveda} onClick={() => setNapoveda((n) => !n)} style={{ ...odkaz, fontWeight: 500, textDecoration: "underline" }}>{tr("Jak odměny fungují?")}</button>
         {napoveda && data && (
           <div style={{ marginTop: 6, padding: 10, borderRadius: 10, border, background: "var(--panel)", color: "var(--text)" }}>
-            Prémie za opravy nabídnuté zákazníkovi navíc. Oprava označená na zakázce „Nabídnuto navíc“ se připíše sama {kdyPripiseOdmenu(data.kdy.rezim, data.kdy.stavNazev)}.
-            Ručně se přidává jen to, co na zakázce není – takovou odměnu od zaměstnance schvaluje majitel nebo správce.
+            {tr("Prémie za opravy nabídnuté zákazníkovi navíc. Oprava označená na zakázce „Nabídnuto navíc“ se připíše sama {kdy}. Ručně se přidává jen to, co na zakázce není – takovou odměnu od zaměstnance schvaluje majitel nebo správce.", { kdy: kdyPripiseOdmenu(data.kdy.rezim, data.kdy.stavNazev) })}
             {admin ? ` ${tr("Vyplacený měsíc je uzavřený: změna pravidel ani zakázky jeho částky nezmění. Co do něj přibude až po vyplacení, přičte se k další výplatě.")}` : ""}
           </div>
         )}
       </div>
 
       {chyba && <div style={{ padding: 16, borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", color: "var(--text)", fontSize: 13 }}>{chyba}</div>}
-      {!chyba && !stav && <div style={popisek}>Načítám…</div>}
+      {!chyba && !stav && <div style={popisek}>{tr("Načítám…")}</div>}
 
       {data && !data.zapnuto && (
         <div style={{ padding: 16, borderRadius: 12, border, background: "var(--panel)", fontSize: 13, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <span>Servis zatím nemá žádné pravidlo odměn.</span>
-          {admin && onOtevritNastaveni && <Button size="sm" variant="primary" onClick={onOtevritNastaveni}>Nastavit pravidla</Button>}
+          <span>{tr("Servis zatím nemá žádné pravidlo odměn.")}</span>
+          {admin && onOtevritNastaveni && <Button size="sm" variant="primary" onClick={onOtevritNastaveni}>{tr("Nastavit pravidla")}</Button>}
         </div>
       )}
 
@@ -206,23 +205,23 @@ export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevri
           <Sbalitelna
             klic="rozpis"
             dataTour="odmeny-zapoctene"
-            nadpis={`${admin ? "Všechny odměny" : "Rozpis"} – ${nazevMesice(mesic).toLowerCase()}${zaPobocku}`}
+            nadpis={`${admin ? tr("Všechny odměny") : tr("Rozpis")} – ${mesicOdmen(mesic, true)}${zaPobocku}`}
             pocet={pocetVRozpisu}
             otevreno={!!otevrene.rozpis}
             onPrepnout={() => nastavOddil("rozpis", !otevrene.rozpis)}
           >
             <div data-tour="odmeny-filtr" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <select value={filtrRozpisu} onChange={(e) => setFiltr(e.target.value)} style={pole} aria-label="Filtr podle člověka">
-                <option value="vse">Všichni ({data.radky.length})</option>
-                {!admin && data.ja && !data.lide.some((l) => l.userId === data.ja) && <option value={data.ja}>Moje (0)</option>}
+              <select value={filtrRozpisu} onChange={(e) => setFiltr(e.target.value)} style={pole} aria-label={tr("Filtr podle člověka")}>
+                <option value="vse">{tr("Všichni ({pocet})", { pocet: data.radky.length })}</option>
+                {!admin && data.ja && !data.lide.some((l) => l.userId === data.ja) && <option value={data.ja}>{tr("Moje (0)")}</option>}
                 {data.lide.map((l) => (
                   <option key={l.userId ?? "nikdo"} value={l.userId ?? ""}>{l.jmeno} ({l.pocet})</option>
                 ))}
               </select>
               {admin && pocetNenabidnutych > 0 && (
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }} title="Opravy podle pravidla, které nebyly nabídnuté navíc (zákazník s nimi přišel, nebo jde o starší zakázku bez příznaku). Jdou označit ručně.">
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }} title={tr("Opravy podle pravidla, které nebyly nabídnuté navíc (zákazník s nimi přišel, nebo jde o starší zakázku bez příznaku). Jdou označit ručně.")}>
                   <input type="checkbox" checked={ukazatNenabidnute} onChange={(e) => setUkazatNenabidnute(e.target.checked)} />
-                  <span>Ukázat i nenabídnuté ({pocetNenabidnutych})</span>
+                  <span>{tr("Ukázat i nenabídnuté ({pocet})", { pocet: pocetNenabidnutych })}</span>
                 </label>
               )}
             </div>
@@ -247,7 +246,7 @@ export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevri
             <Sbalitelna
               klic="zebricek"
               dataTour="odmeny-soucty"
-              nadpis={`Žebříček a síň slávy – ${nazevMesice(mesic).toLowerCase()}${zaPobocku}`}
+              nadpis={tr("Žebříček a síň slávy – {mesic}{zaPobocku}", { mesic: mesicOdmen(mesic, true), zaPobocku })}
               otevreno={!!otevrene.zebricek}
               onPrepnout={() => nastavOddil("zebricek", !otevrene.zebricek)}
             >
@@ -264,7 +263,7 @@ export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevri
           onClose={() => setPridavam(null)}
           onUlozeno={(vysledek) => {
             setPridavam(null);
-            showToast(vysledek === "schvaleno" ? "Odměna přidána." : "Odměna odeslána ke schválení.", "success");
+            showToast(vysledek === "schvaleno" ? tr("Odměna přidána.") : tr("Odměna odeslána ke schválení."), "success");
             void nacti();
           }}
           serviceId={activeServiceId}

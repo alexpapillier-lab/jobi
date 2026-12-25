@@ -23,6 +23,7 @@ import {
   zrusPozvanku,
   type Pozvanka,
 } from "../../../lib/pozvanky";
+import { tr, trD } from "../../../i18n/preklad";
 
 type Akce = "znovu" | "odkaz" | "zrusit";
 
@@ -54,11 +55,11 @@ export function PozvankyTymu({
       return;
     }
     if (r.data.email_sent) {
-      showToast(`Pozvánka znovu odeslána na ${p.email}. Platí dalších 14 dní.`, "success");
+      showToast(tr("Pozvánka znovu odeslána na {email}. Platí dalších 14 dní.", { email: p.email }), "success");
     } else {
       const zkopirovano = await zkopirovat(r.data.odkaz);
       showToast(
-        `${r.data.email_skipped_reason ?? "E-mail se nepodařilo odeslat."}${zkopirovano ? " Odkaz je ve schránce." : ""}`,
+        `${r.data.email_skipped_reason ? trD(r.data.email_skipped_reason) : tr("E-mail se nepodařilo odeslat.")}${zkopirovano ? ` ${tr("Odkaz je ve schránce.")}` : ""}`,
         "error",
       );
     }
@@ -75,14 +76,14 @@ export function PozvankyTymu({
       return;
     }
     if (!r.data.platny) {
-      showToast("Pozvánka vypršela, odkaz už nefunguje. Použijte „Poslat znovu“.", "error");
+      showToast(tr("Pozvánka vypršela, odkaz už nefunguje. Použijte „Poslat znovu“."), "error");
       return;
     }
     const ok = await zkopirovat(r.data.odkaz);
     showToast(
       ok
-        ? `Odkaz pro ${p.email} je ve schránce. Pošlete ho třeba zprávou – funguje jen pro tuto adresu.`
-        : `Odkaz se nepodařilo zkopírovat: ${r.data.odkaz}`,
+        ? tr("Odkaz pro {email} je ve schránce. Pošlete ho třeba zprávou – funguje jen pro tuto adresu.", { email: p.email })
+        : tr("Odkaz se nepodařilo zkopírovat: {odkaz}", { odkaz: r.data.odkaz }),
       ok ? "success" : "error",
     );
   };
@@ -98,7 +99,7 @@ export function PozvankyTymu({
       showToast(r.chyba, "error");
       return;
     }
-    showToast(r.ok ? `Pozvánka pro ${p.email} je zrušená. Odkaz z e-mailu už nefunguje.` : r.chyba, r.ok ? "success" : "error");
+    showToast(r.ok ? tr("Pozvánka pro {email} je zrušená. Odkaz z e-mailu už nefunguje.", { email: p.email }) : r.chyba, r.ok ? "success" : "error");
     onZmena();
   };
 
@@ -106,11 +107,11 @@ export function PozvankyTymu({
     <div style={{ marginTop: 16 }}>
       <Card data-tour="settings-team-cekajici">
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-          <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>Čekající pozvánky</div>
+          <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)" }}>{tr("Čekající pozvánky")}</div>
           <div style={{ fontSize: 12, color: "var(--muted)" }}>{pozvanky.length}</div>
         </div>
         <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12, lineHeight: 1.5 }}>
-          Pozvánka platí 14 dní a jen pro adresu, na kterou šla. Dokud čeká, zabírá místo v tarifu.
+          {tr("Pozvánka platí 14 dní a jen pro adresu, na kterou šla. Dokud čeká, zabírá místo v tarifu.")}
         </div>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {pozvanky.map((p) => {
@@ -140,20 +141,20 @@ export function PozvankyTymu({
                   </div>
                   <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, lineHeight: 1.45 }}>
                     {stav.popis}
-                    {zve ? ` Zve: ${zve}.` : ""}
+                    {zve ? ` ${tr("Zve: {jmeno}.", { jmeno: zve })}` : ""}
                   </div>
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   <Button size="sm" variant={stav.vyprsela || stav.emailNeodesel ? "primary" : "soft"} disabled={!!probiha} onClick={() => void posliZnovu(p)}>
-                    {tady && probiha?.akce === "znovu" ? "Posílám…" : "Poslat znovu"}
+                    {tady && probiha?.akce === "znovu" ? tr("Posílám…") : tr("Poslat znovu")}
                   </Button>
                   {!stav.vyprsela && (
                     <Button size="sm" variant="soft" disabled={!!probiha} onClick={() => void kopirujOdkaz(p)}>
-                      {tady && probiha?.akce === "odkaz" ? "Kopíruji…" : "Kopírovat odkaz"}
+                      {tady && probiha?.akce === "odkaz" ? tr("Kopíruji…") : tr("Kopírovat odkaz")}
                     </Button>
                   )}
                   <Button size="sm" variant="danger" disabled={!!probiha} onClick={() => setKZruseni(p)}>
-                    Zrušit
+                    {tr("Zrušit")}
                   </Button>
                 </div>
               </li>
@@ -163,10 +164,10 @@ export function PozvankyTymu({
       </Card>
       <ConfirmDialog
         open={!!kZruseni}
-        title="Zrušit pozvánku?"
-        message={kZruseni ? `Odkaz v pozvánce pro ${kZruseni.email} přestane fungovat a uvolní se místo v tarifu. Pozvat jde znovu kdykoli.` : ""}
-        confirmLabel="Zrušit pozvánku"
-        cancelLabel="Ponechat"
+        title={tr("Zrušit pozvánku?")}
+        message={kZruseni ? tr("Odkaz v pozvánce pro {email} přestane fungovat a uvolní se místo v tarifu. Pozvat jde znovu kdykoli.", { email: kZruseni.email }) : ""}
+        confirmLabel={tr("Zrušit pozvánku")}
+        cancelLabel={tr("Ponechat")}
         variant="danger"
         onConfirm={zrus}
         onCancel={() => setKZruseni(null)}
