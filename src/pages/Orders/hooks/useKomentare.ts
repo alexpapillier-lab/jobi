@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../../lib/supabaseClient";
 import { fetchAllPages } from "../../../lib/fetchAllPages";
+import { vlozJednou, type PametPokusu } from "../../../lib/vlozJednou";
 import { reportError } from "../../../lib/reportError";
 import type { TicketComment } from "../../../components/tickets";
 import type { UserProfile } from "../../../hooks/useUserProfile";
@@ -130,6 +131,8 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
   /** Zahodí rozepsaný komentář (volba „Zahodit“ při zavírání detailu). */
   const zahoditKoncept = useCallback((ticketId: string) => nastavKoncept(ticketId, ""), [nastavKoncept]);
 
+  /** Nedokončené pokusy o uložení (ztracená odpověď serveru) – viz lib/vlozJednou. */
+  const pokusyRef = useRef<PametPokusu>(new Map());
   /** Vrací true, když je komentář uložený v databázi. */
   const addComment = async (ticketId: string): Promise<boolean> => {
     const text = (commentDraftByTicket[ticketId] ?? "").trim();
@@ -149,10 +152,11 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
 
     nastavKoncept(ticketId, "");
 
-    const { data, error } = await (supabase.from("ticket_comments") as any)
-      .insert(payload)
-      .select("id,ticket_id,author,author_id,author_nickname,author_avatar_url,content,pinned,created_at")
-      .single();
+    const { data, error } = await vlozJednou<SupabaseTicketCommentRow>(supabase, "ticket_comments", payload, {
+      pamet: pokusyRef.current,
+      podpis: `${ticketId}|${text}`,
+      sloupce: "id,ticket_id,author,author_id,author_nickname,author_avatar_url,content,pinned,created_at",
+    });
 
     if (error || !data) {
       console.error("[Orders] Error adding comment:", error);
@@ -162,7 +166,7 @@ export function useKomentare({ activeServiceId, session, userProfile }: Vstup) {
       return false;
     }
 
-    const c = mapSupabaseCommentRow(data as SupabaseTicketCommentRow);
+    const c = mapSupabaseCommentRow(data);
     // Realtime ho mohl přidat dřív, než přišla odpověď – jinak by tu byl dvakrát.
     setCommentsByTicket((p) => ({ ...p, [ticketId]: [...(p[ticketId] ?? []).filter((x) => x.id !== c.id), c] }));
     return true;

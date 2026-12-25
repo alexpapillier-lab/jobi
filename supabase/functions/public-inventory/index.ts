@@ -1,3 +1,4 @@
+import { vsechnyRadky } from "../_shared/vsechnyRadky.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cenoveVarianty } from "../_shared/ceny.ts";
@@ -108,17 +109,17 @@ serve(async (req) => {
 
   const [kategorie, produkty, znacky, katZarizeni, modely] = await Promise.all([
     svc.from("inventory_product_categories").select("id, name").eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
-    svc.from("inventory_products")
+    vsechnyRadky((od, po) => svc.from("inventory_products")
       // public_stock, ne stock: do veřejné dostupnosti se počítají jen sklady,
       // které si servis označil. Dodavatelský sklad zákazníkům neslibujeme.
       .select("id, category_id, name, price, purchase_price, sku, description, image_url, model_ids, public_stock")
-      .eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id"),
+      .eq("service_id", servis.id).eq("public_visible", true).order("order_index").order("id").range(od, po)),
     // Zařízení jen kvůli tomu, ať produkt neukazuje na model, který servis
     // z ceníku schoval. Když má vypnutý ceník, nic tím neomezíme – sloupce
     // jsou ve výchozím stavu viditelné.
     svc.from("device_brands").select("id").eq("service_id", servis.id).eq("public_visible", true).order("id"),
     svc.from("device_categories").select("id, brand_id").eq("service_id", servis.id).eq("public_visible", true).order("id"),
-    svc.from("device_models").select("id, category_id").eq("service_id", servis.id).eq("public_visible", true).order("id"),
+    vsechnyRadky((od, po) => svc.from("device_models").select("id, category_id").eq("service_id", servis.id).eq("public_visible", true).order("id").range(od, po)),
   ]);
 
   const selhalo = [kategorie, produkty, znacky, katZarizeni, modely].find((r) => r.error);

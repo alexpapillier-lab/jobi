@@ -1,3 +1,4 @@
+import { vsechnyRadky } from "../../../supabase/functions/_shared/vsechnyRadky";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { showToast } from "../../components/Toast";
@@ -64,9 +65,9 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
           .eq("service_id", activeServiceId).order("is_default", { ascending: false }).order("order_index").order("id"),
         db.from("device_brands").select("id, name").eq("service_id", activeServiceId).eq("public_visible", true).order("name").order("id"),
         db.from("device_categories").select("id, brand_id, name").eq("service_id", activeServiceId).eq("public_visible", true).order("order_index").order("id"),
-        db.from("device_models").select("id, category_id, name").eq("service_id", activeServiceId).eq("public_visible", true).order("order_index").order("id"),
-        db.from("repairs").select("id, name, price, estimated_time, details, model_ids, public_hidden_model_ids, model_order")
-          .eq("service_id", activeServiceId).eq("public_visible", true).order("order_index").order("id"),
+        vsechnyRadky<any>((od, po) => db.from("device_models").select("id, category_id, name").eq("service_id", activeServiceId).eq("public_visible", true).order("order_index").order("id").range(od, po)),
+        vsechnyRadky<any>((od, po) => db.from("repairs").select("id, name, price, estimated_time, details, model_ids, public_hidden_model_ids, model_order")
+          .eq("service_id", activeServiceId).eq("public_visible", true).order("order_index").order("id").range(od, po)),
       ]);
       if (zruseno) return;
       const selhalo = [servis, pobocky, znacky, kategorie, modely, opravy].some((r) => r.error);

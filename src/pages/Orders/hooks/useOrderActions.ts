@@ -8,6 +8,7 @@ import { showToast } from "../../../components/Toast";
 import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
 import { nahratFotky } from "../../../lib/nahratFotky";
+import { vlozJednou, type PametPokusu } from "../../../lib/vlozJednou";
 import { mapSupabaseTicketToTicketEx, type TicketEx } from "../../Orders";
 import { zkratkaZConfigu } from "../../../lib/servisy";
 import { SLOUPCE_DETAILU } from "../../../lib/sloupceZakazky";
@@ -421,6 +422,11 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
     sloucitZDb,
   } = deps;
 
+  /** Nedokončené pokusy o založení (ztracená odpověď serveru) – viz lib/vlozJednou. */
+  const pokusyRef = useRef<PametPokusu>(new Map());
+  /** Zakázky z příjmu víc zařízení, který spadl uprostřed: opakování je nezaloží znovu. */
+  const hotoveRef = useRef<{ kdy: number; zakazky: Map<string, TicketEx> }>({ kdy: 0, zakazky: new Map() });
+
   const vytvorZakazku = useCallback(async (params: CreateTicketParams): Promise<boolean> => {
     const { newDraft, branch, customerMatchDecision, onSuccess, draftCaptureToken, pravidlaFiremZapnuta } = params;
 
@@ -487,6 +493,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
 
       let accumulatedTickets = [...cloudTickets];
       const createdTickets: TicketEx[] = [];
+      if (Date.now() - hotoveRef.current.kdy > 15 * 60_000) hotoveRef.current.zakazky.clear();
 
       for (let i = 0; i < devices.length; i++) {
         const dev = devices[i] as any;
@@ -549,15 +556,20 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
           ...(i === 0 ? sloupceNavic : {}),
         };
 
-        const { data, error } = await (supabase
-          .from("tickets") as any)
-          .insert(payload)
-          .select()
-          .single();
+        // Obsah bez čísla: při opakování po chybě se podle něj pozná totéž zařízení.
+        // Karta zákazníka se mezi pokusy může teprve dohledat, stačí jméno a telefon.
+        const podpis = JSON.stringify([i, { ...payload, code: null, customer_id: null }]);
+        const zMinula = hotoveRef.current.zakazky.get(podpis);
+        if (zMinula) {
+          createdTickets.push(zMinula);
+          continue;
+        }
 
-        if (error) {
+        const { data, error } = await vlozJednou<any>(supabase, "tickets", payload, { pamet: pokusyRef.current, podpis });
+
+        if (error || !data) {
           console.error("[SaveTicket] create error", error);
-          showToast(tr("Chyba při vytváření zakázky: {message}", { message: error.message }), "error");
+          showToast(tr("Chyba při vytváření zakázky: {message}", { message: error?.message ?? "" }), "error");
           return false;
         }
 
@@ -585,7 +597,10 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
 
         accumulatedTickets = [ticket, ...accumulatedTickets];
         createdTickets.push(ticket);
-        setCloudTickets((prev) => [ticket, ...prev]);
+        hotoveRef.current.kdy = Date.now();
+        hotoveRef.current.zakazky.set(podpis, ticket);
+        // Zakázku ze ztraceného pokusu mohl do seznamu mezitím přidat živý odběr.
+        setCloudTickets((prev) => [ticket, ...prev.filter((t) => t.id !== ticket.id)]);
         setStatusById((prev) => ({ ...prev, [ticket.id]: statusKey }));
       }
 
@@ -609,6 +624,7 @@ export function useOrderActions(deps: UseOrderActionsDeps) {
         if (chyb > 0) showToast(tr("Souhlasy se SMS se nepodařilo uložit – zaznamenejte je prosím v SMS panelu zakázky."), "error");
       }
 
+      hotoveRef.current.zakazky.clear();
       onSuccess(createdTickets);
 
       if (draftCaptureToken && createdTickets.length > 0 && supabase && supabaseUrl) {
