@@ -3,6 +3,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { ulozKopiiFirmy } from "../../../lib/companyData";
 import { showToast } from "../../../components/Toast";
 import { useStatuses, type StatusMeta } from "../../../state/StatusesStore";
+import { tr, trN } from "../../../i18n/preklad";
 
 type CompanyData = {
   abbreviation: string;
@@ -49,7 +50,7 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
   const deleteStatus = useCallback(
     async (key: string) => {
       if (!activeServiceId || !supabase) {
-        showToast("Chyba: Nelze smazat status bez aktivního servisu", "error");
+        showToast(tr("Chyba: Nelze smazat status bez aktivního servisu"), "error");
         return;
       }
 
@@ -64,7 +65,7 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
           .is("deleted_at", null);
         if (countError) throw countError;
         if ((count ?? 0) > 0) {
-          showToast(`Status používá ${count} zakázek – nejdřív je přeřaďte na jiný status.`, "error");
+          showToast(trN(count ?? 0, "Status používá {n} zakázka – nejdřív ji přeřaďte na jiný status.", "Status používají {n} zakázky – nejdřív je přeřaďte na jiný status.", "Status používá {n} zakázek – nejdřív je přeřaďte na jiný status."), "error");
           return;
         }
         // Reklamace mají stejné stavy a zakázka z koše se dá obnovit – obojí by
@@ -76,32 +77,32 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
         if (reklamace.error) throw reklamace.error;
         if (kos.error) throw kos.error;
         if ((reklamace.count ?? 0) > 0) {
-          showToast(`Status používají reklamace (${reklamace.count}) – nejdřív je přeřaďte na jiný status.`, "error");
+          showToast(tr("Status používají reklamace ({count}) – nejdřív je přeřaďte na jiný status.", { count: reklamace.count ?? 0 }), "error");
           return;
         }
         if ((kos.count ?? 0) > 0) {
-          showToast(`Status mají zakázky v koši (${kos.count}). Obnovte je a přeřaďte, nebo status jen přejmenujte.`, "error");
+          showToast(tr("Status mají zakázky v koši ({count}). Obnovte je a přeřaďte, nebo status jen přejmenujte.", { count: kos.count ?? 0 }), "error");
           return;
         }
         const { data: smazane, error } = await (supabase.from("service_statuses") as any).delete().eq("service_id", activeServiceId).eq("key", key).select("key");
 
         if (error) {
           console.error("[Settings] deleteStatus failed", error);
-          showToast(`Chyba při mazání statusu: ${error.message || "Neznámá chyba"}`, "error");
+          showToast(tr("Chyba při mazání statusu: {message}", { message: error.message || tr("Neznámá chyba") }), "error");
           return;
         }
 
         if (!smazane?.length) {
-          showToast("Status se nesmazal – nemáte k tomu oprávnění, nebo už ho smazal někdo jiný.", "error");
+          showToast(tr("Status se nesmazal – nemáte k tomu oprávnění, nebo už ho smazal někdo jiný."), "error");
           return;
         }
 
         // Remove from local state after successful DB delete
         removeStatusFromStore(key);
-        showToast("Status smazán", "success");
+        showToast(tr("Status smazán"), "success");
       } catch (err) {
         console.error("[Settings] deleteStatus failed", err);
-        showToast(`Chyba při mazání statusu: ${err instanceof Error ? err.message : "Neznámá chyba"}`, "error");
+        showToast(tr("Chyba při mazání statusu: {x}", { x: err instanceof Error ? err.message : tr("Neznámá chyba") }), "error");
       }
     },
     [activeServiceId, removeStatusFromStore]
@@ -148,12 +149,12 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
     async (statusKeys: string[]) => {
       // Guard proti paralelním reorderům
       if (isReorderingRef.current) {
-        showToast("Pořadí se právě ukládá.", "info");
+        showToast(tr("Pořadí se právě ukládá."), "info");
         return;
       }
 
       if (!activeServiceId || !supabase) {
-        showToast("Chyba: Nelze změnit pořadí statusů bez aktivního servisu", "error");
+        showToast(tr("Chyba: Nelze změnit pořadí statusů bez aktivního servisu"), "error");
         return;
       }
 
@@ -176,7 +177,7 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
 
         if (phaseAErrors.length > 0) {
           console.error("[Settings] reorderStatuses phase A failed", phaseAErrors);
-          showToast("Nepodařilo se uložit pořadí stavů.", "error");
+          showToast(tr("Nepodařilo se uložit pořadí stavů."), "error");
           // Rollback UI: obnovit předchozí pořadí
           for (let i = 0; i < prevStatusesOrder.length; i++) {
             const key = prevStatusesOrder[i];
@@ -203,7 +204,7 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
 
         if (phaseBErrors.length > 0) {
           console.error("[Settings] reorderStatuses phase B failed", phaseBErrors);
-          showToast("Nepodařilo se uložit pořadí stavů.", "error");
+          showToast(tr("Nepodařilo se uložit pořadí stavů."), "error");
           // Rollback UI: obnovit předchozí pořadí
           for (let i = 0; i < prevStatusesOrder.length; i++) {
             const key = prevStatusesOrder[i];
@@ -227,10 +228,10 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
           }
         }
 
-        showToast("Pořadí statusů uloženo", "success");
+        showToast(tr("Pořadí statusů uloženo"), "success");
       } catch (err) {
         console.error("[Settings] reorderStatuses failed", err);
-        showToast("Nepodařilo se uložit pořadí stavů.", "error");
+        showToast(tr("Nepodařilo se uložit pořadí stavů."), "error");
         // Rollback UI: obnovit předchozí pořadí
         for (let i = 0; i < prevStatusesOrder.length; i++) {
           const key = prevStatusesOrder[i];
@@ -273,15 +274,15 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
 
           // Kopie pro tisk až po databázi: neuložený údaj se nesmí dostat na doklad.
           ulozKopiiFirmy(activeServiceId, companyData);
-          showToast("Uloženo", "success");
+          showToast(tr("Uloženo"), "success");
         } catch (err) {
           console.error("[Settings] Error saving service settings:", err);
-          showToast(`Chyba při ukládání do databáze: ${err instanceof Error ? err.message : "Neznámá chyba"}`, "error");
+          showToast(tr("Chyba při ukládání do databáze: {x}", { x: err instanceof Error ? err.message : tr("Neznámá chyba") }), "error");
           throw err;
         }
       } else {
         ulozKopiiFirmy(activeServiceId, companyData);
-        showToast("Uloženo", "success");
+        showToast(tr("Uloženo"), "success");
       }
     },
     [activeServiceId]

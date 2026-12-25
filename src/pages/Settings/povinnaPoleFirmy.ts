@@ -10,6 +10,7 @@
  *
  * Logika je zvlášť, aby šla otestovat bez vykreslení celé stránky Nastavení.
  */
+import { tr, trD, trText, type TextKPrekladu } from "../../i18n/preklad";
 
 /** Jen to, co kontrola potřebuje – ne celý tvar firemních údajů. */
 export type PolePovinna = {
@@ -27,19 +28,19 @@ export type PolePovinna = {
 export type SekceFirmy = "service_basic" | "service_contact" | "vse";
 
 /** Která obrazovka hlídá která pole. Pořadí = pořadí v hlášce. */
-export const POLE_SEKCE: Record<"service_basic" | "service_contact", Array<[keyof PolePovinna, string]>> = {
+export const POLE_SEKCE: Record<"service_basic" | "service_contact", Array<[keyof PolePovinna, TextKPrekladu]>> = {
   service_basic: [
-    ["abbreviation", "Zkratka"],
-    ["name", "Název"],
-    ["ico", "IČO"],
-    ["defaultPhonePrefix", "Výchozí tel. předvolba"],
-    ["addressStreet", "Ulice"],
-    ["addressCity", "Město"],
-    ["addressZip", "PSČ"],
+    ["abbreviation", trText("Zkratka")],
+    ["name", trText("Název")],
+    ["ico", trText("IČO")],
+    ["defaultPhonePrefix", trText("Výchozí tel. předvolba")],
+    ["addressStreet", trText("Ulice")],
+    ["addressCity", trText("Město")],
+    ["addressZip", trText("PSČ")],
   ],
   service_contact: [
-    ["phone", "Telefonní číslo"],
-    ["email", "E-mailová adresa"],
+    ["phone", trText("Telefonní číslo")],
+    ["email", trText("E-mailová adresa")],
   ],
 };
 
@@ -51,15 +52,15 @@ export const POLE_SEKCE: Record<"service_basic" | "service_contact", Array<[keyo
  */
 export function zkontrolujFiremniUdaje(d: PolePovinna, kde: SekceFirmy = "vse"): string | null {
   const req = kde === "vse" ? [...POLE_SEKCE.service_basic, ...POLE_SEKCE.service_contact] : POLE_SEKCE[kde];
-  const chybi = req.filter(([k]) => !String(d[k] ?? "").trim()).map(([, popisek]) => popisek);
-  if (chybi.length) return `Vyplňte povinná pole: ${chybi.join(", ")}`;
+  const chybi = req.filter(([k]) => !String(d[k] ?? "").trim()).map(([, popisek]) => trD(popisek));
+  if (chybi.length) return tr("Vyplňte povinná pole: {chybi}", { chybi: chybi.join(", ") });
 
   const hlida = (k: keyof PolePovinna) => req.some(([pole]) => pole === k);
   if (hlida("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.email ?? "").trim())) {
-    return "E-mailová adresa nemá platný tvar";
+    return tr("E-mailová adresa nemá platný tvar");
   }
   if (hlida("defaultPhonePrefix") && !/^\+?\d{1,4}$/.test(String(d.defaultPhonePrefix ?? "").trim())) {
-    return "Výchozí předvolba má být např. +420";
+    return tr("Výchozí předvolba má být např. +420");
   }
   return null;
 }

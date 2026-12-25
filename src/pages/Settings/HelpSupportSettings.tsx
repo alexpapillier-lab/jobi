@@ -10,6 +10,8 @@ import { useStavPruvodcu } from "../../lib/pruvodci";
 import { demoStopa, smazatDemoData } from "../../lib/demoData";
 import { otevriVProhlizeci } from "../../lib/platform";
 import { KAPITOLY } from "../../lib/napovedaOdkazy";
+import { datumText } from "../../i18n/format";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Nastavení → Moje aplikace → Nápověda a podpora.
@@ -24,10 +26,10 @@ export const PODPORA_MAIL = "info@appjobi.com";
 
 
 async function odeslatHlaseni(zprava: string, serviceId: string | null): Promise<{ ok?: boolean; error?: string }> {
-  if (!supabase || !supabaseUrl) return { error: "Aplikace není připojená ke cloudu." };
+  if (!supabase || !supabaseUrl) return { error: tr("Aplikace není připojená ke cloudu.") };
   const { data } = await supabase.auth.getSession();
   const token = data?.session?.access_token;
-  if (!token) return { error: "Nejste přihlášeni." };
+  if (!token) return { error: tr("Nejste přihlášeni.") };
   const res = await supabaseFetch(`${supabaseUrl}/functions/v1/support-report`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -69,7 +71,7 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
       return;
     }
     setMaUkazku(false);
-    showToast("Ukázková data smazána", "success");
+    showToast(tr("Ukázková data smazána"), "success");
   };
   const [zprava, setZprava] = useState("");
   const [odesila, setOdesila] = useState(false);
@@ -82,7 +84,7 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
   const odeslat = async () => {
     const text = zprava.trim();
     if (text.length < 10) {
-      showToast("Napište prosím aspoň větu o tom, co se stalo.", "error");
+      showToast(tr("Napište prosím aspoň větu o tom, co se stalo."), "error");
       return;
     }
     setOdesila(true);
@@ -94,12 +96,12 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
       }
       setZprava("");
       setOdeslano(true);
-      showToast("Hlášení odesláno. Ozveme se na váš e-mail.", "success");
+      showToast(tr("Hlášení odesláno. Ozveme se na váš e-mail."), "success");
     } catch (error) {
       reportError({
         code: "support.report_failed",
         error,
-        userMessage: "Hlášení se nepodařilo odeslat. Napište nám prosím e-mailem.",
+        userMessage: tr("Hlášení se nepodařilo odeslat. Napište nám prosím e-mailem."),
         source: "HelpSupportSettings",
         serviceId: activeServiceId,
       });
@@ -108,28 +110,27 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
     }
   };
 
-  const datumCz = (iso: string) => new Date(iso).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" });
 
   return (
     <>
       {maUkazku && (
         <Card>
-          <SectionHeading size="sm">Ukázková data</SectionHeading>
+          <SectionHeading size="sm">{tr("Ukázková data")}</SectionHeading>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: "calc(-1 * var(--space-2))" }}>
             <div style={{ flex: "1 1 260px", color: "var(--muted)", fontSize: "var(--text-sm)" }}>
-              V servisu jsou ukázkové zakázky, ceník a díly, které jsme připravili na vyzkoušení. Smazání odstraní jen je, vaše vlastní zakázky a zákazníci zůstanou.
+              {tr("V servisu jsou ukázkové zakázky, ceník a díly, které jsme připravili na vyzkoušení. Smazání odstraní jen je, vaše vlastní zakázky a zákazníci zůstanou.")}
             </div>
             <Button size="sm" variant="soft" onClick={() => void smazatUkazku()} disabled={mazeUkazku} data-tour="smazat-ukazkova-data">
-              {mazeUkazku ? "Mažu…" : "Smazat ukázková data"}
+              {mazeUkazku ? tr("Mažu…") : tr("Smazat ukázková data")}
             </Button>
           </div>
         </Card>
       )}
 
       <Card>
-        <SectionHeading size="sm">Průvodci a novinky</SectionHeading>
+        <SectionHeading size="sm">{tr("Průvodci a novinky")}</SectionHeading>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-          Krátký průvodce ke každé stránce a části nastavení, jen k tomu, co máte zapnuté. Otazník v postranním panelu spustí průvodce k místu, kde právě jste.
+          {tr("Krátký průvodce ke každé stránce a části nastavení, jen k tomu, co máte zapnuté. Otazník v postranním panelu spustí průvodce k místu, kde právě jste.")}
         </div>
         <div style={{ marginTop: 14, display: "grid", gap: 6 }}>
           {pruvodci.dostupne.map((p) => {
@@ -140,22 +141,22 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: "var(--text-sm)", color: "var(--text)" }}>
                     {p.nazev}
-                    {novinka && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: "var(--accent)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Novinka</span>}
+                    {novinka && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: "var(--accent)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{tr("Novinka")}</span>}
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>{p.popis}{proslo ? ` · prošli jste ${datumCz(proslo)}` : ""}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)" }}>{p.popis}{proslo ? ` · ${tr("prošli jste {kdy}", { kdy: datumText(new Date(proslo), { day: "numeric", month: "numeric", year: "numeric" }) })}` : ""}</div>
                 </div>
-                <Button size="sm" variant={novinka ? "primary" : "soft"} onClick={() => onSpustitPruvodce?.(p.id)} disabled={!onSpustitPruvodce}>Spustit</Button>
+                <Button size="sm" variant={novinka ? "primary" : "soft"} onClick={() => onSpustitPruvodce?.(p.id)} disabled={!onSpustitPruvodce}>{tr("Spustit")}</Button>
               </div>
             );
           })}
-          {pruvodci.dostupne.length === 0 && <div style={{ fontSize: 12, color: "var(--muted)" }}>Průvodci se načtou po přihlášení do servisu.</div>}
+          {pruvodci.dostupne.length === 0 && <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Průvodci se načtou po přihlášení do servisu.")}</div>}
         </div>
       </Card>
 
       <Card>
-        <SectionHeading size="sm">Nápověda</SectionHeading>
+        <SectionHeading size="sm">{tr("Nápověda")}</SectionHeading>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-          Návody ke všem částem jobi na appjobi.com – co to je, k čemu je to dobré a jak na to. Najdete je i přes hledání v panelu ? v levém menu.
+          {tr("Návody ke všem částem jobi na appjobi.com – co to je, k čemu je to dobré a jak na to. Najdete je i přes hledání v panelu ? v levém menu.")}
         </div>
         <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
           {KAPITOLY.map((k) => (
@@ -178,15 +179,14 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
           ))}
         </div>
         <div style={{ marginTop: 14 }}>
-          <Button variant="soft" onClick={() => otevri()}>Otevřít nápovědu</Button>
+          <Button variant="soft" onClick={() => otevri()}>{tr("Otevřít nápovědu")}</Button>
         </div>
       </Card>
 
       <Card>
-        <SectionHeading size="sm">Nahlásit chybu</SectionHeading>
+        <SectionHeading size="sm">{tr("Nahlásit chybu")}</SectionHeading>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-          Popište, co jste dělali a co se stalo. K hlášení se automaticky přiloží verze aplikace, platforma
-          a posledních deset chyb z logu vašeho servisu, takže nemusíte nic dohledávat.
+          {tr("Popište, co jste dělali a co se stalo. K hlášení se automaticky přiloží verze aplikace, platforma a posledních deset chyb z logu vašeho servisu, takže nemusíte nic dohledávat.")}
         </div>
         <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
           <textarea
@@ -194,17 +194,17 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
             onChange={(e) => { setZprava(e.target.value); setOdeslano(false); }}
             rows={5}
             maxLength={4000}
-            aria-label="Popis chyby"
-            placeholder="Např. Při tisku zakázkového listu se okno zavře a nic se nevytiskne. Stalo se to poprvé dnes ráno."
+            aria-label={tr("Popis chyby")}
+            placeholder={tr("Např. Při tisku zakázkového listu se okno zavře a nic se nevytiskne. Stalo se to poprvé dnes ráno.")}
             className="ui-input"
             style={{ resize: "vertical", fontFamily: "inherit", lineHeight: 1.6, padding: "10px 12px" }}
           />
           <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
             <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>
-              {odeslano ? "Hlášení odesláno, ozveme se na váš e-mail." : `Nebo napište na ${PODPORA_MAIL}.`}
+              {odeslano ? tr("Hlášení odesláno, ozveme se na váš e-mail.") : tr("Nebo napište na {mail}.", { mail: PODPORA_MAIL })}
             </span>
             <Button variant="primary" onClick={() => void odeslat()} disabled={odesila || zprava.trim().length < 10}>
-              {odesila ? "Odesílám…" : "Odeslat hlášení"}
+              {odesila ? tr("Odesílám…") : tr("Odeslat hlášení")}
             </Button>
           </div>
         </div>

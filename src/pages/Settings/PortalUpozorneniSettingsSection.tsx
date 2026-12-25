@@ -10,6 +10,7 @@ import {
   platnaAdresa,
   type NastaveniPortalUpozorneni,
 } from "../../../supabase/functions/_shared/portalUpozorneni";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Nastavení → Komunikace se zákazníkem → Zákaznický portál → Upozornění
@@ -64,7 +65,7 @@ export function PortalUpozorneniSettingsSection({ activeServiceId, muzeMenit }: 
       console.error("[PortalUpozorneni] uložení selhalo", e);
       setN(pred);
       setAdresa(pred.adresa ?? "");
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, zamceno, n, hint]);
 
@@ -79,39 +80,38 @@ export function PortalUpozorneniSettingsSection({ activeServiceId, muzeMenit }: 
     <Card data-config-nacteno={nacteno ? "1" : "0"} data-sekce="portal-upozorneni">
       <div style={{ marginBottom: "var(--space-3)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)" }}>
-          <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>Upozornění na rozhodnutí zákazníka</div>
+          <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>{tr("Upozornění na rozhodnutí zákazníka")}</div>
           {hint.node}
         </div>
         <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: 2, lineHeight: 1.5 }}>
-          Když zákazník v portálu schválí nebo zamítne nabídku nebo podepíše převzetí, jobi vám to hned ukáže v aplikaci
-          s tlačítkem na otevření zakázky. Navíc si můžete nechat poslat e-mail.
+          {tr("Když zákazník v portálu schválí nebo zamítne nabídku nebo podepíše převzetí, jobi vám to hned ukáže v aplikaci s tlačítkem na otevření zakázky. Navíc si můžete nechat poslat e-mail.")}
         </div>
       </div>
       <SettingRows>
         <SettingRow
-          label="Posílat upozornění e-mailem"
-          description={n.email ? "Zapnuto. E-mail obsahuje kód zakázky, zařízení, částku nabídky a poznámku zákazníka." : "Vypnuto. Upozornění uvidíte jen v aplikaci."}
+          label={tr("Posílat upozornění e-mailem")}
+          description={n.email ? tr("Zapnuto. E-mail obsahuje kód zakázky, zařízení, částku nabídky a poznámku zákazníka.") : tr("Vypnuto. Upozornění uvidíte jen v aplikaci.")}
           control={
             <Switch
               checked={n.email}
               disabled={zamceno}
-              aria-label="Posílat upozornění e-mailem"
+              aria-label={tr("Posílat upozornění e-mailem")}
               onChange={(e) => void uloz({ ...n, email: e.target.checked })}
             />
           }
         />
         {n.email && (
           <SettingRow
-            label="Kam e-mail posílat"
-            description={adresaNeplatna ? "Zadejte jednu platnou e-mailovou adresu." : "Nevyplníte-li adresu, e-mail půjde na kontaktní e-mail servisu (u pobočky s vlastním e-mailem na ten)."}
+            label={tr("Kam e-mail posílat")}
+            description={adresaNeplatna ? tr("Zadejte jednu platnou e-mailovou adresu.") : tr("Nevyplníte-li adresu, e-mail půjde na kontaktní e-mail servisu (u pobočky s vlastním e-mailem na ten).")}
             control={
               <Input
                 type="email"
                 value={adresa}
                 disabled={zamceno}
                 invalid={adresaNeplatna}
-                placeholder="kontaktní e-mail servisu"
-                aria-label="E-mail pro upozornění"
+                placeholder={tr("kontaktní e-mail servisu")}
+                aria-label={tr("E-mail pro upozornění")}
                 style={{ width: 280 }}
                 onChange={(e) => setAdresa(e.target.value)}
                 onBlur={ulozAdresu}

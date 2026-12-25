@@ -1178,7 +1178,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
 
       {lzeKonsolidovat && (
         <Segmented<"servis" | "vse">
-          ariaLabel="Rozsah statistik"
+          ariaLabel={tr("Rozsah statistik")}
           size="sm"
           value={konsolidovane ? "vse" : "servis"}
           onChange={(next) => setKonsolidovane(next === "vse")}
