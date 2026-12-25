@@ -456,7 +456,8 @@
   .st-mini > .ui-card { flex: 0 0 140px; scroll-snap-align: start; }
   .st-mrizka2, .st-mrizka2--pul { grid-template-columns: minmax(0, 1fr); }
   .st-karta { padding: var(--space-3) var(--space-4); }
-  .st-menu { position: fixed; left: 0; right: 0; bottom: 0; top: auto; border-radius: 16px 16px 0 0; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); min-width: 0; }
+  /* Nad spodní lištou, jinak zakryje poslední položku. */
+  .st-menu { position: fixed; left: 0; right: 0; bottom: calc(var(--bottom-nav-h, 56px) + var(--safe-bottom, 0px)); top: auto; border-radius: 16px 16px 0 0; padding: 10px; min-width: 0; }
   .st-menu button { padding: 12px 10px; }
   .st-zavoj { background: rgba(0, 0, 0, 0.35); }
   .st-zakazky-obal { max-height: none; border: 0; overflow: visible; }

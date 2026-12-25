@@ -41,8 +41,10 @@ test("nabídka Export je celá vidět při každé šířce okna", async ({ page
   await page.locator(".st-export > button").click();
   const polozky = page.locator(".st-menu button");
   await expect(polozky.first()).toBeVisible();
-  for (const width of [1600, 1440, 1360, 1280, 1200, 1120, 1024, 940, 390]) {
+  for (const width of [1600, 1440, 1360, 1280, 1200, 1120, 1024, 940, 820, 390]) {
     await page.setViewportSize({ width, height: 900 });
+    // Spodní lišta se dokreslí až po zúžení; na telefonu zakrývala poslední položku.
+    if (width <= 900) await expect(page.locator(".app-spodni__plus")).toBeVisible();
     const zakryte = await polozky.evaluateAll((e) => e.filter((x) => {
       const r = x.getBoundingClientRect();
       return ![r.left + 3, r.right - 3].every((bod) => x.contains(document.elementFromPoint(bod, r.top + r.height / 2)));
