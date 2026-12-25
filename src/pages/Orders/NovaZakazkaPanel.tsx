@@ -281,6 +281,10 @@ export function NovaZakazkaPanel({
   const novyVzhled = useNovyVzhled();
   const panelRef = useRef<HTMLDivElement>(null);
   useHlaskyPodHlavickou(isNewOpen, panelRef);
+  // Okno je pořád namontované: bez toho by se otevřelo odrolované tam, kde skončil minulý příjem.
+  useEffect(() => {
+    if (isNewOpen && panelRef.current) panelRef.current.scrollTop = 0;
+  }, [isNewOpen]);
   const kroky = krokyPrijmu(newDraft, errors);
   const sjetNaKrok = (cil: string) => {
     if (cil === "nova-dalsi-udaje") setNewOrderMoreOpen(true);

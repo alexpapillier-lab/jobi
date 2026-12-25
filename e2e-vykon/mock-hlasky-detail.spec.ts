@@ -29,3 +29,22 @@ test("hláška nezakryje křížek a dlouhý popis zařízení neroztáhne formu
   const hlaska = await hlasky.locator("> *").first().boundingBox();
   expect(hlaska!.y).toBeGreaterThanOrEqual(hlavicka!.y + hlavicka!.height - 1);
 });
+
+test("hledání bez výsledku v záložce nabídne hledat ve všech; Esc zavře nápovědu", async ({ page }) => {
+  await pripojBackend(page, vytvorData(20), { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
+  await page.goto("/");
+  await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
+  await page.locator('input[type="password"]').first().fill("x");
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
+  await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 30_000 });
+  await page.getByPlaceholder(/Hledat/).first().fill("zzz-neexistuje");
+  const vsude = page.getByRole("button", { name: "Hledat ve všech zakázkách" });
+  await vsude.click();
+  await expect(vsude).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Průvodce a novinky" }).click();
+  const panel = page.getByRole("dialog", { name: "Průvodce a nápověda" });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
