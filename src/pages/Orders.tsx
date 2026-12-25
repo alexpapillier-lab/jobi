@@ -64,10 +64,10 @@ import { useActiveRole } from "../hooks/useActiveRole";
 import { smsDoNotNotifyRef } from "../hooks/useSmsNotifications";
 import { registerShortcut } from "../lib/keyboardShortcuts";
 import { safeLoadCompanyData } from "../lib/companyData";
+import { zarukaZNastaveniProTisk } from "../lib/zarukaProTisk";
 import { useTicketViewers, useTicketViewersMap, setPresenceTicket } from "../lib/presence";
 import {
   loadDocumentsConfigFromDB,
-  zarucniDobaProTisk,
   dokladyReklamaceProStav,
 } from "../lib/documentHelpers";
 
@@ -2495,8 +2495,8 @@ export default function Orders({
       (serverSeznamRef.current && claim.source_ticket_id ? (await zajistiPlnouZakazku(claim.source_ticket_id)) ?? undefined : undefined)) as TicketEx | undefined;
     // Údaje pobočky reklamace mají přednost (stejně jako u zakázkových dokladů).
     // Datum výdejky je den vyřízení reklamace (i při pozdějším dotisku); bez něj je to
-    // dnešek. Záruka na provedené úkony má stejnou délku jako na záručním listu.
-    const zaruka = docType === "vydejka_reklamace" ? zarucniDobaProTisk(sid) : undefined;
+    // dnešek. Záruka na provedené úkony má délku z Nastavení.
+    const zarukaMesicu = docType === "vydejka_reklamace" ? await zarukaZNastaveniProTisk(sid, [], claim.customer_ico) : undefined;
     // Nenačtená firma reklamace nesmí potichu skončit jako hlavní firma.
     let firmaReklamace;
     try {
@@ -2509,7 +2509,7 @@ export default function Orders({
       claim,
       companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(sid, claim.branch_id)), firmaReklamace),
       original?.code ?? "",
-      docType === "vydejka_reklamace" ? { warrantyMonths: zaruka?.months, warrantyDays: zaruka?.days, releasedAt: claim.completed_at ?? new Date().toISOString() } : undefined
+      docType === "vydejka_reklamace" ? { warrantyMonths: zarukaMesicu, releasedAt: claim.completed_at ?? new Date().toISOString() } : undefined
     );
     const soubor = docType === "vydejka_reklamace" ? `vydejka-reklamace-${claim.code}.pdf` : `prijemka-reklamace-${claim.code}.pdf`;
     if (isWeb()) {

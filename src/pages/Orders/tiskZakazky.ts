@@ -17,7 +17,7 @@ import { nastartujJobiDocs, spustDesktopovyDokument, spustWebovyDokument, type Z
 import { safeLoadCompanyData } from "../../lib/companyData";
 import { trackDocumentAction } from "../../lib/documentTelemetry";
 import { ensurePortalToken } from "../../lib/portal";
-import { zarucniDobaProTisk } from "../../lib/documentHelpers";
+import { zarukaZNastaveniProTisk } from "../../lib/zarukaProTisk";
 import { nactiPodpisPrevzeti } from "../../lib/souhlasPrevzeti";
 import type { TicketEx } from "./typy";
 import { typyZarizeniServisu } from "../../lib/typyZarizeniCache";
@@ -29,22 +29,17 @@ import { tr } from "../../i18n/preklad";
 
 export type DocMode = "print" | "export";
 
-export function ticketDocData(ticket: TicketEx, docType: DocTypeForPrint): DocumentData {
+export function ticketDocData(ticket: TicketEx, docType: DocTypeForPrint, zarukaMesicu?: number): DocumentData {
   const t = ticket as TicketEx & { completed_at?: string | null };
   const completedAt = t.completed_at ?? (docType === "zarucni_list" ? new Date().toISOString() : undefined);
   const serviceId = (ticket as any).service_id as string | null | undefined;
   // Adresa, telefon a e-mail pobočky mají na dokumentu přednost před firemními.
   const branch = getCachedBranch(serviceId, ticket.branchId);
-  // Délku záruky si servis nastavuje v dokumentech, ne u zakázky. Bez ní
-  // zůstávala na záručním listu ve větě „poskytuje servis záruku … měsíců“
-  // díra místo čísla.
-  const zaruka = zarucniDobaProTisk(serviceId);
   // Firma zakázky (Nastavení → Firmy) přepíše subjekt: název, IČO, DIČ, sídlo a účet.
   const firma = getCachedFirma(serviceId, ticket.firmaId);
   return ticketDocumentData(ticket, companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), branch), firma), {
     completedAt,
-    warrantyMonths: zaruka?.months,
-    warrantyDays: zaruka?.days,
+    warrantyMonths: zarukaMesicu,
     typyZarizeni: typyZarizeniServisu(serviceId),
     misto: docType === "zakazkovy_list" ? "zakazkovyList" : "protokol",
   });
@@ -195,7 +190,9 @@ export async function runTicketDocument(mode: DocMode, docType: DocTypeForPrint,
       /* tiskne se bez podpisu */
     }
   }
-  const zakladData = ticketDocData(withToken, docType);
+  // Nevydaná (nebo stará) zakázka záruku zapsanou nemá: délka podle Nastavení.
+  const zarukaMesicu = withToken.warrantyUntil ? undefined : await zarukaZNastaveniProTisk(sid, withToken.performedRepairs ?? [], withToken.customerIco);
+  const zakladData = ticketDocData(withToken, docType, zarukaMesicu);
   let data = cisla ? { ...zakladData, number: cisla.number, relatedNumber: cisla.relatedNumber } : zakladData;
   if (docType === "diagnosticky_protokol") {
     // „Přijato“ u reklamace = přijetí reklamace (ne založení původní zakázky);

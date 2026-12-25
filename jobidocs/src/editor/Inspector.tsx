@@ -346,7 +346,7 @@ function BlockPanel(p: Props & { block: Block; nested: boolean }) {
             <Row label="Nadpis">
               <input className="ui-input" value={block.title ?? ""} placeholder="Záruka" onChange={(e) => upd({ title: e.target.value })} />
             </Row>
-            <p className="in-sub">Délku záruky a datum posílá jobi ze zakázky.</p>
+            <p className="in-sub">Délku záruky a datum posílá jobi ze zakázky. Nastavíte ji v Nastavení → Průběh zakázky → Reklamace a záruka.</p>
             <WhenSelect value={block.when} onChange={(w) => upd({ when: w })} />
           </>
         )}
