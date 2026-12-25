@@ -12,6 +12,7 @@ import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import type { CompanyData } from "./companyData";
+import { tr, trD, trText } from "../i18n/preklad";
 
 export type Firma = {
   id: string;
@@ -112,11 +113,11 @@ export function polozkyPodlePlatcovstvi<T extends { unit_price: number; vat_rate
 /** Chyby formuláře firmy; prázdný objekt = v pořádku. */
 export function chybyFirmy(f: Pick<FirmaInput, "nazev" | "kod" | "ico">, ostatniKody: string[]): Partial<Record<"nazev" | "kod" | "ico", string>> {
   const out: Partial<Record<"nazev" | "kod" | "ico", string>> = {};
-  if (!f.nazev.trim()) out.nazev = "Chybí název firmy.";
+  if (!f.nazev.trim()) out.nazev = tr("Chybí název firmy.");
   const kod = normalizujKodFirmy(f.kod);
-  if (!kod) out.kod = "Zkratka je povinná (1–3 písmena), dává se do čísla faktury.";
-  else if (ostatniKody.includes(kod)) out.kod = "Tuhle zkratku už má jiná firma.";
-  if (f.ico.trim() && !/^\d{8}$/.test(f.ico.replace(/\s/g, ""))) out.ico = "IČO má 8 číslic.";
+  if (!kod) out.kod = tr("Zkratka je povinná (1–3 písmena), dává se do čísla faktury.");
+  else if (ostatniKody.includes(kod)) out.kod = tr("Tuhle zkratku už má jiná firma.");
+  if (f.ico.trim() && !/^\d{8}$/.test(f.ico.replace(/\s/g, ""))) out.ico = tr("IČO má 8 číslic.");
   return out;
 }
 
@@ -164,16 +165,16 @@ export async function nactiFirmy(serviceId: string): Promise<{ firmy: Firma[]; e
 }
 
 function lidskaChyba(msg: string): string {
-  if (/firmy_service_id_kod_key|duplicate key/i.test(msg)) return "Tuhle zkratku už má jiná firma.";
-  if (/firmy_pravidla|firmy_prirazeni/i.test(msg)) return "Firma je v pravidlech přiřazení (Nastavení → Firmy) – nejdřív ji z pravidel odeberte.";
-  if (/foreign key|violates foreign key/i.test(msg)) return "Firma už má zakázky nebo doklady – smazat ji nejde, můžete ji archivovat.";
-  if (/row-level security/i.test(msg)) return "Firmy může měnit jen majitel nebo správce servisu.";
-  if (/kod_check/i.test(msg)) return "Zkratka smí mít jen velká písmena A–Z, nejvýš tři.";
+  if (/firmy_service_id_kod_key|duplicate key/i.test(msg)) return tr("Tuhle zkratku už má jiná firma.");
+  if (/firmy_pravidla|firmy_prirazeni/i.test(msg)) return tr("Firma je v pravidlech přiřazení (Nastavení → Firmy) – nejdřív ji z pravidel odeberte.");
+  if (/foreign key|violates foreign key/i.test(msg)) return tr("Firma už má zakázky nebo doklady – smazat ji nejde, můžete ji archivovat.");
+  if (/row-level security/i.test(msg)) return tr("Firmy může měnit jen majitel nebo správce servisu.");
+  if (/kod_check/i.test(msg)) return tr("Zkratka smí mít jen velká písmena A–Z, nejvýš tři.");
   return msg;
 }
 
 export async function ulozFirmu(serviceId: string, f: FirmaInput): Promise<{ firma?: Firma; error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const n = (v: string) => v.trim() || null;
   const row: Record<string, unknown> = {
     service_id: serviceId,
@@ -202,22 +203,22 @@ export async function ulozFirmu(serviceId: string, f: FirmaInput): Promise<{ fir
 }
 
 export async function archivujFirmu(id: string, archivovana: boolean): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { data, error } = await (supabase.from("firmy") as any).update({ archivovana }).eq("id", id).select("id");
   if (error) return { error: lidskaChyba(String(error.message ?? error)) };
-  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
+  return nicSeNezmenilo(data) ? { error: trD(NIC_SE_NEZMENILO) } : {};
 }
 
 export async function smazFirmu(id: string): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { data, error } = await (supabase.from("firmy") as any).delete().eq("id", id).select("id");
   if (error) return { error: lidskaChyba(String(error.message ?? error)) };
-  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
+  return nicSeNezmenilo(data) ? { error: trD(NIC_SE_NEZMENILO) } : {};
 }
 
 /** Firma zakázky / reklamace; null = hlavní firma. */
 export async function nastavFirmuZakazky(tabulka: "tickets" | "warranty_claims", id: string, firmaId: string | null, rucne = false): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   // `rucne`: servis má pravidla přiřazení – výběr se uloží jako ruční (i hlavní firma),
   // aby ho pravidla nepřepsala (migrace 20270115100000).
   const zmena = tabulka === "tickets" && rucne ? { firma_id: firmaId, firma_rucne: true } : { firma_id: firmaId };
@@ -225,7 +226,7 @@ export async function nastavFirmuZakazky(tabulka: "tickets" | "warranty_claims",
   if (error) return { error: lidskaChyba(String(error.message ?? error)) };
   // Hlásit úspěch jen tehdy, když databáze firmu opravdu změnila.
   const ulozeno = (data as { firma_id: string | null }[] | null)?.[0];
-  return !ulozeno || (ulozeno.firma_id ?? null) !== firmaId ? { error: NIC_SE_NEZMENILO } : {};
+  return !ulozeno || (ulozeno.firma_id ?? null) !== firmaId ? { error: trD(NIC_SE_NEZMENILO) } : {};
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +247,7 @@ export function getCachedFirma(serviceId: string | null | undefined, firmaId: st
 }
 
 /** Hláška, když firmu dokladu nejde načíst – doklad se pak nevydá (ne na hlavní firmu). */
-export const CHYBA_FIRMA_NENACTENA = "Firmu zakázky se nepodařilo načíst, doklad by vyšel na jinou firmu. Zkontrolujte připojení a zkuste to znovu.";
+export const CHYBA_FIRMA_NENACTENA = trText("Firmu zakázky se nepodařilo načíst, doklad by vyšel na jinou firmu. Zkontrolujte připojení a zkuste to znovu.");
 
 /**
  * Firma pro doklad – nikdy potichu hlavní firma místo nenačtené.
@@ -260,11 +261,11 @@ export async function zajistiFirmuDokladu(serviceId: string | null | undefined, 
   if (!firmaId) return null;
   const zCache = getCachedFirma(serviceId, firmaId);
   if (zCache) return zCache;
-  if (!serviceId) throw new Error(CHYBA_FIRMA_NENACTENA);
+  if (!serviceId) throw new Error(trD(CHYBA_FIRMA_NENACTENA));
   const { firmy, error } = await nactiFirmy(serviceId);
   if (!error) setCachedFirmy(serviceId, firmy);
   const firma = firmy.find((f) => f.id === firmaId);
-  if (!firma) throw new Error(CHYBA_FIRMA_NENACTENA);
+  if (!firma) throw new Error(trD(CHYBA_FIRMA_NENACTENA));
   return firma;
 }
 
@@ -313,7 +314,7 @@ export function useFirmy(serviceId: string | null): { firmy: Firma[]; nacteno: b
 
 /** Popisek firmy do výběru: „Název (IČO …)“. */
 export function popisFirmy(f: Pick<Firma, "nazev" | "ico" | "archivovana">): string {
-  return `${f.nazev}${f.ico ? ` (IČO ${f.ico})` : ""}${f.archivovana ? " – archivovaná" : ""}`;
+  return `${f.ico ? tr("{nazev} (IČO {ico})", { nazev: f.nazev, ico: f.ico }) : f.nazev}${f.archivovana ? ` – ${tr("archivovaná")}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------

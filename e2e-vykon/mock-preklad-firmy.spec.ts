@@ -82,7 +82,9 @@ async function server(page: Page): Promise<void> {
 const OBSAH = ".settings-obsah";
 const PREVEDENO = `${OBSAH}, [role=dialog], [role=alertdialog], [role=alert], [role=status]`;
 /** Jména sloupců a hodnoty z nahraného souboru, texty napsané v průchodu a příklady cizích názvů. */
-const VLASTNI = ["Výkonnostní servis", "Jan Starý", "Petra Dávná", "Zkušební", "Číslo zakázky", "Přijato", "Vydáno", "Stav", "Historie stavů", "Zákazník", "Zařízení", "Popis závady", "Cena opravy", "Rozbité", "V řešení u dodavatele", "Hotová věc", "nesmysl", "Značka", "Oprava", "Cena", "Výměna baterie", "Čištění"];
+const VLASTNI = ["Výkonnostní servis", "Jan Starý", "Petra Dávná", "Zkušební", "Číslo zakázky", "Přijato", "Vydáno", "Stav", "Historie stavů", "Zákazník", "Zařízení", "Popis závady", "Cena opravy", "Rozbité", "V řešení u dodavatele", "Hotová věc", "nesmysl", "Značka", "Oprava", "Cena", "Výměna baterie", "Čištění", "Náklady", "Čas", "Ostatní",
+  "Přijetí zařízení do opravy, Zakázka vydána, Jméno a příjmení", "Číslo zakázky, Datum přijetí, Datum vydání, Stav, Zákazník, Telefon", "Zakázkový list",
+  "Anonymizovaný zákazník", "Nejsme plátci DPH", "zapsán v živnostenském rejstříku", "zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …"];
 const otevri = async (s: Scena, subsection: string) => { await s.prejdi("settings", { subsection: "service_basic" }); await s.prejdi("settings", { subsection }); };
 const nahraj = async (page: Page, name: string, text: string) => { await page.locator("[role=dialog] input[type=file]").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) }); await page.waitForTimeout(400); };
 

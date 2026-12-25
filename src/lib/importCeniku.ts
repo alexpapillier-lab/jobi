@@ -13,25 +13,27 @@
 import type { CsvTabulka } from "./csv";
 import type { DevicesData } from "./devicesDb";
 import { normalizujText, parsujCastku } from "./importZakazek";
+import { tr, trText } from "../i18n/preklad";
 
 export type PoleCeniku = "brand" | "category" | "model" | "repair" | "price" | "costs" | "time" | "details";
 
 export const POPIS_POLE_CENIKU: Record<PoleCeniku, string> = {
-  brand: "Značka",
-  category: "Kategorie",
-  model: "Model",
-  repair: "Oprava",
-  price: "Cena",
-  costs: "Náklady",
-  time: "Čas opravy",
-  details: "Popis opravy",
+  brand: trText("Značka"),
+  category: trText("Kategorie"),
+  model: trText("Model"),
+  repair: trText("Oprava"),
+  price: trText("Cena"),
+  costs: trText("Náklady"),
+  time: trText("Čas opravy"),
+  details: trText("Popis opravy"),
 };
 
 export const POLE_CENIKU: PoleCeniku[] = ["brand", "category", "model", "repair", "price", "costs", "time", "details"];
 
 /** Kategorie pro řádky, které ji neuvádějí – katalog Jobi ji vyžaduje. */
-export const VYCHOZI_KATEGORIE = "Ostatní";
+export const VYCHOZI_KATEGORIE = "Ostatní"; // bez-prekladu: název kategorie, která se založí v katalogu
 
+// bez-prekladu-od: názvy sloupců v nahraných souborech
 const VZORY: Array<[PoleCeniku, RegExp]> = [
   ["brand", /zna[čc]k|v[yý]robc|brand/i],
   ["category", /kategor|typ za[řr][ií]zen[ií]|category|skupin/i],
@@ -42,6 +44,7 @@ const VZORY: Array<[PoleCeniku, RegExp]> = [
   ["details", /popis|pozn|detail|description|note/i],
   ["repair", /oprav|[uú]kon|slu[žz]b|n[aá]zev|polo[žz]k|repair|service|name/i],
 ];
+// bez-prekladu-do
 
 /** Odhadne význam sloupců podle hlavičky; každé pole nejvýš jednou. */
 export function odhadniMapovaniCeniku(hlavicka: string[]): Array<PoleCeniku | null> {
@@ -68,7 +71,7 @@ export function odhadniMapovaniCeniku(hlavicka: string[]): Array<PoleCeniku | nu
 export function parsujCas(text: string): number | null {
   const t = text.replace(/\u00a0/g, " ").trim().toLowerCase();
   if (t === "" || t === "-" || t === "–") return null;
-  const m = t.match(/^(?:(\d+(?:[.,]\d+)?)\s*[-–]\s*)?(\d+(?:[.,]\d+)?)\s*([a-zá-ž.]*)$/i);
+  const m = t.match(/^(?:(\d+(?:[.,]\d+)?)\s*[-–]\s*)?(\d+(?:[.,]\d+)?)\s*([a-zá-ž.]*)$/i); // bez-prekladu: zápis času v souboru
   if (!m) return Number.NaN;
   const cislo = parseFloat(m[2].replace(",", "."));
   const jednotka = m[3].replace(/\./g, "");
@@ -144,7 +147,7 @@ export function pripravCenik(tabulka: CsvTabulka, mapovani: Array<PoleCeniku | n
     const modelName = hodnota("model");
     const repairName = hodnota("repair");
     if (!brandName && !modelName && !repairName) return;
-    if (!brandName) return chyba("chybí značka");
+    if (!brandName) return chyba(tr("chybí značka"));
 
     const bk = normalizujText(brandName);
     let brandId = znacky.get(bk);
@@ -178,14 +181,14 @@ export function pripravCenik(tabulka: CsvTabulka, mapovani: Array<PoleCeniku | n
     }
 
     if (!repairName) return;
-    if (!modelId) return chyba(`oprava „${repairName}“ nemá model`);
+    if (!modelId) return chyba(tr("oprava „{repairName}“ nemá model", { repairName }));
 
     const price = parsujCastku(hodnota("price"));
     const costs = parsujCastku(hodnota("costs"));
     const cas = parsujCas(hodnota("time"));
-    if (Number.isNaN(price)) return chyba(`nečitelná cena: ${hodnota("price")}`);
-    if (Number.isNaN(costs)) return chyba(`nečitelné náklady: ${hodnota("costs")}`);
-    if (Number.isNaN(cas)) return chyba(`nečitelný čas: ${hodnota("time")}`);
+    if (Number.isNaN(price)) return chyba(tr("nečitelná cena: {hodnota}", { hodnota: hodnota("price") }));
+    if (Number.isNaN(costs)) return chyba(tr("nečitelné náklady: {hodnota}", { hodnota: hodnota("costs") }));
+    if (Number.isNaN(cas)) return chyba(tr("nečitelný čas: {hodnota}", { hodnota: hodnota("time") }));
 
     const nk = normalizujText(repairName);
     const uModelu = opravyPodleNazvu.get(nk);
@@ -238,7 +241,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
 
   if (plan.brands.length > 0) {
     const { data, error } = await klient.from("device_brands").insert(plan.brands.map((b, i) => ({ service_id: serviceId, name: b.name, order_index: 100000 + i }))).select("id, name");
-    if (error || !data) { v.chyby.push(`Značky: ${error?.message ?? "zápis selhal"}`); return v; }
+    if (error || !data) { v.chyby.push(tr("Značky: {message}", { message: error?.message ?? tr("zápis selhal") })); return v; }
     for (const b of plan.brands) {
       const radek = data.find((d) => normalizujText(String(d.name)) === normalizujText(b.name));
       if (radek) skutecna.set(b.docasneId, String(radek.id));
@@ -249,7 +252,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
 
   if (plan.categories.length > 0) {
     const { data, error } = await klient.from("device_categories").insert(plan.categories.map((c, i) => ({ service_id: serviceId, brand_id: id(c.brandId), name: c.name, order_index: PORADI_IMPORTU + i }))).select("id, brand_id, name");
-    if (error || !data) { v.chyby.push(`Kategorie: ${error?.message ?? "zápis selhal"}`); return v; }
+    if (error || !data) { v.chyby.push(tr("Kategorie: {message}", { message: error?.message ?? tr("zápis selhal") })); return v; }
     for (const c of plan.categories) {
       const radek = data.find((d) => String(d.brand_id) === id(c.brandId) && normalizujText(String(d.name)) === normalizujText(c.name));
       if (radek) skutecna.set(c.docasneId, String(radek.id));
@@ -260,7 +263,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
 
   if (plan.models.length > 0) {
     const { data, error } = await klient.from("device_models").insert(plan.models.map((m, i) => ({ service_id: serviceId, category_id: id(m.categoryId), name: m.name, order_index: PORADI_IMPORTU + i }))).select("id, category_id, name");
-    if (error || !data) { v.chyby.push(`Modely: ${error?.message ?? "zápis selhal"}`); return v; }
+    if (error || !data) { v.chyby.push(tr("Modely: {message}", { message: error?.message ?? tr("zápis selhal") })); return v; }
     for (const m of plan.models) {
       const radek = data.find((d) => String(d.category_id) === id(m.categoryId) && normalizujText(String(d.name)) === normalizujText(m.name));
       if (radek) skutecna.set(m.docasneId, String(radek.id));
@@ -281,12 +284,12 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
       order_index: PORADI_IMPORTU + i,
     }));
     const { data, error } = await klient.from("repairs").insert(radky).select("id");
-    if (error || !data) v.chyby.push(`Opravy: ${error?.message ?? "zápis selhal"}`);
+    if (error || !data) v.chyby.push(tr("Opravy: {message}", { message: error?.message ?? tr("zápis selhal") }));
     else v.oprav = data.length;
   }
   for (const roz of plan.rozsireni) {
     const { error } = await klient.from("repairs").update({ model_ids: roz.modelIds.map(id) }).eq("id", roz.id);
-    if (error) v.chyby.push(`Oprava „${roz.name}“: ${error.message ?? "rozšíření o modely selhalo"}`);
+    if (error) v.chyby.push(tr("Oprava „{nazev}“: {message}", { nazev: roz.name, message: error.message ?? tr("rozšíření o modely selhalo") }));
     else v.rozsireno += 1;
   }
   postup();

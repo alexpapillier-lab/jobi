@@ -41,7 +41,7 @@ const OBLASTI: [RegExp, Oblast][] = [
  */
 const VYNECHAT = [
   /\.(test|spec|d)\.tsx?$/, /_test\.ts$/, /__integration__/, /\.ukazka\.ts$/, /\/e2e\//, /\.config\.ts$/,
-  /^src\/(admin|mock|types|i18n)\//, /^src\/lib\/(bezDiakritiky|demoData|importZakazek|importCeniku|provizeImport|napovedaHledani|napovedaZdroje|nazevZarizeni)/,
+  /^src\/(admin|mock|types|i18n)\//, /^src\/lib\/(bezDiakritiky|demoData|provizeImport|napovedaHledani|napovedaZdroje|nazevZarizeni)/,
   /^src\/pages\/Statistics\/exportProAi/, /^supabase\/functions\/_shared\/(napovedaZnalosti|generovane|testovaciUcty|hlidac|admin|svatky)/,
   /^supabase\/functions\/(admin|owner|hlidac)/, /^jobidocs\/(e2e|scripts|dist|release|test)/,
 ];

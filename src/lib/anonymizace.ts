@@ -28,6 +28,7 @@
  *  - Zakázky bez karty zákazníka (jméno a telefon jen na zakázce) se
  *    posuzují každá sama za sebe podle stejných pravidel.
  */
+import { trN } from "../i18n/preklad";
 
 export const VYCHOZI_POCET_LET = 5;
 export const MIN_POCET_LET = 3;
@@ -37,7 +38,7 @@ export const MAX_POCET_LET = 10;
 export const POTVRZOVACI_SLOVO = "ANONYMIZOVAT";
 
 /** Jméno, které nahradí skutečné. U karty zákazníka se doplní „#“ a začátek id. */
-export const JMENO_ANONYMNIHO = "Anonymizovaný zákazník";
+export const JMENO_ANONYMNIHO = "Anonymizovaný zákazník"; // bez-prekladu: ukládá se do databáze a podle něj se poznává
 
 /** Stavy faktury, ve kterých zákazník dluží (koncept ještě není doklad, storno už ne). */
 const STAVY_NEZAPLACENE = new Set(["issued", "sent", "overdue"]);
@@ -85,7 +86,7 @@ export function jeAnonymniJmeno(jmeno: string | null | undefined): boolean {
 
 /** Napsal správce potvrzovací slovo? Velikost písmen a mezery okolo nevadí. */
 export function jePotvrzeni(text: string | null | undefined): boolean {
-  return (text ?? "").trim().toLocaleUpperCase("cs-CZ") === POTVRZOVACI_SLOVO;
+  return (text ?? "").trim().toLocaleUpperCase("cs-CZ") === POTVRZOVACI_SLOVO; // bez-prekladu: potvrzovací slovo je české, stejné hlídá databáze
 }
 
 /** Otevřená zakázka: nesmazaná a stav není koncový. Neznámý stav = otevřená (opatrně). */
@@ -240,21 +241,15 @@ export function vyberKandidaty(vstup: {
 
 /** „1 zákazník“, „3 zákazníci“, „12 zákazníků“. */
 export function pocetZakazniku(n: number): string {
-  if (n === 1) return "1 zákazník";
-  if (n >= 2 && n <= 4) return `${n} zákazníci`;
-  return `${n} zákazníků`;
+  return trN(n, "{n} zákazník", "{n} zákazníci", "{n} zákazníků");
 }
 
 /** „1 zakázka“, „3 zakázky“, „12 zakázek“. */
 export function pocetZakazek(n: number): string {
-  if (n === 1) return "1 zakázka";
-  if (n >= 2 && n <= 4) return `${n} zakázky`;
-  return `${n} zakázek`;
+  return trN(n, "{n} zakázka", "{n} zakázky", "{n} zakázek");
 }
 
 /** „1 soubor“, „3 soubory“, „12 souborů“. */
 export function pocetSouboru(n: number): string {
-  if (n === 1) return "1 soubor";
-  if (n >= 2 && n <= 4) return `${n} soubory`;
-  return `${n} souborů`;
+  return trN(n, "{n} soubor", "{n} soubory", "{n} souborů");
 }

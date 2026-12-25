@@ -18,6 +18,9 @@ import {
 } from "../../lib/anonymizace";
 
 import { textChyby } from "../../utils/errorNormalizer";
+import { datumCasText, datumText } from "../../i18n/format";
+import { tr, trN } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 /**
  * Nastavení → Pokročilé → Ochrana údajů.
  *
@@ -73,8 +76,9 @@ function CardHeader({ title, description, right }: { title: ReactNode; descripti
   );
 }
 
-const datum = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" }) : "–");
-const datumCas = (s: string) => new Date(s).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const datum = (s: string | null | undefined) => (s ? datumText(new Date(s), { day: "numeric", month: "numeric", year: "numeric" }) : "–");
+const datumCas = (s: string) => datumCasText(new Date(s), { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const pocetLet = (n: number) => trN(n, "{n} rok", "{n} roky", "{n} let");
 const LETA = Array.from({ length: MAX_POCET_LET - MIN_POCET_LET + 1 }, (_, i) => MIN_POCET_LET + i);
 
 /**
@@ -83,10 +87,10 @@ const LETA = Array.from({ length: MAX_POCET_LET - MIN_POCET_LET + 1 }, (_, i) =>
  * – databáze se anonymizuje stejně, soubory počkají ve frontě na denní úlohu.
  */
 async function spustitAnonymizaci(serviceId: string, potvrzeni: string): Promise<{ pocetZakazniku: number; pocetZakazekBezKarty: number; souboryCekaji: boolean }> {
-  if (!supabase) throw new Error("Aplikace není připojená ke cloudu.");
+  if (!supabase) throw new Error(tr("Aplikace není připojená ke cloudu."));
   const { data } = await supabase.auth.getSession();
   const token = data?.session?.access_token;
-  if (!token) throw new Error("Nejste přihlášeni.");
+  if (!token) throw new Error(tr("Nejste přihlášeni."));
 
   let res: Response | null = null;
   if (supabaseUrl) {
@@ -103,7 +107,7 @@ async function spustitAnonymizaci(serviceId: string, potvrzeni: string): Promise
   if (res && res.status !== 404) {
     const raw = await res.text();
     const odpoved = raw ? JSON.parse(raw) : {};
-    if (!res.ok) throw new Error(odpoved?.error ?? `Chyba ${res.status}`);
+    if (!res.ok) throw new Error(odpoved?.error ?? tr("Chyba {status}", { status: res.status }));
     return {
       pocetZakazniku: Number(odpoved.pocetZakazniku) || 0,
       pocetZakazekBezKarty: Number(odpoved.pocetZakazekBezKarty) || 0,
@@ -170,7 +174,7 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
     const { error } = await (supabase as any).rpc("anonymizace_nastavit", { p_service_id: activeServiceId, p_po_letech: next });
     if (error) {
       setPoLetech(predtim);
-      showToast(`Uložení selhalo: ${error.message}`, "error");
+      showToast(tr("Uložení selhalo: {message}", { message: error.message }), "error");
       return;
     }
     hint.show();
@@ -184,7 +188,7 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
       if (error) throw new Error(error.message);
       setNahled(data as Nahled);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Náhled se nepodařilo načíst.", "error");
+      showToast(e instanceof Error ? e.message : tr("Náhled se nepodařilo načíst."), "error");
     } finally {
       setNacitamNahled(false);
     }
@@ -193,25 +197,25 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
   const zapnuto = poLetech != null;
   const automatickyBezi = zapnuto && potvrzenoLet != null && potvrzenoLet <= poLetech;
   const popisStavu = !zapnuto
-    ? "Vypnuto – nic se neanonymizuje."
+    ? tr("Vypnuto – nic se neanonymizuje.")
     : automatickyBezi
-      ? `Každou noc se anonymizují zákazníci bez zakázky za posledních ${poLetech} let.`
+      ? trN(poLetech, "Každou noc se anonymizují zákazníci bez zakázky za poslední {n} rok.", "Každou noc se anonymizují zákazníci bez zakázky za poslední {n} roky.", "Každou noc se anonymizují zákazníci bez zakázky za posledních {n} let.")
       : potvrzenoLet != null
-        ? `Pravidlo je přísnější, než jste potvrdili (${potvrzenoLet} let) – čeká na nové ruční spuštění, do té doby se nic neanonymizuje.`
-        : "Zapnuto, ale čeká na první ruční spuštění – do té doby se nic neanonymizuje. Otevřete náhled a potvrďte ho.";
+        ? tr("Pravidlo je přísnější, než jste potvrdili ({roky}) – čeká na nové ruční spuštění, do té doby se nic neanonymizuje.", { roky: pocetLet(potvrzenoLet) })
+        : tr("Zapnuto, ale čeká na první ruční spuštění – do té doby se nic neanonymizuje. Otevřete náhled a potvrďte ho.");
 
   return (
     <>
       <Card data-tour="settings-gdpr-anonymizace">
         <CardHeader
-          title="Anonymizace starých zákazníků"
-          description="Osobní údaje zákazníků se nesmí držet napořád. Zákazník, který u vás nemá žádnou zakázku mladší než zvolený počet let, se anonymizuje: jméno nahradí „Anonymizovaný zákazník“, kontakty, adresa a poznámky zmizí, stejně jako fotky a podpisy u jeho zakázek a SMS s ním. Zakázky zůstanou (čísla, zařízení, opravy, ceny) a faktury se nemění vůbec – účetní doklady musíte archivovat 10 let."
+          title={tr("Anonymizace starých zákazníků")}
+          description={tr("Osobní údaje zákazníků se nesmí držet napořád. Zákazník, který u vás nemá žádnou zakázku mladší než zvolený počet let, se anonymizuje: jméno nahradí „Anonymizovaný zákazník“, kontakty, adresa a poznámky zmizí, stejně jako fotky a podpisy u jeho zakázek a SMS s ním. Zakázky zůstanou (čísla, zařízení, opravy, ceny) a faktury se nemění vůbec – účetní doklady musíte archivovat 10 let.")}
           right={hint.node}
         />
 
         {chybaNacteni && (
           <div role="alert" style={{ padding: 12, borderRadius: 10, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", fontSize: 13, marginBottom: 12 }}>
-            Nastavení se nepodařilo načíst – změny se teď neukládají.
+            {tr("Nastavení se nepodařilo načíst – změny se teď neukládají.")}
           </div>
         )}
 
@@ -219,12 +223,12 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
           <SettingRow
             clickable
             dataTour="gdpr-zapnout"
-            label="Anonymizovat zákazníky bez nedávné zakázky"
+            label={tr("Anonymizovat zákazníky bez nedávné zakázky")}
             description={popisStavu}
             control={
               <input
                 type="checkbox"
-                aria-label="Anonymizovat zákazníky bez nedávné zakázky"
+                aria-label={tr("Anonymizovat zákazníky bez nedávné zakázky")}
                 checked={zapnuto}
                 disabled={!nacteno || chybaNacteni}
                 onChange={(e) => void ulozit(e.target.checked ? vybranyPocet : null)}
@@ -233,11 +237,11 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
           />
           <SettingRow
             dataTour="gdpr-roky"
-            label="Po kolika letech"
-            description="Počítá se od poslední zakázky (přijetí i vydání), reklamace nebo faktury – ne od úpravy karty. Zákazník s rozpracovanou zakázkou nebo nezaplacenou fakturou se neanonymizuje nikdy."
+            label={tr("Po kolika letech")}
+            description={tr("Počítá se od poslední zakázky (přijetí i vydání), reklamace nebo faktury – ne od úpravy karty. Zákazník s rozpracovanou zakázkou nebo nezaplacenou fakturou se neanonymizuje nikdy.")}
             control={
               <select
-                aria-label="Po kolika letech anonymizovat"
+                aria-label={tr("Po kolika letech anonymizovat")}
                 className="ui-input"
                 style={{ width: "auto", minWidth: 110 }}
                 value={vybranyPocet}
@@ -248,7 +252,7 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
                   if (zapnuto) void ulozit(n);
                 }}
               >
-                {LETA.map((n) => <option key={n} value={n}>{n} {n === 1 ? "rok" : n < 5 ? "roky" : "let"}{n === VYCHOZI_POCET_LET ? " (doporučeno)" : ""}</option>)}
+                {LETA.map((n) => <option key={n} value={n}>{n === VYCHOZI_POCET_LET ? tr("{roky} (doporučeno)", { roky: pocetLet(n) }) : pocetLet(n)}</option>)}
               </select>
             }
           />
@@ -256,44 +260,44 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: "var(--space-4)" }}>
           <Button data-tour="gdpr-nahled" size="sm" variant="soft" onClick={() => void otevritNahled()} disabled={nacitamNahled || !activeServiceId}>
-            {nacitamNahled ? "Počítám…" : "Zobrazit náhled"}
+            {nacitamNahled ? tr("Počítám…") : tr("Zobrazit náhled")}
           </Button>
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>Náhled nic nemění – ukáže, koho by se anonymizace dotkla.</span>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Náhled nic nemění – ukáže, koho by se anonymizace dotkla.")}</span>
         </div>
 
         <details data-tour="gdpr-co-se-smaze" style={{ marginTop: "var(--space-4)", fontSize: 13, color: "var(--muted)", lineHeight: 1.55 }}>
-          <summary style={{ cursor: "pointer", color: "var(--text)", fontWeight: 600 }}>Co přesně se smaže a co zůstane</summary>
+          <summary style={{ cursor: "pointer", color: "var(--text)", fontWeight: 600 }}>{tr("Co přesně se smaže a co zůstane")}</summary>
           <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
-            <div><b>Smaže se:</b> jméno (nahradí ho „Anonymizovaný zákazník #…“), telefon, e-mail, adresa, poznámka a historie změn karty; na zakázkách a reklamacích totéž plus kód k zařízení, podpis převzetí, fotky, odkaz do portálu a otisk schválení nabídky (IP adresa); z historie zakázky osobní údaje; SMS konverzace, ve kterých se od hranice nic nedělo; telefon a e-mail z logu automatizací.</div>
-            <div><b>Zůstane:</b> faktury beze změny (zákon o účetnictví a o DPH), zakázka jako záznam – číslo, zařízení včetně IMEI a sériového čísla, opravy, ceny a stavy pro statistiky; IČO, DIČ a název firmy (údaje z veřejného rejstříku, které jsou stejně na fakturách); interní komentáře a poznámky technika, které jobi neumí rozebrat – osobní údaje do nich nepište.</div>
+            <div><Tr t="<b>Smaže se:</b> jméno (nahradí ho „Anonymizovaný zákazník #…“), telefon, e-mail, adresa, poznámka a historie změn karty; na zakázkách a reklamacích totéž plus kód k zařízení, podpis převzetí, fotky, odkaz do portálu a otisk schválení nabídky (IP adresa); z historie zakázky osobní údaje; SMS konverzace, ve kterých se od hranice nic nedělo; telefon a e-mail z logu automatizací." b={(o) => <b>{o}</b>} /></div>
+            <div><Tr t="<b>Zůstane:</b> faktury beze změny (zákon o účetnictví a o DPH), zakázka jako záznam – číslo, zařízení včetně IMEI a sériového čísla, opravy, ceny a stavy pro statistiky; IČO, DIČ a název firmy (údaje z veřejného rejstříku, které jsou stejně na fakturách); interní komentáře a poznámky technika, které jobi neumí rozebrat – osobní údaje do nich nepište." b={(o) => <b>{o}</b>} /></div>
           </div>
         </details>
       </Card>
 
       <Card data-tour="gdpr-protokol" style={{ marginTop: "var(--space-4)" }}>
         <CardHeader
-          title="Protokol anonymizace"
-          description="Posledních 10 běhů. Denní úloha se zapisuje, jen když někoho anonymizovala."
+          title={tr("Protokol anonymizace")}
+          description={tr("Posledních 10 běhů. Denní úloha se zapisuje, jen když někoho anonymizovala.")}
         />
         {protokol.length === 0 ? (
-          <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>Zatím neproběhla žádná anonymizace.</div>
+          <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{tr("Zatím neproběhla žádná anonymizace.")}</div>
         ) : (
           <div style={{ display: "grid", gap: 4 }}>
             {protokol.map((b) => (
               <div key={b.id} style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: "var(--text-sm)", padding: "6px 0", borderTop: "1px solid var(--border)" }}>
                 <span style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>{datumCas(b.spustenoAt)}</span>
-                <span style={{ fontWeight: 600 }}>{b.zdroj === "cron" ? "automaticky" : `ručně${b.spustil ? ` (${b.spustil})` : ""}`}</span>
+                <span style={{ fontWeight: 600 }}>{b.zdroj === "cron" ? tr("automaticky") : b.spustil ? tr("ručně ({kdo})", { kdo: b.spustil }) : tr("ručně")}</span>
                 <span>
                   {pocetZakazniku(b.pocetZakazniku)}
-                  {b.pocetZakazekBezKarty > 0 ? ` + ${pocetZakazek(b.pocetZakazekBezKarty)} bez karty` : ""}
-                  <span style={{ color: "var(--muted)" }}> · po {b.poLetech} letech · {pocetZakazek(b.pocetZakazek)}, {b.pocetSmsKonverzaci} SMS konverzací</span>
+                  {b.pocetZakazekBezKarty > 0 ? ` + ${tr("{zakazky} bez karty", { zakazky: pocetZakazek(b.pocetZakazekBezKarty) })}` : ""}
+                  <span style={{ color: "var(--muted)" }}> {tr("· po {poLetech} letech · {zakazky}, {konverzace}", { poLetech: b.poLetech, zakazky: pocetZakazek(b.pocetZakazek), konverzace: trN(b.pocetSmsKonverzaci, "{n} SMS konverzace", "{n} SMS konverzace", "{n} SMS konverzací") })}</span>
                 </span>
                 <span style={{ color: b.chybaSouboru ? "var(--danger, #dc2626)" : b.souboruCeka > 0 ? "var(--warning-text, #b45309)" : "var(--muted)" }}>
                   {b.pocetSouboru === 0
-                    ? "bez souborů"
+                    ? tr("bez souborů")
                     : b.souboruCeka > 0
-                      ? `${pocetSouboru(b.souboruCeka)} čeká na smazání${b.chybaSouboru ? ` – ${b.chybaSouboru}` : " (dočistí noční úloha)"}`
-                      : `${pocetSouboru(b.pocetSouboru)} smazáno`}
+                      ? `${trN(b.souboruCeka, "{n} soubor čeká na smazání", "{n} soubory čekají na smazání", "{n} souborů čeká na smazání")}${b.chybaSouboru ? ` – ${b.chybaSouboru}` : ` ${tr("(dočistí noční úloha)")}`}`
+                      : trN(b.pocetSouboru, "{n} soubor smazán", "{n} soubory smazány", "{n} souborů smazáno")}
                 </span>
               </div>
             ))}
@@ -310,7 +314,12 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
             const v = await spustitAnonymizaci(activeServiceId, potvrzeni);
             setNahled(null);
             showToast(
-              `Anonymizováno: ${pocetZakazniku(v.pocetZakazniku)}${v.pocetZakazekBezKarty ? ` a ${pocetZakazek(v.pocetZakazekBezKarty)} bez karty` : ""}.${v.souboryCekaji ? " Soubory dočistí noční úloha." : ""}`,
+              [
+                v.pocetZakazekBezKarty
+                  ? tr("Anonymizováno: {zakaznici} a {zakazky} bez karty.", { zakaznici: pocetZakazniku(v.pocetZakazniku), zakazky: pocetZakazek(v.pocetZakazekBezKarty) })
+                  : tr("Anonymizováno: {zakaznici}.", { zakaznici: pocetZakazniku(v.pocetZakazniku) }),
+                ...(v.souboryCekaji ? [tr("Soubory dočistí noční úloha.")] : []),
+              ].join(" "),
               "success",
             );
             void nactiProtokol();
@@ -379,12 +388,12 @@ function NahledDialog({
         }}
       >
         <div id="gdpr-nahled-title" style={{ fontWeight: 900, fontSize: "var(--text-lg)", marginBottom: "var(--space-2)", color: "var(--text)" }}>
-          {celkem === 0 ? "Není koho anonymizovat" : `Anonymizace se dotkne: ${pocetZakazniku(nahled.pocetZakazniku)}`}
+          {celkem === 0 ? tr("Není koho anonymizovat") : tr("Anonymizace se dotkne: {zakaznici}", { zakaznici: pocetZakazniku(nahled.pocetZakazniku) })}
         </div>
         <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)", lineHeight: 1.5 }}>
-          Bez zakázky od {datum(nahled.hranice)} (pravidlo {nahled.poLetech} let).
-          {nahled.pocetZakazekBezKarty > 0 && <> Navíc {pocetZakazek(nahled.pocetZakazekBezKarty)} bez karty zákazníka (jméno jen na zakázce).</>}
-          {celkem > 0 && <> Celkem {pocetZakazek(nahled.pocetZakazek)} přijde o osobní údaje a smaže se {pocetSouboru(nahled.pocetSouboru)} (fotky, podpisy).</>}
+          {tr("Bez zakázky od {datum} (pravidlo {roky}).", { datum: datum(nahled.hranice), roky: pocetLet(nahled.poLetech) })}
+          {nahled.pocetZakazekBezKarty > 0 && <> {tr("Navíc {zakazky} bez karty zákazníka (jméno jen na zakázce).", { zakazky: pocetZakazek(nahled.pocetZakazekBezKarty) })}</>}
+          {celkem > 0 && <> {trN(nahled.pocetZakazek, "Celkem {n} zakázka přijde o osobní údaje a smaže se {soubory} (fotky, podpisy).", "Celkem {n} zakázky přijdou o osobní údaje a smaže se {soubory} (fotky, podpisy).", "Celkem {n} zakázek přijde o osobní údaje a smaže se {soubory} (fotky, podpisy).", { soubory: pocetSouboru(nahled.pocetSouboru) })}</>}
         </div>
 
         {celkem > 0 && (
@@ -392,7 +401,7 @@ function NahledDialog({
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr>
-                  {["Zákazník", "Poslední aktivita", "Zakázek"].map((h) => (
+                  {[tr("Zákazník"), tr("Poslední aktivita"), tr("Zakázek", undefined, "sloupec s počtem")].map((h) => (
                     <th key={h} style={{ position: "sticky", top: 0, background: "linear-gradient(var(--panel), var(--panel)), var(--bg)", textAlign: "left", padding: "6px 10px", borderBottom: "1px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 600 }}>{h}</th>
                   ))}
                 </tr>
@@ -406,12 +415,12 @@ function NahledDialog({
                   </tr>
                 ))}
                 {zbyva > 0 && (
-                  <tr><td colSpan={3} style={{ padding: "6px 10px", color: "var(--muted)" }}>… a dalších {pocetZakazniku(zbyva)}</td></tr>
+                  <tr><td colSpan={3} style={{ padding: "6px 10px", color: "var(--muted)" }}>{trN(zbyva, "… a {n} další zákazník", "… a {n} další zákazníci", "… a dalších {n} zákazníků")}</td></tr>
                 )}
                 {nahled.zakazkyBezKarty.map((z) => (
                   <tr key={z.id}>
                     <td style={{ padding: "5px 10px", borderBottom: "1px solid var(--border)" }}>
-                      {z.jmeno || "bez jména"} <span style={{ color: "var(--muted)" }}>(zakázka {z.kod ?? "bez čísla"}, bez karty)</span>
+                      {z.jmeno || tr("bez jména")} <span style={{ color: "var(--muted)" }}>{z.kod ? tr("(zakázka {kod}, bez karty)", { kod: z.kod }) : tr("(zakázka bez čísla, bez karty)")}</span>
                     </td>
                     <td style={{ padding: "5px 10px", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" }}>{datum(z.posledni)}</td>
                     <td style={{ padding: "5px 10px", borderBottom: "1px solid var(--border)" }}>1</td>
@@ -425,19 +434,18 @@ function NahledDialog({
         {celkem > 0 && jinePravidlo && (
           <div role="alert" style={{ fontSize: 13, marginBottom: "var(--space-3)", padding: 10, borderRadius: 8, background: "var(--warning-soft, rgba(245,158,11,0.12))" }}>
             {ulozenoLet == null
-              ? "Pravidlo je vypnuté. Zapněte ho (s tímto počtem let) a náhled otevřete znovu – spouští se vždy podle uloženého pravidla."
-              : `Uložené pravidlo je ${ulozenoLet} let, náhled je pro ${nahled.poLetech}. Uložte počet let a náhled otevřete znovu.`}
+              ? tr("Pravidlo je vypnuté. Zapněte ho (s tímto počtem let) a náhled otevřete znovu – spouští se vždy podle uloženého pravidla.")
+              : tr("Uložené pravidlo je {roky}, náhled je pro {poLetech}. Uložte počet let a náhled otevřete znovu.", { roky: pocetLet(ulozenoLet), poLetech: nahled.poLetech })}
           </div>
         )}
 
         {celkem > 0 && !jinePravidlo && (
           <div style={{ marginBottom: "var(--space-3)" }}>
             <div style={{ fontSize: 13, marginBottom: 6, lineHeight: 1.5 }}>
-              <b>Nevratné.</b> Údaje nepůjde obnovit ani ze zálohy aplikace. Po tomhle potvrzení bude pravidlo každou noc pokračovat samo.
-              Pro potvrzení napište <b>{POTVRZOVACI_SLOVO}</b>:
+              <Tr t="<b>Nevratné.</b> Údaje nepůjde obnovit ani ze zálohy aplikace. Po tomhle potvrzení bude pravidlo každou noc pokračovat samo. Pro potvrzení napište <b2>{slovo}</b2>:" b={(o) => <b>{o}</b>} b2={(o) => <b>{o}</b>} slovo={POTVRZOVACI_SLOVO} />
             </div>
             <Input
-              aria-label="Potvrzovací slovo"
+              aria-label={tr("Potvrzovací slovo")}
               value={slovo}
               onChange={(e) => setSlovo(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void spustit(); } }}
@@ -456,10 +464,10 @@ function NahledDialog({
         )}
 
         <div style={{ display: "flex", gap: "var(--space-2)", justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <Button variant="ghost" onClick={onZavrit} disabled={bezi}>{celkem > 0 ? "Zrušit" : "Zavřít"}</Button>
+          <Button variant="ghost" onClick={onZavrit} disabled={bezi}>{celkem > 0 ? tr("Zrušit") : tr("Zavřít")}</Button>
           {celkem > 0 && (
             <Button variant="danger" onClick={() => void spustit()} disabled={!lzeSpustit}>
-              {bezi ? "Anonymizuji…" : `Anonymizovat ${pocetZakazniku(nahled.pocetZakazniku)}${nahled.pocetZakazekBezKarty ? ` + ${pocetZakazek(nahled.pocetZakazekBezKarty)}` : ""}`}
+              {bezi ? tr("Anonymizuji…") : tr("Anonymizovat {koho}", { koho: [pocetZakazniku(nahled.pocetZakazniku), ...(nahled.pocetZakazekBezKarty ? [pocetZakazek(nahled.pocetZakazekBezKarty)] : [])].join(" + ") })}
             </Button>
           )}
         </div>

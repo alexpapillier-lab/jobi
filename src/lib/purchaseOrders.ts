@@ -13,7 +13,7 @@ import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { getSupabaseClient } from "./supabaseClient";
 import { reportSilent } from "./reportError";
 import { fetchAllPages } from "./fetchAllPages";
-import { tr, trText } from "../i18n/preklad";
+import { tr, trD, trText } from "../i18n/preklad";
 
 export type PurchaseOrderStatus = "draft" | "ordered" | "received" | "cancelled";
 
@@ -251,7 +251,7 @@ export async function deleteSupplier(id: string): Promise<PoVysledek<boolean>> {
   try {
     const res = await (supabase.from("inventory_suppliers") as any).delete().eq("id", id).select("id");
     if (res.error) return selhani(false, res.error);
-    if (nicSeNezmenilo(res.data)) return { data: false, error: NIC_SE_NEZMENILO };
+    if (nicSeNezmenilo(res.data)) return { data: false, error: trD(NIC_SE_NEZMENILO) };
     return { data: true };
   } catch (e) {
     return selhani(false, { message: (e as Error)?.message });
@@ -466,7 +466,7 @@ export async function deleteOrder(order: PurchaseOrder): Promise<PoVysledek<bool
     if (items.error) return selhani(false, items.error);
     const res = await (supabase.from("inventory_purchase_orders") as any).delete().eq("id", order.id).select("id");
     if (res.error) return selhani(false, res.error);
-    if (nicSeNezmenilo(res.data)) return { data: false, error: NIC_SE_NEZMENILO };
+    if (nicSeNezmenilo(res.data)) return { data: false, error: trD(NIC_SE_NEZMENILO) };
     return { data: true };
   } catch (e) {
     return selhani(false, { message: (e as Error)?.message });
