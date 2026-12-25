@@ -84,13 +84,19 @@ async function odesli(url: string, tajemstvi: string, udalost: string, doruceniI
 /** Projde frontu (volitelně jen jednoho servisu). Vrací počty. */
 async function zpracujFrontu(svc: Svc, serviceId: string | null, limit: number, konec: number) {
   const pocty = { odeslano: 0, chyba: 0, opakovani: 0, zahozeno: 0 };
-  const naroky = new Map<string, boolean>();
-  const maNarok = async (sid: string) => {
+  const naroky = new Map<string, boolean | null>();
+  /** null = nepodařilo se ověřit (výpadek databáze) – to není „bez nároku“. */
+  const maNarok = async (sid: string): Promise<boolean | null> => {
     let ma = naroky.get(sid);
     if (ma === undefined) {
       const { data, error } = await svc.rpc("has_entitlement", { p_service_id: sid, p_module: "api_catalog" });
       // Bez platného předplatného (nebo nad limitem tarifu) se neodesílá.
-      ma = !error && data === true && !(await zamceniServisu(svc, sid)).zamceno;
+      if (error) ma = null;
+      else if (data !== true) ma = false;
+      else {
+        const z = await zamceniServisu(svc, sid);
+        ma = !z.zamceno ? true : z.chyba ? null : false;
+      }
       naroky.set(sid, ma);
     }
     return ma;
@@ -114,9 +120,13 @@ async function zpracujFrontu(svc: Svc, serviceId: string | null, limit: number, 
         };
         if (!p.url || !p.tajemstvi) return zahodit("Webhook není nastavený");
         if (!maOdeslat(p.udalost, p.udalosti, p.aktivni)) return zahodit(p.aktivni ? "Událost se už neodebírá" : "Webhook je vypnutý");
-        if (!(await maNarok(p.service_id))) return zahodit("Veřejné API není pro servis aktivní");
+        const narok = await maNarok(p.service_id);
+        if (narok === false) return zahodit("Veřejné API není pro servis aktivní");
 
-        const v = await odesli(p.url, p.tajemstvi, p.udalost, p.id, p.payload);
+        // Neověřený nárok se zkusí znovu jako výpadek; zahozená událost by na web už nedorazila.
+        const v = narok === null
+          ? { ok: false, status: null, chyba: "Nepodařilo se ověřit předplatné servisu" }
+          : await odesli(p.url, p.tajemstvi, p.udalost, p.id, p.payload);
         const dalsi = v.ok || !maSmyslOpakovat(v.status) ? null : naplanujOpakovani(p.pokusy);
         if (v.ok) pocty.odeslano += 1;
         else if (dalsi) pocty.opakovani += 1;
