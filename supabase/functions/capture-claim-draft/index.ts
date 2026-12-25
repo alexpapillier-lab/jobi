@@ -15,6 +15,18 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+/** Neplatné id (22P02) je chyba dotazu, ne výpadek – to dál končí jako „nenalezeno“. */
+const jeVypadek = (chyba: { code?: string } | null) => !!chyba && chyba.code !== "22P02";
+
+/** Výpadek databáze není „nenalezeno“ ani „nemáte oprávnění“: 503 řekne aplikaci, že to má zkusit znovu. */
+function vypadek(chyba: unknown): Response {
+  console.error("[capture-claim-draft] databáze:", chyba);
+  return new Response(
+    JSON.stringify({ error: "Databáze teď neodpovídá. Zkuste to prosím za chvíli znovu." }),
+    { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -71,23 +83,25 @@ serve(async (req) => {
       .eq("token", token)
       // Platnost omezuje nahrávání (`capture-upload`). Tady je přihlášený člen
       // servisu a fotky už existují: příjem delší než 15 minut o ně přicházel.
-      .single();
+      .maybeSingle();
 
     // Opakování po ztracené odpovědi (stejná zakázka) projde, jiná zakázka ne.
-    if (tokenErr || !tokenRow || (tokenRow.ticket_id && tokenRow.ticket_id !== ticketId)) {
+    if (jeVypadek(tokenErr)) return vypadek(tokenErr);
+    if (!tokenRow || (tokenRow.ticket_id && tokenRow.ticket_id !== ticketId)) {
       return new Response(
         JSON.stringify({ error: "Draft token nenalezen nebo již byl použit." }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const { data: membership } = await svc
+    const { data: membership, error: clenErr } = await svc
       .from("service_memberships")
       .select("role")
       .eq("service_id", tokenRow.service_id)
       .eq("user_id", userId)
-      .single();
+      .maybeSingle();
 
+    if (jeVypadek(clenErr)) return vypadek(clenErr);
     if (!membership) {
       return new Response(
         JSON.stringify({ error: "Nemáte oprávnění" }),
@@ -109,9 +123,10 @@ serve(async (req) => {
       .eq("id", ticketId)
       .eq("service_id", tokenRow.service_id)
       .is("deleted_at", null)
-      .single();
+      .maybeSingle();
 
-    if (ticketErr || !ticket) {
+    if (jeVypadek(ticketErr)) return vypadek(ticketErr);
+    if (!ticket) {
       return new Response(
         JSON.stringify({ error: "Zakázka nenalezena" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }

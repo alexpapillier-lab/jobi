@@ -20,7 +20,7 @@ Důležité: potřebuješ **Cloudflare Pages** (statický web), ne **Workers**. 
 
 Repo: **https://github.com/alexpapillier-lab/jobi**. Nejdřív pushni složku `web/` do repo (`git add web && git commit -m "Webovky" && git push`), ať ji Cloudflare vidí.
 
-Máte **dva weby**: hlavní landing (složka `web/`) a **Capture** (složka `capture/`). Každý = jeden Pages projekt napojený na tentýž repo.
+Máte **dva weby**: hlavní landing (složka `web/`) a **Capture** (složka `capture/`). Hlavní web je Pages projekt napojený na repo, Capture je samostatný Worker.
 
 ### 1. Hlavní webovky (appjobi.com) – co nastavit v Cloudflare
 
@@ -37,33 +37,18 @@ V kroku **Create and deploy** (nebo po vytvoření v **Settings** → **Builds &
 
 **Deploy command** u Pages nepoužívej a nemáš – to je u Workers. Ulož a Deploy; pak nastav Custom domain (např. `appjobi.com`).
 
-### 2. Capture (focení) – už máte ručně nahrané
+### 2. Capture (focení)
 
-Capture máte zatím **nahrané ručně** na Cloudflare Pages. Chcete ho převést na **Git** (stejný repo), aby se při každém push automaticky nasadilo.
-
-**Možnost A – Nahradit ruční projekt projektem z Gitu (doporučeno)**
-
-1. V Cloudflare vytvoř **nový** Pages projekt: **Connect to Git** → stejný repozitář (`jobi`).
-2. U tohoto projektu nastav:
-   - **Root directory:** `capture`
-   - **Build command:** prázdné
-   - **Build output directory:** `/` nebo `.`
-3. Po prvním deployi nastav **Custom domain** na `capture.appjobi.com` (stejně jako u současného ručního projektu).
-4. Až ověříš, že nový deploy z Gitu funguje (Capture se otevře, fotky jdou nahrát), můžeš **starý ruční projekt** smazat nebo mu zrušit doménu `capture.appjobi.com` (aby ji měl jen ten z Gitu).
-
-**Možnost B – Nechat ruční a přidat jen landing z Gitu**
-
-- Ruční projekt pro Capture necháš jak je (doména `capture.appjobi.com`).
-- Přidáš druhý projekt z Gitu jen pro složku `web/` (hlavní webovky na `appjobi.com`).
+Není na Pages: je to Worker `capture`, nahrává se ručně. Postup je v `capture/README.md`.
 
 ### Shrnutí dvou projektů
 
 | Projekt   | Root directory | Doména              | Poznámka                    |
 |----------|----------------|---------------------|-----------------------------|
 | Jobi web | `web`          | appjobi.com         | Nový projekt, Connect to Git |
-| Capture  | `capture`      | capture.appjobi.com | Převést z ručního na Git    |
+| Capture  | `capture`      | capture.appjobi.com | Worker, nahrává se ručně    |
 
-Oba projekty = jeden GitHub repo, dvě různé složky. Žádný build krok není potřeba (čistý HTML/CSS/JS).
+Oba weby = jeden GitHub repo, dvě různé složky. Žádný build krok není potřeba (čistý HTML/CSS/JS).
 
 ---
 
