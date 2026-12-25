@@ -686,8 +686,9 @@ export async function saveInventoryToDb(
   // Smazat odstraněné produkty (jedno volání místo N).
   // Chyba se hlásí volajícímu: kdyby se spolkla, aplikace by ohlásila
   // uložení, položka by po načtení znovu naskočila a nikdo by nevěděl proč.
-  const { data: existingProducts, error: chybaCteniProduktu } = await (supabase.from("inventory_products") as any).select("id").eq("service_id", serviceId);
-  if (chybaCteniProduktu) return { error: chybaCteniProduktu.message };
+  const { data: existingProducts, error: chybaCteniProduktu } = await fetchAllPages<{ id: string }>((od, po) =>
+    (supabase.from("inventory_products") as any).select("id").eq("service_id", serviceId).order("id").range(od, po));
+  if (chybaCteniProduktu) return { error: (chybaCteniProduktu as { message?: string }).message ?? "" };
   const toDeleteProductIds = (existingProducts ?? []).map((p: { id: string }) => p.id).filter((id: string) => !productIds.has(id));
   if (toDeleteProductIds.length > 0) {
     const { error } = await (supabase.from("inventory_products") as any).delete().in("id", toDeleteProductIds);
