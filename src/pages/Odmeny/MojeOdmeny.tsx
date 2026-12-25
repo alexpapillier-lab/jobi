@@ -5,6 +5,7 @@ import { Button } from "../../components/ui";
 import { showPersistentToast, showToast } from "../../components/Toast";
 import { nazevMesice, posunKlicMesice, serverNeznaPobocku, sPobockou, type PravidloRucni } from "../../lib/odmeny";
 import { prevodCloveka } from "../../lib/odmenyVyplaty";
+import { tr } from "../../i18n/preklad";
 import { Sekce } from "./Casti";
 import { border, popisek, velke } from "./styly";
 import { datum, kc, odmen } from "./typy";
@@ -82,6 +83,7 @@ export function MojeOdmeny({ stav, tentoMesic, pobockaId, nacti, onPridat }: {
         </div>
         <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
           {mesic === tentoMesic || vyplata(mesic) ? stavVyplaty(mesic, moje?.castka ?? 0) : (moje?.castka ?? 0) > 0 ? <span>Zatím nevyplaceno</span> : null}
+          {vyplata(mesic) && <div data-testid="moje-uzavreno" style={popisek}>{tr("Vyplacený měsíc je uzavřený, jeho částky se už nemění.")}</div>}
           {ceka > 0 && <div>+ {kc(ceka)} ještě čeká na vydání zakázek</div>}
           {prevod !== 0 && <div>Z dřívějších výplat se do další převede <b>{prevod > 0 ? "+" : ""}{kc(prevod)}</b></div>}
           {mesic === tentoMesic && (minulyCastka > 0 || vyplata(minuly)) && (

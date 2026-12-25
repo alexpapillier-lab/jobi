@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabaseClient";
 import { odebirejZmeny } from "../lib/zivyOdber";
 import { showToast } from "../components/Toast";
 import { normalizeError } from "../utils/errorNormalizer";
+import { tr } from "../i18n/preklad";
 
 export type StatusKey = string;
 
@@ -94,7 +95,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
           console.error("[Statuses] load failed", dbError);
           nastavStatuses([]);
           nastavLoading(false);
-          nastavError(normalizeError(dbError) || "Chyba při načítání statusů z databáze");
+          nastavError(normalizeError(dbError) || tr("Chyba při načítání statusů z databáze"));
           return;
         }
 
@@ -145,7 +146,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
             nastavStatuses([]);
             nastavLoading(false);
             nastavError(
-              (initError ? normalizeError(initError) : "") || "Chyba při inicializaci výchozích statusů",
+              (initError ? normalizeError(initError) : "") || tr("Chyba při inicializaci výchozích statusů"),
             );
             return;
           }
@@ -162,7 +163,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
           console.error("[Statuses] load failed", reloadError);
           nastavStatuses([]);
           nastavLoading(false);
-          nastavError(normalizeError(reloadError) || "Chyba při načítání statusů po inicializaci");
+          nastavError(normalizeError(reloadError) || tr("Chyba při načítání statusů po inicializaci"));
           return;
         }
 
@@ -184,7 +185,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
         console.error("[Statuses] load failed", err);
         nastavStatuses([]);
         nastavLoading(false);
-        nastavError(normalizeError(err) || "Neznámá chyba při načítání statusů");
+        nastavError(normalizeError(err) || tr("Neznámá chyba při načítání statusů"));
       }
     })();
     return () => { zruseno = true; };
@@ -243,7 +244,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
 
     // Validate activeServiceId and supabase
     if (!activeServiceId || !supabase) {
-      showToast("Chyba: Nelze uložit status bez aktivního servisu", "error");
+      showToast(tr("Chyba: Nelze uložit status bez aktivního servisu"), "error");
       return;
     }
 
@@ -294,7 +295,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
 
     if (error) {
       console.error("[Statuses] upsert failed", error);
-      showToast(`Chyba při ukládání statusu: ${error.message || "Neznámá chyba"}`, "error");
+      showToast(tr("Chyba při ukládání statusu: {message}", { message: error.message || tr("Neznámá chyba") }), "error");
       return;
     }
 
@@ -311,7 +312,7 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
     };
     setStatuses((prev) => (prev.some((x) => x.key === key) ? prev.map((x) => (x.key === key ? ulozeny : x)) : [...prev, ulozeny]));
 
-    showToast("Status uložen", "success");
+    showToast(tr("Status uložen"), "success");
   }, [activeServiceId, statuses]);
 
   const moveStatus = useCallback(async (key: StatusKey, smer: -1 | 1) => {
@@ -350,13 +351,13 @@ export function StatusesProvider({ children, activeServiceId }: { children: Reac
     // vypadalo uložené a po obnovení stránky by se vrátilo.
     const najdiChybu = (vysledky: Array<{ data?: unknown[] | null; error?: { message?: string } | null }>) =>
       vysledky.find((r) => r?.error)?.error
-        ?? (vysledky.some((r) => Array.isArray(r?.data) && r.data.length === 0) ? { message: "nemáte k tomu oprávnění" } : undefined);
+        ?? (vysledky.some((r) => Array.isArray(r?.data) && r.data.length === 0) ? { message: tr("nemáte k tomu oprávnění") } : undefined);
     let chyba = najdiChybu(await zapis((idx) => DOCASNY_POSUN + idx));
     if (!chyba) chyba = najdiChybu(await zapis((idx) => idx));
     if (chyba) {
       console.error("[Statuses] move failed", chyba);
       setStatuses(predchozi);
-      showToast(`Pořadí se nepodařilo uložit: ${chyba.message || "Neznámá chyba"}`, "error");
+      showToast(tr("Pořadí se nepodařilo uložit: {message}", { message: chyba.message || tr("Neznámá chyba") }), "error");
       // Po pádu v druhé fázi by v databázi zůstala dočasná čísla; pořadí by
       // se sice načetlo správně (řadí se podle order_index), ale ať je čisto.
       void zapis((idx) => idx).catch(() => {});

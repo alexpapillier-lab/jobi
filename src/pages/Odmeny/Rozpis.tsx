@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../components/ui";
 import { POPIS_STAVU_RUCNI, sloupecKdyOdmeny } from "../../lib/odmeny";
+import { tr } from "../../i18n/preklad";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { odkaz, pole, popisek, tabulka, td, th } from "./styly";
 import { datum, kc, type Prehled } from "./typy";
@@ -31,8 +32,14 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
       ? `Kdy zakázka poprvé dosáhla stavu „${data.kdy.stavNazev ?? data.kdy.stav ?? ""}“ (nebo stavu dál)`
       : "Kdy byla zakázka vydána";
 
+  const maUzavrene = zobrazene.some((r) => r.uzavreno) || rucniVMesici.some((r) => r.uzavreno);
+  const popisekDoplatku = <div style={{ ...popisek, fontWeight: 500 }}>{tr("přibylo po výplatě, převede se")}</div>;
+
   return (
     <>
+      {data.admin && maUzavrene && (
+        <div data-testid="rozpis-uzavreno" style={{ ...popisek, lineHeight: 1.5 }}>{tr("Vyplacené odměny jsou uzavřené a jejich částky se už nemění. Když je potřebujete upravit, nejdřív zrušte vyplacení tlačítkem Zpět.")}</div>
+      )}
       <div style={{ fontWeight: 700, fontSize: 13 }}>Za označené opravy <span style={{ ...popisek, fontWeight: 500 }}>– připsané automaticky{data.admin ? "; u řádku můžete změnit komu, přepnout Nabídnuto nebo řádek vyřadit" : ""}</span></div>
           <div data-tour={kotvy ? "odmeny-radky" : undefined} style={tabulka}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -55,7 +62,7 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
                     <td style={{ ...td, color: "var(--muted)" }}>{kc(r.cena)}</td>
                     <td style={{ ...td, color: "var(--muted)" }}>{r.pravidlo}</td>
                     <td style={td}>
-                      {data.admin ? (
+                      {data.admin && !r.uzavreno ? (
                         <select value={r.userId ?? ""} onChange={(e) => void akce.ulozUpravu(r, { userId: e.target.value || null })} style={{ ...pole, padding: "4px 8px" }} aria-label="Komu se odměna připíše" title={r.prepsano ? "Ručně změněno" : r.komu === "technik" ? "Přidělený technik" : "Kdo opravu přidal"}>
                           <option value="">— nepřiřazeno —</option>
                           {clenove.map((c) => (
@@ -72,11 +79,14 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
                       {kc(r.castka)}
                       {!r.nabidnuto && <span style={{ ...popisek, marginLeft: 6, fontWeight: 500 }}>nenabídnuto</span>}
                       {r.vyrazeno && <span style={{ ...popisek, marginLeft: 6, fontWeight: 500 }}>vyřazeno</span>}
+                      {r.doplatek && !r.uzavreno && popisekDoplatku}
                     </td>
                     {data.admin && (
                       <td style={{ ...td, whiteSpace: "nowrap" }}>
+                        {r.uzavreno ? <span style={popisek}>{tr("vyplaceno, uzavřeno")}</span> : (<>
                         <Button size="sm" variant="ghost" onClick={() => void akce.ulozUpravu(r, { nabidnuto: !r.nabidnuto })} title={r.nabidnuto ? "Zákazník s opravou přišel – odměna nenáleží" : "Oprava byla nabídnutá navíc – počítat odměnu"}>{r.nabidnuto ? "Nenabídnuto" : "Nabídnuto navíc"}</Button>
                         <Button size="sm" variant="ghost" onClick={() => void akce.ulozUpravu(r, { vyrazeno: !r.vyrazeno })}>{r.vyrazeno ? "Vrátit" : "Vyřadit"}</Button>
+                        </>)}
                       </td>
                     )}
                   </tr>
@@ -108,6 +118,7 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
                         <td style={{ ...td, fontWeight: 700, textDecoration: r.stav === "zamitnuto" ? "line-through" : undefined }}>
                           {kc(r.castka)}
                           {r.zaklad !== null && <div style={{ ...popisek, fontWeight: 500 }}>z {kc(r.zaklad)}</div>}
+                          {r.doplatek && !r.uzavreno && r.stav === "schvaleno" && popisekDoplatku}
                         </td>
                         <td style={{ ...td, whiteSpace: "normal", minWidth: 180, maxWidth: 320, overflowWrap: "anywhere" }}>{r.poznamka}</td>
                         <td style={td}>
@@ -129,8 +140,9 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
                         </td>
                         <td style={{ ...td, whiteSpace: "nowrap" }}>
                           {data.admin && r.stav === "zamitnuto" && <Button size="sm" variant="ghost" onClick={() => void akce.rozhodni(r, "schvaleno")}>Schválit</Button>}
-                          {data.admin && r.stav === "schvaleno" && zamitam?.id !== r.id && <Button size="sm" variant="ghost" onClick={() => setZamitam({ id: r.id, duvod: "" })}>Zamítnout</Button>}
-                          {data.admin && <Button size="sm" variant="ghost" onClick={() => void akce.smazRucni(r)}>Smazat</Button>}
+                          {data.admin && r.uzavreno && <span style={popisek}>{tr("vyplaceno, uzavřeno")}</span>}
+                          {data.admin && r.stav === "schvaleno" && !r.uzavreno && zamitam?.id !== r.id && <Button size="sm" variant="ghost" onClick={() => setZamitam({ id: r.id, duvod: "" })}>Zamítnout</Button>}
+                          {data.admin && !r.uzavreno && <Button size="sm" variant="ghost" onClick={() => void akce.smazRucni(r)}>Smazat</Button>}
                           {data.admin && zamitam?.id === r.id && r.stav === "schvaleno" && (
                             <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                               <input value={zamitam.duvod} onChange={(e) => setZamitam({ id: r.id, duvod: e.target.value })} placeholder="Důvod (nepovinné)" aria-label="Důvod zamítnutí" style={{ ...pole, width: 160 }} autoFocus />

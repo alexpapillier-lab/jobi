@@ -31,9 +31,10 @@
     }, function () { throw new Error('Nepodařilo se spojit se serverem – zkontrolujte připojení k internetu.'); });
   }
 
-  function terminText(iso) {
+  function terminText(iso, kdykoliv) {
     if (!iso) return 'bez pevného termínu (servis vás kontaktuje)';
     var d = new Date(iso);
+    if (kdykoliv) return d.toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague', weekday: 'long', day: 'numeric', month: 'long' }) + ' kdykoliv během otevírací doby';
     return d.toLocaleString('cs-CZ', { timeZone: 'Europe/Prague', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   }
 
@@ -102,7 +103,7 @@
     var r = d.rezervace;
     var udaje = $('udaje');
     udaje.innerHTML = '';
-    [['Termín', terminText(r.termin)], ['Zařízení', r.zarizeni], ['Oprava', r.oprava]].forEach(function (x) {
+    [['Termín', terminText(r.termin, r.kdykoliv)], ['Zařízení', r.zarizeni], ['Oprava', r.oprava]].forEach(function (x) {
       if (!x[1]) return;
       var dt = document.createElement('dt'); dt.textContent = x[0];
       var dd = document.createElement('dd'); dd.textContent = x[1];

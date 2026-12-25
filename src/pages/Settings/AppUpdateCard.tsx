@@ -1,16 +1,19 @@
 import { useAppUpdate } from "../../context/AppUpdateContext";
 import { Button } from "../../components/ui/Button";
 import { CheckIcon, DownloadIcon, WarningIcon } from "../../components/icons";
+import { datumCasText, datumText } from "../../i18n/format";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 function relativeTime(ts: number | null): string {
-  if (!ts) return "ještě neproběhla";
+  if (!ts) return tr("ještě neproběhla");
   const diff = Math.max(0, Date.now() - ts);
   const min = Math.round(diff / 60000);
-  if (min < 1) return "právě teď";
-  if (min < 60) return `před ${min} min`;
+  if (min < 1) return tr("právě teď");
+  if (min < 60) return tr("před {min} min", { min });
   const h = Math.round(min / 60);
-  if (h < 24) return `před ${h} h`;
-  return new Date(ts).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  if (h < 24) return tr("před {h} h", { h });
+  return datumCasText(new Date(ts), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Poznámky k vydání: řádky začínající - nebo * jako odrážky, zbytek odstavce. */
@@ -39,17 +42,17 @@ export function AppUpdateCard() {
   const statusRow = (() => {
     switch (phase) {
       case "checking":
-        return { tone: "var(--muted)", text: "Kontroluji, jestli je nová verze…" };
+        return { tone: "var(--muted)", text: tr("Kontroluji, jestli je nová verze…") };
       case "available":
-        return { tone: "var(--text)", text: `Nová verze ${info?.version} je k dispozici.` };
+        return { tone: "var(--text)", text: tr("Nová verze {version} je k dispozici.", { version: info?.version ?? "" }) };
       case "downloading":
-        return { tone: "var(--text)", text: `Stahuji verzi ${info?.version}…` };
+        return { tone: "var(--text)", text: tr("Stahuji verzi {version}…", { version: info?.version ?? "" }) };
       case "ready":
-        return { tone: "var(--success-text)", text: `Verze ${info?.version} je připravená. Nainstaluje se při restartu aplikace.` };
+        return { tone: "var(--success-text)", text: tr("Verze {version} je připravená. Nainstaluje se při restartu aplikace.", { version: info?.version ?? "" }) };
       case "error":
-        return { tone: "var(--danger-text)", text: error ?? "Aktualizace se nepodařila." };
+        return { tone: "var(--danger-text)", text: error ?? tr("Aktualizace se nepodařila.") };
       default:
-        return { tone: "var(--muted)", text: "Máte nejnovější verzi." };
+        return { tone: "var(--muted)", text: tr("Máte nejnovější verzi.") };
     }
   })();
 
@@ -75,7 +78,7 @@ export function AppUpdateCard() {
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontWeight: 700, color: statusRow.tone, fontSize: "var(--text-base)" }}>{statusRow.text}</div>
           <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 2 }}>
-            Běží verze {currentVersion ?? "…"} · poslední kontrola {relativeTime(lastCheckedAt)}
+            {tr("Běží verze {currentVersion} · poslední kontrola {lastCheckedAt}", { currentVersion: currentVersion ?? "…", lastCheckedAt: relativeTime(lastCheckedAt) })}
           </div>
         </div>
       </div>
@@ -105,8 +108,7 @@ export function AppUpdateCard() {
       {info?.body && (phase === "available" || phase === "downloading" || phase === "ready") && (
         <div style={{ padding: "var(--space-3) var(--space-4)", borderRadius: "var(--radius-md)", background: "var(--panel-2)", display: "grid", gap: "var(--space-2)" }}>
           <div style={{ fontSize: "var(--text-xs)", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>
-            Co je nového ve verzi {info.version}
-            {info.date ? ` · ${new Date(info.date).toLocaleDateString("cs-CZ")}` : ""}
+            {tr("Co je nového ve verzi {version}", { version: info.version })}{info.date ? ` · ${datumText(new Date(info.date), { day: "numeric", month: "numeric", year: "numeric" })}` : ""}
           </div>
           <ReleaseNotes body={info.body} />
         </div>
@@ -116,21 +118,21 @@ export function AppUpdateCard() {
       <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
         {phase === "ready" && (
           <Button variant="primary" onClick={relaunch}>
-            Restartovat do nové verze
+            {tr("Restartovat do nové verze")}
           </Button>
         )}
         {(phase === "available" || (phase === "error" && info)) && (
           <Button variant="primary" onClick={downloadAndInstall} icon={<DownloadIcon size={16} />}>
-            {phase === "error" ? "Zkusit stáhnout znovu" : `Stáhnout verzi ${info?.version}`}
+            {phase === "error" ? tr("Zkusit stáhnout znovu") : tr("Stáhnout verzi {version}", { version: info?.version ?? "" })}
           </Button>
         )}
         {phase !== "downloading" && phase !== "ready" && (
           <Button variant="soft" onClick={checkForUpdate} disabled={checking}>
-            {checking ? "Kontroluji…" : "Zkontrolovat teď"}
+            {checking ? tr("Kontroluji…") : tr("Zkontrolovat teď")}
           </Button>
         )}
         {phase === "ready" && (
-          <span style={{ color: "var(--muted)", fontSize: "var(--text-sm)" }}>Restart trvá pár sekund; rozpracovaná práce zůstane uložená v cloudu.</span>
+          <span style={{ color: "var(--muted)", fontSize: "var(--text-sm)" }}>{tr("Restart trvá pár sekund; rozpracovaná práce zůstane uložená v cloudu.")}</span>
         )}
       </div>
 
@@ -138,8 +140,7 @@ export function AppUpdateCard() {
       <label style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", cursor: "pointer", fontSize: "var(--text-sm)", color: "var(--text)" }}>
         <input type="checkbox" checked={autoDownload} onChange={(e) => setAutoDownload(e.target.checked)} />
         <span>
-          Stahovat nové verze automaticky
-          <span style={{ color: "var(--muted)" }}> · ozveme se, až bude verze připravená k restartu</span>
+          <Tr t="Stahovat nové verze automaticky<span> · ozveme se, až bude verze připravená k restartu</span>" span={(o) => <span style={{ color: "var(--muted)" }}>{o}</span>} />
         </span>
       </label>
     </div>

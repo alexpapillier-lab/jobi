@@ -250,6 +250,8 @@ export function DetailDalsiKarty({
       <div id="detail-zapujcka" style={{ ...card, ...stylSekce("nahradni"), marginTop: 16 }}>
         <SectionHeading icon={<DeviceIcon size={16} />} barva={BARVA_SEKCE.nahradni}>{tr("Náhradní zařízení")}</SectionHeading>
         <ZapujckaKarta
+          // Rozepsaná půjčka patří téhle zakázce – po přechodu rovnou na další by se uložila cizímu zákazníkovi.
+          key={detailedTicket.id}
           zapujcka={detailedTicket.loaner}
           onChange={(z) => void ulozZapujcku(detailedTicket.id, z)}
           onTisk={() => void printZapujcku(detailedTicket, activeServiceId)}
@@ -318,6 +320,7 @@ export function DetailDalsiKarty({
       <div id="detail-kontrola" data-tour="detail-kontrola" style={{ ...card, ...stylSekce("kontrola"), marginTop: 16 }}>
         <SectionHeading icon={<CheckIcon size={16} />} barva={BARVA_SEKCE.kontrola}>{tr("Kontrola po opravě")}</SectionHeading>
         <KontrolaPoOprave
+          key={detailedTicket.id}
           kontrola={detailedTicket.testChecklist}
           sablony={kontrolniSeznamy}
           nazevZarizeni={detailedTicket.deviceLabel}

@@ -7,7 +7,7 @@
  * odkazu hlídá test nad stejným kódem, který běží v edge funkcích.
  */
 import { escapeHtml as esc } from "./html.ts";
-import { TEXT_ZMENY, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
+import { textZmeny, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
 import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
 import { posunDatum, prazskyDenACas, zavrenoZConfigu, type ZavrenoOdDo } from "./rezervaceTermin.ts";
 import { terminKdy, terminKratce, terminNa, terminSlovy } from "./rezervaceOznameni.ts";
@@ -86,26 +86,43 @@ export type ZaznamHistorie = {
   /** Termín před změnou a po ní (ISO, null = bez termínu). */
   z: string | null;
   na: string | null;
+  /** Původní termín byl jen den („Kdykoliv během otevírací doby“). Nový má vždy konkrétní čas. */
+  z_kdykoliv?: boolean;
 };
 
 export type StavProZmenu = {
   status: string;
   preferred_at: string | null;
+  preferred_kdykoliv?: boolean | null;
   created_at: string;
   historie: ZaznamHistorie[] | null;
 };
 
 /**
+ * Do kdy termín trvá: konkrétní čas je okamžik sám, „kdykoliv“ platí do konce
+ * otevírací doby toho dne (`zavira` "HH:MM", pražský čas).
+ */
+export function konecTerminu(preferredAt: string, kdykoliv: boolean | null | undefined, zavira: string | null): Date {
+  const d = new Date(preferredAt);
+  const m = kdykoliv && zavira ? /^(\d{1,2}):(\d{2})$/.exec(zavira) : null;
+  if (!m) return d;
+  const doZavreni = Number(m[1]) * 60 + Number(m[2]) - prazskyDenACas(d).minuta;
+  return new Date(d.getTime() + Math.max(0, doZavreni) * 60_000);
+}
+
+/**
  * Smí zákazník přes odkaz ještě něco změnit? Odkaz platí jen do termínu
  * (nejpozději hodinu předem), u rezervace bez termínu 30 dní, a jen dokud
- * je rezervace otevřená.
+ * je rezervace otevřená. `zavira` = konec otevírací doby servisu; u volby
+ * „kdykoliv“ se hodina počítá od něj, ne od času otevření.
  */
-export function muzeZmenit(r: StavProZmenu, ted: Date): { ok: true } | { ok: false; duvod: string } {
+export function muzeZmenit(r: StavProZmenu, ted: Date, zavira: string | null = null): { ok: true } | { ok: false; duvod: string } {
   if (r.status === "cancelled") return { ok: false, duvod: "Rezervace je zrušená." };
   if (r.status === "converted") return { ok: false, duvod: "Rezervaci už servis převzal jako zakázku – případnou změnu prosím domluvte přímo se servisem." };
   if (r.status !== "new" && r.status !== "confirmed") return { ok: false, duvod: "Rezervaci už nejde změnit." };
   if (r.preferred_at) {
-    if (new Date(r.preferred_at).getTime() - ted.getTime() < ZMENA_NEJPOZDEJI_MIN * 60_000) {
+    if (konecTerminu(r.preferred_at, r.preferred_kdykoliv, zavira).getTime() - ted.getTime() < ZMENA_NEJPOZDEJI_MIN * 60_000) {
+      if (r.preferred_kdykoliv) return { ok: false, duvod: "Rezervovaný den už končí nebo proběhl – změnu prosím domluvte se servisem telefonicky." };
       return { ok: false, duvod: "Termín je za méně než hodinu nebo už proběhl – změnu prosím domluvte se servisem telefonicky." };
     }
   } else if (ted.getTime() - new Date(r.created_at).getTime() > PLATNOST_BEZ_TERMINU_DNI * 24 * 60 * 60_000) {
@@ -123,10 +140,10 @@ export function predmetZmenyServisu(z: ZaznamHistorie, jmeno: string): string {
 }
 
 export function htmlZmenyServisu(z: ZaznamHistorie, r: { customer_name: string; customer_phone: string; device_label: string }): string {
-  const kdy = (iso: string | null) => (iso ? terminSlovy(iso) : "bez termínu");
+  const kdy = (iso: string | null, kdykoliv?: boolean) => (iso ? terminSlovy(iso, kdykoliv) : "bez termínu");
   const veta = z.akce === "zrusil"
-    ? `Zákazník zrušil rezervaci ${z.z ? `na ${terminNa(z.z)}` : "bez termínu"}.`
-    : `Zákazník změnil termín rezervace. Původní termín: ${kdy(z.z)}. Nový termín: ${kdy(z.na)}. Rezervace teď čeká na vaše potvrzení.`;
+    ? `Zákazník zrušil rezervaci ${z.z ? `na ${terminNa(z.z, z.z_kdykoliv)}` : "bez termínu"}.`
+    : `Zákazník změnil termín rezervace. Původní termín: ${kdy(z.z, z.z_kdykoliv)}. Nový termín: ${kdy(z.na)}. Rezervace teď čeká na vaše potvrzení.`;
   const radky: Array<[string, string]> = [["Zákazník", r.customer_name], ["Telefon", r.customer_phone], ["Zařízení", r.device_label]];
   return `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px;color:#111">
 <h2 style="margin:0 0 12px">${esc(z.akce === "zrusil" ? "Rezervace zrušena zákazníkem" : "Změna termínu od zákazníka")}</h2>
@@ -164,25 +181,25 @@ export function predmetPripominky(servis: KontaktServisu): string {
 }
 
 /** Bez volného textu z formuláře (stejně jako potvrzení – nález S2). */
-export function htmlPripominky(servis: KontaktServisu, r: { preferred_at: string; model_name: string | null; repair_name: string | null; oprava_z_ceniku: boolean }, odkaz: string | null): string {
+export function htmlPripominky(servis: KontaktServisu, r: { preferred_at: string; preferred_kdykoliv?: boolean | null; model_name: string | null; repair_name: string | null; oprava_z_ceniku: boolean }, odkaz: string | null): string {
   const oprava = r.repair_name && r.oprava_z_ceniku ? r.repair_name : null;
   return zakaznickyMailHtml({
     servis,
     nadpis: "Připomínáme vaši rezervaci",
-    odstavce: ["Dobrý den,", `připomínáme vaši rezervaci – těšíme se na vás ${terminKdy(r.preferred_at)}.`],
+    odstavce: ["Dobrý den,", `připomínáme vaši rezervaci – těšíme se na vás ${terminKdy(r.preferred_at, r.preferred_kdykoliv)}.`],
     radky: [
       ["Zařízení", r.model_name ?? ""],
       ["Oprava", oprava ?? ""],
       ["Kde", servis.adresa ?? ""],
     ],
     ...(odkaz
-      ? { zaver: [TEXT_ZMENY], tlacitko: { text: TLACITKO_ZMENY, odkaz } }
+      ? { zaver: [textZmeny(r.preferred_at, r.preferred_kdykoliv)], tlacitko: { text: TLACITKO_ZMENY, odkaz } }
       : { zaver: ["Kdybyste se nemohli dostavit, dejte nám prosím vědět."] }),
     poznamka: "Tento e-mail vám poslal servis k rezervaci z jeho webu.",
   });
 }
 
-export function smsPripominky(servis: KontaktServisu, preferredAt: string): string {
+export function smsPripominky(servis: KontaktServisu, preferredAt: string, kdykoliv?: boolean | null): string {
   const tel = servis.telefon ? ` Tel. ${servis.telefon}` : "";
-  return `${servis.name ?? "Servis"}: připomínáme zítřejší rezervaci – ${terminKratce(preferredAt)}. Těšíme se na vás.${tel}`;
+  return `${servis.name ?? "Servis"}: připomínáme zítřejší rezervaci – ${terminKratce(preferredAt, kdykoliv)}. Těšíme se na vás.${tel}`;
 }

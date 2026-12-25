@@ -17,6 +17,7 @@ import { Vyplaceni } from "./Odmeny/Vyplaceni";
 import { Zebricek } from "./Odmeny/Zebricek";
 import { border, odkaz, pole, popisek } from "./Odmeny/styly";
 import { kc } from "./Odmeny/typy";
+import { tr } from "../i18n/preklad";
 import { useOdmenyAkce } from "./Odmeny/useOdmenyAkce";
 import { useOdmenyData } from "./Odmeny/useOdmenyData";
 
@@ -161,7 +162,7 @@ export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevri
           <div style={{ marginTop: 6, padding: 10, borderRadius: 10, border, background: "var(--panel)", color: "var(--text)" }}>
             Prémie za opravy nabídnuté zákazníkovi navíc. Oprava označená na zakázce „Nabídnuto navíc“ se připíše sama {kdyPripiseOdmenu(data.kdy.rezim, data.kdy.stavNazev)}.
             Ručně se přidává jen to, co na zakázce není – takovou odměnu od zaměstnance schvaluje majitel nebo správce.
-            {admin ? " Když se do vyplaceného měsíce později něco přidá nebo z něj ubude, rozdíl se přičte k další výplatě." : ""}
+            {admin ? ` ${tr("Vyplacený měsíc je uzavřený: změna pravidel ani zakázky jeho částky nezmění. Co do něj přibude až po vyplacení, přičte se k další výplatě.")}` : ""}
           </div>
         )}
       </div>

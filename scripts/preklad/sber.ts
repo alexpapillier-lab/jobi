@@ -35,7 +35,7 @@ export function vyjmuteRadky(kod: string): Set<number> {
 
 /** Atributy, které člověk vidí nebo mu je přečte čtečka. */
 const VIDITELNE_ATRIBUTY = new Set([
-  "title", "label", "placeholder", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "nadpis", "popis",
+  "title", "label", "placeholder", "aria-label", "ariaLabel", "aria-description", "aria-roledescription", "aria-valuetext", "alt", "nadpis", "popis",
   "popisek", "hint", "nazev", "text", "subtitle", "description", "napoveda", "poznamka", "titulek", "potvrdit", "zrusit", "confirmLabel",
   "cancelLabel", "message", "zprava", "actionLabel", "emptyText", "prazdne", "header", "podnadpis",
 ]);
@@ -445,7 +445,8 @@ export function seberTexty(soubor: string, kod: string, volby: VolbySberu = {}):
       vysl.rizika.push({ soubor, radek: radekUzlu(n), text: n.getText(sf).slice(0, 120), duvod: "vzor s českým textem" });
     if (ts.isPropertyAssignment(n) && ts.isStringLiteral(n.name) && CESKA_PISMENA.test(n.name.text) && !vyjmuto(n))
       vysl.rizika.push({ soubor, radek: radekUzlu(n), text: n.name.text, duvod: "český text je klíč objektu" });
-    if (ts.isPropertyAssignment(n)) { projdi(n.initializer); return; }
+    // Slova pro hledání se nezobrazují, překlad k nim patří zvlášť.
+    if (ts.isPropertyAssignment(n)) { if (n.name.getText(sf) !== "keywords") projdi(n.initializer); return; }
     ts.forEachChild(n, projdi);
   };
   const oznacCasti = (n: ts.Node, veta: string): void => {

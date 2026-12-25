@@ -23,6 +23,7 @@
  * Hotovo před Vydáno).
  */
 import { tr } from "../i18n/preklad";
+import { casTerminu } from "./rezervace";
 
 export type ZakazkaDnes = {
   id: string;
@@ -55,6 +56,8 @@ export type RezervaceDnes = {
   deviceLabel: string;
   repairName: string | null;
   preferredAt: string | null;
+  /** Přijde ten den kdykoliv – hodina v preferredAt není skutečná. */
+  kdykoliv?: boolean;
   ticketId: string | null;
 };
 
@@ -90,6 +93,7 @@ export function mapujRezervaciDnes(r: Record<string, unknown>): RezervaceDnes {
     deviceLabel: s(r.device_label) ?? "",
     repairName: s(r.repair_name),
     preferredAt: s(r.preferred_at),
+    kdykoliv: !!s(r.preferred_at) && r.preferred_kdykoliv === true,
     ticketId: s(r.ticket_id),
   };
 }
@@ -266,6 +270,8 @@ function posledniZmena(z: ZakazkaDnes): number | null {
   return cas(z.updatedAt) ?? cas(z.createdAt);
 }
 
+const casRezervace = (r: RezervaceDnes): number | null => casTerminu({ preferred_at: r.preferredAt, preferred_kdykoliv: r.kdykoliv });
+
 const podleKodu = (a: ZakazkaDnes, b: ZakazkaDnes) => (a.code ?? "").localeCompare(b.code ?? "", "cs");
 
 /**
@@ -273,7 +279,7 @@ const podleKodu = (a: ZakazkaDnes, b: ZakazkaDnes) => (a.code ?? "").localeCompa
  *   - po termínu a dnešní termín: nejdřívější termín nahoře (nejdéle po termínu první),
  *   - čeká na díl / na zákazníka / k převzetí: nejdéle ležící nahoře,
  *   - přidělené mně: podle termínu, bez termínu na konec, pak nejstarší příjem,
- *   - rezervace: podle času.
+ *   - rezervace: podle času, „kdykoliv“ až za hodinami téhož dne.
  * Při shodě rozhoduje číslo zakázky, ať se řádky mezi obnoveními nepřehazují.
  */
 export function seradSekce(s: SekceDnes): SekceDnes {
@@ -286,8 +292,8 @@ export function seradSekce(s: SekceDnes): SekceDnes {
     ceka_zakaznik: [...s.ceka_zakaznik].sort(podleCekani),
     k_prevzeti: [...s.k_prevzeti].sort(podleCekani),
     moje: [...s.moje].sort(podleTerminu),
-    rezervace: [...s.rezervace].sort((a, b) => vzestupne(cas(a.preferredAt), cas(b.preferredAt)) || a.customerName.localeCompare(b.customerName, "cs")),
-    rezervaceNove: [...(s.rezervaceNove ?? [])].sort((a, b) => vzestupne(cas(a.preferredAt), cas(b.preferredAt)) || a.customerName.localeCompare(b.customerName, "cs")),
+    rezervace: [...s.rezervace].sort((a, b) => vzestupne(casRezervace(a), casRezervace(b)) || a.customerName.localeCompare(b.customerName, "cs")),
+    rezervaceNove: [...(s.rezervaceNove ?? [])].sort((a, b) => vzestupne(casRezervace(a), casRezervace(b)) || a.customerName.localeCompare(b.customerName, "cs")),
   };
 }
 

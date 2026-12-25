@@ -6,6 +6,8 @@ import { supabase } from "../../lib/supabaseClient";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Card } from "../../lib/settingsUi";
 import { JMENO_SYSTEM, skrytyRootOwner } from "../../lib/rootOwner";
+import { datumCasText } from "../../i18n/format";
+import { tr } from "../../i18n/preklad";
 
 type DeletedTicketsSettingsProps = {
   activeServiceId: string | null;
@@ -45,7 +47,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
           .order("deleted_at", { ascending: false });
 
         if (fetchError) {
-          setError(`Chyba při načítání smazaných zakázek: ${srozumitelnaChyba(fetchError.message)}`);
+          setError(tr("Chyba při načítání smazaných zakázek: {message}", { message: srozumitelnaChyba(fetchError.message) }));
           setDeletedTickets([]);
           setDeletedByMap({});
           setLoading(false);
@@ -90,8 +92,8 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
         }
         setDeletedByMap(map);
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "Neznámá chyba";
-        setError(`Chyba při načítání smazaných zakázek: ${errorMessage}`);
+        const errorMessage = err instanceof Error ? err.message : tr("Neznámá chyba");
+        setError(tr("Chyba při načítání smazaných zakázek: {errorMessage}", { errorMessage }));
         setDeletedTickets([]);
         setDeletedByMap({});
       } finally {
@@ -117,15 +119,15 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
       // Remove ticket from local list
       setDeletedTickets((prev) => prev.filter((t) => t.id !== restoreTicketId));
 
-      showToast("Zakázka byla obnovena", "success");
+      showToast(tr("Zakázka byla obnovena"), "success");
       setRestoreDialogOpen(false);
       setRestoreTicketId(null);
     } catch (err: any) {
-      const errorMessage = err?.message || "Neznámá chyba";
+      const errorMessage = err?.message || tr("Neznámá chyba");
       if (errorMessage.includes("Not authorized") || errorMessage.includes("permission")) {
-        showToast("Nemáte oprávnění obnovit zakázku", "error");
+        showToast(tr("Nemáte oprávnění obnovit zakázku"), "error");
       } else {
-        showToast(`Chyba při obnovování zakázky: ${errorMessage}`, "error");
+        showToast(tr("Chyba při obnovování zakázky: {errorMessage}", { errorMessage }), "error");
       }
     }
   };
@@ -135,17 +137,17 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
   return (
     <>
       <Card>
-        <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Smazané zakázky</div>
+        <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>{tr("Smazané zakázky")}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>
-          Zobrazují se zakázky, které byly přesunuty do smazaných
+          {tr("Zobrazují se zakázky, které byly přesunuty do smazaných")}
         </div>
 
         {loading ? (
-          <div style={{ color: "var(--muted)", fontSize: 13 }}>Načítání...</div>
+          <div style={{ color: "var(--muted)", fontSize: 13 }}>{tr("Načítání...")}</div>
         ) : error ? (
           <div style={{ color: "rgba(239,68,68,0.9)", fontSize: 13 }}>{error}</div>
         ) : deletedTickets.length === 0 ? (
-          <div style={{ color: "var(--muted)", fontSize: 13 }}>Žádné smazané zakázky</div>
+          <div style={{ color: "var(--muted)", fontSize: 13 }}>{tr("Žádné smazané zakázky")}</div>
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
             {deletedTickets.map((ticket) => (
@@ -168,7 +170,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
                   <div style={{ fontWeight: 800, fontSize: 14, color: "var(--text)" }}>
                     {ticket.code ? <span style={{ fontFamily: "var(--font-mono, monospace)" }}>{ticket.code}</span> : null}
                     {ticket.code ? " · " : ""}
-                    {ticket.title || "Neznámá zakázka"}
+                    {ticket.title || tr("Neznámá zakázka")}
                   </div>
                   {ticket.customer_name && (
                     <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
@@ -178,7 +180,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
                   )}
                   {ticket.deleted_at && (
                     <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
-                      Smazáno: {new Date(ticket.deleted_at).toLocaleString("cs-CZ")}
+                      {tr("Smazáno: {kdy}", { kdy: datumCasText(new Date(ticket.deleted_at), { day: "numeric", month: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) })}
                       {deletedByMap[ticket.id] && ` · ${deletedByMap[ticket.id]}`}
                     </div>
                   )}
@@ -199,7 +201,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
                             cursor: "pointer",
                           }}
                         >
-                  Obnovit
+                  {tr("Obnovit")}
                         </button>
                       </div>
             ))}
@@ -210,10 +212,10 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
       {/* Restore ticket confirmation dialog */}
       <ConfirmDialog
         open={restoreDialogOpen}
-        title="Obnovit zakázku"
-        message="Opravdu chcete tuto zakázku obnovit?"
-        confirmLabel="Obnovit"
-        cancelLabel="Zrušit"
+        title={tr("Obnovit zakázku")}
+        message={tr("Opravdu chcete tuto zakázku obnovit?")}
+        confirmLabel={tr("Obnovit")}
+        cancelLabel={tr("Zrušit")}
         variant="default"
         onConfirm={handleRestoreTicket}
         onCancel={() => {

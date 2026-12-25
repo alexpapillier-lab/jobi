@@ -21,6 +21,7 @@
  */
 import { supabase } from "./supabaseClient";
 import { sdilenePriStartu } from "./sdileneCteni";
+import { tr } from "../i18n/preklad";
 
 export type ServiceConfig = {
   abbreviation?: string;
@@ -54,7 +55,7 @@ export async function nactiServiceConfig(serviceId: string): Promise<NactenyServ
 }
 
 async function nactiZDatabaze(serviceId: string): Promise<NactenyServiceConfig> {
-  if (!supabase) return { stav: "chyba", chyba: new Error("Supabase není k dispozici") };
+  if (!supabase) return { stav: "chyba", chyba: new Error(tr("Supabase není k dispozici")) };
   try {
     const { data, error } = await (supabase.from("service_settings") as any)
       .select("config")
@@ -84,7 +85,7 @@ export async function mergeServiceConfig(
   serviceId: string,
   patch: Partial<ServiceConfig>,
 ): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { error } = await (supabase as any).rpc("update_service_settings", {
     p_service_id: serviceId,
     p_patch: { config: patch },
@@ -129,7 +130,7 @@ export function ulozZmenuCasti<T extends object>(
   const fronta = `${serviceId}:${klic}`;
   const zapis = async () => {
     const r = await nactiZDatabaze(serviceId);
-    if (r.stav === "chyba") return { error: "Nepodařilo se načíst aktuální nastavení." };
+    if (r.stav === "chyba") return { error: tr("Nepodařilo se načíst aktuální nastavení.") };
     const vDb = r.stav === "ok" ? r.config[klic] : undefined;
     const hodnota = vDb && typeof vDb === "object" && !Array.isArray(vDb) ? { ...vDb, ...zmena } : { ...nove };
     const { error } = await mergeServiceConfig(serviceId, { [klic]: hodnota });

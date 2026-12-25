@@ -14,7 +14,7 @@ import { adresaRamu, overTurnstile, turnstileKonfig } from "../_shared/turnstile
  * Online rezervace z webu servisu.
  *
  *   GET  /v1/booking?service=<slug>      → nastavení formuláře (otevírací doba, text)
- *   POST /v1/booking                      → nová rezervace {service, name, phone, email?, device, repair?, preferred_at?, note?}
+ *   POST /v1/booking                      → nová rezervace {service, name, phone, email?, device, repair?, preferred_at?, preferred_any_time?, note?}
  *   GET  /v1/booking.js?service=<slug>    → hotový formulář k vložení na web
  *
  * Rezervace má každý tarif (Nastavení → Komunikace se zákazníkem → Online rezervace);
@@ -639,6 +639,8 @@ function embedSkript(slug: string): string {
             repair_ids: vybrane.map(function (r) { return r.id; }),
             model_id: modelSel ? modelSel.value : "",
             preferred_at: preferred,
+            // Čas výš je jen zástupný (server ho potřebuje kvůli dni) – servis uvidí „kdykoliv“.
+            preferred_any_time: !!preferred && !casSel.vstup.value,
             note: pozn.vstup.value,
             web: past.value,
             turnstile: overeniToken,
@@ -659,7 +661,7 @@ function embedSkript(slug: string): string {
             var kdy = null;
             if (datum.vstup.value) {
               var den = new Date(datum.vstup.value + "T12:00:00").toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long" });
-              kdy = casSel.vstup.value ? den + " v " + casSel.vstup.value : den + " (během otevírací doby)";
+              kdy = casSel.vstup.value ? den + " v " + casSel.vstup.value : den + " kdykoliv během otevírací doby";
             }
             form.innerHTML = "";
             form.appendChild(el("div", { class: "jobi-rez__hotovo" }, [
@@ -829,11 +831,13 @@ serve(async (req) => {
     if (mimo) return json({ error: mimo }, 400);
     preferred = d.toISOString();
   }
+  // Nepovinné: starší vložené formuláře a vlastní napojení ho neposílají.
+  const kdykoliv = preferred !== null && telo.preferred_any_time === true;
 
   const radek = {
     service_id: servis.id, customer_name: name, customer_phone: phone, customer_email: email || null,
     device_label: zarizeni, repair_name: repairName, repair_id: repairId, repair_ids: repairIds.length > 0 ? repairIds : null, model_name: modelName, price_estimate: priceEstimate, duration_min: durationMin,
-    note: note || null, preferred_at: preferred, source: "web",
+    note: note || null, preferred_at: preferred, preferred_kdykoliv: kdykoliv, source: "web",
     // Odkaz pro zákazníka (změna termínu / zrušení) – token jde jen do jeho potvrzení.
     zmena_token: crypto.randomUUID(),
   };
@@ -843,6 +847,7 @@ serve(async (req) => {
     .eq("customer_phone", phone).eq("customer_name", name).eq("device_label", zarizeni).in("status", ["new", "confirmed"])
     .gte("created_at", new Date(Date.now() - OKNO_OPAKOVANI_MS).toISOString());
   stejna = preferred ? stejna.eq("preferred_at", preferred) : stejna.is("preferred_at", null);
+  stejna = stejna.eq("preferred_kdykoliv", kdykoliv);
   stejna = repairName ? stejna.eq("repair_name", repairName) : stejna.is("repair_name", null);
   const { data: drivejsi } = await stejna.limit(1).maybeSingle();
   if (drivejsi) {

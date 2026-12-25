@@ -10,7 +10,7 @@
  * poznámka. Jen model a oprava z ceníku, termín a kontakt na servis.
  * Šablony žijí v `_shared`, aby je hlídal vitest nad stejným kódem.
  */
-import { TEXT_ZMENY, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
+import { textZmeny, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
 import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
 
 export const AKCE_OZNAMENI = ["potvrzeno", "presunuto", "zruseno"] as const;
@@ -29,35 +29,39 @@ export function stavSediKAkci(akce: AkceOznameni, status: string): boolean {
 
 export type RezervaceProOznameni = {
   preferred_at: string | null;
+  /** Zákazník zvolil jen den („Kdykoliv během otevírací doby“) – čas v preferred_at není skutečný. */
+  preferred_kdykoliv?: boolean | null;
   model_name: string | null;
   repair_name: string | null;
   /** Oprava je z ceníku (repair_id/repair_ids), ne ručně napsaná zákazníkem. */
   oprava_z_ceniku: boolean;
 };
 
-/** „pondělí 14. prosince 2026 v 10:00“ v pražském čase. */
-export function terminSlovy(iso: string): string {
+/** „pondělí 14. prosince 2026 v 10:00“ v pražském čase; jen den: „… 2026 kdykoliv během otevírací doby“. */
+export function terminSlovy(iso: string, kdykoliv?: boolean | null): string {
   const d = new Date(iso);
   const den = d.toLocaleDateString("cs-CZ", { timeZone: "Europe/Prague", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  if (kdykoliv) return `${den} kdykoliv během otevírací doby`;
   const cas = d.toLocaleTimeString("cs-CZ", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit" });
   return `${den} v ${cas}`;
 }
 
 /** 4. pád: „(rezervaci na) středu 16. prosince 2026 v 10:00“. */
-export function terminNa(iso: string): string {
-  return terminSlovy(iso).replace(/^středa/, "středu").replace(/^sobota/, "sobotu").replace(/^neděle/, "neděli");
+export function terminNa(iso: string, kdykoliv?: boolean | null): string {
+  return terminSlovy(iso, kdykoliv).replace(/^středa/, "středu").replace(/^sobota/, "sobotu").replace(/^neděle/, "neděli");
 }
 
 /** S předložkou: „(těšíme se na vás) ve středu 16. prosince 2026 v 10:00“. */
-export function terminKdy(iso: string): string {
-  const na = terminNa(iso);
+export function terminKdy(iso: string, kdykoliv?: boolean | null): string {
+  const na = terminNa(iso, kdykoliv);
   return `${/^(středu|čtvrtek)/.test(na) ? "ve" : "v"} ${na}`;
 }
 
-/** „po 14. 12. v 10:00“ – pro SMS. */
-export function terminKratce(iso: string): string {
+/** „po 14. 12. v 10:00“, jen den „po 14. 12. (kdykoliv)“ – pro SMS. */
+export function terminKratce(iso: string, kdykoliv?: boolean | null): string {
   const d = new Date(iso);
   const den = d.toLocaleDateString("cs-CZ", { timeZone: "Europe/Prague", weekday: "short", day: "numeric", month: "numeric" });
+  if (kdykoliv) return `${den} (kdykoliv)`;
   const cas = d.toLocaleTimeString("cs-CZ", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit" });
   return `${den} v ${cas}`;
 }
@@ -70,9 +74,9 @@ export function predmetOznameni(akce: AkceOznameni, servis: KontaktServisu): str
 }
 
 function uvodniVeta(akce: AkceOznameni, r: RezervaceProOznameni): string {
-  const kdy = r.preferred_at ? terminSlovy(r.preferred_at) : null;
+  const kdy = r.preferred_at ? terminSlovy(r.preferred_at, r.preferred_kdykoliv) : null;
   if (akce === "potvrzeno") {
-    return r.preferred_at ? `potvrzujeme vaši rezervaci. Těšíme se na vás ${terminKdy(r.preferred_at)}.` : "potvrzujeme vaši rezervaci. Přesný čas s vámi domluvíme po telefonu.";
+    return r.preferred_at ? `potvrzujeme vaši rezervaci. Těšíme se na vás ${terminKdy(r.preferred_at, r.preferred_kdykoliv)}.` : "potvrzujeme vaši rezervaci. Přesný čas s vámi domluvíme po telefonu.";
   }
   if (akce === "presunuto") {
     return kdy
@@ -80,7 +84,7 @@ function uvodniVeta(akce: AkceOznameni, r: RezervaceProOznameni): string {
       : "termín vaší rezervace se změnil – přesný čas s vámi domluvíme po telefonu.";
   }
   return r.preferred_at
-    ? `vaši rezervaci na ${terminNa(r.preferred_at)} jsme bohužel museli zrušit. Omlouváme se. Pokud chcete domluvit jiný termín, ozvěte se nám prosím.`
+    ? `vaši rezervaci na ${terminNa(r.preferred_at, r.preferred_kdykoliv)} jsme bohužel museli zrušit. Omlouváme se. Pokud chcete domluvit jiný termín, ozvěte se nám prosím.`
     : "vaši rezervaci jsme bohužel museli zrušit. Omlouváme se. Pokud chcete domluvit jiný termín, ozvěte se nám prosím.";
 }
 
@@ -100,9 +104,9 @@ export function htmlOznameni(akce: AkceOznameni, servis: KontaktServisu, r: Reze
     radky: akce === "zruseno" ? [] : [
       ["Zařízení", r.model_name ?? ""],
       ["Oprava", oprava ?? ""],
-      ["Termín", r.preferred_at ? terminSlovy(r.preferred_at) : "upřesníme po telefonu"],
+      ["Termín", r.preferred_at ? terminSlovy(r.preferred_at, r.preferred_kdykoliv) : "upřesníme po telefonu"],
     ],
-    ...(sOdkazem ? { zaver: [TEXT_ZMENY], tlacitko: { text: TLACITKO_ZMENY, odkaz: odkazZmeny as string } } : {}),
+    ...(sOdkazem ? { zaver: [textZmeny(r.preferred_at, r.preferred_kdykoliv)], tlacitko: { text: TLACITKO_ZMENY, odkaz: odkazZmeny as string } } : {}),
     poznamka: "Tento e-mail vám poslal servis k rezervaci z jeho webu.",
   });
 }
@@ -110,7 +114,7 @@ export function htmlOznameni(akce: AkceOznameni, servis: KontaktServisu, r: Reze
 /** Text SMS. Název servisu a odhlášení doplní sms-send podle pravidel sdíleného čísla. */
 export function smsOznameni(akce: AkceOznameni, servis: KontaktServisu, r: RezervaceProOznameni): string {
   const nazev = servis.name ?? "Servis";
-  const kdy = r.preferred_at ? terminKratce(r.preferred_at) : null;
+  const kdy = r.preferred_at ? terminKratce(r.preferred_at, r.preferred_kdykoliv) : null;
   const tel = servis.telefon ? ` Tel. ${servis.telefon}` : "";
   if (akce === "potvrzeno") return kdy ? `${nazev}: potvrzujeme vaši rezervaci na ${kdy}. Těšíme se na vás.` : `${nazev}: potvrzujeme vaši rezervaci, čas domluvíme po telefonu.${tel}`;
   if (akce === "presunuto") return kdy ? `${nazev}: termín vaší rezervace se změnil na ${kdy}. Kdyby nevyhovoval, ozvěte se.${tel}` : `${nazev}: termín vaší rezervace se změnil, čas domluvíme po telefonu.${tel}`;

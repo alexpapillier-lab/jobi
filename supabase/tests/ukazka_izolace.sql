@@ -229,8 +229,8 @@ select testy.rovno(true, public.statistiky_prehled(array['e0000000-0000-0000-000
 select testy.rovno(false, public.statistiky_technici(array['e0000000-0000-0000-0000-000000000001'::uuid])::text like '%5000%',
   '5 statistiky_technici bez ukázky');
 reset role;
-select testy.rovno(3::bigint, (select count(*) from pg_proc where proname in ('statistiky_prehled', 'statistiky_technici', 'odmeny_prehled') and prosrc ~ 'not t\.ukazka'),
-  '5 statistiky i odměny (odmeny_prehled) mají podmínku not t.ukazka');
+select testy.rovno(3::bigint, (select count(*) from pg_proc where proname in ('statistiky_prehled', 'statistiky_technici', 'odmeny_polozky_zive') and prosrc ~ 'not t\.ukazka'),
+  '5 statistiky i odměny (odmeny_polozky_zive) mají podmínku not t.ukazka');
 rollback;
 
 -- ════════════════════════════════════════════════════════════════════════

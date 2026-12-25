@@ -305,7 +305,7 @@ export async function pripojBackend(page: Page, data: Tabulky, stat: Statistika)
     const u = new URL(req.url());
     const p = u.pathname;
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
-    if (p.startsWith("/auth/v1/token")) return odpovez(route, { access_token: "mock.jwt.token", token_type: "bearer", expires_in: 360000, expires_at: Math.floor(Date.now() / 1000) + 360000, refresh_token: "mock-refresh", user });
+    if (p.startsWith("/auth/v1/token")) return odpovez(route, { access_token: "mock.jwt.token", token_type: "bearer", expires_in: 2592000, expires_at: Math.floor(Date.now() / 1000) + 2592000, refresh_token: "mock-refresh", user });
     if (p.startsWith("/auth/v1/user")) return odpovez(route, user);
     if (p.startsWith("/auth/v1/")) return odpovez(route, {});
     if (p === "/functions/v1/services-list") return odpovez(route, { services: [{ service_id: SERVIS, service_name: "Výkonnostní servis", role: "owner" }] });

@@ -1,9 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   PODSEKCE, SKUPINY, KATEGORIE_PODSEKCE, viditelneSkupiny, smiVidet, hledatStranky, isSubsection,
   type Viditelnost,
 } from "./strukturaNastaveni";
+import en from "../../i18n/en.json";
+import { nastavJazykProTest } from "../../i18n/jazyk";
+import { nastavSlovnikProTest } from "../../i18n/preklad";
 import { polozkyZaciname, stavPodsekci } from "./stavNastaveni";
 
 const admin: Viditelnost = { isAdmin: true, isRootOwner: false, canManageDocuments: true, maModul: () => true, maApi: true, desktop: false };
@@ -81,6 +84,26 @@ describe("struktura Nastavení", () => {
   ])("hledání „%s“ najde %s", (dotaz, klic) => {
     const nalezeno = hledatStranky(viditelneSkupiny({ ...admin, isRootOwner: true }), dotaz).map((x) => x.stranka.key);
     expect(nalezeno).toContain(klic);
+  });
+});
+
+describe("Nastavení anglicky", () => {
+  afterEach(() => { nastavJazykProTest(null); nastavSlovnikProTest(null); });
+  const najdi = (dotaz: string) => hledatStranky(viditelneSkupiny({ ...admin, isRootOwner: true }), dotaz).map((x) => x.stranka.key);
+
+  it.each([
+    ["hourly rate", "orders_prace"], ["permissions", "service_team"], ["dark mode", "appearance_theme"],
+    ["Job statuses", "orders_statuses"], ["vat", "service_billing"], ["tiskarna", "orders_tisk_dokumentu"],
+  ])("hledání „%s“ najde %s", (dotaz, klic) => {
+    nastavJazykProTest("en"); nastavSlovnikProTest(en);
+    expect(najdi(dotaz)).toContain(klic);
+  });
+  it("v češtině anglická slova nic nepřidají a názvy zůstanou česky", () => {
+    expect(najdi("hourly rate")).toEqual([]);
+    expect(viditelneSkupiny(admin)[0].label).toBe("Začínáme");
+    nastavJazykProTest("en"); nastavSlovnikProTest(en);
+    expect(viditelneSkupiny(admin)[0].label).toBe("Getting started");
+    expect(SKUPINY[0].label).toBe("Začínáme");
   });
 });
 

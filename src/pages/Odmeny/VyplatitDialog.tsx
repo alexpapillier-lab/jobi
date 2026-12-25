@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { nazevMesice } from "../../lib/odmeny";
+import { tr } from "../../i18n/preklad";
 import type { RadekVyplaty } from "../../lib/odmenyVyplaty";
 import type { Pokladna } from "../../lib/pokladna";
 import { border, pole, popisek, upozorneni } from "./styly";
@@ -53,6 +54,7 @@ export function VyplatitDialog({ mesic, radky, mesicBezi, pokladny, vychoziPokla
             </div>
           )}
         </div>
+        <div style={{ ...popisek, lineHeight: 1.45 }}>{tr("Vyplacené odměny se uzavřou. Pozdější změna pravidel jejich částky nezmění.")}</div>
         {mesicBezi && <div style={{ ...upozorneni, fontSize: 12 }}>Měsíc ještě neskončil. Co do něj po vyplacení přibude, převede se do další výplaty.</div>}
         {pokladny.length > 0 && celkem > 0 && (
           <div style={{ display: "grid", gap: 8, padding: 10, borderRadius: 10, border }}>
