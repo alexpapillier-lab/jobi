@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { nastavTypyZarizeni } from "../../../lib/typyZarizeniCache";
 import { supabase } from "../../../lib/supabaseClient";
 import { mergeServiceConfig, nactiServiceConfig, subscribeServiceConfig } from "../../../lib/serviceSettingsSync";
+import { prevezmiZpusobyServisu } from "../../../lib/handoffOptions";
 import { presunMistniMoznosti, setDeviceOptions, sjednotMoznosti, type DeviceOptions } from "../../../lib/deviceOptions";
 import { typyZarizeniZConfigu, type TypZarizeni } from "../../../../supabase/functions/_shared/obory";
 import { VYCHOZI_ZAOKROUHLENI_PRACE, normalizujZaokrouhleni } from "../../../lib/usekyPrace";
@@ -95,6 +96,7 @@ export function useNastaveniServisu(activeServiceId: string | null) {
         const config = r.stav === "ok" ? r.config : undefined;
         pouzijConfigServisu(config);
         if (r.stav === "chyba") return;
+        prevezmiZpusobyServisu(activeServiceId, config);
         // Seznamy z tohoto počítače jednou přenést do servisu (nic se neztratí).
         const spojene = await presunMistniMoznosti(activeServiceId, config, (patch) => mergeServiceConfig(activeServiceId, patch));
         setMoznostiZarizeni(spojene);
@@ -119,7 +121,10 @@ export function useNastaveniServisu(activeServiceId: string | null) {
   // Změna nastavení odjinud (jiný počítač, druhá záložka, kolega) se projeví hned.
   useEffect(() => {
     if (!activeServiceId) return;
-    return subscribeServiceConfig(activeServiceId, (config) => pouzijConfigServisu(config), "orders");
+    return subscribeServiceConfig(activeServiceId, (config) => {
+      prevezmiZpusobyServisu(activeServiceId, config);
+      pouzijConfigServisu(config);
+    }, "orders");
   }, [activeServiceId, pouzijConfigServisu]);
 
   return {

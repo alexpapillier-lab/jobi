@@ -70,7 +70,28 @@ export function sjednotMoznosti(a: Partial<DeviceOptions> | null | undefined, b:
   };
 }
 
-const KLIC_PRESUNUTO = (serviceId: string) => `jobsheet_device_options_presunuto_${serviceId}`;
+const PREDPONA_PRESUNUTO = "jobsheet_device_options_presunuto_";
+const KLIC_PRESUNUTO = (serviceId: string) => `${PREDPONA_PRESUNUTO}${serviceId}`;
+const KLIC_VLASTNIK = "jobsheet_device_options_vlastnik";
+
+/**
+ * Patří seznam z tohoto počítače tomuhle servisu? Kopie je společná pro všechny
+ * servisy na počítači, takže smí jen do toho, který se tu otevřel jako první;
+ * jinak by druhý servis natrvalo dostal seznam prvního.
+ */
+function mistniPatri(serviceId: string): boolean {
+  let vlastnik = localStorage.getItem(KLIC_VLASTNIK);
+  if (vlastnik === null) {
+    let jinyUzPresunut = false;
+    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith(PREDPONA_PRESUNUTO)) jinyUzPresunut = true;
+    vlastnik = jinyUzPresunut ? "-" : serviceId;
+  } else if (vlastnik !== serviceId) {
+    // Kopii teď přepíše tenhle servis, původnímu už nepatří ani po návratu.
+    vlastnik = "-";
+  }
+  localStorage.setItem(KLIC_VLASTNIK, vlastnik);
+  return vlastnik === serviceId;
+}
 
 /**
  * Jednorázový přesun seznamů z tohoto počítače do nastavení servisu (E2).
@@ -93,7 +114,7 @@ export async function presunMistniMoznosti(
   const vzdalene = sjednotMoznosti((config?.deviceOptions ?? null) as Partial<DeviceOptions> | null, null);
   let presunuto = false;
   try {
-    presunuto = localStorage.getItem(KLIC_PRESUNUTO(serviceId)) === "1";
+    presunuto = localStorage.getItem(KLIC_PRESUNUTO(serviceId)) === "1" || !mistniPatri(serviceId);
   } catch {
     presunuto = true;
   }
