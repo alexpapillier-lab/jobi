@@ -1,4 +1,5 @@
 import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
+import { sId, uzVlozeno } from "../../lib/importVlozeni";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
@@ -153,7 +154,7 @@ export function ImportZakazniku({
     let preskoceno = priprava.existuje;
     const DAVKA = 100;
     for (let i = 0; i < kImportu.length; i += DAVKA) {
-      const davka = kImportu.slice(i, i + DAVKA);
+      const davka = sId(kImportu.slice(i, i + DAVKA));
       const { error } = await (supabase.from("customers") as any).insert(davka);
       if (!error) {
         novych += davka.length;
@@ -161,7 +162,8 @@ export function ImportZakazniku({
         // Dávka spadla (nejspíš telefon, který mezitím někdo založil) – po jednom, ať projde zbytek.
         for (const radek of davka) {
           const { error: e1 } = await (supabase.from("customers") as any).insert(radek);
-          if (!e1) novych += 1;
+          // Dávka se mohla uložit a jen se ztratila odpověď – pak řádek s naším id už v databázi je.
+          if (!e1 || uzVlozeno(e1)) novych += 1;
           else if ((e1 as { code?: string }).code === "23505") preskoceno += 1;
           else chyb += 1;
         }
