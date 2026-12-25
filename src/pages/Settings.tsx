@@ -1,4 +1,5 @@
 import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
+import { tr } from "../i18n/preklad";
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
