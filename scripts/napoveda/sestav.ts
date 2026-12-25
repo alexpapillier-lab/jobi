@@ -116,9 +116,9 @@ export function nactiNastaveni(src: string): Map<string, string> {
   let kat: string | null = null;
   for (const line of src.split("\n")) {
     if (/category: "\w+",/.test(line)) { kat = null; continue; }
-    const l = /^\s+label: "([^"]+)",\s*$/.exec(line);
+    const l = /^\s+label: (?:trText\()?"([^"]+)"\)?,\s*$/.exec(line);
     if (l && kat === null) { kat = l[1]; continue; }
-    const k = /key: "(\w+)"(?: as const)?, label: "([^"]+)"/.exec(line);
+    const k = /key: "(\w+)"(?: as const)?, label: (?:trText\()?"([^"]+)"/.exec(line);
     if (k && kat) mapa.set(k[1], `Nastavení → ${kat} → ${k[2]}`);
   }
   return mapa;

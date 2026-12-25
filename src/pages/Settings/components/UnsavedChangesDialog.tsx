@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../components/ui";
 import { normalizeError } from "../../../utils/errorNormalizer";
+import { tr } from "../../../i18n/preklad";
 
 /**
  * „Máte neuložené změny“ – tři volby, ne dvě.
@@ -68,10 +69,10 @@ function DialogBody({
         }}
       >
         <div id="unsaved-dialog-title" style={{ fontWeight: 900, fontSize: "var(--text-lg)", marginBottom: "var(--space-2)", color: "var(--text)" }}>
-          Máte neuložené změny
+          {tr("Máte neuložené změny")}
         </div>
         <div style={{ fontSize: "var(--text-base)", color: "var(--muted)", marginBottom: "var(--space-5)", lineHeight: 1.5 }}>
-          Chcete je před odchodem uložit? Bez uložení se změny ztratí.
+          {tr("Chcete je před odchodem uložit? Bez uložení se změny ztratí.")}
         </div>
         {error && (
           <div style={{ color: "var(--danger-text)", fontSize: "var(--text-base)", marginBottom: "var(--space-4)", padding: "var(--space-3)", background: "var(--danger-soft)", borderRadius: "var(--radius-xs)" }}>
@@ -79,9 +80,9 @@ function DialogBody({
           </div>
         )}
         <div style={{ display: "flex", gap: "var(--space-2)", justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <Button variant="ghost" onClick={onBack} disabled={saving}>Zpět</Button>
-          <Button variant="soft" onClick={onDiscard} disabled={saving}>Zahodit</Button>
-          <Button variant="primary" onClick={save} disabled={saving}>{saving ? "Ukládám…" : "Uložit"}</Button>
+          <Button variant="ghost" onClick={onBack} disabled={saving}>{tr("Zpět")}</Button>
+          <Button variant="soft" onClick={onDiscard} disabled={saving}>{tr("Zahodit")}</Button>
+          <Button variant="primary" onClick={save} disabled={saving}>{saving ? tr("Ukládám…") : tr("Uložit")}</Button>
         </div>
       </div>
     </div>,

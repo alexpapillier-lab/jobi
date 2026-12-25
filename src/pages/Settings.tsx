@@ -1,4 +1,5 @@
 import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
+import { tr } from "../i18n/preklad";
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
@@ -1128,7 +1129,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   return (
     <UnsavedGuardProvider register={registerUnsaved}>
     <div data-tour="settings-content" data-section={section.subsection} style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-      <div className="str-nadpis" style={{ fontSize: "var(--text-xl)", fontWeight: 950, color: "var(--text)" }}>Nastavení</div>
+      <div className="str-nadpis" style={{ fontSize: "var(--text-xl)", fontWeight: 950, color: "var(--text)" }}>{tr("Nastavení")}</div>
 
       <div
         className={isNarrow ? undefined : "settings-mrizka--pocitac"}

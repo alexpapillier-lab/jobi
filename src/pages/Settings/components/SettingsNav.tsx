@@ -5,6 +5,7 @@ import { hledatStranky, type SettingsSubsection, type SkupinaDef, type StrankaDe
 import type { StavPodsekci } from "../stavNastaveni";
 import { NavIkona } from "./NavIkona";
 import { volneMistoSloupce } from "./vyskaNavigace";
+import { tr } from "../../../i18n/preklad";
 
 /**
  * Navigace Nastavení: hledání + skupiny stránek.
@@ -138,7 +139,7 @@ export function SettingsNav({
     return (
       <span
         aria-hidden="true"
-        title={st === "hotovo" ? "Nastaveno" : st === "chybi" ? "Chybí doplnit" : "Doporučujeme doplnit"}
+        title={st === "hotovo" ? tr("Nastaveno") : st === "chybi" ? tr("Chybí doplnit") : tr("Doporučujeme doplnit")}
         className={`settings-nav__tecka settings-nav__tecka--${st}`}
       />
     );
@@ -154,8 +155,8 @@ export function SettingsNav({
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Hledat v nastavení…"
-          aria-label="Hledat v nastavení"
+          placeholder={tr("Hledat v nastavení…")}
+          aria-label={tr("Hledat v nastavení")}
           autoComplete="off"
           style={{ paddingLeft: 32 }}
           onKeyDown={(e) => {
@@ -168,7 +169,7 @@ export function SettingsNav({
       {hleda ? (
         matches.length === 0 ? (
           <div className="settings-nav__nic">
-            Nic nenalezeno. Zkuste jiné slovo – třeba „sazba“, „sms“ nebo „tisk“.
+            {tr("Nic nenalezeno. Zkuste jiné slovo – třeba „sazba“, „sms“ nebo „tisk“.")}
           </div>
         ) : (
           matches.map(({ skupina, stranka }) => (
@@ -184,7 +185,7 @@ export function SettingsNav({
             <div className="settings-nav__nadpis" title={cat.popis}>
               <NavIkona druh={cat.ikona} />
               <span>{cat.label}</span>
-              {cat.category === "mine" && <span className="settings-nav__jen-vy">jen pro vás</span>}
+              {cat.category === "mine" && <span className="settings-nav__jen-vy">{tr("jen pro vás")}</span>}
             </div>
             {cat.stranky.map((sub) => (
               <MenuItem
@@ -230,7 +231,7 @@ export function SettingsNav({
     <nav
       ref={navRef}
       data-tour="settings-categories"
-      aria-label="Sekce nastavení"
+      aria-label={tr("Sekce nastavení")}
       className={[
         "settings-nav__sloupec",
         okraje.nahore ? "settings-nav__sloupec--dal-nahore" : "",
