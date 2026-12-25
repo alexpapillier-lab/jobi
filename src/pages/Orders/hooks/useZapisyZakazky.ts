@@ -1,4 +1,4 @@
-import { zmenyRezervaci } from "../../../lib/zmenyRezervaci";
+import { zmenaDiluOpravy, zmenyRezervaci } from "../../../lib/zmenyRezervaci";
 /**
  * Okamžité zápisy z detailu zakázky do databáze: provedené opravy (hned nebo
  * s odkladem), schválená nabídka, náhradní zařízení, technik, Find My,
@@ -16,7 +16,7 @@ import { removeToast, showPersistentToast, showToast } from "../../../components
 import { ulozNaPozdeji, jeTrvalaChyba, primyZapis, zapamatujZaklad } from "../../../lib/frontaZapisu";
 import { zacniZapis, ukonciZapis } from "../../../lib/slouceniZakazky";
 import { vychoziNabidnuto, type PravidloOdmeny } from "../../../lib/odmeny";
-import { releaseReservations, type reserveForRepair, type ReserveShortage } from "../../../lib/purchaseOrders";
+import { loadTicketReservations, releaseReservations, type reserveForRepair, type ReserveShortage } from "../../../lib/purchaseOrders";
 import type { DevicesData } from "../../../lib/catalogStorage";
 import type { PerformedRepair } from "../../../components/orders/types";
 import type { KontrolaPoOpraveData } from "../../../lib/kontrolniSeznamy";
@@ -337,8 +337,20 @@ export function useZapisyZakazky({
   }, [upravProvedeneOpravy]);
 
   const updatePerformedRepairProducts = useCallback((ticketId: string, repairId: string, productIds: string[]) => {
+    const predtim = cloudTicketsRef.current.find((t) => t.id === ticketId)?.performedRepairs?.find((r) => r.id === repairId)?.productIds ?? [];
     upravProvedeneOpravy(ticketId, (repairs) => repairs.map((r) => (r.id === repairId ? { ...r, productIds } : r)), false);
-  }, [upravProvedeneOpravy]);
+    // Rezervace podle nových dílů: jinak by se přidaný díl při dokončení neodečetl a odebraný ano.
+    void (async () => {
+      const radky = await loadTicketReservations(ticketId);
+      if (!radky) return;
+      const odectene = new Set(radky.filter((r) => r.repairEntryId === repairId && r.status === "consumed").map((r) => r.productId));
+      const { uvolnit, rezervovat } = zmenaDiluOpravy(predtim, productIds, odectene);
+      if (uvolnit) await releaseReservations(ticketId, repairId);
+      const res = await reserveEntryProducts(ticketId, repairId, rezervovat);
+      if (res) toastReserveShortages(res.shortages);
+      void refreshTicketReservations(ticketId);
+    })();
+  }, [cloudTicketsRef, refreshTicketReservations, reserveEntryProducts, toastReserveShortages, upravProvedeneOpravy]);
 
   /**
    * Sleva zakázky. Dřív se jen přepsala v paměti: zavření detailu ji

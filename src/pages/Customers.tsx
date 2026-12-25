@@ -458,6 +458,7 @@ export default function Customers({
 
   /** Stav karty, na jehož souběžnou změnu už jsme upozornili – druhé uložení projde. */
   const upozornenoNaKolizi = useRef<string | null>(null);
+  const upravovanyIdRef = useRef<string | null>(null);
   const ulozFormular = async (d: EditDraft): Promise<boolean> => {
     setKolize(null);
     if (formular === "novy") {
@@ -467,10 +468,16 @@ export default function Customers({
       otevrit(id);
       return true;
     }
-    if (!selectedCustomer) return false;
+    /* Formulář patří zákazníkovi, u kterého se otevřel. Přes ⌘K nebo chat jde
+       pod otevřeným oknem přejít na jiného a úprava se pak zapsala k němu. */
+    const upravovany = customers.find((c) => c.id === upravovanyIdRef.current);
+    if (!upravovany) {
+      showToast(tr("Zákazník nenalezen"), "error");
+      return false;
+    }
     /* Karta na obrazovce se mění živě, formulář drží stav z otevření. Když kolega
        mezitím přepsal totéž pole, verze už by sedla a jeho text by zmizel. */
-    const ted = draftFromCustomer(selectedCustomer);
+    const ted = draftFromCustomer(upravovany);
     const otisk = JSON.stringify(ted);
     const kolize = (Object.keys(d) as (keyof EditDraft)[]).some((k) => d[k] !== vychoziFormulare[k] && ted[k] !== vychoziFormulare[k] && ted[k] !== d[k]);
     if (kolize && upozornenoNaKolizi.current !== otisk) {
@@ -478,10 +485,11 @@ export default function Customers({
       showToast(tr("Zákazníka mezitím upravil někdo jiný. Vaše rozepsané údaje jsem nechal v okně – zkontrolujte je a uložte znovu."), "error");
       return false;
     }
-    const ok = await saveEdit(selectedCustomer, d, vychoziFormulare);
+    const ok = await saveEdit(upravovany, d, vychoziFormulare);
     if (!ok) return false;
     setFormular(null);
-    setCustomerHistory(await nactiHistorii(selectedCustomer.id));
+    // Historie patří ke kartě na obrazovce; když je tam mezitím jiný zákazník, svou si načetl sám.
+    if (openId === upravovany.id) setCustomerHistory(await nactiHistorii(upravovany.id));
     return true;
   };
 
@@ -748,7 +756,7 @@ export default function Customers({
               smiUpravovat={smiUpravovat}
               isNarrow={isNarrow}
               onZpet={() => setOpenId(null)}
-              onUpravit={() => { setKolize(null); setFormular("upravit"); }}
+              onUpravit={() => { upravovanyIdRef.current = openId; setKolize(null); setFormular("upravit"); }}
               onOtevritZakaznika={otevrit}
               onOpenTicket={onOpenTicket}
               onOpenSmsChat={onOpenSmsChat}
