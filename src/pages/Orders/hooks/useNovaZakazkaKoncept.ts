@@ -20,6 +20,7 @@ import type { DeviceRepair, DevicesData } from "../../../lib/catalogStorage";
 import { poZmeneOprav, soucetOprav } from "../../../lib/cenaPriPrijmu";
 import { chybiPodkladZaruky } from "../../../lib/zarizeniHistorie";
 import { nazevModelu, objednavkaNaKoncept } from "../../../lib/objednavky";
+import { dokonceniZRezervace, poznamkaZRezervace } from "../../../lib/rezervace";
 import {
   NEW_ORDER_MORE_OPEN_KEY,
   NEW_ORDER_DEVICE_MORE_OPEN_KEY,
@@ -213,13 +214,10 @@ export function useNovaZakazkaKoncept({
           // Model z ceníku má přednost: podle názvu se pak nabídnou opravy z ceníku.
           deviceLabel: r.model_name || r.device_label,
           requestedRepair: r.repair_name ?? "",
-          // bez-prekladu: poznámka se ukládá k zakázce
-          deviceNote: [r.model_name && r.model_name !== r.device_label ? `Zákazník uvedl: ${r.device_label}` : "", r.note ? `Z rezervace: ${r.note}` : ""].filter(Boolean).join(" · "),
+          deviceNote: poznamkaZRezervace(r),
           estimatedPrice: r.price_estimate ?? undefined,
           // Termín z rezervace + délka opravy z ceníku = předpokládané dokončení.
-          expectedCompletionAt: r.preferred_at
-            ? new Date(new Date(r.preferred_at).getTime() + (r.duration_min ?? 0) * 60_000).toISOString()
-            : undefined,
+          expectedCompletionAt: dokonceniZRezervace(r),
           plannedRepairs: (() => {
             // Zákazník mohl v rezervaci vybrat víc oprav najednou.
             const ids = r.repair_ids && r.repair_ids.length > 0 ? r.repair_ids : r.repair_id ? [r.repair_id] : [];

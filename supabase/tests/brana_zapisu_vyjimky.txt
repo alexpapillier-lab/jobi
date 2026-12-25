@@ -66,3 +66,4 @@ bezpecnostni_audit          # bezpečnostní audit – zapisuje jen trigger, zá
 sms_predvolby_servis        # výjimka předvoleb SMS – jen majitel aplikace (RPC owner_sms_predvolby_servis)
 faktury_odeslani            # počítadlo faktur e-mailem – zapisuje jen faktura_email_povol (service_role)
 rezervace_potvrzeni         # počítadlo potvrzení rezervací – zapisuje jen rezervace_potvrzeni_povol (service_role)
+odmeny_zamek                # snímek vyplacených odměn – jen triggery nad odmeny_vyplaty (ta bránu má)

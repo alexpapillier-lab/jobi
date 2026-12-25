@@ -1,7 +1,7 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { TechnikAvatar } from "./VytizeniTechniku";
 import {
-  addDays, computeTimelineRange, dniVServisu, formatTime, isoDen, isOverdue, isSameDay, kdyNaOse, mrizkaMesice,
+  addDays, casPolozky, computeTimelineRange, dniVServisu, formatTime, isoDen, isOverdue, isSameDay, kdyNaOse, mrizkaMesice,
   rozdelOsu, startOfDay, startOfWeek, terminNaDen, type CalendarItem, type TimelineView,
 } from "./model";
 import { tr, trN } from "../../i18n/preklad";
@@ -70,7 +70,7 @@ export function OsaPoDnech(p: OsaPoDnechProps) {
   const karta = (item: CalendarItem, maly = false): ReactNode => {
     const po = !item.isBooking && isOverdue(item, now);
     const kdy = kdyNaOse(item);
-    const cas = !kdy ? "" : item.isBooking && item.konec ? `${formatTime(kdy)}–${formatTime(item.konec)}` : formatTime(kdy);
+    const cas = kdy ? casPolozky(item, kdy) : "";
     const datum = po && kdy && !isSameDay(kdy, now) ? `${denMesic(kdy)} ` : "";
     const tah = lzeTahnout(item) && !uzky;
     const jmeno = item.assignedTo ? jmena.get(item.assignedTo) : undefined;
@@ -189,7 +189,9 @@ export function OsaPoDnech(p: OsaPoDnechProps) {
   /* ---------- Den: hodiny vlevo, co hoří vpravo ---------- */
   if (view === "day") {
     const polozky = rozdeleni.podleDne.get(isoDen(baseDate)) ?? [];
-    const hodiny = polozky.map((i) => kdyNaOse(i)!.getHours());
+    const kdykoliv = polozky.filter((i) => i.celyDen);
+    const sHodinou = polozky.filter((i) => !i.celyDen);
+    const hodiny = sHodinou.map((i) => kdyNaOse(i)!.getHours());
     const konec = Number(p.konecDne.split(":")[0]) || 17;
     const od = Math.min(8, ...hodiny);
     const do_ = Math.max(konec, 17, ...hodiny);
@@ -202,12 +204,18 @@ export function OsaPoDnech(p: OsaPoDnechProps) {
             {datumText(baseDate, { weekday: "long", day: "numeric", month: "numeric" })}{dnes ? tr(" · dnes") : ""}
             <span>{p.otevreno(baseDate) ? polozky.length || "" : tr("zavřeno")}</span>
           </div>
+          {kdykoliv.length > 0 && (
+            <div className="osa-hodina" data-osa-kdykoliv>
+              <span className="osa-hodina__cas">{tr("kdykoliv")}</span>
+              <div className="osa-hodina__telo">{kdykoliv.map((i) => karta(i))}</div>
+            </div>
+          )}
           {Array.from({ length: do_ - od + 1 }, (_, k) => od + k).map((h) => (
             <div key={h} className={`osa-hodina${dnes && now.getHours() === h ? " osa-hodina--ted" : ""}`}>
               <span className="osa-hodina__cas">{h}:00</span>
               <div className="osa-hodina__telo">
                 {dnes && now.getHours() === h && <div className="osa-ted" style={{ top: `${(now.getMinutes() / 60) * 100}%` }}><span>{tr("teď {cas}", { cas: formatTime(now) })}</span></div>}
-                {polozky.filter((i) => kdyNaOse(i)!.getHours() === h).map((i) => karta(i))}
+                {sHodinou.filter((i) => kdyNaOse(i)!.getHours() === h).map((i) => karta(i))}
               </div>
             </div>
           ))}
