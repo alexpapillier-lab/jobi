@@ -207,8 +207,9 @@ serve(async (req) => {
             idempotency_key: `rez-${r.id.replace(/-/g, "")}-${akce}-${historie.length}`,
           }),
         });
-        const t = await odp.json().catch(() => null) as { error?: string; code?: string } | null;
-        if (odp.ok) sms = "odeslano";
+        const t = await odp.json().catch(() => null) as { error?: string; code?: string; odeslano?: boolean } | null;
+        // `odeslano` i při chybě: zpráva odešla, jen se neuložila do chatu.
+        if (odp.ok || t?.odeslano) sms = "odeslano";
         else if (odp.status === 409 && (t?.code === "bez_souhlasu" || t?.code === "odvolano")) {
           sms = "bez_souhlasu";
           poznamky.push("SMS neodešla: zákazník nemá souhlas se servisními SMS.");
