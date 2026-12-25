@@ -7,7 +7,7 @@
  * a co se z něj má naopak ztratit – ne jak je kód napsaný.
  */
 import { describe, expect, it } from "vitest";
-import { claimDocumentData, invoiceDocumentData, nadpisDokladu, pridejMesice, serviceParty, ticketDocumentData } from "./documentData";
+import { claimDocumentData, invoiceDocumentData, nadpisDokladu, serviceParty, ticketDocumentData } from "./documentData";
 import type { TicketEx } from "../pages/Orders";
 import type { WarrantyClaimRow } from "../pages/Orders/hooks/useWarrantyClaims";
 import type { CompanyData } from "./companyData";
@@ -104,39 +104,22 @@ describe("konec záruky", () => {
     expect(d.warranty?.until?.slice(0, 10)).toBe("2027-02-20");
   });
 
-  it("záruka z 31. prosince končí posledním únorovým dnem, ne 3. března", () => {
-    const konec = pridejMesice(new Date(2026, 11, 31), 2);
-    expect([konec.getFullYear(), konec.getMonth(), konec.getDate()]).toEqual([2027, 1, 28]);
-  });
-
-  it("záruka z 29. února v přestupném roce končí 28. února", () => {
-    const konec = pridejMesice(new Date(2024, 1, 29), 12);
-    expect([konec.getFullYear(), konec.getMonth(), konec.getDate()]).toEqual([2025, 1, 28]);
-  });
-
   it("bez data dokončení se vytiskne délka záruky, ale žádné datum", () => {
     const d = ticketDocumentData(zakazka(), {}, { warrantyMonths: 12 });
     expect(d.warranty?.months).toBe(12);
     expect(d.warranty?.until).toBeUndefined();
   });
 
-  it("záruka sjednaná ve dnech se počítá po dnech, ne po třicetidenních měsících", () => {
-    const d = ticketDocumentData(zakazka(), {}, { completedAt: "2026-09-03T12:00:00.000Z", warrantyDays: 45 });
-    expect(d.warranty?.days).toBe(45);
-    expect(d.warranty?.months).toBeUndefined();
-    expect(d.warranty?.until?.slice(0, 10)).toBe("2026-10-18");
-  });
-
   it("bez sjednané záruky se blok záruky na doklad nedostane vůbec", () => {
     expect(ticketDocumentData(zakazka(), {}, { completedAt: "2026-09-03T12:00:00.000Z" }).warranty).toBeUndefined();
   });
 
-  it("bez délky v nastavení dokumentů platí záruka zapsaná u zakázky", () => {
+  it("záruka zapsaná u zakázky má přednost před délkou z Nastavení", () => {
     const z = (warrantyUntil: string) => ticketDocumentData({ ...zakazka(), warrantyUntil }, {}, { completedAt: "2026-09-03T12:00:00.000Z" }).warranty;
     expect(z("2028-09-03")).toEqual({ months: 24, until: "2028-09-03" });
     expect(z("2026-10-18")).toEqual({ days: 45, until: "2026-10-18" });
-    // Délka nastavená v dokumentech má přednost.
-    expect(ticketDocumentData({ ...zakazka(), warrantyUntil: "2028-09-03" }, {}, { completedAt: "2026-09-03T12:00:00.000Z", warrantyMonths: 12 }).warranty?.months).toBe(12);
+    // Nastavení se mohlo od vydání změnit; platí, co se zákazníkovi slíbilo tehdy.
+    expect(ticketDocumentData({ ...zakazka(), warrantyUntil: "2028-09-03" }, {}, { completedAt: "2026-09-03T12:00:00.000Z", warrantyMonths: 12 }).warranty?.months).toBe(24);
   });
 });
 

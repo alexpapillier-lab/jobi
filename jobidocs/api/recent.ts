@@ -5,6 +5,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { DocType, DocumentData, LineItem, Party } from "../core/index.js";
+import { delkaZarukyOpravy, jeZakazkaFirmy, nastaveniZarukyZConfigu, zarukaZeZakazky, zarukaZMesicu, type NastaveniZarukyOpravy } from "../core/zaruka.js";
 import type { SupabaseAuth } from "./documentsStore.js";
 
 type Rec = Record<string, unknown>;
@@ -20,8 +21,10 @@ function address(street: unknown, city: unknown, zip: unknown): string | undefin
 
 /** Nastavení servisu, které se do dokladu promítá a v řádku zakázky není. */
 export type NastaveniNahledu = {
-  /** Záruční doba z nastavení dokumentů (warrantyCertificate). */
-  zaruka?: { months?: number; days?: number };
+  /** Výchozí záruka z Nastavení servisu; chybí = nepodařilo se načíst. */
+  zaruka?: NastaveniZarukyOpravy;
+  /** Vlastní délky záruky oprav z ceníku (id → měsíce). */
+  zarukyOprav?: Map<string, number | null>;
   /** Servis je plátce DPH; `false` vypne rekapitulaci DPH. */
   vatPayer?: boolean;
   /**
@@ -34,26 +37,6 @@ export type NastaveniNahledu = {
 };
 
 const naHalere = (x: number) => Math.round(x * 100) / 100;
-
-/** Záruční doba z nastavení dokumentů – stejné čtení jako zarucniDobaZNastaveni v Jobi. */
-export function zarukaZNastaveni(config: unknown): NastaveniNahledu["zaruka"] {
-  const wc = (config as { warrantyCertificate?: Rec } | null | undefined)?.warrantyCertificate;
-  if (!wc || typeof wc !== "object" || wc.warrantyType === "custom") return undefined;
-  const delka = Number(wc.warrantyUnifiedDuration);
-  if (!Number.isFinite(delka) || delka <= 0) return undefined;
-  if (wc.warrantyUnifiedUnit === "days") return { days: Math.round(delka) };
-  if (wc.warrantyUnifiedUnit === "years") return { months: Math.round(delka * 12) };
-  return { months: Math.round(delka) };
-}
-
-function pridejMesice(d: Date, mesicu: number): Date {
-  const den = d.getDate();
-  const x = new Date(d.getTime());
-  x.setDate(1);
-  x.setMonth(x.getMonth() + mesicu);
-  x.setDate(Math.min(den, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()));
-  return x;
-}
 
 /**
  * Řádek tabulky `tickets` jako data dokladu.
@@ -85,10 +68,11 @@ export function ticketToData(row: Rec, service: Party, nastaveni: NastaveniNahle
   const total = Math.max(0, naHalere(hruba - sleva));
   const photos = Array.isArray(row.diagnostic_photos) ? (row.diagnostic_photos as unknown[]).filter((u): u is string => typeof u === "string" && u.trim().length > 0) : [];
   const completed = s(row.completed_at);
-  const zaruka = nastaveni.zaruka;
-  const mesice = zaruka?.months || undefined;
-  const dny = mesice ? undefined : zaruka?.days || undefined;
-  const zarukaDo = completed ? (mesice ? pridejMesice(new Date(completed), mesice).toISOString() : dny ? new Date(new Date(completed).getTime() + dny * 86_400_000).toISOString() : undefined) : undefined;
+  // Zapsaná u zakázky, jinak podle Nastavení – stejně jako tisk (src/lib/zarukaProTisk.ts).
+  const mesicu = nastaveni.zaruka
+    ? delkaZarukyOpravy(repairs as Array<{ name?: string; repairId?: string }>, (id) => nastaveni.zarukyOprav?.get(id), jeZakazkaFirmy(s(row.customer_ico)), nastaveni.zaruka)
+    : undefined;
+  const zaruka = zarukaZeZakazky(s(row.warranty_until), completed) ?? zarukaZMesicu(mesicu, completed);
   const loaner = row.loaner && typeof row.loaner === "object" ? (row.loaner as Rec) : null;
   const kontrola = row.test_checklist && typeof row.test_checklist === "object" ? (row.test_checklist as Rec) : null;
   const polozkyKontroly = kontrola && Array.isArray(kontrola.polozky) ? (kontrola.polozky as Rec[]) : [];
@@ -146,7 +130,7 @@ export function ticketToData(row: Rec, service: Party, nastaveni: NastaveniNahle
       : undefined,
     // `notes` je požadavek zákazníka (device.issue) – jako poznámka by se tiskl dvakrát.
     photos,
-    warranty: mesice ? { months: mesice, until: zarukaDo } : dny ? { days: dny, until: zarukaDo } : undefined,
+    warranty: zaruka,
   };
 }
 
@@ -302,14 +286,14 @@ export async function loadRecent(serviceId: string, docType: DocType, service: P
 }
 
 /**
- * Záruční doba a plátcovství DPH servisu. Když se nepodaří načíst, náhled
+ * Výchozí záruka a plátcovství DPH servisu. Když se nepodaří načíst, náhled
  * se vykreslí bez záruční doby a s DPH – nikdy kvůli tomu nespadne.
  */
 async function nactiNastaveniNahledu(sb: Pick<SupabaseClient, "from">, serviceId: string): Promise<NastaveniNahledu> {
   const out: NastaveniNahledu = {};
   try {
-    const { data } = await sb.from("service_document_settings").select("config").eq("service_id", serviceId).maybeSingle();
-    out.zaruka = zarukaZNastaveni((data as Rec | null)?.config);
+    const { data, error } = await sb.from("service_settings").select("config").eq("service_id", serviceId).maybeSingle();
+    if (!error) out.zaruka = nastaveniZarukyZConfigu((data as Rec | null)?.config as Rec | null);
   } catch {
     /* bez záruční doby */
   }
@@ -348,6 +332,11 @@ export async function loadRecentWithClient(sb: KlientPoslednichDokladu, serviceI
       return ((data ?? []) as Rec[]).map((row) => ({ id: String(row.id), label: `${s(row.code) ?? "?"} · ${s(row.customer_name) ?? ""} · ${s(row.device_label) ?? ""}`.trim(), data: claimToData(row, service) }));
     }
     const { data } = await sb.from("tickets").select("*").eq("service_id", serviceId).is("deleted_at", null).order("created_at", { ascending: false }).limit(limit);
+    const ids = [...new Set(((data ?? []) as Rec[]).flatMap((r) => (Array.isArray(r.performed_repairs) ? (r.performed_repairs as Rec[]) : []).map((o) => s(o?.repairId))))].filter((x): x is string => !!x && /^[0-9a-f-]{36}$/i.test(x));
+    if (ids.length > 0) {
+      const { data: opravy } = await sb.from("repairs").select("id, warranty_months").eq("service_id", serviceId).in("id", ids);
+      nastaveni.zarukyOprav = new Map(((opravy ?? []) as Rec[]).map((r) => [String(r.id), n(r.warranty_months) ?? null]));
+    }
     const zakazky = ((data ?? []) as Rec[]).map((row) => ({ id: String(row.id), label: `${s(row.code) ?? "?"} · ${s(row.customer_name) ?? ""} · ${s(row.title) ?? ""}`.trim(), data: ticketToData(row, service, nastaveni) }));
     for (const z of zakazky) {
       if (z.data.photos && z.data.photos.length > 0) z.data.photos = await podepsFotkyNahledu(sb, z.data.photos);

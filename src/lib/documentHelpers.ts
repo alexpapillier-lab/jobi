@@ -114,54 +114,6 @@ export function buildClaimVariablesForJobiDocs(claim: WarrantyClaimRow, original
 }
 
 // ---------------------------------------------------------------------------
-// Záruční doba pro záruční list
-// ---------------------------------------------------------------------------
-
-export type ZarucniDoba = { months?: number; days?: number };
-
-/**
- * Jak dlouhou záruku servis dává na opravu.
- *
- * Není to údaj zakázky, ale nastavení dokumentů servisu
- * (service_document_settings → warrantyCertificate), proto se čte odtud.
- * Dny se na měsíce nepřepočítávají: „45 dnů“ není „1,5 měsíce“ a přepočet
- * přes třicetidenní měsíc by zákazníkovi na papíře slíbil něco jiného, než
- * si servis nastavil. Vlastní text záruky žádnou délku neurčuje.
- */
-export function zarucniDobaZNastaveni(config: unknown): ZarucniDoba | undefined {
-  const wc = (config as { warrantyCertificate?: Record<string, unknown> } | null | undefined)?.warrantyCertificate;
-  if (!wc || typeof wc !== "object") return undefined;
-  // „separate“ (záruka po položkách) zůstala ze starého editoru; společná délka v ní neplatí.
-  if (wc.warrantyType === "custom" || wc.warrantyType === "separate") return undefined;
-  const delka = Number(wc.warrantyUnifiedDuration);
-  if (!Number.isFinite(delka) || delka <= 0) return undefined;
-  if (wc.warrantyUnifiedUnit === "days") return { days: Math.round(delka) };
-  if (wc.warrantyUnifiedUnit === "years") return { months: Math.round(delka * 12) };
-  return { months: Math.round(delka) };
-}
-
-/**
- * Poslední načtená záruční doba servisu.
- *
- * Tisk zakázky je synchronní, ale nastavení dokumentů se načítá z databáze;
- * drží se proto v paměti spolu s ID servisu. Bez shody ID se raději nevrátí
- * nic – vytisknout záruku předchozího servisu je horší než ji nevytisknout,
- * právní text si v takovém případě vystačí se zákonnou délkou.
- */
-let zapamatovanaZaruka: { serviceId: string; doba: ZarucniDoba } | null = null;
-
-export function zapamatujZarukuServisu(serviceId: string | null | undefined, config: unknown): void {
-  if (!serviceId) return;
-  const doba = zarucniDobaZNastaveni(config);
-  zapamatovanaZaruka = doba ? { serviceId, doba } : null;
-}
-
-export function zarucniDobaProTisk(serviceId: string | null | undefined): ZarucniDoba | undefined {
-  if (!serviceId || zapamatovanaZaruka?.serviceId !== serviceId) return undefined;
-  return zapamatovanaZaruka.doba;
-}
-
-// ---------------------------------------------------------------------------
 // Documents config loading
 // ---------------------------------------------------------------------------
 
@@ -207,8 +159,6 @@ export async function loadDocumentsConfigFromDB(serviceId: string | null): Promi
     const typedData = data as { config: any };
     if (!typedData.config) return null;
     const parsed = typedData.config as any;
-    // Záruční doba se odsud tiskne na záruční list, viz zarucniDobaProTisk.
-    zapamatujZarukuServisu(serviceId, parsed);
 
     return {
       ticketList: {
