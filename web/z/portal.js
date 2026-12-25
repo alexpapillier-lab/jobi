@@ -175,6 +175,8 @@
     if (status === 410) return 'Platnost odkazu vypršela.';
     if (status === 429) return 'Příliš mnoho požadavků. Zkuste to prosím za chvíli.';
     if (status === 409) return (data && data.error) || 'Tuto akci už není možné provést.';
+    // 503 posílá portál s vlastní větou (třeba že volba zákazníka je uložená).
+    if (status === 503 && data && data.error) return data.error;
     if (status >= 500) return 'Server je dočasně nedostupný. Zkuste to prosím později.';
     if (status === 0) return 'Nepodařilo se připojit. Zkontrolujte připojení k internetu.';
     return (data && (data.error || data.message)) || ('Chyba ' + status + '.');

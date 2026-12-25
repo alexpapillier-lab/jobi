@@ -122,6 +122,9 @@ describe("výpadek čtení na veřejných adresách a u předplatného", () => {
     expect(f).toMatch(/\[settingsRes, serviceRes, branchRes, firmaRes, firmyRes\]\.find\(\(r\) => r\.error\)[\s\S]+?throw new VypadekDatabaze\(\)/);
     expect(f).toMatch(/if \(fakturyRes\.error\) \{[^}]+throw new VypadekDatabaze\(\)/);
     expect(f).toContain("Vaše volba je uložená");
+    const portal = zdroj("web/z/portal.js");
+    expect(portal.indexOf("status === 503 && data && data.error")).toBeGreaterThan(-1);
+    expect(portal.indexOf("status === 503 && data")).toBeLessThan(portal.indexOf("if (status >= 500)"));
   });
   it("naplánovaná zpráva se při výpadku zkusí znovu, nezruší se", () => {
     const f = fn("automations-run");
