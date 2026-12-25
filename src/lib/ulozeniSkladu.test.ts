@@ -67,7 +67,7 @@ vi.mock("./supabaseClient", () => {
 });
 vi.mock("./reportError", () => ({ reportSilent: () => {}, reportError: () => {} }));
 
-const { saveInventoryToDb, sloucSklad, slozStav } = await import("./inventoryDb");
+const { saveInventoryToDb, sloucSklad, slozStav, obnovRozdelane, pokusyUlozeni } = await import("./inventoryDb");
 const { updateItems } = await import("./purchaseOrders");
 type InventoryData = import("./inventoryDb").InventoryData;
 
@@ -123,6 +123,57 @@ describe("počet kusů se zapisuje jako rozdíl", () => {
     db.inventory_stock[0].quantity = 4;
     expect(await saveInventoryToDb("s1", snimek(6), pred)).toEqual({});
     expect(zasoba()).toBe(4);
+  });
+});
+
+describe("obnovení stránky uprostřed ukládání", () => {
+  /** Stránka zmizí těsně po odeslání zápisu; v prohlížeči zůstane jen JSON. */
+  const zmizelaStranka = async (chci: number, dalsiKlik = chci) => {
+    const pred = snimek(5);
+    let ulozeno = "";
+    const uloz = () => { ulozeno = JSON.stringify({ data: snimek(dalsiKlik), zaklad: pred, pokusy: pokusyUlozeni(pred) }); };
+    ztratitOdpoved = "inventory_stock";
+    await saveInventoryToDb("s1", snimek(chci), pred, uloz);
+    return JSON.parse(ulozeno) as Parameters<typeof obnovRozdelane>[0];
+  };
+  const kusu = (d: InventoryData) => d.products[0].stockByWarehouse?.[W] ?? 0;
+
+  it("zapsaný kus se po načtení nepřičte podruhé", async () => {
+    const r = await zmizelaStranka(6);
+    expect(zasoba()).toBe(6);
+    const nacteno = snimek(6);
+    const spojeno = obnovRozdelane(r, nacteno);
+    expect(kusu(spojeno)).toBe(6);
+    expect(await saveInventoryToDb("s1", spojeno, nacteno)).toEqual({});
+    expect(zasoba()).toBe(6);
+  });
+
+  it("další klik po odeslání se přičte jen jednou", async () => {
+    expect(kusu(obnovRozdelane(await zmizelaStranka(6, 7), snimek(6)))).toBe(7);
+  });
+
+  it("odebraný kus se neodečte podruhé, ani když se dopsal na nulu", async () => {
+    expect(kusu(obnovRozdelane(await zmizelaStranka(4), snimek(4)))).toBe(4);
+    db.inventory_stock[0].quantity = 5;
+    expect(kusu(obnovRozdelane(await zmizelaStranka(0), snimek(0)))).toBe(0);
+  });
+
+  it("zápis, který nedorazil, se dopíše; opožděný se nepřičte podruhé", async () => {
+    const r = await zmizelaStranka(6);
+    // Při načtení v databázi ještě nebyl.
+    db.inventory_stock[0].quantity = 5;
+    const nacteno = snimek(5);
+    const spojeno = obnovRozdelane(r, nacteno);
+    expect(kusu(spojeno)).toBe(6);
+    // Dorazil těsně před dalším uložením.
+    db.inventory_stock[0].quantity = 6;
+    expect(await saveInventoryToDb("s1", spojeno, nacteno)).toEqual({});
+    expect(zasoba()).toBe(6);
+    // A když nedorazí vůbec, dopíše se.
+    db.inventory_stock[0].quantity = 5;
+    const znovu = snimek(5);
+    expect(await saveInventoryToDb("s1", obnovRozdelane(r, znovu), znovu)).toEqual({});
+    expect(zasoba()).toBe(6);
   });
 });
 

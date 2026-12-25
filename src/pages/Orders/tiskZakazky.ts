@@ -72,12 +72,19 @@ export const zavislostiDokumentu: ZavislostiDokumentu = {
   exportPdfVProhlizeci: (docType, sid, data) => stahnoutDokumentJakoPdf(docType as WebPrintDocType, sid, data),
   pripravFotky: async (data) => {
     let out = data;
-    if (data.photos && data.photos.length > 0) out = { ...out, photos: await fotkyDoDokumentu(supabase, data.photos) };
+    if (data.photos && data.photos.length > 0) {
+      const photos = await fotkyDoDokumentu(supabase, data.photos);
+      out = { ...out, photos };
+      const chybi = data.photos.length - photos.length;
+      // Doklad vyjde i tak, ale obsluha musí vědět, že na něm něco chybí.
+      if (chybi > 0) showToast(tr("Na dokladu chybí fotky ({chybi} z {celkem}) – nepodařilo se je stáhnout. Zkuste tisk zopakovat.", { chybi, celkem: data.photos.length }), "error");
+    }
     // Podpis převzetí jde do dokumentu jako data URL stejně jako fotky; když
     // se stáhnout nepovede, kolonka zůstane bez obrázku (text souhlasu ano).
     if (data.intakeSignature) {
       const [podpis] = await fotkyDoDokumentu(supabase, [data.intakeSignature]);
       out = { ...out, intakeSignature: podpis };
+      if (!podpis) showToast(tr("Na dokladu chybí podpis zákazníka – nepodařilo se ho stáhnout. Zkuste tisk zopakovat."), "error");
     }
     return out;
   },

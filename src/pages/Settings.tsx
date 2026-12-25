@@ -18,7 +18,7 @@ import { novyVzhledZVoleb, ulozVolbuVzhledu, volbaVzhledu, zapisVolbyVzhledu, ty
 import { STATUS_COLOR_PALETTE, getContrastText } from "../utils/statusColors";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
-import { safeLoadCompanyData, defaultCompanyData, companyCacheBelongsTo, setCompanyCacheOwner, ulozKopiiFirmy } from "../lib/companyData";
+import { safeLoadCompanyData, defaultCompanyData, companyCacheBelongsTo, companyCacheHasOwner, ulozKopiiFirmy } from "../lib/companyData";
 import { useActiveRole } from "../hooks/useActiveRole";
 import { useSettingsActions } from "./Settings/hooks/useSettingsActions";
 import { TeamSettings } from "./Settings/TeamSettings";
@@ -452,6 +452,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const [companyData, setCompanyData] = useState<CompanyData>(() => safeLoadCompanyData());
   /** Poslední uložený stav firemních údajů – proti němu se pozná „neuloženo“. */
   const companySavedRef = useRef<CompanyData>(companyData);
+  /** Pro který servis se formulář už vyprázdnil – další pokus o načtení nesmí smazat rozepsané. */
+  const vyprazdnenoProRef = useRef<string | null>(null);
   const [companySaving, setCompanySaving] = useState(false);
   const [inviteCodeInput, setInviteCodeInput] = useState("");
   const [inviteAcceptLoading, setInviteAcceptLoading] = useState(false);
@@ -574,13 +576,15 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
     // Kopie firemních údajů v prohlížeči patří vždycky jednomu servisu.
     // Po přepnutí (nebo u čerstvě založeného servisu) se musí zahodit, jinak
     // se do formuláře propíše zkratka a adresa cizího servisu.
-    if (!companyCacheBelongsTo(activeServiceId)) {
+    if (!companyCacheBelongsTo(activeServiceId) && vyprazdnenoProRef.current !== activeServiceId) {
       const prazdne = defaultCompanyData();
       setCompanyData(prazdne);
       companySavedRef.current = prazdne;
-      try { localStorage.removeItem(STORAGE_KEYS.COMPANY); } catch { /* ignore */ }
-      setCompanyCacheOwner(activeServiceId);
+      // Kopii převezme až ulozKopiiFirmy po načtení. Převzít ji hned prázdnou by
+      // znamenalo doklady bez údajů firmy, dokud (a jestli) databáze odpoví.
+      if (!companyCacheHasOwner()) { try { localStorage.removeItem(STORAGE_KEYS.COMPANY); } catch { /* ignore */ } }
     }
+    vyprazdnenoProRef.current = activeServiceId;
 
     const loadServiceSettings = async () => {
       if (!supabase) {
@@ -608,7 +612,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         // pošlou se nahoru – jinak by kolegové (a web) viděli prázdná pole,
         // dokud by někdo neklikl na Uložit. Kdo nemá oprávnění, RPC odmítne
         // a nic se neděje.
-        if (!config.companyData) {
+        // Jen kopie, která tomuhle servisu opravdu patří: po přepnutí tu do
+        // načtení leží údaje předchozího.
+        if (!config.companyData && companyCacheBelongsTo(activeServiceId)) {
           const local = safeLoadCompanyData();
           const hasLocal = !!(local.name?.trim() || local.ico?.trim() || local.addressStreet?.trim() || local.email?.trim());
           if (hasLocal) {

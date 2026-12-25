@@ -131,7 +131,8 @@ export type ZarucniDoba = { months?: number; days?: number };
 export function zarucniDobaZNastaveni(config: unknown): ZarucniDoba | undefined {
   const wc = (config as { warrantyCertificate?: Record<string, unknown> } | null | undefined)?.warrantyCertificate;
   if (!wc || typeof wc !== "object") return undefined;
-  if (wc.warrantyType === "custom") return undefined;
+  // „separate“ (záruka po položkách) zůstala ze starého editoru; společná délka v ní neplatí.
+  if (wc.warrantyType === "custom" || wc.warrantyType === "separate") return undefined;
   const delka = Number(wc.warrantyUnifiedDuration);
   if (!Number.isFinite(delka) || delka <= 0) return undefined;
   if (wc.warrantyUnifiedUnit === "days") return { days: Math.round(delka) };

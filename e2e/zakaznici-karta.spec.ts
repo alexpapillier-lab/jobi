@@ -11,6 +11,9 @@ import { nahodnyTelefon, prihlasSe, testovaciJmeno, zalozZakazku } from "./pomoc
  */
 test.describe.configure({ mode: "serial" });
 
+/** Otevřené okno se zákazníkem. Stejně pojmenovaná pole má i nová zakázka, která zůstává v DOM. */
+const formular = (page: Page) => page.locator('[data-upravy-zakaznika="otevreno"]');
+
 const HLEDANI = "Jméno, telefon, IČO, zařízení…";
 const jmeno = testovaciJmeno("Zkušební Žluťoučký");
 const telefon = nahodnyTelefon();
@@ -33,9 +36,9 @@ test("nový zákazník z adresáře, poznámka nahoře na kartě a odkaz na zavo
 
   await page.locator("[data-novy-zakaznik]:visible").click();
   await expect(page.locator("[data-upravy-zakaznika]")).toHaveAttribute("data-upravy-zakaznika", "otevreno");
-  await page.getByLabel("Jméno a příjmení").fill(jmeno);
-  await page.getByLabel("Telefon").fill(telefon);
-  await page.getByLabel("Informace").fill("Volat až po 16. hodině (E2E)");
+  await formular(page).getByLabel("Jméno a příjmení").fill(jmeno);
+  await formular(page).getByLabel("Telefon").fill(telefon);
+  await formular(page).getByLabel("Informace").fill("Volat až po 16. hodině (E2E)");
   await page.getByRole("button", { name: "Založit zákazníka" }).click();
 
   await expect(karta(page).getByRole("heading", { name: jmeno })).toBeVisible({ timeout: 20_000 });
@@ -51,8 +54,8 @@ test("nový zákazník z adresáře, poznámka nahoře na kartě a odkaz na zavo
     await expect(panel).toBeHidden();
   }
   await page.locator("[data-novy-zakaznik]:visible").click();
-  await page.getByLabel("Jméno a příjmení").fill(`${jmeno} druhý`);
-  await page.getByLabel("Telefon").fill(telefon);
+  await formular(page).getByLabel("Jméno a příjmení").fill(`${jmeno} druhý`);
+  await formular(page).getByLabel("Telefon").fill(telefon);
   await page.getByRole("button", { name: "Založit zákazníka" }).click();
   await expect(page.getByText("Tento telefon už má")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Otevřít kartu" }).click();

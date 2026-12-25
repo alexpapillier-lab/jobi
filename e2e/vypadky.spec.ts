@@ -17,6 +17,9 @@ import { SERVIS, heslo, prihlasSe, rozbalSekci, testovaciJmeno, vidZakazku, vypl
  */
 test.describe.configure({ mode: "serial" });
 
+/** Otevřené okno se zákazníkem. Stejně pojmenovaná pole má i nová zakázka, která zůstává v DOM. */
+const formular = (page: Page) => page.locator('[data-upravy-zakaznika="otevreno"]');
+
 const zakaznik = testovaciJmeno("Výpadek");
 const zarizeni = "iPhone (E2E výpadky)";
 let kod = "";
@@ -177,8 +180,8 @@ test("úprava zákazníka při výpadku se doplní sama", async ({ page }) => {
 
   await page.locator('button:text-is("Upravit"):visible').first().click();
   const mesto = `Ostrava ${Date.now().toString(36).slice(-5)}`;
-  await page.getByLabel("Město").fill(mesto);
-  await page.getByLabel("Informace").fill("Zapsáno při výpadku (E2E)");
+  await formular(page).getByLabel("Město").fill(mesto);
+  await formular(page).getByLabel("Informace").fill("Zapsáno při výpadku (E2E)");
 
   /* Dřív měl zákazník na uložení jediný pokus. Technik dopsal adresu, vypadla
      wifi, zůstal červený toast – a po zavření okna byly údaje pryč. */

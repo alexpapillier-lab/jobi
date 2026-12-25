@@ -74,8 +74,12 @@ export function nastavServisOkna(serviceId: string | null): void {
 
 const klicServisu = (serviceId: string) => `${STORAGE_KEYS.COMPANY}__${serviceId}`;
 
+/** Kolikrát se kopie zapsala – pozdní odpověď databáze nesmí přepsat novější uložení. */
+let zapisuKopie = 0;
+
 /** Uloží kopii firemních údajů servisu (společnou i jeho vlastní). */
 export function ulozKopiiFirmy(serviceId: string | null, data: unknown): void {
+  zapisuKopie++;
   try {
     const text = JSON.stringify(data);
     localStorage.setItem(STORAGE_KEYS.COMPANY, text);
@@ -101,6 +105,11 @@ export function companyCacheBelongsTo(serviceId: string | null): boolean {
   } catch {
     return false;
   }
+}
+
+/** Ví se, kterému servisu společná kopie patří? */
+export function companyCacheHasOwner(): boolean {
+  try { return !!localStorage.getItem(COMPANY_OWNER_KEY); } catch { return false; }
 }
 
 export function safeLoadCompanyData(): CompanyData {
@@ -143,8 +152,9 @@ export function safeLoadCompanyData(): CompanyData {
  * papíru, který podá zákazníkovi, a stejně tak kohokoli na druhém počítači
  * téhož servisu.
  *
- * Kopii, která už tomuhle servisu patří, nepřepisuje: ta je čerstvější než
- * databáze (uživatel v Nastavení právě něco změnil) a přepsáním by se ztratila.
+ * Obnovuje i kopii, která už tomuhle servisu patří: do databáze se ukládá dřív
+ * než do ní, takže novější nikdy není. Dřív se nechávala být a druhý počítač
+ * tiskl starou adresu nebo účet, dokud na něm někdo neotevřel Nastavení.
  */
 export async function doplnFiremniUdajeZDb(serviceId: string | null): Promise<void> {
   if (!serviceId) return;
@@ -153,10 +163,12 @@ export async function doplnFiremniUdajeZDb(serviceId: string | null): Promise<vo
       const spolecna = localStorage.getItem(STORAGE_KEYS.COMPANY);
       if (spolecna) localStorage.setItem(klicServisu(serviceId), spolecna);
     } catch { /* prohlížeč bez úložiště */ }
-    return;
   }
+  const predtim = zapisuKopie;
   const config = await loadServiceConfig(serviceId);
   const zDb = (config?.companyData ?? null) as Partial<CompanyData> | null;
-  if (!zDb || typeof zDb !== "object") return;
+  if (!zDb || typeof zDb !== "object" || Object.keys(zDb).length === 0) return;
+  // Mezitím se uložilo něco nového, nebo okno přešlo do jiného servisu.
+  if (zapisuKopie !== predtim || (servisOkna && servisOkna !== serviceId)) return;
   ulozKopiiFirmy(serviceId, { ...defaultCompanyData(), ...zDb });
 }

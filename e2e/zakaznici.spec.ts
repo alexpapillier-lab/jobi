@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { nahodnyTelefon, prihlasSe, testovaciJmeno, zalozZakazku } from "./pomocnici";
 
 /**
@@ -10,6 +10,9 @@ import { nahodnyTelefon, prihlasSe, testovaciJmeno, zalozZakazku } from "./pomoc
  * z papíru (s mezerami).
  */
 test.describe.configure({ mode: "serial" });
+
+/** Otevřené okno se zákazníkem. Stejně pojmenovaná pole má i nová zakázka, která zůstává v DOM. */
+const formular = (page: Page) => page.locator('[data-upravy-zakaznika="otevreno"]');
 
 /**
  * Jen to, co je opravdu vidět. Stránky zůstávají po první návštěvě
@@ -59,8 +62,8 @@ test("úprava zákazníka se uloží a je vidět v historii změn", async ({ pag
 
   await page.locator('button:text-is("Upravit"):visible').first().click();
   const mesto = `Brno ${Date.now().toString(36).slice(-4)}`;
-  await page.getByLabel("Město").fill(mesto);
-  await page.getByLabel("Informace").fill("Volat před opravou (E2E)");
+  await formular(page).getByLabel("Město").fill(mesto);
+  await formular(page).getByLabel("Informace").fill("Volat před opravou (E2E)");
   await page.locator('button:has-text("Uložit"):visible').first().click();
 
   await expect(vidObsah(page, mesto)).toBeVisible({ timeout: 20_000 });
@@ -87,21 +90,21 @@ test("neplatné údaje zákazníka nejdou uložit", async ({ page }) => {
   await expect(ulozit).toBeEnabled();
 
   // Krátké PSČ a IČO jsou nesmysl na dokladu – uložit nejdou.
-  await page.getByLabel("PSČ").fill("12");
+  await formular(page).getByLabel("PSČ").fill("12");
   await expect(ulozit).toBeDisabled();
-  await page.getByLabel("PSČ").fill("60200");
+  await formular(page).getByLabel("PSČ").fill("60200");
   await expect(ulozit).toBeEnabled();
 
-  await page.getByLabel("IČO").fill("123");
+  await formular(page).getByLabel("IČO").fill("123");
   await expect(ulozit).toBeDisabled();
-  await page.getByLabel("IČO").fill("");
+  await formular(page).getByLabel("IČO").fill("");
   await expect(ulozit).toBeEnabled();
 
   // Zákazník bez jména by se v adresáři nedal najít.
-  await page.getByLabel("Jméno a příjmení").fill("");
+  await formular(page).getByLabel("Jméno a příjmení").fill("");
   await expect(ulozit).toBeDisabled();
 
-  await page.getByLabel("Jméno a příjmení").fill(jmeno);
+  await formular(page).getByLabel("Jméno a příjmení").fill(jmeno);
   await expect(ulozit).toBeEnabled();
 });
 
@@ -166,7 +169,7 @@ test("rozepsaná úprava zákazníka se nezahodí kliknutím vedle okna", async 
 
   await page.locator('button:text-is("Upravit"):visible').first().click();
   await expect(page.locator("[data-upravy-zakaznika]")).toHaveAttribute("data-upravy-zakaznika", "otevreno", { timeout: 20_000 });
-  const poznamka = page.getByLabel("Informace");
+  const poznamka = formular(page).getByLabel("Informace");
   const text = `Volá jen odpoledne ${Date.now().toString(36)}`;
   await poznamka.fill(text);
 

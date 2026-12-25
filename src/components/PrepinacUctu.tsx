@@ -7,7 +7,7 @@ import { useIsNarrow } from "../hooks/useIsNarrow";
 import {
   KLIC_ZAMCENO, UDALOST_OTEVRIT_PREPINAC, UDALOST_PIN_ZMENEN, UDALOST_ZAMCENI, UDALOST_ZAMEK_ZMENEN, UDALOST_ZAMKNOUT, UDALOST_ZAPARKOVANE,
   cekaNaPin, dokonciPrepnuti, jePlatnyPin, jinyClovekVUlozisti, maPin, nactiZaparkovane, nastavPin, odeberZaparkovanyUcet, odemkniAktualni,
-  prepniNaUcet, pridejUcetHeslem, zahodCekaniNaPin, zamcenaObrazovka, zamekPoMinutach, zamkniObrazovku, type ZaparkovanyUcet,
+  prepniNaUcet, pridejUcetHeslem, zahodCekaniNaPin, zamcenaObrazovka, posledniAktivita, zapisAktivitu, zbyvaDoZamku, zamekPoMinutach, zamkniObrazovku, type ZaparkovanyUcet,
 } from "../lib/prepinaniUctu";
 import { clearOnSignOut } from "../lib/storageInvalidation";
 
@@ -176,26 +176,38 @@ export function PrepinacUctu({ userId, email, profil }: {
     let minut = zamekPoMinutach();
     let casovac: number | null = null;
     let posledni = 0;
-    const naplanuj = () => {
+    const hlida = () => minut > 0 && mamPin === true && !telefon;
+    /* Čas poslední aktivity je společný všem kartám a přežije zavření okna i
+       uspání. Dřív měla každá karta svůj odpočet: nečinná zamkla i tu, ve které
+       se pracovalo, a po probuzení počítače se začínalo od nuly bez PINu. */
+    const zkontroluj = () => {
       if (casovac) window.clearTimeout(casovac);
       casovac = null;
-      if (minut <= 0 || mamPin !== true || telefon) return;
-      casovac = window.setTimeout(() => window.dispatchEvent(new CustomEvent(UDALOST_ZAMKNOUT)), minut * 60_000);
+      if (!hlida()) return;
+      const zbyva = zbyvaDoZamku(minut, Date.now(), posledniAktivita());
+      if (zbyva <= 0) { window.dispatchEvent(new CustomEvent(UDALOST_ZAMKNOUT)); return; }
+      casovac = window.setTimeout(zkontroluj, zbyva);
     };
     const aktivita = () => {
       const ted = Date.now();
       if (ted - posledni < 1000) return;
       posledni = ted;
-      naplanuj();
+      if (hlida() && zbyvaDoZamku(minut, ted, posledniAktivita()) <= 0) { zkontroluj(); return; }
+      zapisAktivitu(ted);
+      zkontroluj();
     };
-    const zmenaNastaveni = () => { minut = zamekPoMinutach(); naplanuj(); };
-    naplanuj();
+    const naOciich = () => { if (document.visibilityState === "visible") zkontroluj(); };
+    const zmenaNastaveni = () => { minut = zamekPoMinutach(); zapisAktivitu(Date.now()); zkontroluj(); };
+    if (posledniAktivita() === 0) zapisAktivitu(Date.now());
+    zkontroluj();
+    document.addEventListener("visibilitychange", naOciich);
     for (const u of ["pointerdown", "keydown", "mousemove", "touchstart", "wheel"]) window.addEventListener(u, aktivita, { passive: true });
     window.addEventListener(UDALOST_ZAMEK_ZMENEN, zmenaNastaveni);
     return () => {
       if (casovac) window.clearTimeout(casovac);
       for (const u of ["pointerdown", "keydown", "mousemove", "touchstart", "wheel"]) window.removeEventListener(u, aktivita);
       window.removeEventListener(UDALOST_ZAMEK_ZMENEN, zmenaNastaveni);
+      document.removeEventListener("visibilitychange", naOciich);
     };
   }, [mamPin, telefon]);
 

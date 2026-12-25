@@ -107,6 +107,7 @@ async function ulozCast(
   klic: string,
   uprav: (stavajici: any) => unknown,
   kdo: string,
+  pokus = 0,
 ): Promise<boolean> {
   if (!supabase || !serviceId) return false;
   const nactene = await nactiConfig(serviceId);
@@ -123,8 +124,17 @@ async function ulozCast(
   }
   const stavajici = nactene.stav === "ok" ? nactene.config : {};
   const nextConfig = { ...stavajici, [klic]: uprav((stavajici as any)[klic]) };
-  const { error } = await (supabase.from("service_document_settings") as any)
-    .upsert({ service_id: serviceId, config: nextConfig }, { onConflict: "service_id" });
+  // Existující řádek jen v té verzi, ze které se vycházelo – mezi čtením
+  // a zápisem mohl kolega uložit šablony a celý config by se mu vrátil zpátky.
+  const tabulka = supabase.from("service_document_settings") as any;
+  const { data, error } = nactene.stav === "ok"
+    ? await tabulka.update({ config: nextConfig }).eq("service_id", serviceId).eq("version", nactene.version).select("version")
+    : await tabulka.upsert({ service_id: serviceId, config: nextConfig }, { onConflict: "service_id" });
+  if (!error && nactene.stav === "ok" && (!Array.isArray(data) || data.length === 0)) {
+    if (pokus < 3) return ulozCast(serviceId, klic, uprav, kdo, pokus + 1);
+    void logError({ code: "documentSettings.zapis_selhal", error: new Error("Nastavení dokumentů se nezapsalo (souběžná změna nebo chybí právo)."), source: kdo, serviceId, context: { klic } });
+    return false;
+  }
   if (error) {
     void logError({ code: "documentSettings.zapis_selhal", error, source: kdo, serviceId, context: { klic } });
     return false;

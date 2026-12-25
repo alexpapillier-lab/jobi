@@ -9,6 +9,9 @@ import { nahodnyTelefon, prihlasSe, testovaciJmeno, zalozZakazku } from "./pomoc
  */
 test.describe.configure({ mode: "serial" });
 
+/** Otevřené okno se zákazníkem. Stejně pojmenovaná pole má i nová zakázka, která zůstává v DOM. */
+const formular = (page: Page) => page.locator('[data-upravy-zakaznika="otevreno"]');
+
 const HLEDANI = "Jméno, telefon, IČO, zařízení…";
 const jmeno = testovaciJmeno("Zkušební Slučovaný");
 const telefon = nahodnyTelefon();
@@ -29,9 +32,9 @@ const okno = (page: Page) => page.locator("[data-slouceni]");
 async function novyZakaznik(page: Page, udaje: { jmeno: string; telefon?: string; email?: string }) {
   await page.locator("[data-novy-zakaznik]:visible").click();
   await expect(page.locator("[data-upravy-zakaznika]")).toHaveAttribute("data-upravy-zakaznika", "otevreno");
-  await page.getByLabel("Jméno a příjmení").fill(udaje.jmeno);
-  if (udaje.telefon) await page.getByLabel("Telefon").fill(udaje.telefon);
-  if (udaje.email) await page.getByLabel("E-mail").fill(udaje.email);
+  await formular(page).getByLabel("Jméno a příjmení").fill(udaje.jmeno);
+  if (udaje.telefon) await formular(page).getByLabel("Telefon").fill(udaje.telefon);
+  if (udaje.email) await formular(page).getByLabel("E-mail").fill(udaje.email);
   await page.getByRole("button", { name: "Založit zákazníka" }).click();
   await expect(karta(page).getByRole("heading", { name: udaje.jmeno })).toBeVisible({ timeout: 20_000 });
 }

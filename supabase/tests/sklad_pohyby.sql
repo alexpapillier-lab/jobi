@@ -165,6 +165,17 @@ select testy.rovno((select count(*)::int from public.inventory_movements
 select testy.rovno((select count(*)::int from public.inventory_movements
   where warehouse_id = 'd5000000-0000-4000-8000-0000000000e1') > 0, true, '4 pohyby své pobočky vidí');
 
+-- Totéž při omezení množinou poboček (branch_ids), které nastavuje Tým.
+reset role;
+update public.service_memberships set branch_ids = array['d5000000-0000-4000-8000-0000000000b1'::uuid], capabilities = capabilities - 'branch_only'
+ where user_id = '00000000-0000-0000-0000-00000000d504';
+set local role authenticated;
+select testy.rovno(testy.chyba($$select public.sklad_pohyb('d5000000-0000-4000-8000-0000000000e2',
+  '[{"product_id": "d5000000-0000-4000-8000-0000000000a1", "qty": 1}]', 'prijem', null)$$),
+  'Sklad patří jiné pobočce.', '4 branch_ids: do cizí pobočky nenaskladní');
+select testy.rovno(public.pobocka_povolena_zapis('d5000000-0000-4000-8000-00000000000a', 'd5000000-0000-4000-8000-0000000000b1'), true, '4 branch_ids: do své pobočky zapíše');
+select testy.rovno(public.pobocka_povolena_zapis('d5000000-0000-4000-8000-00000000000a', null), false, '4 branch_ids: řádek bez pobočky nezapíše');
+
 -- ── 5) Izolace servisů ───────────────────────────────────────────────────
 select testy.prihlas('00000000-0000-0000-0000-00000000d505');
 select testy.rovno((select count(*)::int from public.inventory_movements
