@@ -391,7 +391,12 @@ export async function createOrder(
       const itemsRes = await (supabase.from("inventory_purchase_order_items") as any)
         .insert(platne.map((it) => radekPolozky(vlozeno!.id, it)))
         .select(ITEM_COLS);
-      if (itemsRes.error) return selhani(null, itemsRes.error);
+      if (itemsRes.error) {
+        // Právě založený návrh bez položek by zůstal v seznamu a opakování by
+        // přidalo druhý. Smaže se i s případně uloženými položkami.
+        await (supabase.from("inventory_purchase_orders") as any).delete().eq("id", vlozeno.id).eq("status", "draft");
+        return selhani(null, itemsRes.error);
+      }
       polozky = ((itemsRes.data ?? []) as ItemRow[]).map(mapItem);
     }
     return { data: mapOrder(vlozeno, polozky) };
