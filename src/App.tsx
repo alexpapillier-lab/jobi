@@ -2130,7 +2130,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
         {aktualizaceWebu.novaVerze && (
           <div
             role="status"
-            style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}
+            style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", width: "max-content", maxWidth: "calc(100vw - 32px)" }}
           >
             <span>{tr("Je připravená nová verze jobi.")}</span>
             <button

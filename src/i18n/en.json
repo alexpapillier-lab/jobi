@@ -1689,6 +1689,7 @@
   "Reklamace zatím nemá diagnostiku.": "The warranty claim has no diagnostics yet.",
   "Reklamace {code} je převedená na zakázku {code2}": "Warranty claim {code} has been turned into job {code2}",
   "Reklamace {code} vytvořena": "Warranty claim {code} created",
+  "Reklamace {code}: termín je víc než 30 dní od přijetí. Delší lhůta platí jen po dohodě se zákazníkem.": "Claim {code}: the due date is more than 30 days after it was received. A longer period only applies if the customer agreed to it.",
   "Reklamace {warranty_claim_code}": "Warranty claim {warranty_claim_code}",
   "Reklamace · {popis}": "Warranty claim · {popis}",
   "Reklamace§zalozka": "Warranty claims",

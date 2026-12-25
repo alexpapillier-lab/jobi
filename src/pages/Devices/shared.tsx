@@ -8,7 +8,8 @@ import { kcText } from "../../i18n/format";
  */
 
 export function formatKc(n: number) {
-  return kcText(n);
+  // „1 999,90 Kč“, ne „1 999,9 Kč“; celé částky zůstávají bez haléřů.
+  return kcText(n, Number.isInteger(n) ? undefined : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** 45 → „45 min“, 90 → „1 h 30 min“, 120 → „2 h“. */
