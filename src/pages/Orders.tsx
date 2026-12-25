@@ -1461,6 +1461,21 @@ export default function Orders({
     odlozenaDiagnostikaRef,
     odlozenaSlevaRef,
   });
+  /*
+   * Text diagnostiky se ukládá až při zavření detailu. Přechod rovnou na jinou
+   * zakázku (⌘K, číslo v chatu, odkaz) detail nezavírá – příznak se jen
+   * vynuloval a text zůstal v paměti, do databáze nikdy nedošel.
+   */
+  const diagnostikaZakazkyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const opoustena = diagnostikaZakazkyRef.current;
+    diagnostikaZakazkyRef.current = detailId;
+    if (!opoustena || opoustena === detailId || !dirtyFlags.diagnosticText) return;
+    const text = cloudTicketsRef.current.find((t) => t.id === opoustena)?.diagnosticText;
+    if (text !== undefined) void ulozDiagnostikuZakazky(opoustena, { diagnostic_text: text }, true);
+    // Jen při přepnutí detailu; příznak je z téhož vykreslení, ještě před vynulováním výš.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailId]);
   const { nahrajFotky, keSmazani: fotkaKeSmazani, setKeSmazani: setFotkaKeSmazani, smazFotku } = useFotkyZakazky({ activeServiceId, serviceName: serviceName ?? null, cloudTicketsRef, setCloudTickets, setNahravam: setDiagnosticPhotosUploading, ulozDiagnostikuZakazky });
 
   /* Změna firmy (IČO) u zakázky nebo reklamace. Už vytištěné doklady a
