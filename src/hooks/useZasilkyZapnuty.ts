@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadServiceConfig, subscribeServiceConfig } from "../lib/serviceSettingsSync";
+import { nactiConfigAzPujde, subscribeServiceConfig } from "../lib/serviceSettingsSync";
 
 /**
  * Modul „Přesuny mezi pobočkami“ (service_settings.config.zasilky).
@@ -12,14 +12,14 @@ export function useZasilkyZapnuty(serviceId: string | null): boolean {
   const [zapnuto, setZapnuto] = useState(false);
   useEffect(() => {
     if (!serviceId) { setZapnuto(false); return; }
-    let zruseno = false;
-    void loadServiceConfig(serviceId).then((config) => {
-      if (!zruseno) setZapnuto((config as { zasilky?: unknown } | null)?.zasilky === true);
+    const prestan = nactiConfigAzPujde(serviceId, (config) => {
+      setZapnuto((config as { zasilky?: unknown } | null)?.zasilky === true);
     });
     const odhlasit = subscribeServiceConfig(serviceId, (config) => {
+      prestan();
       setZapnuto((config as { zasilky?: unknown } | null)?.zasilky === true);
     }, "zasilky");
-    return () => { zruseno = true; odhlasit(); };
+    return () => { prestan(); odhlasit(); };
   }, [serviceId]);
   return zapnuto;
 }

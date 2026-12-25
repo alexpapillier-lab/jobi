@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadServiceConfig, subscribeServiceConfig } from "../lib/serviceSettingsSync";
+import { nactiConfigAzPujde, subscribeServiceConfig } from "../lib/serviceSettingsSync";
 
 /**
  * Je pro servis zapnutý chat týmu? (`service_settings.config.chat`, výchozí
@@ -13,14 +13,14 @@ export function useChatZapnuty(serviceId: string | null): boolean {
   const [zapnuto, setZapnuto] = useState(true);
   useEffect(() => {
     if (!serviceId) { setZapnuto(true); return; }
-    let zruseno = false;
-    void loadServiceConfig(serviceId).then((config) => {
-      if (!zruseno) setZapnuto((config as { chat?: unknown } | null)?.chat !== false);
+    const prestan = nactiConfigAzPujde(serviceId, (config) => {
+      setZapnuto((config as { chat?: unknown } | null)?.chat !== false);
     });
     const odhlasit = subscribeServiceConfig(serviceId, (config) => {
+      prestan();
       setZapnuto((config as { chat?: unknown } | null)?.chat !== false);
     }, "chat");
-    return () => { zruseno = true; odhlasit(); };
+    return () => { prestan(); odhlasit(); };
   }, [serviceId]);
   return zapnuto;
 }
