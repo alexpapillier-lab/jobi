@@ -74,6 +74,25 @@ export type StylStavu = {
 };
 
 /**
+ * Tlumené písmo na plné výplni: průhledné jen tolik, aby zůstalo čitelné
+ * (4,5 : 1). Na středně světlých barvách skoro žádná rezerva není a datum
+ * se štítkem pobočky by se s pevnou průhledností ztrácely.
+ */
+function tlumenePismo(pozadi: string, pismo: string): string {
+  const [r, g, b] = pismo === "#FFFFFF" ? [255, 255, 255] : [16, 23, 26];
+  const p = rozlozBarvu(pozadi);
+  const l = jas(pozadi);
+  const vysledek = (a: number) => (a === 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a})`);
+  if (!p || l === null) return vysledek(0.92);
+  for (const a of [0.75, 0.82, 0.88, 0.94]) {
+    const smes = [[r, p.r], [g, p.g], [b, p.b]].map(([x, y]) => Math.round(x * a + y * (1 - a)).toString(16).padStart(2, "0")).join("");
+    const t = jas(`#${smes}`) ?? 0;
+    if ((Math.max(t, l) + 0.05) / (Math.min(t, l) + 0.05) >= 4.5) return vysledek(a);
+  }
+  return vysledek(1);
+}
+
+/**
  * CSS proměnné pro řádek s plnou výplní.
  *
  * Sdílené prvky karty (`fields.tsx`) berou barvy z `var(--text)` a
@@ -108,7 +127,7 @@ export function promenneOvladani(stav: StylStavu): Record<string, string> {
 export function promenneRadku(stav: StylStavu): Record<string, string> {
   if (!stav.plnaVyplne) return {};
   const pismo = stav.barvaPisma;
-  const tlumene = pismo === "#FFFFFF" ? "rgba(255,255,255,0.78)" : "rgba(16,23,26,0.72)";
+  const tlumene = tlumenePismo(stav.pozadi, pismo);
   const jemne = pismo === "#FFFFFF" ? "rgba(255,255,255,0.35)" : "rgba(16,23,26,0.25)";
   return {
     "--text": pismo,

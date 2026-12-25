@@ -267,3 +267,15 @@ button.kl-skupina:hover { background: var(--panel); transform: none; box-shadow:
 @media (prefers-reduced-motion: reduce) {
   .kl-kostra__blok, .kl-spodek--dole, .kl-spodek-pozadi--ztmavit { animation: none; }
 }
+
+/* Postranní panel bez obsahu (žádné rezervace ani technici) jen bral místo názvům zařízení. */
+.kl-strana:empty { display: none; }
+.kl-telo--se-stranou:has(> .kl-strana:empty) { grid-template-columns: minmax(0, 1fr); }
+
+/* Užší agenda na počítači: zákazník pod zařízením, jinak z obou zbyla jen první písmena. */
+.kl:not(.kl--uzky) .kl-hlavni { container: agenda / inline-size; }
+@container agenda (max-width: 900px) {
+  .kl:not(.kl--uzky) .kl-radek > .kl-zarizeni { grid-column: 3 / 5; grid-row: 1; }
+  .kl:not(.kl--uzky) .kl-radek > .kl-zakaznik { grid-column: 3 / 5; grid-row: 2; }
+  .kl:not(.kl--uzky) .kl-radek > :not(.kl-zarizeni, .kl-zakaznik) { grid-row: 1 / 3; }
+}
