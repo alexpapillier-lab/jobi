@@ -682,6 +682,8 @@ export default function Orders({
     showToast(h.text, h.druh);
   };
   const intentDotahujeRef = useRef<typeof openTicketIntent>(null);
+  /** Má otevřený detail neuložené úpravy a odkaz vede jinam? Plní se níž u úprav. */
+  const neulozeneUpravyBraniRef = useRef<(cil: { ticketId?: string; claimId?: string }) => boolean>(() => false);
   /** zajistiPlnouZakazku je definovaná níž (potřebuje evidenci zápisů). */
   const zajistiPlnouZakazkuRef = useRef<((id: string) => Promise<TicketEx | null>) | null>(null);
 
@@ -693,6 +695,11 @@ export default function Orders({
     if (!openTicketIntent) return;
 
     const { ticketId, mode, returnToPage: returnPage, returnToCustomerId, openSmsPanel } = openTicketIntent;
+    if (neulozeneUpravyBraniRef.current({ ticketId })) {
+      showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      onOpenTicketIntentConsumed();
+      return;
+    }
     const exists = tickets.some((t) => t.id === ticketId);
 
     if (exists) {
@@ -768,6 +775,11 @@ export default function Orders({
   useEffect(() => {
     if (!openClaimIntent || !onOpenClaimIntentConsumed) return;
     const { claimId, returnToPage: returnPage } = openClaimIntent;
+    if (neulozeneUpravyBraniRef.current({ claimId })) {
+      showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      onOpenClaimIntentConsumed();
+      return;
+    }
     const exists = cloudClaims.some((c) => c.id === claimId);
     // Zakázky otevřené poprvé reklamace teprve načítají – bez čekání se odkaz potichu ztratil.
     if (!exists && claimsLoading) return;
@@ -1544,6 +1556,8 @@ export default function Orders({
   const setClaimStatusRef = useRef(setClaimStatus);
   setClaimStatusRef.current = setClaimStatus;
 
+  /** Reklamace, ke které patří rozdělaný formulář úprav (u zakázky zakladUpravyRef). */
+  const upravaReklamaceIdRef = useRef<string | null>(null);
   const startEditingClaim = useCallback(() => {
     if (!detailedClaim) return;
     const formular = {
@@ -1569,6 +1583,7 @@ export default function Orders({
       expected_completion_at: detailedClaim.expected_completion_at ?? null,
     };
     formularReklamaceRef.current = formular;
+    upravaReklamaceIdRef.current = detailedClaim.id;
     setEditedClaim(formular);
     setIsEditingClaim(true);
   }, [detailedClaim]);
@@ -1983,6 +1998,45 @@ export default function Orders({
     if (!isEditing && !isEditingClaim) skryjHlasku(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."));
   }, [isEditing, isEditingClaim]);
 
+  /*
+   * Rozdělaná úprava patří jedné zakázce (reklamaci). Detail jde přepnout
+   * i bez zavření – ⌘K, číslo v chatu, odkaz na reklamaci – a formulář pak
+   * zůstal otevřený nad jinou zakázkou: Uložit do ní zapsalo cizího zákazníka
+   * i zařízení. Přepsaný formulář proto přepnutí zastaví, nepřepsaný se zavře.
+   */
+  const upravaZmenena = isEditing && formularZmenen(formularZakazkyRef.current, editedTicket as Record<string, unknown>);
+  const upravaReklamaceZmenena = isEditingClaim && formularZmenen(formularReklamaceRef.current, editedClaim as Record<string, unknown>);
+  useLayoutEffect(() => {
+    neulozeneUpravyBraniRef.current = ({ ticketId, claimId }) =>
+      (upravaZmenena && !!detailId && ticketId !== detailId) || (upravaReklamaceZmenena && !!detailClaimId && claimId !== detailClaimId);
+  });
+  useLayoutEffect(() => {
+    const zakazka = isEditing ? zakladUpravyRef.current?.id ?? null : null;
+    const reklamace = isEditingClaim ? upravaReklamaceIdRef.current : null;
+    const jinam = !!detailId || !!detailClaimId;
+    if (zakazka && detailId !== zakazka) {
+      if (upravaZmenena && jinam && cloudTicketsRef.current.some((t) => t.id === zakazka)) {
+        setDetailClaimId(null);
+        setDetailId(zakazka);
+        showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      } else {
+        setIsEditing(false);
+        setEditedTicket({});
+      }
+    } else if (reklamace && detailClaimId !== reklamace) {
+      if (upravaReklamaceZmenena && jinam && cloudClaims.some((c) => c.id === reklamace)) {
+        setDetailId(null);
+        setDetailClaimId(reklamace);
+        showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
+      } else {
+        setIsEditingClaim(false);
+        setEditedClaim({});
+      }
+    }
+    // Rozhoduje se jen při přepnutí detailu, ne při každém písmenu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailId, detailClaimId]);
+
   const handleCloseDetail = useCallback(async () => {
     devLog("[Close] clicked - about to save?");
 
@@ -1996,10 +2050,7 @@ export default function Orders({
     zavritBezKomentareRef.current = false;
     
     // Předvyplněný formulář Upravit bez přepsaného pole není neuložená změna.
-    const hasEditingChanges = isEditing && formularZmenen(formularZakazkyRef.current, editedTicket as Record<string, unknown>);
-    const hasEditingClaimChanges = isEditingClaim && formularZmenen(formularReklamaceRef.current, editedClaim as Record<string, unknown>);
-
-    if (hasEditingChanges || hasEditingClaimChanges) {
+    if (upravaZmenena || upravaReklamaceZmenena) {
       showToast(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."), "error");
       prejitNaRef.current = null;
       return;
@@ -2055,7 +2106,7 @@ export default function Orders({
     if (page && onReturnToPage) {
       onReturnToPage(page, customerId);
     }
-  }, [saveTicketChanges, returnToPage, onReturnToPage, dirtyFlags, isEditing, editedTicket, isEditingClaim, editedClaim, dokoncitOdlozeneZapisyOprav, detailClaimId, ulozZakrokyHned, detailId, commentDraftByTicket]);
+  }, [saveTicketChanges, returnToPage, onReturnToPage, dirtyFlags, isEditing, upravaZmenena, upravaReklamaceZmenena, dokoncitOdlozeneZapisyOprav, detailClaimId, ulozZakrokyHned, detailId, commentDraftByTicket]);
   useEffect(() => { handleCloseDetailRef.current = handleCloseDetail; }, [handleCloseDetail]);
 
   // Escape: zavřít detail/modal; v capture phase + preventDefault, aby v fullscreen neukončil fullscreen
