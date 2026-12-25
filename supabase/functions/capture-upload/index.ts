@@ -50,6 +50,18 @@ const PRIPONY: Record<string, string> = {
   "image/heic": "heic",
 };
 
+/** Neplatné id (22P02) je chyba dotazu, ne výpadek – to dál končí jako „nenalezeno“. */
+const jeVypadek = (chyba: { code?: string } | null) => !!chyba && chyba.code !== "22P02";
+
+/** Výpadek databáze není „nenalezeno“ ani „nemáte oprávnění“: 503 řekne aplikaci, že to má zkusit znovu. */
+function vypadek(chyba: unknown): Response {
+  console.error("[capture-upload] databáze:", chyba);
+  return new Response(
+    JSON.stringify({ error: "Databáze teď neodpovídá. Zkuste to prosím za chvíli znovu." }),
+    { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -82,9 +94,10 @@ serve(async (req) => {
       .select("id, ticket_id, service_id")
       .eq("token", token)
       .gt("expires_at", new Date().toISOString())
-      .single();
+      .maybeSingle();
 
-    if (tokenErr || !row) {
+    if (jeVypadek(tokenErr)) return vypadek(tokenErr);
+    if (!row) {
       return new Response(
         JSON.stringify({ error: "Neplatný nebo vypršený odkaz. Naskenujte QR kód znovu v aplikaci jobi." }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }

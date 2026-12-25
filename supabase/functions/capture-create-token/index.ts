@@ -36,6 +36,18 @@ function generateToken(len = 32): string {
   return token;
 }
 
+/** Neplatné id (22P02) je chyba dotazu, ne výpadek – to dál končí jako „nenalezeno“. */
+const jeVypadek = (chyba: { code?: string } | null) => !!chyba && chyba.code !== "22P02";
+
+/** Výpadek databáze není „nenalezeno“ ani „nemáte oprávnění“: 503 řekne aplikaci, že to má zkusit znovu. */
+function vypadek(chyba: unknown): Response {
+  console.error("[capture-create-token] databáze:", chyba);
+  return new Response(
+    JSON.stringify({ error: "Databáze teď neodpovídá. Zkuste to prosím za chvíli znovu." }),
+    { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -93,12 +105,13 @@ serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      const { data: membership } = await svc
+      const { data: membership, error: clenErr } = await svc
         .from("service_memberships")
         .select("role")
         .eq("service_id", serviceIdParam)
         .eq("user_id", userId)
-        .single();
+        .maybeSingle();
+      if (jeVypadek(clenErr)) return vypadek(clenErr);
       if (!membership) {
         return new Response(
           JSON.stringify({ error: "Nemáte oprávnění k tomuto servisu" }),
@@ -118,22 +131,24 @@ serve(async (req) => {
         .select("id, service_id, branch_id, location_branch_id")
         .eq("id", ticketId)
         .is("deleted_at", null)
-        .single();
+        .maybeSingle();
 
-      if (ticketErr || !ticket) {
+      if (jeVypadek(ticketErr)) return vypadek(ticketErr);
+      if (!ticket) {
         return new Response(
           JSON.stringify({ error: "Zakázka nenalezena" }),
           { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      const { data: membership } = await svc
+      const { data: membership, error: clenErr } = await svc
         .from("service_memberships")
         .select("role")
         .eq("service_id", ticket.service_id)
         .eq("user_id", userId)
-        .single();
+        .maybeSingle();
 
+      if (jeVypadek(clenErr)) return vypadek(clenErr);
       if (!membership) {
         return new Response(
           JSON.stringify({ error: "Nemáte oprávnění k této zakázce" }),
