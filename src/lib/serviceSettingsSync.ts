@@ -21,6 +21,7 @@
  */
 import { supabase } from "./supabaseClient";
 import { sdilenePriStartu } from "./sdileneCteni";
+import { jenPoVypadku, odebirejZmeny } from "./zivyOdber";
 import { tr } from "../i18n/preklad";
 
 export type ServiceConfig = {
@@ -51,7 +52,10 @@ export type NactenyServiceConfig =
  */
 export async function nactiServiceConfig(serviceId: string): Promise<NactenyServiceConfig> {
   const r = await sdilenePriStartu(`service_settings:${serviceId}`, () => nactiZDatabaze(serviceId), (v) => v.stav === "ok");
-  return r.stav === "ok" ? { stav: "ok", config: structuredClone(r.config) } : r;
+  if (r.stav !== "ok") return r;
+  const text = JSON.stringify(r.config);
+  for (const o of odberatele) if (o.serviceId === serviceId && o.videno === null) o.videno = text;
+  return { stav: "ok", config: structuredClone(r.config) };
 }
 
 async function nactiZDatabaze(serviceId: string): Promise<NactenyServiceConfig> {
@@ -144,7 +148,20 @@ export function ulozZmenuCasti<T extends object>(
 /** Událost po úspěšném uložení configu v této záložce (detail: { serviceId, patch }). */
 export const UDALOST_ZMENY_CONFIGU = "jobsheet:service-config-changed";
 
-let poradiKanalu = 0;
+/** Kdo config odebírá a jakou podobu naposledy viděl (null = zatím neví). */
+type Odberatel = { serviceId: string; videno: string | null };
+const odberatele = new Set<Odberatel>();
+
+/** Dočtení po výpadku: ozve se víc odběrů naráz, stačí jim jeden dotaz. */
+const probihaDotazeni = new Map<string, Promise<NactenyServiceConfig>>();
+function dotahniConfig(serviceId: string): Promise<NactenyServiceConfig> {
+  let p = probihaDotazeni.get(serviceId);
+  if (!p) {
+    p = nactiZDatabaze(serviceId).finally(() => probihaDotazeni.delete(serviceId));
+    probihaDotazeni.set(serviceId, p);
+  }
+  return p;
+}
 
 /**
  * Realtime odběr změn configu daného servisu. Vrací funkci na odhlášení.
@@ -159,19 +176,37 @@ export function subscribeServiceConfig(
   jmenoKanalu = "default",
 ): () => void {
   if (!supabase) return () => {};
-  // Pořadové číslo: dvě místa se stejným jménem by dostala jeden společný kanál
-  // a odhlášení jednoho by druhému tiše vypnulo změny od kolegů.
-  poradiKanalu += 1;
-  const channel = supabase
-    .channel(`service_settings:${serviceId}:${jmenoKanalu}:${poradiKanalu}`)
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "service_settings", filter: `service_id=eq.${serviceId}` },
-      (payload: any) => {
-        const config = payload.new?.config;
-        if (config) onChange(config as ServiceConfig);
-      },
-    )
-    .subscribe();
-  return () => { void supabase!.removeChannel(channel); };
+  const odberatel: Odberatel = { serviceId, videno: null };
+  odberatele.add(odberatel);
+  let zruseno = false;
+  // Po výpadku (uspaný počítač, síť) se config dočte. Předá se jen skutečná
+  // změna – jinak by každé škobrtnutí sítě vrátilo rozepsaný formulář v Nastavení.
+  const dotahni = async () => {
+    const r = await dotahniConfig(serviceId);
+    if (zruseno || r.stav !== "ok") return;
+    const text = JSON.stringify(r.config);
+    if (text === odberatel.videno) return;
+    odberatel.videno = text;
+    onChange(structuredClone(r.config));
+  };
+  const odhlasit = odebirejZmeny(
+    `service_settings:${serviceId}:${jmenoKanalu}`,
+    (kanal) =>
+      kanal.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "service_settings", filter: `service_id=eq.${serviceId}` },
+        (payload: any) => {
+          const config = payload.new?.config;
+          if (!config) return;
+          odberatel.videno = JSON.stringify(config);
+          onChange(config as ServiceConfig);
+        },
+      ),
+    jenPoVypadku(() => void dotahni()),
+  );
+  return () => {
+    zruseno = true;
+    odberatele.delete(odberatel);
+    odhlasit();
+  };
 }

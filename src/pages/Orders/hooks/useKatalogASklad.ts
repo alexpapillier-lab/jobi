@@ -5,7 +5,7 @@
  */
 import { seradPodleModelu } from "../../../lib/poradiOprav";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "../../../lib/supabaseClient";
+import { jenPoVypadku, odebirejZmeny } from "../../../lib/zivyOdber";
 import { loadDevicesFromDb } from "../../../lib/devicesDb";
 import { nazevSeZnackou, opravyProZarizeni } from "../../../lib/nazevZarizeni";
 import { loadInventoryFromDb, type Product as SkladProdukt } from "../../../lib/inventoryDb";
@@ -34,21 +34,19 @@ export function useKatalogASklad(activeServiceId: string | null, detailId: strin
       timer = setTimeout(() => { void load(); }, 800);
     };
     void load();
-    const channel = supabase
-      ? supabase
-          .channel(`orders-devices:${activeServiceId}`)
+    const odhlasit = odebirejZmeny(`orders-devices:${activeServiceId}`, (kanal) => kanal
           // Tabulka se jmenuje `repairs`; pod názvem „device_repairs“ žádná
           // neexistuje, takže se odběr tiše navázal a nikdy nic neposlal –
           // změna ceníku se v otevřené zakázce neprojevila až do načtení
           // stránky znovu. Supabase na neznámou tabulku nijak neupozorní.
           .on("postgres_changes", { event: "*", schema: "public", table: "repairs", filter: `service_id=eq.${activeServiceId}` }, scheduleReload)
-          .on("postgres_changes", { event: "*", schema: "public", table: "device_models", filter: `service_id=eq.${activeServiceId}` }, scheduleReload)
-          .subscribe()
-      : null;
+          .on("postgres_changes", { event: "*", schema: "public", table: "device_models", filter: `service_id=eq.${activeServiceId}` }, scheduleReload),
+    // Cena změněná, zatímco počítač spal, se jinak v příjmu ukázala až po obnovení stránky.
+    jenPoVypadku(scheduleReload));
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      if (channel && supabase) void supabase.removeChannel(channel);
+      odhlasit();
     };
   }, [activeServiceId]);
   /**

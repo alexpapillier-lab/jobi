@@ -12,6 +12,7 @@
 import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { primyZapis } from "./frontaZapisu";
 import { supabase } from "./supabaseClient";
+import { jenPoVypadku, odebirejZmeny } from "./zivyOdber";
 import type { CompanyData } from "./companyData";
 
 export type Branch = {
@@ -221,14 +222,9 @@ export async function setMemberBranches(serviceId: string, userId: string, branc
 }
 
 export function subscribeBranches(serviceId: string, onChange: () => void): () => void {
-  if (!supabase) return () => {};
-  const channel = supabase
-    .channel(`branches:${serviceId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "branches", filter: `service_id=eq.${serviceId}` }, () => onChange())
-    .subscribe();
-  return () => {
-    try { supabase?.removeChannel(channel); } catch { /* ignore */ }
-  };
+  return odebirejZmeny(`branches:${serviceId}`, (kanal) =>
+    kanal.on("postgres_changes", { event: "*", schema: "public", table: "branches", filter: `service_id=eq.${serviceId}` }, () => onChange()),
+  jenPoVypadku(onChange));
 }
 
 function humanizeBranchError(msg: string): string {
