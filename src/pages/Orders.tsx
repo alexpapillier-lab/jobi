@@ -1518,12 +1518,12 @@ export default function Orders({
     const completedAt = isFinal(next) ? new Date().toISOString() : null;
     setCloudClaims((p) =>
       p.map((c) =>
-        c.id === claimId ? { ...c, status: next, ...(completedAt ? { completed_at: completedAt } : {}) } : c
+        c.id === claimId ? { ...c, status: next, completed_at: completedAt } : c
       )
     );
-    const ok = await updateClaimStatus(claimId, next, completedAt ?? undefined, prev?.code ?? undefined);
+    const ok = await updateClaimStatus(claimId, next, completedAt, prev?.code ?? undefined);
     if (!ok && prev) {
-      setCloudClaims((p) => p.map((c) => (c.id === claimId ? { ...c, status: prev.status } : c)));
+      setCloudClaims((p) => p.map((c) => (c.id === claimId ? { ...c, status: prev.status, completed_at: prev.completed_at } : c)));
     }
     // Automatický tisk podle Nastavení → JobiDocs a automatický tisk: přijetí
     // a vydání reklamace při přepnutí do zvoleného stavu. Jen po úspěšné změně

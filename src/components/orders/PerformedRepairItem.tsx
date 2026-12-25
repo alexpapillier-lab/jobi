@@ -541,7 +541,15 @@ function HodinovaPraceUprava({
         <div style={{ display: "flex", gap: 6 }}>
           <button
             type="button"
-            onClick={() => onUlozit({ hodiny: h, sazba: sz, technik: technik.trim() || undefined, price: cena, estimatedTime: Math.round(h * 60) })}
+            onClick={() => onUlozit({
+              hodiny: h,
+              sazba: sz,
+              technik: technik.trim() || undefined,
+              // Účet patří ke jménu: po přepsání technika by se práce ve statistikách dál počítala původnímu.
+              ...(technik.trim() !== (repair.technik ?? "").trim() ? { technikUserId: undefined } : {}),
+              price: cena,
+              estimatedTime: Math.round(h * 60),
+            })}
             disabled={!(h > 0 && sz > 0)}
             style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
           >

@@ -120,6 +120,8 @@ export function SmsChat({
     setInputStav(text);
     ulozKonceptSms(klicKonceptu, text);
   }, [klicKonceptu]);
+  const inputRef = useRef(input);
+  useEffect(() => { inputRef.current = input; }, [input]);
   /** Místa z rychlé odpovědi, která nešlo doplnit („[Celková cena]“) – upozornění pod polem. */
   // U obnoveného konceptu se poznají podle hranatých závorek, upozornění se jinam neukládá.
   const [chybiUdaje, setChybiUdaje] = useState<string[]>(() => input.match(/\[[^\]\n]+\]/g) ?? []);
@@ -543,14 +545,16 @@ export function SmsChat({
       });
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      setInput(body);
+      // Mezitím rozepsaná další zpráva se nesmí přepsat – vrácený text jde před ni.
+      const mezitim = nactiKonceptSms(klicKonceptu) || inputRef.current;
+      setInput(mezitim.trim() ? `${body}\n${mezitim}` : body);
       const msg = e instanceof Error ? e.message : tr("Zpráva se neodeslala");
       showToast(msg, "error");
       console.error("[SmsChat] send error", e);
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva, setInput]);
+  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva, setInput, klicKonceptu]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
