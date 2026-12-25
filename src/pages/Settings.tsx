@@ -2041,7 +2041,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           <Card data-tour="settings-statusy-seznam">
             <div style={{ fontWeight: 900, fontSize: "var(--text-base)", marginBottom: "var(--space-2)", color: "var(--text)" }}>{tr("Existující statusy")}</div>
             <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: 12 }}>
-              {tr("Fallback status (nelze smazat):")} <b>{fallbackKey}</b>
+              {tr("Výchozí status „{nazev}“ smazat nejde. Použije se u zakázky, která žádný platný status nemá.", { nazev: statuses.find((s) => s.key === fallbackKey)?.label ?? fallbackKey })}
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -2092,7 +2092,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                       variant="danger"
                       onClick={() => setStatusToDelete(s)}
                       disabled={s.key === fallbackKey}
-                      title={s.key === fallbackKey ? tr("Fallback status nelze smazat") : tr("Smazat status")}
+                      title={s.key === fallbackKey ? tr("Výchozí status nelze smazat") : tr("Smazat status")}
                     >
                       {tr("Smazat")}
                     </Button>

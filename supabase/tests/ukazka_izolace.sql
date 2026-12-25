@@ -221,12 +221,13 @@ update public.tickets set status = 'completed' where id in ('e0000000-0000-0000-
 select testy.ukazka_prihlasit();
 set local role authenticated;
 -- V celém výsledku statistik není ani jedna stopa po ukázce: její oprava
--- má cenu 5000, skutečná 1000.
-select testy.rovno(false, public.statistiky_prehled(array['e0000000-0000-0000-0000-000000000001'::uuid])::text like '%5000%',
+-- má cenu 5000, skutečná 1000. Hledá se jen hodnota v JSON (za dvojtečkou):
+-- samotné „5000“ se občas trefilo do náhodného ID pobočky.
+select testy.rovno(false, public.statistiky_prehled(array['e0000000-0000-0000-0000-000000000001'::uuid])::text like '%: 5000%',
   '5 statistiky_prehled bez ukázky');
-select testy.rovno(true, public.statistiky_prehled(array['e0000000-0000-0000-0000-000000000001'::uuid])::text like '%1000%',
+select testy.rovno(true, public.statistiky_prehled(array['e0000000-0000-0000-0000-000000000001'::uuid])::text like '%: 1000%',
   '5 statistiky_prehled se skutečnou zakázkou');
-select testy.rovno(false, public.statistiky_technici(array['e0000000-0000-0000-0000-000000000001'::uuid])::text like '%5000%',
+select testy.rovno(false, public.statistiky_technici(array['e0000000-0000-0000-0000-000000000001'::uuid])::text like '%: 5000%',
   '5 statistiky_technici bez ukázky');
 reset role;
 select testy.rovno(3::bigint, (select count(*) from pg_proc where proname in ('statistiky_prehled', 'statistiky_technici', 'odmeny_polozky_zive') and prosrc ~ 'not t\.ukazka'),
