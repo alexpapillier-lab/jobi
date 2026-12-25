@@ -5,7 +5,7 @@ import { reportSilent } from "../../lib/reportError";
 import { nactiZakazkySDilemNaCeste } from "../../lib/dilyNaCeste";
 import { nactiKanaly, nactiNeprectene } from "../../lib/chat";
 import { UDALOST_ZMENY_CONFIGU, loadServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
-import type { Rezervace } from "../../lib/rezervace";
+import { SLOUPCE_REZERVACE, type Rezervace } from "../../lib/rezervace";
 import {
   mapujZakazkuDnes,
   type ZakazkaDnes,
@@ -33,7 +33,6 @@ const SLOUPCE = "id,code,title,status,customer_name,created_at,updated_at,expect
 /** Stav cenové nabídky je portálový sloupec – stará databáze ho nemusí mít. */
 const SLOUPCE_S_NABIDKOU = `${SLOUPCE},quote_status`;
 /** Stejné sloupce jako lib/rezervace – příjem se z nich předvyplní. */
-const SLOUPCE_REZERVACI = "id, service_id, status, customer_name, customer_phone, customer_email, device_label, repair_name, repair_id, repair_ids, model_name, price_estimate, duration_min, note, preferred_at, ticket_id, created_at, oznameni";
 /** Pojistka, kdyby realtime zprávu ztratil. */
 const OBNOVA_MS = 5 * 60_000;
 
@@ -138,14 +137,14 @@ export function useDnesData({
       // Dnešní (nové i potvrzené) + všechny nové, které čekají na potvrzení.
       const [dnes, nove] = await Promise.all([
         (supabase.from("bookings") as Dotaz)
-          .select(SLOUPCE_REZERVACI)
+          .select(SLOUPCE_REZERVACE)
           .eq("service_id", serviceId)
           .in("status", ["new", "confirmed"])
           .gte("preferred_at", od.toISOString())
           .lt("preferred_at", doo.toISOString())
           .order("preferred_at", { ascending: true }),
         (supabase.from("bookings") as Dotaz)
-          .select(SLOUPCE_REZERVACI)
+          .select(SLOUPCE_REZERVACE)
           .eq("service_id", serviceId)
           .eq("status", "new")
           .order("created_at", { ascending: false })

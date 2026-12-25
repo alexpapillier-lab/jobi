@@ -43,7 +43,7 @@ import { Timeline } from "./Calendar/Timeline";
 import { OsaPoDnech } from "./Calendar/OsaPoDnech";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { RezervacePanel, otevritRezervaci, useRezervace } from "./Calendar/Rezervace";
-import { kolizeRezervaci, intervalRezervace, type Rezervace } from "../lib/rezervace";
+import { casTerminu, kolizeRezervaci, intervalRezervace, jeKdykoliv, type Rezervace } from "../lib/rezervace";
 import {
   posunMesic,
   addDays,
@@ -56,6 +56,7 @@ import {
   pluralTerminy,
   terminyPoDnech,
   readStoredMainView,
+  startOfDay,
   startOfWeek,
   storeMainView,
   type CalendarItem,
@@ -490,11 +491,13 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
     }
 
     /* Otevřené rezervace s termínem – návštěva od termínu po dobu opravy
-       (aspoň 30 min). Bez termínu zůstávají jen v seznamu nahoře. */
+       (aspoň 30 min), „kdykoliv“ přes celý den. Bez termínu zůstávají jen v seznamu nahoře. */
     const kolize = kolizeRezervaci(rezervace);
     for (const r of rezervace) {
       if (r.status !== "new" && r.status !== "confirmed") continue;
-      const i = intervalRezervace(r);
+      const celyDen = jeKdykoliv(r);
+      const konecDne = celyDen ? casTerminu(r) : null;
+      const i: [number, number] | null = konecDne !== null ? [konecDne, konecDne] : intervalRezervace(r);
       if (!i) continue;
       out.push({
         type: "booking",
@@ -504,7 +507,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         deviceLabel: r.model_name || r.device_label || "—",
         issue: (r.repair_name || "").slice(0, 80) || "—",
         customerName: r.customer_name || "—",
-        createdAt: new Date(i[0]),
+        createdAt: celyDen ? startOfDay(new Date(i[0])) : new Date(i[0]),
         expectedAt: new Date(i[0]),
         completedAt: null,
         statusKey: null,
@@ -515,6 +518,7 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         isBooking: true,
         kolize: kolize.get(r.id)?.length ?? 0,
         konec: new Date(i[1]),
+        celyDen,
       });
     }
     return out;

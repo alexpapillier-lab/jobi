@@ -220,3 +220,22 @@ test("zákazník si přes odkaz z e-mailu změní termín – servis to vidí v 
   await expect(radek.locator("[data-zmena-zakaznika]")).toContainText("Zákazník sám přesunul termín", { timeout: 30_000 });
   await expect(radek).toContainText("Nová");
 });
+
+test("„Kdykoliv během otevírací doby“: servis vidí den a „kdykoliv“, ne čas otevření", async ({ page, request }) => {
+  const zakaznik = testovaciJmeno("Kdykoliv");
+  const zavreno: string[] = (await (await request.get(`${FUNKCE}?service=e2e-servis`)).json()).zavreno ?? [];
+  const den = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  while (!jePracovniDenCz(den.toISOString().slice(0, 10)) || zavreno.includes(den.toISOString().slice(0, 10))) den.setUTCDate(den.getUTCDate() + 1);
+  // 9:00 UTC = 10:00 nebo 11:00 v Praze, vždy v otevírací době.
+  const odpoved = await request.post(FUNKCE, {
+    data: { service: "e2e-servis", name: zakaznik, phone: "+420777555337", device: "iPad (kdykoliv)", preferred_at: `${den.toISOString().slice(0, 10)}T09:00:00Z`, preferred_any_time: true },
+  });
+  test.skip(odpoved.status() === 429, "Vyčerpaný hodinový limit veřejných rezervací (10/hod z adresy).");
+  expect(odpoved.status()).toBe(201);
+
+  await prihlasSe(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "calendar" } })));
+  const radek = page.getByRole("region", { name: "Rezervace z webu" }).locator("li", { hasText: zakaznik });
+  await expect(radek).toContainText(`${den.getUTCDate()}. ${den.getUTCMonth() + 1}. kdykoliv`, { timeout: 30_000 });
+  await expect(radek).not.toContainText(/1[01]:00/);
+});

@@ -63,6 +63,7 @@ type Radek = {
   repair_id: string | null;
   repair_ids: string[] | null;
   preferred_at: string | null;
+  preferred_kdykoliv: boolean;
   duration_min: number | null;
   created_at: string;
   historie: ZaznamHistorie[] | null;
@@ -87,7 +88,7 @@ serve(async (req) => {
 
   const { data, error } = await svc
     .from("bookings")
-    .select("id, service_id, status, customer_name, customer_phone, device_label, model_name, repair_name, repair_id, repair_ids, preferred_at, duration_min, created_at, historie")
+    .select("id, service_id, status, customer_name, customer_phone, device_label, model_name, repair_name, repair_id, repair_ids, preferred_at, preferred_kdykoliv, duration_min, created_at, historie")
     .eq("zmena_token", token)
     .maybeSingle();
   if (error) return json({ error: "Něco se nepovedlo. Zkuste to prosím za chvíli znovu." }, 500);
@@ -102,7 +103,7 @@ serve(async (req) => {
   const servis = kontaktZConfigu(config, (servisRow as { name?: unknown } | null)?.name);
   const nastaveni = nastaveniZConfigu(config.rezervace);
   const ted = new Date();
-  let moznost = muzeZmenit(r, ted);
+  let moznost = muzeZmenit(r, ted, nastaveni.do);
   // Vypnutý nebo zamčený servis: zákazník vidí rezervaci, měnit ji musí telefonem.
   if (moznost.ok && ((servisRow as { active?: boolean } | null)?.active === false || (await zamceniServisu(svc, r.service_id)).zamceno)) {
     moznost = { ok: false, duvod: "Změnu teď prosím domluvte přímo se servisem." };
@@ -113,6 +114,8 @@ serve(async (req) => {
       servis: { name: servis.name, telefon: servis.telefon, email: servis.email, adresa: servis.adresa },
       rezervace: {
         termin: r.preferred_at,
+        // Jen den („Kdykoliv během otevírací doby“) – čas v termínu není skutečný.
+        kdykoliv: !!r.preferred_at && r.preferred_kdykoliv,
         stav: r.status,
         zarizeni: r.model_name || r.device_label,
         oprava: r.repair_name && (r.repair_id || (r.repair_ids ?? []).length > 0) ? r.repair_name : null,
@@ -146,14 +149,16 @@ serve(async (req) => {
     const mimo = chybaTerminu(d, nastaveni);
     if (mimo) return json({ error: mimo }, 400);
     novyTermin = d.toISOString();
-    if (r.preferred_at && new Date(r.preferred_at).getTime() === d.getTime()) return json({ error: "To je stejný termín, jaký už máte." }, 400);
+    // Z „kdykoliv“ na konkrétní čas otevření je změna, i když je okamžik stejný.
+    if (r.preferred_at && !r.preferred_kdykoliv && new Date(r.preferred_at).getTime() === d.getTime()) return json({ error: "To je stejný termín, jaký už máte." }, 400);
   }
 
-  const zaznam: ZaznamHistorie = { at: ted.toISOString(), kdo: "zakaznik", akce: akce === "zrusit" ? "zrusil" : "presunul", z: r.preferred_at, na: novyTermin };
+  const zaznam: ZaznamHistorie = { at: ted.toISOString(), kdo: "zakaznik", akce: akce === "zrusit" ? "zrusil" : "presunul", z: r.preferred_at, na: novyTermin, ...(r.preferred_at && r.preferred_kdykoliv ? { z_kdykoliv: true } : {}) };
   const zmena: Record<string, unknown> = { historie: [...(r.historie ?? []), zaznam] };
   if (akce === "zrusit") zmena.status = "cancelled";
   else {
     zmena.preferred_at = novyTermin;
+    zmena.preferred_kdykoliv = false;
     // Nový termín musí servis znovu potvrdit; připomínka poběží pro nový termín.
     zmena.status = "new";
     zmena.pripominka_at = null;

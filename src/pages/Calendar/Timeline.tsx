@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { barvyPruhu } from "../../lib/barvyStavu";
-import { computeTimelineRange, formatFull, formatTime, isOverdue, type CalendarItem, type TimelineView } from "./model";
+import { computeTimelineRange, formatFull, formatTime, formatWeekdayDay, isOverdue, type CalendarItem, type TimelineView } from "./model";
 import { tr } from "../../i18n/preklad";
 import { datumText } from "../../i18n/format";
 
@@ -429,7 +429,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
             <div style={{ marginBottom: 2 }}><strong>{tr("Zákazník:")}</strong> {hovered.bar.item.customerName}</div>
             <div style={{ marginBottom: 2 }}><strong>{tr("Status:")}</strong> {hovered.bar.item.statusLabel}</div>
             <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 4 }}>
-              {formatFull(hovered.bar.start)} → {hovered.bar.hasUnknownEnd ? tr("bez termínu") : formatFull(hovered.bar.end)}
+              {hovered.bar.item.celyDen ? tr("{den} kdykoliv", { den: formatWeekdayDay(hovered.bar.start) }) : <>{formatFull(hovered.bar.start)} → {hovered.bar.hasUnknownEnd ? tr("bez termínu") : formatFull(hovered.bar.end)}</>}
             </div>
           </div>,
           document.body

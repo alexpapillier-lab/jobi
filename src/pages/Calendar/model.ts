@@ -40,6 +40,8 @@ export type CalendarItem = {
   kolize?: number;
   /** Rezervace: konec návštěvy (termín + délka opravy) – konec pruhu na časové ose. */
   konec?: Date;
+  /** Rezervace na den bez hodiny („kdykoliv“): expectedAt i konec jsou konec dne a čas se nikde neukazuje. */
+  celyDen?: boolean;
   /** Přidělený technik (user id) – jen zakázky. */
   assignedTo?: string | null;
 };
@@ -97,6 +99,12 @@ export function isSameDay(a: Date, b: Date): boolean {
 
 export function formatTime(d: Date): string {
   return casText(d);
+}
+
+/** Čas položky v kalendáři: „14:30“, rezervace „14:30–15:00“, rezervace jen na den „kdykoliv“. */
+export function casPolozky(item: CalendarItem, kdy: Date): string {
+  if (item.celyDen) return tr("kdykoliv");
+  return item.isBooking && item.konec ? `${formatTime(kdy)}–${formatTime(item.konec)}` : formatTime(kdy);
 }
 
 /** „6. 9.“ */

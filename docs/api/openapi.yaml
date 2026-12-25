@@ -135,6 +135,7 @@ paths:
                 repair_id: { type: string, format: uuid, description: "Oprava z ceníku (`/catalog` → repairs[].id); název a cena se berou z ceníku" }
                 model_id: { type: string, format: uuid, description: "Model z ceníku (`/catalog` → models[].id)" }
                 preferred_at: { type: string, format: date-time, description: Přání termínu; prázdné = kdykoliv }
+                preferred_any_time: { type: boolean, description: "Zákazník přijde kdykoliv během otevírací doby v den z `preferred_at`. Čas v `preferred_at` pak musí být v otevírací době, ale servis místo něj uvidí „kdykoliv“. Bez pole platí konkrétní čas." }
                 note: { type: string, maxLength: 1000 }
                 web: { type: string, description: Skryté pole proti robotům – nechte prázdné }
       responses:

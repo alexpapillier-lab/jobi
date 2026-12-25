@@ -1,6 +1,6 @@
 import { Fragment, useMemo } from "react";
 import { barvyPruhu } from "../../lib/barvyStavu";
-import { addDays, computeTimelineRange, formatTime, isOverdue, isoDen, isSameDay, nazevDne, type CalendarItem, type TimelineView } from "./model";
+import { addDays, casPolozky, computeTimelineRange, formatTime, isOverdue, isoDen, isSameDay, nazevDne, type CalendarItem, type TimelineView } from "./model";
 import { tr } from "../../i18n/preklad";
 
 /**
@@ -65,7 +65,7 @@ export function OsaSeznam({ items, view, baseDate, now, onOpen }: {
                 const barvy = item.isBooking
                   ? { background: "var(--info-soft)", color: "var(--info-text)" }
                   : barvyPruhu(item.statusBg || "var(--accent)", item.statusFg);
-                const cas = item.isBooking && item.konec ? `${formatTime(kdy)}–${formatTime(item.konec)}` : formatTime(kdy);
+                const cas = casPolozky(item, kdy);
                 return (
                   <Fragment key={`${item.type}-${item.id}`}>
                     {pred && <div className="kl-osa-ted">{tr("teď {cas}", { cas: formatTime(now) })}</div>}

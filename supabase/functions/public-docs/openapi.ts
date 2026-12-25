@@ -241,6 +241,10 @@ export const POPIS = {
                     "format": "date-time",
                     "description": "Přání termínu; prázdné = kdykoliv"
                   },
+                  "preferred_any_time": {
+                    "type": "boolean",
+                    "description": "Zákazník přijde kdykoliv během otevírací doby v den z `preferred_at`. Čas v `preferred_at` pak musí být v otevírací době, ale servis místo něj uvidí „kdykoliv“. Bez pole platí konkrétní čas."
+                  },
                   "note": {
                     "type": "string",
                     "maxLength": 1000
