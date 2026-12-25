@@ -664,7 +664,7 @@ export default function Customers({
         existujiciTelefony={new Set(customers.map((c) => normalizePhone(c.phone)).filter((p): p is string => !!p))}
         onHotovo={(v) => {
           setReloadTick((t) => t + 1);
-          showToast(v.novych > 0 ? trN(v.novych, "Založeno {n} zákazníků", "Založeno {n} zákazníků", "Založeno {n} zákazníků") : tr("Žádný nový zákazník"), v.chyb > 0 ? "error" : "success");
+          showToast(v.novych > 0 ? trN(v.novych, "Založen {n} zákazník", "Založeni {n} zákazníci", "Založeno {n} zákazníků") : tr("Žádný nový zákazník"), v.chyb > 0 ? "error" : "success");
         }}
       />
 

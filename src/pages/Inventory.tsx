@@ -1491,7 +1491,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
       rezervovano: (id) => reservations.get(id) ?? 0,
     });
     stahnoutSoubor(csv, `sklad-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
-    showToast(tr("Exportováno {pocet} dílů", { pocet: filteredProducts.length }), "success");
+    showToast(trN(filteredProducts.length, "Exportován {n} díl", "Exportovány {n} díly", "Exportováno {n} dílů"), "success");
   };
 
   const addWarehouse = (name: string) => {

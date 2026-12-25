@@ -242,7 +242,7 @@ export function ImportZakazniku({
                 {priprava.prazdnych > 0 ? <> · {tr("{pocet} prázdných řádků", { pocet: priprava.prazdnych })}</> : null}
               </div>
               <Button variant="primary" onClick={() => void importovat()} disabled={bezi || !maJmeno || priprava.novych + priprava.bezTelefonu === 0}>
-                {bezi ? tr("Importuji… {postup} %", { postup }) : trN(priprava.novych + priprava.bezTelefonu, "Importovat {n} zákazníků", "Importovat {n} zákazníků", "Importovat {n} zákazníků")}
+                {bezi ? tr("Importuji… {postup} %", { postup }) : trN(priprava.novych + priprava.bezTelefonu, "Importovat {n} zákazníka", "Importovat {n} zákazníky", "Importovat {n} zákazníků")}
               </Button>
             </div>
           </>
