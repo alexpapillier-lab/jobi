@@ -2088,7 +2088,7 @@
   "Vymazat hledání": "Clear search",
   "Vymazat hledání (Esc)": "Clear search (Esc)",
   "Vymazat hlášky": "Clear messages",
-  "Vyplní se samo při vydání zakázky podle záruky oprav.": "Filled in automatically at handover, based on the repair warranty.",
+  "Vyplní se samo při vydání zakázky podle záruky oprav. Datum, které tu zadáte před vydáním, zůstane.": "Filled in automatically at handover, based on the repair warranty. A date you enter before handover stays.",
   "Vyplněno – přejít na krok": "Complete – go to this step",
   "Vyplňte název posledního zákroku": "Enter a name for the last task",
   "Vyplňte zařízení.": "Enter the device.",

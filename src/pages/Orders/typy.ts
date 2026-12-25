@@ -185,6 +185,8 @@ export type DeviceRow = {
   deviceFields?: HodnotyPoli;
 };
 export type NewOrderDraft = {
+  /** Odkaz na fotky nafocené telefonem k tomuhle konceptu (capture-*-draft). */
+  fotoToken?: string;
   customerId?: string;
   customerName: string;
   customerPhone: string;

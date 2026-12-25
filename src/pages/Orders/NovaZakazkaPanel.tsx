@@ -1026,6 +1026,8 @@ export function NovaZakazkaPanel({
                         setDraftCapturePreviewUrls([]);
                         setDraftCaptureLiveCount(0);
                         draftCaptureTokenRef.current = data.token;
+                        const fotoToken = data.token;
+                        setNewDraft((p) => ({ ...p, fotoToken }));
                       }
                       if (data.url) {
                         setCaptureQRItems([{ deviceLabel: tr("Přijímací fotky (před vytvořením zakázky)"), url: popisDoOdkazu(data.url, { servis: serviceName }) }]);

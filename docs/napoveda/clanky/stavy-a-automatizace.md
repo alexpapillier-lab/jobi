@@ -66,7 +66,7 @@ Jobi pozná způsob předání podle textu na zakázce: „Poštou“, „Pomoc�
 ## Hotová pravidla na jedno kliknutí
 
 - **Připomínka vyzvednutí** – když zakázka leží ve stavu k vyzvednutí 3 dny, pošle SMS a každé 3 dny ji zopakuje.
-- **Nabídka bez odpovědi** – když zákazník 2 dny neschválí cenovou nabídku, pošle mu odkaz znovu.
+- **Nabídka bez odpovědi** – když zákazník 2 dny neschválí cenovou nabídku, pošle mu odkaz znovu. Kdo už v portálu rozhodl, zprávu nedostane. Stejnou podmínku (**Jen dokud zákazník nerozhodl o odeslané cenové nabídce**) můžete zapnout u kteréhokoli pravidla; u dřív uloženého pravidla ji zaškrtněte ručně.
 
 Obě po přidání upravíte jako jakékoli jiné pravidlo. Žádost o recenzi po vydání zakázky má vlastní kartu se zpožděním, denním oknem a limitem, aby stálý zákazník nedostával žádost ke každé opravě. Volba **Každému zákazníkovi jen jednou** pošle žádost stejnému zákazníkovi (podle karty, telefonu i e-mailu) jen jednou za celou dobu. Volba **Jen u osobních zakázek** vynechá zakázky převedené z webové objednávky – hodnocení jim jobi nepošle vůbec (ani SMS, ani e-mailem), hodí se, když ho u objednávek z webu posílá váš web.
 

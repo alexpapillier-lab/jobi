@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { showToast } from "./Toast";
-import { novyKlicPozadavku } from "../lib/idempotence";
+import { klicOdeslani, odeslaniPotvrzeno } from "../lib/idempotence";
 import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, type KlientPrecteni } from "../lib/smsPrecteni";
 import { poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
 import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
@@ -478,7 +478,8 @@ export function SmsChat({
       if (!token) {
         throw new Error(tr("Nejste přihlášeni"));
       }
-      const idempotencyKey = novyKlicPozadavku();
+      const otisk = `${serviceId}|${phoneNorm}|${body}`;
+      const idempotencyKey = klicOdeslani(otisk);
       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
         method: "POST",
         headers: {
@@ -496,19 +497,21 @@ export function SmsChat({
         }),
       });
       const raw = await res.text();
-      let data: { error?: string; detail?: string; message_id?: string; conversation_id?: string; status?: string | null } = {};
+      let data: { error?: string; detail?: string; uncertain?: boolean; message_id?: string; conversation_id?: string; status?: string | null } = {};
       try {
         if (raw) data = JSON.parse(raw);
       } catch {
         if (!res.ok) data = { error: raw || `HTTP ${res.status}` };
       }
       if (!res.ok) {
-        const msg = (data.detail ?? data.error ?? raw) || tr("Chyba {kod}", { kod: res.status });
+        // Nejisté odeslání: varování „možná odešla“ je důležitější než technický detail.
+        const msg = (data.uncertain ? data.error : data.detail ?? data.error ?? raw) || tr("Chyba {kod}", { kod: res.status });
         throw new Error(msg);
       }
       const errMsg = data.error;
       if (errMsg) throw new Error(data.detail ? `${errMsg}: ${data.detail}` : errMsg);
 
+      odeslaniPotvrzeno(otisk);
       const messageId = data.message_id;
       const newConvId = data.conversation_id;
       if (newConvId && !conversationId) {

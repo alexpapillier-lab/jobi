@@ -156,6 +156,7 @@ export function isDraftDirty(d: NewOrderDraft) {
   for (const k of ["customerId", "customerName", "customerPhone", "customerEmail", "addressStreet", "addressCity", "addressZip", "company", "ico", "customerInfo"]) {
     if (norm((d as any)[k]) !== norm((def as any)[k])) return true;
   }
+  if (d.fotoToken) return true;
   if ((d.diagnosticPhotosBefore?.length ?? 0) !== (def.diagnosticPhotosBefore?.length ?? 0)) return true;
   if (d.devices.length !== def.devices.length) return true;
   for (let i = 0; i < d.devices.length; i++) {

@@ -430,6 +430,9 @@
       });
       card.appendChild(ul);
     }
+    // Sleva zakázky: bez ní by součet položek neseděl s částkou ke schválení.
+    const slevaNabidky = items.reduce(function (s, i) { return s + (Number(i.price) || 0); }, 0) - (Number(quote.amount) || 0);
+    if (items.length && slevaNabidky >= 0.01) card.appendChild(h('div', { class: 'quote-discount' }, [h('span', { text: 'Sleva' }), h('span', { text: '−' + fmtMoney(slevaNabidky) })]));
     card.appendChild(h('div', { class: 'quote-total' }, [h('span', { text: 'Celkem' }), h('span', { class: 'quote-amount', text: fmtMoney(quote.amount) })]));
     if (quote.note && quote.status === 'sent') card.appendChild(h('p', { class: 'quote-note', text: str(quote.note) }));
     if (quote.sentAt && quote.status === 'sent') card.appendChild(h('p', { class: 'card-note mt', text: 'Odesláno ' + fmtDateTime(quote.sentAt) }));

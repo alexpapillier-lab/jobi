@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
@@ -34,6 +34,7 @@ export function ZaplatitZakazku({
   serviceId,
   branchId,
   stav,
+  verze,
   nastaveni,
 }: {
   ticketId: string;
@@ -41,6 +42,8 @@ export function ZaplatitZakazku({
   branchId: string | null;
   /** Aktuální stav zakázky (klíč) – po zaplacení se může přepnout. */
   stav: string | null;
+  /** Otisk ceny zakázky (opravy, sleva, verze) – po změně se částka načte znovu. */
+  verze: string;
   nastaveni: NastaveniPokladny;
 }) {
   const { activeBranchId } = useBranches();
@@ -51,14 +54,18 @@ export function ZaplatitZakazku({
   const { nastaveni: eetNastaveni } = useEetNastaveni(serviceId);
   const eetAktivni = eetVJobiZapnuta(eetNastaveni);
 
-  const nacti = useCallback(async () => {
+  const [oteviram, setOteviram] = useState(false);
+
+  const nacti = useCallback(async (): Promise<boolean> => {
     try {
       const [p, z] = await Promise.all([nactiPokladny(serviceId), nactiPolozkuZakazky(serviceId, ticketId)]);
       setPokladny(p);
       setPolozka(z);
+      return !!z;
     } catch {
       // Bez pokladny nebo spojení se tlačítko prostě neukáže; Pokladna samotná chybu ohlásí.
       setPolozka(null);
+      return false;
     }
   }, [serviceId, ticketId]);
 
@@ -66,6 +73,23 @@ export function ZaplatitZakazku({
     setPolozka(null);
     void nacti();
   }, [nacti, stav]);
+
+  // Změna opravy nebo slevy se ukládá na pozadí: částku načíst, až je zapsaná.
+  const prvniVerze = useRef(true);
+  useEffect(() => {
+    if (prvniVerze.current) { prvniVerze.current = false; return; }
+    const t = setTimeout(() => void nacti(), 1200);
+    return () => clearTimeout(t);
+  }, [nacti, verze]);
+
+  /** Do okna platby jde vždy čerstvá cena, ne ta z otevření detailu. */
+  const otevri = async () => {
+    setOteviram(true);
+    const ok = await nacti();
+    setOteviram(false);
+    if (ok) setOtevreno(true);
+    else showToast("Částku k zaplacení se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.", "error");
+  };
 
   /* Pokladny pobočky zakázky; zakázka bez pobočky (nebo servis bez poboček) → všechny. */
   const pobocka = branchId ?? activeBranchId;
@@ -143,11 +167,11 @@ export function ZaplatitZakazku({
   return (
     <>
       {zaplaceno ? (
-        <Button variant="soft" onClick={() => setOtevreno(true)} title="Zakázka je zaplacená v pokladně – klepnutím přijmete další platbu (např. doplatek)">
+        <Button variant="soft" disabled={oteviram} onClick={() => void otevri()} title="Zakázka je zaplacená v pokladně – klepnutím přijmete další platbu (např. doplatek)">
           ✓ Zaplaceno {kc(polozka.zaplaceno)}
         </Button>
       ) : (
-        <Button variant="primary" onClick={() => setOtevreno(true)} title="Zapíše platbu do pokladny">
+        <Button variant="primary" disabled={oteviram} onClick={() => void otevri()} title="Zapíše platbu do pokladny">
           {polozka.zbyva > 0 ? `Zaplatit ${kc(polozka.zbyva)}` : "Zaplatit"}
         </Button>
       )}

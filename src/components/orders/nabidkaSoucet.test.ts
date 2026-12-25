@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { soucetPolozek } from "./QuoteBuilder";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QuoteBuilder, soucetPolozek } from "./QuoteBuilder";
 import type { QuoteItem } from "../../lib/portal";
 
 const polozka = (o: Partial<QuoteItem>): QuoteItem => ({ id: "p1", name: "Oprava", ...o });
@@ -75,5 +77,15 @@ describe("součet položek cenové nabídky", () => {
   it("hodinová práce jde do součtu jako hotová částka, hodiny se znovu nenásobí", () => {
     const hodinovka = polozka({ id: "h", name: "Práce technika", type: "hourly", hodiny: 2.5, sazba: 600, price: 1500 });
     expect(soucetPolozek([hodinovka])).toBe(1500);
+  });
+});
+
+describe("sleva zakázky v nabídce", () => {
+  it("zákazník schvaluje cenu po slevě, stejnou jako v detailu", () => {
+    const polozky = [{ id: "1", name: "Displej", price: 1500 }] as Parameters<typeof soucetPolozek>[0];
+    const html = renderToStaticMarkup(createElement(QuoteBuilder, { items: polozky, onChange: () => {}, slevaTyp: "amount", slevaHodnota: 333.33 }));
+    const text = html.replace(/<[^>]+>/g, "|").replace(/\s/g, " ");
+    expect(text).toContain("Sleva");
+    expect(text).toMatch(/1 166,67/);
   });
 });

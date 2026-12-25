@@ -621,3 +621,13 @@ export function reklamaceNaZakazku(claim: WarrantyClaimRow, p: PodkladyPrevodu =
     },
   };
 }
+
+/**
+ * Čas přijetí a z něj dopočtený termín se při každém kliknutí na Vytvořit
+ * liší. Do otisku pokusu nepatří, jinak by opakování po výpadku založilo
+ * reklamaci podruhé. Termín, který člověk zadal sám, v otisku zůstává.
+ */
+export function bezCasuPrijmu(r: { received_at?: string | null; expected_completion_at?: string | null }): { received_at: null; expected_completion_at: string | null } {
+  const dopocteny = !!r.received_at && r.expected_completion_at === vychoziTerminVyrizeni(new Date(r.received_at));
+  return { received_at: null, expected_completion_at: dopocteny ? null : r.expected_completion_at ?? null };
+}

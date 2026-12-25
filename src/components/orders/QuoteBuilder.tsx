@@ -4,7 +4,7 @@ import { RepairPicker } from "./RepairPicker";
 import { XIcon } from "../icons";
 import type { QuoteItem } from "../../lib/portal";
 import type { DeviceRepair } from "../../lib/catalogStorage";
-import { korunami } from "../../lib/slevaZakazky";
+import { castkaSlevy, konecnaCena, korunami, type TypSlevy } from "../../lib/slevaZakazky";
 import { tr } from "../../i18n/preklad";
 
 /**
@@ -21,6 +21,16 @@ export function soucetPolozek(items: QuoteItem[]): number {
   return items.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
 }
 
+/** Řádek slevy mezi položkami a celkovou cenou. */
+export function RadekSlevy({ sleva }: { sleva: number }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: "var(--text-sm)", color: "var(--muted)" }}>
+      <span>{tr("Sleva")}</span>
+      <span style={{ whiteSpace: "nowrap" }}>−{korunami(sleva)}</span>
+    </div>
+  );
+}
+
 function noveId(): string {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -29,11 +39,18 @@ export function QuoteBuilder({
   items,
   onChange,
   availableRepairs = [],
+  slevaTyp = null,
+  slevaHodnota,
 }: {
   items: QuoteItem[];
   onChange: (items: QuoteItem[]) => void;
   availableRepairs?: DeviceRepair[];
+  /** Sleva zakázky: zákazník má schvalovat cenu, kterou opravdu zaplatí. */
+  slevaTyp?: TypSlevy;
+  slevaHodnota?: number;
 }) {
+  const soucet = soucetPolozek(items);
+  const sleva = castkaSlevy(soucet, slevaTyp, slevaHodnota);
   const [vybranaOprava, setVybranaOprava] = useState("");
   const [rucniNazev, setRucniNazev] = useState("");
   const [rucniCena, setRucniCena] = useState("");
@@ -130,6 +147,7 @@ export function QuoteBuilder({
               </button>
             </div>
           ))}
+          {sleva > 0 && <RadekSlevy sleva={sleva} />}
           <div
             style={{
               display: "flex",
@@ -142,7 +160,7 @@ export function QuoteBuilder({
             }}
           >
             <span>{tr("Celkem")}</span>
-            <span>{korunami(soucetPolozek(items))}</span>
+            <span>{korunami(konecnaCena(soucet, slevaTyp, slevaHodnota))}</span>
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@ import { addWatermarkToImageBlob } from "../../../lib/diagnosticPhotoWatermark";
 import { uploadDiagnosticPhoto } from "../../../lib/diagnosticPhotosStorage";
 import { nahratFotky } from "../../../lib/nahratFotky";
 import { vlozJednou, type PametPokusu } from "../../../lib/vlozJednou";
-import { NOVE_SLOUPCE_REKLAMACE, STAV_PREVEDENO, komentareProPrevod, type KomentarKPrevodu } from "../../../lib/reklamacePrijem";
+import { bezCasuPrijmu, NOVE_SLOUPCE_REKLAMACE, STAV_PREVEDENO, komentareProPrevod, type KomentarKPrevodu } from "../../../lib/reklamacePrijem";
 import { fetchAllPages } from "../../../lib/fetchAllPages";
 import type { Database } from "../../../types/supabase";
 import { tr, trD, trN } from "../../../i18n/preklad";
@@ -120,7 +120,7 @@ export function useWarrantyClaims(activeServiceId: string | null) {
         intake_photos: fotkyHotove,
       };
       let novaDb = true;
-      const pokus = { pamet: pokusyRef.current, podpis: JSON.stringify({ ...radek, code: null, intake_photos: null, fotek: fotkyDataUrl.length }) };
+      const pokus = { pamet: pokusyRef.current, podpis: JSON.stringify({ ...radek, ...bezCasuPrijmu(radek), code: null, intake_photos: null, fotek: fotkyDataUrl.length }) };
       let { data, error } = await vlozJednou<WarrantyClaimRow>(supabase, "warranty_claims", radek, pokus);
       if (error && chybiSloupec(error)) {
         novaDb = false;

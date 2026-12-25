@@ -31,8 +31,8 @@ import {
 } from "../../lib/portal";
 import type { PerformedRepair } from "./types";
 import type { DeviceRepair } from "../../lib/catalogStorage";
-import { QuoteBuilder, soucetPolozek } from "./QuoteBuilder";
-import { korunami } from "../../lib/slevaZakazky";
+import { QuoteBuilder, RadekSlevy, soucetPolozek } from "./QuoteBuilder";
+import { konecnaCena, korunami } from "../../lib/slevaZakazky";
 import { zkopirovat } from "../../lib/schranka";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { tr } from "../../i18n/preklad";
@@ -51,6 +51,8 @@ export type PortalCardTicket = PortalTicketFields & {
   customerPhone?: string;
   estimatedPrice?: number;
   performedRepairs?: PerformedRepair[];
+  discountType?: "percentage" | "amount" | null;
+  discountValue?: number;
 };
 
 const POLL_MS = 60_000;
@@ -58,6 +60,7 @@ const POLL_MS = 60_000;
 /** Rozpis odeslané nabídky. Bez položek ukáže aspoň částku – starší nabídky rozpis nemají. */
 function QuoteSummary({ items, amount }: { items?: QuoteItem[]; amount?: number }) {
   const celkem = amount ?? soucetPolozek(items ?? []);
+  const sleva = soucetPolozek(items ?? []) - celkem;
   if ((items ?? []).length === 0) {
     return amount === undefined ? null : <span style={{ fontWeight: 700 }}>{korunami(celkem)}</span>;
   }
@@ -69,6 +72,7 @@ function QuoteSummary({ items, amount }: { items?: QuoteItem[]; amount?: number 
           <span style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>{korunami(Number(i.price) || 0)}</span>
         </div>
       ))}
+      {sleva >= 0.01 && <RadekSlevy sleva={sleva} />}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border)", paddingTop: 3, fontWeight: 800 }}>
         <span>{tr("Celkem")}</span>
         <span style={{ whiteSpace: "nowrap" }}>{korunami(celkem)}</span>
@@ -312,15 +316,26 @@ export function PortalCard({
     return [];
   }, [fields.quoteItems, ticket.performedRepairs, ticket.estimatedPrice]);
 
+  const predvyplneno = useRef<QuoteItem[]>(navrhItemu);
   const showQuoteForm = quoteStatus === "none" || ((quoteStatus === "rejected" || quoteStatus === "approved") && composing);
 
   useEffect(() => {
     if (!showQuoteForm) return;
     setItemy(navrhItemu);
+    predvyplneno.current = navrhItemu;
     setNoteInput(fields.quoteNote ?? "");
     // Předvyplnit jen při otevření formuláře; další změny opravují text ručně.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showQuoteForm, ticketId]);
+
+  // Opravy přidané do zakázky při otevřeném detailu doplnit do rozpisu,
+  // dokud na něj technik nesáhl.
+  useEffect(() => {
+    const drive = predvyplneno.current;
+    if (!showQuoteForm || drive === navrhItemu) return;
+    predvyplneno.current = navrhItemu;
+    setItemy((ted) => (JSON.stringify(ted) === JSON.stringify(drive) ? navrhItemu : ted));
+  }, [navrhItemu, showQuoteForm]);
 
   const copyLink = async () => {
     if (!url) return;
@@ -390,7 +405,7 @@ export function PortalCard({
   const submitQuote = async () => {
     if (busy) return;
     const polozky = itemy.filter((i) => i.name.trim() !== "");
-    const amount = soucetPolozek(polozky);
+    const amount = konecnaCena(soucetPolozek(polozky), ticket.discountType, ticket.discountValue);
     if (polozky.length === 0) {
       showToast(tr("Přidejte do nabídky aspoň jednu položku"), "error");
       return;
@@ -642,7 +657,7 @@ export function PortalCard({
               <div style={{ display: "grid", gap: "var(--space-3)" }}>
                 <div>
                   <Label>{tr("Rozpis")}</Label>
-                  <QuoteBuilder items={itemy} onChange={setItemy} availableRepairs={availableRepairs} />
+                  <QuoteBuilder items={itemy} onChange={setItemy} availableRepairs={availableRepairs} slevaTyp={ticket.discountType} slevaHodnota={ticket.discountValue} />
                 </div>
                 <div>
                   <Label>{tr("Poznámka pro zákazníka")}</Label>

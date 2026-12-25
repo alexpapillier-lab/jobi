@@ -396,7 +396,7 @@ export function UpravaZakazky({
                 style={baseFieldInput}
                 aria-label={tr("Záruka na provedenou opravu platí do")}
               />
-              <div style={fieldMuted}>{tr("Vyplní se samo při vydání zakázky podle záruky oprav.")}</div>
+              <div style={fieldMuted}>{tr("Vyplní se samo při vydání zakázky podle záruky oprav. Datum, které tu zadáte před vydáním, zůstane.")}</div>
             </div>
             <div>
               <div style={fieldLabel}>{tr("Požadovaná oprava *")}</div>
