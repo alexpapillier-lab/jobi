@@ -34,7 +34,7 @@ test("CSV se zákazníky se naimportuje a duplicitní telefon se přeskočí", a
   await expect(dialog).toContainText("1 bez telefonu");
 
   await dialog.getByRole("button", { name: /Importovat 2 zákazníky/ }).click();
-  await expect(dialog).toContainText("Založeno 2 zákazníky", { timeout: 30_000 });
+  await expect(dialog).toContainText("Založeno 2 zákazníků", { timeout: 30_000 });
   // V dialogu jsou dvě „Zavřít“ (v hlavičce a u výsledku).
   await dialog.getByRole("button", { name: "Zavřít" }).last().click();
 
