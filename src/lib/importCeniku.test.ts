@@ -77,6 +77,15 @@ describe("importCeniku", () => {
     ]);
   });
 
+  it("bez kategorie v souboru najde model, který značka už má, a nezaloží ho podruhé", () => {
+    const model = KATALOG.models.find((m) => m.id === "m-ip13")!;
+    const t = parseCsv(`značka;model;oprava;cena\nApple;${model.name};Čištění konektoru;500`);
+    const plan = pripravCenik(t, odhadniMapovaniCeniku(t.hlavicka), KATALOG);
+    expect(plan.categories).toEqual([]);
+    expect(plan.models).toEqual([]);
+    expect(plan.repairs[0].modelIds).toEqual(["m-ip13"]);
+  });
+
   it("zápis doplní skutečná id po úrovních a rozšíří existující opravy", async () => {
     const vlozeno: Record<string, unknown[]> = {};
     const aktualizace: Array<[string, unknown]> = [];
@@ -102,16 +111,16 @@ describe("importCeniku", () => {
     expect(vlozeno.device_brands).toEqual([{ service_id: "svc", name: "Samsung" }, { service_id: "svc", name: "Xiaomi" }]);
     // Kategorie Ostatní míří na skutečné id Samsungu, model Galaxy na skutečné id kategorie.
     expect(vlozeno.device_categories).toEqual([
-      { service_id: "svc", brand_id: "b-apple", name: "Tablety" },
-      { service_id: "svc", brand_id: "device_brands-1", name: "Ostatní" },
+      { service_id: "svc", brand_id: "b-apple", name: "Tablety", order_index: 100000 },
+      { service_id: "svc", brand_id: "device_brands-1", name: "Ostatní", order_index: 100001 },
     ]);
     expect(vlozeno.device_models).toEqual([
-      { service_id: "svc", category_id: "device_categories-3", name: "iPad Air" },
-      { service_id: "svc", category_id: "device_categories-4", name: "Galaxy S23" },
+      { service_id: "svc", category_id: "device_categories-3", name: "iPad Air", order_index: 100000 },
+      { service_id: "svc", category_id: "device_categories-4", name: "Galaxy S23", order_index: 100001 },
     ]);
     expect(vlozeno.repairs).toEqual([
-      { service_id: "svc", name: "Výměna baterie", price: 1290, costs: null, estimated_time: 30, details: "", model_ids: ["m-ip12", "device_models-5"] },
-      { service_id: "svc", name: "Výměna displeje", price: 4990, costs: 3000, estimated_time: 4320, details: "", model_ids: ["device_models-6"] },
+      { service_id: "svc", name: "Výměna baterie", price: 1290, costs: null, estimated_time: 30, details: "", model_ids: ["m-ip12", "device_models-5"], order_index: 100000 },
+      { service_id: "svc", name: "Výměna displeje", price: 4990, costs: 3000, estimated_time: 4320, details: "", model_ids: ["device_models-6"], order_index: 100001 },
     ]);
     expect(aktualizace).toEqual([["r-disp", { model_ids: ["m-ip13", "m-ip12"] }]]);
   });

@@ -839,13 +839,28 @@ serve(async (req) => {
   };
   // Odpověď se cestou ztratila a zákazník odeslal totéž znovu: druhá rezervace
   // ani druhé e-maily nevzniknou.
-  let stejna = svc.from("bookings").select("id").eq("service_id", servis.id)
+  let stejna = svc.from("bookings").select("id, customer_email, note, zmena_token").eq("service_id", servis.id)
     .eq("customer_phone", phone).eq("customer_name", name).eq("device_label", zarizeni).in("status", ["new", "confirmed"])
     .gte("created_at", new Date(Date.now() - OKNO_OPAKOVANI_MS).toISOString());
   stejna = preferred ? stejna.eq("preferred_at", preferred) : stejna.is("preferred_at", null);
   stejna = repairName ? stejna.eq("repair_name", repairName) : stejna.is("repair_name", null);
   const { data: drivejsi } = await stejna.limit(1).maybeSingle();
-  if (drivejsi) return json({ ok: true }, 201);
+  if (drivejsi) {
+    // Stejná rezervace s opraveným e-mailem nebo poznámkou: doplnit ji, ne tiše zahodit.
+    const jinyEmail = (drivejsi.customer_email ?? null) !== radek.customer_email;
+    if (jinyEmail || (drivejsi.note ?? null) !== radek.note) {
+      const { error: opravaErr } = await svc.from("bookings").update({ customer_email: radek.customer_email, note: radek.note }).eq("id", drivejsi.id);
+      if (opravaErr) {
+        console.error("[public-booking] oprava", opravaErr);
+        return json({ error: "Rezervaci se nepodařilo uložit" }, 500);
+      }
+      if (jinyEmail && radek.customer_email) {
+        const { zmena_token: _nepouzity, ...proZakaznika } = radek;
+        await potvrdZakaznikovi(svc, servis, { ...proZakaznika, price_estimate: cenaProZakaznika, oprava_z_ceniku: repairIds.length > 0, odkaz_zmeny: drivejsi.zmena_token ? odkazZmeny(drivejsi.zmena_token) : "" });
+      }
+    }
+    return json({ ok: true }, 201);
+  }
 
   await svc.rpc("zapocitej_udalost", { p_kanal: "booking", p_klic: `servis:${servis.id}` });
   const [zaServis, zaServisDen] = await Promise.all([

@@ -66,7 +66,7 @@ Zákazník na portálu uvidí rozpis položku po položce a výzvu, že bez schv
 
 Rozhodnutí se okamžitě objeví v zakázce i s časem. Nemusíte zákazníkovi volat a máte písemný doklad, s čím souhlasil.
 
-Rozhodnutí může zapsat jen zákazník v portálu. V jobi nabídku za zákazníka schválit ani zamítnout nejde a nabídku, o které už rozhodl, nejde dodatečně změnit ani zrušit. Když se cena změní, pošlete mu novou nabídku. Původní rozhodnutí zůstane v historii portálu.
+Rozhodnutí může zapsat jen zákazník v portálu. V jobi nabídku za zákazníka schválit ani zamítnout nejde a nabídku, o které už rozhodl, nejde dodatečně změnit ani zrušit. Když se cena změní, pošlete mu novou nabídku tlačítkem **Poslat novou nabídku**. Původní rozhodnutí zůstane v historii portálu.
 
 ## Upozornění na rozhodnutí zákazníka
 
@@ -84,4 +84,4 @@ Automatizace umí na rozhodnutí zákazníka reagovat: po schválení třeba př
 
 Pokud máte v **{{nastaveni:service_contact}}** vyplněný bankovní účet, zákazník uvidí na portálu QR kód a může zaplatit předem, nebo až při vyzvednutí.
 
-Částka k platbě je vždy stejná jako cena na portálu: součet provedených oprav po slevě, a dokud žádné nejsou, schválená cenová nabídka. Dokud cenová nabídka čeká na rozhodnutí zákazníka, QR kód pro platbu se neukáže.
+Částka k platbě je vždy stejná jako cena na portálu: součet provedených oprav po slevě, a dokud žádné nejsou, schválená cenová nabídka. Dokud cenová nabídka čeká na rozhodnutí zákazníka, QR kód pro platbu se neukáže. Nezobrazí se ani tehdy, když má zakázka zaplacenou fakturu.

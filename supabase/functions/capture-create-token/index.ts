@@ -2,7 +2,9 @@
  * Edge Function: capture-create-token
  * Vytvoří jednorázový token pro QR kód – Jobi ho volá při zobrazení tlačítka "Vyfotit z telefonu".
  * Vyžaduje auth + oprávnění k zakázce.
- * POST body: { ticketId }
+ * POST body: { ticketId } nebo { draft: true, serviceId, token? } – `token` je
+ * dřívější odkaz stejného konceptu: jen se mu prodlouží platnost, aby fotky
+ * nafocené na první i druhé otevření QR zůstaly pohromadě.
  * Vrací: { token, url } – url je plná adresa pro capture stránku
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -168,8 +170,30 @@ serve(async (req) => {
       }
     }
 
-    const token = generateToken();
     const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MINUTES * 60 * 1000).toISOString();
+
+    let token = "";
+    if (isDraft && typeof body?.token === "string" && body.token) {
+      const { data: drivejsi, error: prodlouzeniErr } = await svc
+        .from("capture_tokens")
+        .update({ expires_at: expiresAt })
+        .eq("token", body.token)
+        .eq("service_id", serviceId)
+        .is("ticket_id", null)
+        .select("token")
+        .maybeSingle();
+      // Nový odkaz by osiřel fotky na tom dřívějším – radši chyba a zkusit znovu.
+      if (prodlouzeniErr) {
+        console.error("[capture-create-token] prodloužení:", prodlouzeniErr);
+        return new Response(
+          JSON.stringify({ error: "Nepodařilo se vytvořit odkaz" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (drivejsi?.token) token = drivejsi.token as string;
+    }
+    const novy = !token;
+    if (novy) token = generateToken();
 
     const insertPayload: { token: string; ticket_id: string | null; service_id: string; expires_at: string } = {
       token,
@@ -178,7 +202,7 @@ serve(async (req) => {
       expires_at: expiresAt,
     };
 
-    const { error: insertErr } = await svc.from("capture_tokens").insert(insertPayload);
+    const { error: insertErr } = novy ? await svc.from("capture_tokens").insert(insertPayload) : { error: null };
 
     if (insertErr) {
       console.error("[capture-create-token] insert error:", insertErr);

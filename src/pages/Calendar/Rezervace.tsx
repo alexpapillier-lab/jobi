@@ -48,14 +48,19 @@ export function otevritRezervaci(id: string, akce?: AkceRezervace) {
 /** Načtení rezervací servisu + realtime + pojistky (návrat do okna, minuta). */
 export function useRezervace(activeServiceId: string | null): { rezervace: Rezervace[]; nacti: () => Promise<void> } {
   const [rezervace, setRezervace] = useState<Rezervace[]>([]);
+  // Odpověď pro předchozí servis (nebo starší dotaz) nesmí přepsat novější.
+  const poradiRef = useRef(0);
   const nacti = useCallback(async () => {
+    const moje = ++poradiRef.current;
     if (!activeServiceId) {
       setRezervace([]);
       return;
     }
     try {
-      setRezervace(await nactiRezervace(activeServiceId));
+      const nactene = await nactiRezervace(activeServiceId);
+      if (moje === poradiRef.current) setRezervace(nactene);
     } catch (e) {
+      if (moje !== poradiRef.current) return;
       // Při výpadku zůstane, co je na obrazovce (jen ne rezervace jiného servisu):
       // prázdný panel by tvrdil, že nikdo nepřijde. Znovu se zkusí do minuty.
       console.warn("[rezervace] načtení selhalo", e);
@@ -392,8 +397,8 @@ export function RezervaceAkceDialog({
     setChyba(null);
     try {
       let zmeneno = false;
-      if (akce === "presunout") zmeneno = !!termin && (await presunRezervaci(r.id, termin, r.preferred_at));
-      else zmeneno = await nastavStavRezervace(r.id, akce === "potvrdit" ? "confirmed" : "cancelled", undefined, akce === "potvrdit" ? r.preferred_at : null);
+      if (akce === "presunout") zmeneno = !!termin && (await presunRezervaci(r.id, termin, r.preferred_at ?? null));
+      else zmeneno = await nastavStavRezervace(r.id, akce === "potvrdit" ? "confirmed" : "cancelled", undefined, akce === "potvrdit" ? r.preferred_at ?? null : undefined);
       if (!zmeneno) {
         showToast(tr("Rezervaci mezitím změnil zákazník nebo kolega. Zkontrolujte ji a zkuste to znovu."), "info");
         onHotovo();

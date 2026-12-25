@@ -44,6 +44,7 @@ import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { RezervacePanel, otevritRezervaci, useRezervace } from "./Calendar/Rezervace";
 import { kolizeRezervaci, intervalRezervace, type Rezervace } from "../lib/rezervace";
 import {
+  posunMesic,
   addDays,
   computeTimelineRange,
   formatTimelineRangeLabel,
@@ -135,6 +136,8 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   const [statusFilterOpen, setStatusFilterOpen] = useState(false);
   const filterAnchorRef = useRef<HTMLSpanElement>(null);
   const hasInitializedFilter = useRef(false);
+  /** Stavy, které kalendář už zná – nový rozpracovaný stav se do filtru doplní sám. */
+  const znameStavyRef = useRef<Set<string>>(new Set());
   const [technik, setTechnik] = useState<FiltrTechnika>(null);
   const [hledat, setHledat] = useState("");
   const [hledatOtevreno, setHledatOtevreno] = useState(false);
@@ -184,11 +187,18 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   }, []);
 
   useEffect(() => {
-    if (statuses.length > 0 && !hasInitializedFilter.current) {
+    if (statuses.length === 0) return;
+    const znameDriv = znameStavyRef.current;
+    znameStavyRef.current = new Set(statuses.map((s) => s.key));
+    if (!hasInitializedFilter.current) {
       hasInitializedFilter.current = true;
       const nonFinalKeys = statuses.filter((s) => !s.isFinal).map((s) => s.key);
       if (nonFinalKeys.length > 0) setSelectedStatusKeys(new Set(nonFinalKeys));
+      return;
     }
+    // Stav přidaný až po otevření kalendáře: bez doplnění by zakázky v něm z kalendáře zmizely.
+    const nove = statuses.filter((s) => !s.isFinal && !znameDriv.has(s.key)).map((s) => s.key);
+    if (nove.length > 0) setSelectedStatusKeys((prev) => new Set([...prev, ...nove]));
   }, [statuses]);
 
   // Stavy a technici jsou v každém servisu jiní – starý filtr by zakázky nového skryl.
@@ -676,10 +686,10 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
   const shiftBase = useCallback(
     (dir: -1 | 1) => {
       setBaseDate((d) => {
+        if (timelineView !== "day" && timelineView !== "week") return posunMesic(d, dir);
         const next = new Date(d);
         if (timelineView === "day") next.setDate(next.getDate() + dir);
-        else if (timelineView === "week") next.setDate(next.getDate() + dir * 7);
-        else next.setMonth(next.getMonth() + dir);
+        else next.setDate(next.getDate() + dir * 7);
         return next;
       });
     },

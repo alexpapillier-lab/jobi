@@ -267,7 +267,7 @@ async function nactiZdrojeServisu(svc: Svc, t: TicketRow): Promise<ZdrojeServisu
 }
 
 async function buildPayload(svc: Svc, t: TicketRow) {
-  const [statusRes, zdroje] = await Promise.all([
+  const [statusRes, zdroje, fakturyRes] = await Promise.all([
     svc
       .from("service_statuses")
       .select("key, label, bg, fg, is_final")
@@ -275,9 +275,12 @@ async function buildPayload(svc: Svc, t: TicketRow) {
       .eq("key", t.status)
       .maybeSingle(),
     nactiZdrojeServisu(svc, t),
+    svc.from("invoice_tickets").select("invoices!inner(id)").eq("ticket_id", t.id).eq("aktivni", true)
+      .eq("invoices.kind", "invoice").eq("invoices.status", "paid").is("invoices.deleted_at", null).limit(1),
   ]);
+  if (fakturyRes.error) console.error("[portal-ticket] faktury zakázky:", fakturyRes.error);
 
-  const payload = sestavPayload({ ...zdroje, ticket: t, stav: (statusRes.data ?? null) as StavRow });
+  const payload = sestavPayload({ ...zdroje, zaplaceno: (fakturyRes.data ?? []).length > 0, ticket: t, stav: (statusRes.data ?? null) as StavRow });
 
   /* Odkazy na fotky a podpis se podepisují až tady, na poslední chvíli.
      V databázi je uložený veřejný tvar URL, ale ten nic nevydá – bucket je

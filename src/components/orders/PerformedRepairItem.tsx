@@ -22,6 +22,7 @@ export function PerformedRepairItem({
   devicesData,
   inventoryData,
   odmenaMozna = false,
+  opravyZarizeni,
 }: {
   repair: PerformedRepair;
   onRemove: (repairId: string) => void;
@@ -37,6 +38,8 @@ export function PerformedRepairItem({
   inventoryData?: InventoryData;
   /** Na opravu sedí pravidlo odměn – ukázat přepínač „nabídnuto navíc“. */
   odmenaMozna?: boolean;
+  /** Opravy z ceníku pro zařízení této zakázky – ručně napsaná oprava se podle názvu hledá jen v nich. */
+  opravyZarizeni?: ReadonlyArray<{ id: string; name: string }>;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [priceValue, setPriceValue] = useState(String(repair.price || 0));
@@ -94,10 +97,10 @@ export function PerformedRepairItem({
     showToast(tr("Uloženo"), "success");
   };
 
-  // Find repair in catalog by ID or by name
-  const catalogRepair = repair.repairId 
-    ? devicesData?.repairs.find((r) => r.id === repair.repairId)
-    : devicesData?.repairs.find((r) => r.name === repair.name);
+  /* Podle názvu jen mezi opravami téhož zařízení: „Výměna displeje“ je u každého
+     modelu a „Uložit i do ceníku“ by přepsalo cenu u prvního, který se najde. */
+  const idZCeniku = repair.repairId ?? opravyZarizeni?.find((r) => r.name === repair.name)?.id;
+  const catalogRepair = idZCeniku ? devicesData?.repairs.find((r) => r.id === idZCeniku) : undefined;
 
   // Get available products for autocomplete
   const availableProducts = inventoryData?.products || [];

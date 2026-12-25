@@ -43,7 +43,7 @@ describe("nastaveniNavrhuZConfigu", () => {
     expect(nastaveniNavrhuZConfigu({ navrh_terminu: "ne" }).zapnuto).toBe(true);
   });
   it("otevírací dny a zavírací doba z rezervací", () => {
-    expect(nastaveniNavrhuZConfigu({ rezervace: { dny: [5, 1, 1, 9, 3], do: "18:30" } }).kalendar).toEqual({ dny: [1, 3, 5], konecDne: "18:30" });
+    expect(nastaveniNavrhuZConfigu({ rezervace: { dny: [5, 1, 1, 9, 3], do: "18:30" } }).kalendar).toEqual({ dny: [1, 3, 5], konecDne: "18:30", zavreno: [], svatky: true });
   });
   it("prázdné otevírací dny = kalendářní počítání", () => {
     expect(nastaveniNavrhuZConfigu({ rezervace: { dny: [] } }).kalendar.dny).toBeNull();

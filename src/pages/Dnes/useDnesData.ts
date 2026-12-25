@@ -78,6 +78,7 @@ export function useDnesData({
   }, [koncoveKlic]);
   const bezNabidkyRef = useRef(false);
   const reqRef = useRef(0);
+  const reqRezervaciRef = useRef(0);
 
   /* ---------- Zakázky ---------- */
   const nactiZakazky = useCallback(async () => {
@@ -128,6 +129,7 @@ export function useDnesData({
   /* ---------- Rezervace na dnešek ---------- */
   const nactiRezervace = useCallback(async () => {
     if (!serviceId || !supabase) return;
+    const muj = ++reqRezervaciRef.current;
     const od = new Date();
     od.setHours(0, 0, 0, 0);
     const doo = new Date(od);
@@ -149,12 +151,14 @@ export function useDnesData({
           .order("created_at", { ascending: false })
           .limit(50),
       ]);
+      if (muj !== reqRezervaciRef.current) return;
       if (dnes.error) throw dnes.error;
       if (nove.error) throw nove.error;
       const vsechny = [...((dnes.data ?? []) as Rezervace[])];
       for (const r of (nove.data ?? []) as Rezervace[]) if (!vsechny.some((x) => x.id === r.id)) vsechny.push(r);
       setRezervace(vsechny);
     } catch (error) {
+      if (muj !== reqRezervaciRef.current) return;
       // Při výpadku zůstanou poslední načtené rezervace tohoto servisu.
       reportSilent({ code: "dnes.bookings_failed", error, source: "Dnes", serviceId });
       setRezervace((prev) => prev.filter((r) => r.service_id === serviceId));

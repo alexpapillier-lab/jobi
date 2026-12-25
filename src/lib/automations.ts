@@ -88,6 +88,8 @@ export type Conditions = {
    * bez omezení. Nevyplněný způsob předání se bere jako osobní.
    */
   handoff_kind?: DruhPredani[];
+  /** Jen dokud zákazník nerozhodl o odeslané cenové nabídce (quote_status = sent). */
+  quote_pending?: boolean;
 };
 
 export type AutomationRule = {

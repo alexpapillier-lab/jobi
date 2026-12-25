@@ -226,6 +226,8 @@ export type Zdroje = {
   firma?: FirmaRow;
   /** Servis má další firmy (víc IČO) – portál pak ukazuje IČO a sídlo, kdo zakázku přijímá. */
   viceFirem?: boolean;
+  /** Zakázka má zaplacenou fakturu – portál už k platbě nevybízí. */
+  zaplaceno?: boolean;
 };
 
 /** Zdroje, ze kterých se skládá název a kontakt servisu (bez dat zakázky). */
@@ -401,7 +403,7 @@ export function sestavPayload(z: Zdroje) {
   let amount: number | null = null;
   // Vydaná nebo zrušená zakázka: „Zaplatit předem“ by vybízelo zaplatit podruhé.
   // „Opraveno“ a „Dokončeno“ platbu nechávají – tam zákazník teprve přijde.
-  if (jeVydanoNeboZruseno(z.config, z.stav) || t.quote_status === "sent") amount = null;
+  if (z.zaplaceno === true || jeVydanoNeboZruseno(z.config, z.stav) || t.quote_status === "sent") amount = null;
   else if (totalPrice > 0) amount = totalPrice;
   else if (t.quote_status === "approved" && quoteAmount !== null && quoteAmount > 0) amount = quoteAmount;
 

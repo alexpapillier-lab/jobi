@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bezCasuPrijmu, konceptNaReklamaci, vychoziKoncept } from "./reklamacePrijem";
 import { vlozJednou, type PametPokusu } from "./vlozJednou";
 
 /** Databáze s primárním klíčem; `ztrat` = uloží, ale odpověď se nedoručí. */
@@ -53,5 +54,14 @@ describe("vlozJednou", () => {
     await vlozJednou(klient, "tickets", {}, { pamet, podpis: "y", ted: 1000 });
     await vlozJednou(klient, "tickets", {}, { pamet, podpis: "x", ted: 3_600_000 });
     expect(radky.size).toBe(3);
+  });
+});
+
+describe("reklamace: opakované Vytvořit po výpadku", () => {
+  it("čas přijetí a dopočtený termín otisk nemění, ručně zadaný termín ano", () => {
+    const radek = (prijato: Date, terminVyrizeni = "") => bezCasuPrijmu(konceptNaReklamaci({ ...vychoziKoncept(), terminVyrizeni }, prijato));
+    const prvni = radek(new Date("2026-12-25T10:00:00Z"));
+    expect(radek(new Date("2026-12-25T10:00:07Z"))).toEqual(prvni);
+    expect(radek(new Date("2026-12-25T10:00:07Z"), "2027-01-10T12:00:00.000Z")).not.toEqual(prvni);
   });
 });

@@ -1163,7 +1163,7 @@ describe("aplikace ukáže hlášku o vyčerpaném balíčku", () => {
 
   it("chat ukáže text ze serveru, ne jen stavový kód", () => {
     const chat = readFileSync(join(KOREN, "src/components/SmsChat.tsx"), "utf8");
-    expect(chat).toMatch(/const msg = \(data\.detail \?\? data\.error \?\? raw\)/);
+    expect(chat).toMatch(/const msg = \(data\.uncertain \? data\.error : data\.detail \?\? data\.error \?\? raw\)/);
     // A rozepsaný text se vrátí do políčka, ať o něj uživatel nepřijde.
     expect(chat).toMatch(/setInput\(body\)/);
   });

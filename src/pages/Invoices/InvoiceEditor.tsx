@@ -8,6 +8,7 @@ import { computeLine, emptyLineItem, formatCurrency, type InvoiceLineItem, type 
 import { jeCisloKonceptu } from "../../lib/invoiceNumbering";
 import { pluralZakazky } from "../../lib/souhrnnaFaktura";
 import { nactiFirmuZAres, normalizujIco } from "../../lib/ares";
+import { useRozdelano } from "../../lib/rozdelano";
 import { textChyby } from "../../utils/errorNormalizer";
 import { KindPill, StatusPill } from "./InvoiceList";
 import { KIND_LABELS, asKind, formatDate, type EditorLineItem, type Invoice, type InvoiceKind } from "./types";
@@ -80,6 +81,9 @@ export function InvoiceEditor({
   // Souhrnná faktura je vždy běžná faktura – záloha zakázky nevyfakturuje.
   const lzePrepnoutDruh = isNew && kind !== "credit_note" && !invoice.related_invoice_id && !souhrn;
   const [customerMode, setCustomerMode] = useState<"card" | "form">(invoice.customer_name ? "card" : "form");
+
+  // Rozepsaný doklad: web se sám neobnoví a před zavřením karty se prohlížeč zeptá.
+  useRozdelano(() => dirty);
 
   /* Odpověď ARES přijde se zpožděním – doplní se do aktuálního stavu,
      ne do toho, který byl při kliknutí (jinak by smazala, co se mezitím psalo). */

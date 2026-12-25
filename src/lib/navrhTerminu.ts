@@ -20,7 +20,7 @@
  *
  * Vypnout jde v Nastavení → Průběh zakázky → Návrh termínu (config.navrh_terminu = false).
  */
-import { jeStatniSvatekCz } from "../../supabase/functions/_shared/svatky";
+import { duvodZavreni, zavrenoZConfigu, type ZavrenoOdDo } from "../../supabase/functions/_shared/rezervaceTermin";
 import { tr, trN } from "../i18n/preklad";
 import { datumText } from "../i18n/format";
 
@@ -52,6 +52,9 @@ export type KalendarServisu = {
   dny: number[] | null;
   /** Kdy servis zavírá („HH:MM“) – čas navrženého termínu. */
   konecDne: string;
+  /** Zavřeno navíc (dovolená…) a volba „zavřeno o svátcích“ z nastavení rezervací. */
+  zavreno?: ZavrenoOdDo[];
+  svatky?: boolean;
 };
 
 export type NastaveniNavrhuTerminu = {
@@ -85,7 +88,7 @@ export function nastaveniNavrhuZConfigu(config: unknown): NastaveniNavrhuTerminu
     if (platne.length > 0) dny = platne.sort();
   }
   const konec = rez && typeof rez.do === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(rez.do) ? rez.do.padStart(5, "0") : VYCHOZI_KONEC_DNE;
-  return { zapnuto: c[KLIC_NAVRH_TERMINU] !== false, kalendar: { dny, konecDne: konec } };
+  return { zapnuto: c[KLIC_NAVRH_TERMINU] !== false, kalendar: { dny, konecDne: konec, ...(dny ? { zavreno: zavrenoZConfigu(rez?.zavreno), svatky: rez?.svatky !== false } : {}) } };
 }
 
 // ─── podobnost ──────────────────────────────────────────────────────────────
@@ -160,7 +163,7 @@ const dalsiDen = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
 
 export function jeOtevreno(d: Date, kalendar: KalendarServisu): boolean {
   if (!kalendar.dny) return true;
-  return kalendar.dny.includes(denTydne(d)) && !jeStatniSvatekCz(isoDen(d));
+  return kalendar.dny.includes(denTydne(d)) && duvodZavreni(isoDen(d), kalendar) === null;
 }
 
 /**

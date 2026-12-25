@@ -54,6 +54,8 @@ export type RuleDraft = {
   /** Podmínka „Jen podle způsobu předání“ zapnutá (jen SMS a e-mail). */
   handoffFilter: boolean;
   handoffKinds: DruhPredani[];
+  /** Jen dokud zákazník nerozhodl o odeslané nabídce. */
+  quotePending: boolean;
 };
 
 export const SMS_SINGLE_LIMIT = 160;
@@ -119,6 +121,7 @@ export function emptyDraft(firstStatusKey: string): RuleDraft {
     requireEmail: true,
     handoffFilter: false,
     handoffKinds: ["osobne"],
+    quotePending: false,
   };
 }
 
@@ -151,6 +154,7 @@ export function ruleToDraft(rule: AutomationRule, firstStatusKey: string): RuleD
   d.requirePhone = c.require_phone !== false;
   d.requireEmail = c.require_email !== false;
   const druhy = normalizujDruhyPredani(c.handoff_kind);
+  d.quotePending = c.quote_pending === true;
   if (druhy.length) { d.handoffFilter = true; d.handoffKinds = druhy; }
   return d;
 }
@@ -162,7 +166,8 @@ export function draftTrigger(d: RuleDraft): Trigger | null {
     case "status_age": {
       const after = draftToHours(d.afterValue, d.afterUnit);
       if (!d.triggerStatusKey || after == null) return null;
-      const repeat = d.repeatValue.trim() ? draftToHours(d.repeatValue, d.repeatUnit) : null;
+      // Poplatek se na zakázku připisuje jen jednou, opakovat ho nejde.
+      const repeat = d.actionType !== "add_fee" && d.repeatValue.trim() ? draftToHours(d.repeatValue, d.repeatUnit) : null;
       return { type: "status_age", status_key: d.triggerStatusKey, after_hours: after, repeat_hours: repeat };
     }
     case "event":
@@ -199,11 +204,12 @@ export function draftAction(d: RuleDraft): Action | null {
 export function draftConditions(d: RuleDraft): Conditions {
   // Rychlá odpověď se nespouští sama – podmínky nemají smysl.
   if (d.triggerType === "manual") return {};
-  const repeating = d.triggerType === "status_age" && !!d.repeatValue.trim();
+  const repeating = d.triggerType === "status_age" && d.actionType !== "add_fee" && !!d.repeatValue.trim();
   const c: Conditions = {
     skip_final: d.skipFinal,
     once_per_ticket: repeating ? false : d.oncePerTicket,
   };
+  if (d.quotePending) c.quote_pending = true;
   if (d.actionType === "sms") c.require_phone = d.requirePhone;
   if (d.actionType === "email") c.require_email = d.requireEmail;
   if (predaniPlatiProAkci(d.actionType) && d.handoffFilter) {
@@ -221,7 +227,7 @@ export function validateDraft(d: RuleDraft): string[] {
   }
   if (d.triggerType === "status_age") {
     if (draftToHours(d.afterValue, d.afterUnit) == null) errors.push("Doba ve stavu musí být větší než 0.");
-    if (d.repeatValue.trim() && draftToHours(d.repeatValue, d.repeatUnit) == null) errors.push("Interval opakování musí být větší než 0.");
+    if (d.actionType !== "add_fee" && d.repeatValue.trim() && draftToHours(d.repeatValue, d.repeatUnit) == null) errors.push("Interval opakování musí být větší než 0.");
   }
   if (d.triggerType === "manual" && d.actionType !== "sms") errors.push("Rychlá odpověď může být jen SMS.");
   if (d.triggerType !== "manual" && predaniPlatiProAkci(d.actionType) && d.handoffFilter && normalizujDruhyPredani(d.handoffKinds).length === 0) {
@@ -298,6 +304,7 @@ export function presetDraft(id: PresetId, statuses: StatusMeta[]): RuleDraft {
       d.triggerStatusKey = s;
       d.afterValue = "2"; d.afterUnit = "days";
       d.actionType = "sms";
+      d.quotePending = true;
       d.smsTemplate = "Čekáme na vaše schválení nabídky k zakázce {{code}}: {{portal_url}}";
     }
   }

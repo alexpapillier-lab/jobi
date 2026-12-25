@@ -99,6 +99,9 @@ export type PlanCeniku = {
   chyby: Array<{ radek: number; zprava: string }>;
 };
 
+/** Importované položky drží pořadí souboru a řadí se za stávající (bez pořadí by se zamíchaly podle náhodného id). */
+const PORADI_IMPORTU = 100_000;
+
 /** Id nové položky je dočasné – po vložení do databáze se nahradí skutečným. */
 const docasne = (typ: string, klic: string) => `novy:${typ}:${klic}`;
 
@@ -153,9 +156,13 @@ export function pripravCenik(tabulka: CsvTabulka, mapovani: Array<PoleCeniku | n
 
     let modelId: string | null = null;
     if (modelName) {
-      const categoryName = hodnota("category") || VYCHOZI_KATEGORIE;
+      /* Bez kategorie v souboru: model, který značka už má v jediné kategorii,
+         je ten samý – jinak by v „Ostatní“ vznikl podruhé i s opravami. */
+      const uvedena = hodnota("category");
+      const stejne = uvedena ? [] : [...kategorie].filter(([k]) => k.startsWith(`${brandId}|`)).map(([, kat]) => kat).filter((kat) => modely.has(`${kat}|${normalizujText(modelName)}`));
+      const categoryName = uvedena || VYCHOZI_KATEGORIE;
       const ck = `${brandId}|${normalizujText(categoryName)}`;
-      let categoryId = kategorie.get(ck);
+      let categoryId = stejne.length === 1 ? stejne[0] : kategorie.get(ck);
       if (!categoryId) {
         categoryId = docasne("category", ck);
         kategorie.set(ck, categoryId);
@@ -241,7 +248,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
   postup();
 
   if (plan.categories.length > 0) {
-    const { data, error } = await klient.from("device_categories").insert(plan.categories.map((c) => ({ service_id: serviceId, brand_id: id(c.brandId), name: c.name }))).select("id, brand_id, name");
+    const { data, error } = await klient.from("device_categories").insert(plan.categories.map((c, i) => ({ service_id: serviceId, brand_id: id(c.brandId), name: c.name, order_index: PORADI_IMPORTU + i }))).select("id, brand_id, name");
     if (error || !data) { v.chyby.push(`Kategorie: ${error?.message ?? "zápis selhal"}`); return v; }
     for (const c of plan.categories) {
       const radek = data.find((d) => String(d.brand_id) === id(c.brandId) && normalizujText(String(d.name)) === normalizujText(c.name));
@@ -252,7 +259,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
   postup();
 
   if (plan.models.length > 0) {
-    const { data, error } = await klient.from("device_models").insert(plan.models.map((m) => ({ service_id: serviceId, category_id: id(m.categoryId), name: m.name }))).select("id, category_id, name");
+    const { data, error } = await klient.from("device_models").insert(plan.models.map((m, i) => ({ service_id: serviceId, category_id: id(m.categoryId), name: m.name, order_index: PORADI_IMPORTU + i }))).select("id, category_id, name");
     if (error || !data) { v.chyby.push(`Modely: ${error?.message ?? "zápis selhal"}`); return v; }
     for (const m of plan.models) {
       const radek = data.find((d) => String(d.category_id) === id(m.categoryId) && normalizujText(String(d.name)) === normalizujText(m.name));
@@ -263,7 +270,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
   postup();
 
   if (plan.repairs.length > 0) {
-    const radky = plan.repairs.map((r) => ({
+    const radky = plan.repairs.map((r, i) => ({
       service_id: serviceId,
       name: r.name,
       price: r.price,
@@ -271,6 +278,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
       estimated_time: r.estimatedTime,
       details: r.details,
       model_ids: r.modelIds.map(id),
+      order_index: PORADI_IMPORTU + i,
     }));
     const { data, error } = await klient.from("repairs").insert(radky).select("id");
     if (error || !data) v.chyby.push(`Opravy: ${error?.message ?? "zápis selhal"}`);

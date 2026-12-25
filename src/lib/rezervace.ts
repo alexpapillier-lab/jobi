@@ -110,6 +110,7 @@ export async function nactiRezervace(serviceId: string): Promise<Rezervace[]> {
 /**
  * Změní stav rezervace, jen pokud je ještě otevřená (new/confirmed) – kolega ji
  * mohl mezitím zrušit nebo z ní založit zakázku. Vrací false, když už nebyla.
+ * `videnyTermin`: co obsluha viděla (null = bez termínu); undefined = na termínu nezáleží.
  */
 export async function nastavStavRezervace(id: string, status: StavRezervace, ticketId?: string | null, videnyTermin?: string | null): Promise<boolean> {
   if (!supabase) return false;
@@ -117,7 +118,7 @@ export async function nastavStavRezervace(id: string, status: StavRezervace, tic
   if (ticketId !== undefined) patch.ticket_id = ticketId;
   let dotaz = (supabase.from("bookings") as any).update(patch).eq("id", id).in("status", ["new", "confirmed"]);
   // Zákazník si mohl termín mezitím sám přesunout – nepotvrzovat čas, který obsluha neviděla.
-  if (videnyTermin) dotaz = dotaz.eq("preferred_at", videnyTermin);
+  if (videnyTermin !== undefined) dotaz = videnyTermin ? dotaz.eq("preferred_at", videnyTermin) : dotaz.is("preferred_at", null);
   const { data, error } = await dotaz.select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;
@@ -130,7 +131,7 @@ export async function nastavStavRezervace(id: string, status: StavRezervace, tic
 export async function presunRezervaci(id: string, iso: string, videnyTermin?: string | null): Promise<boolean> {
   if (!supabase) return false;
   let dotaz = (supabase.from("bookings") as any).update({ preferred_at: iso, pripominka_at: null }).eq("id", id).in("status", ["new", "confirmed"]);
-  if (videnyTermin) dotaz = dotaz.eq("preferred_at", videnyTermin);
+  if (videnyTermin !== undefined) dotaz = videnyTermin ? dotaz.eq("preferred_at", videnyTermin) : dotaz.is("preferred_at", null);
   const { data, error } = await dotaz.select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;

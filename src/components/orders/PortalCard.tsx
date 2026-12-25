@@ -17,6 +17,7 @@ import {
   loadPortalTicketFields,
   logPortalEvent,
   mapPortalEventRow,
+  NabidkaSeZmenila,
   NabidkaUzRozhodnuta,
   odkazPortaluVyprsel,
   portalEventLabel,
@@ -30,8 +31,8 @@ import {
 } from "../../lib/portal";
 import type { PerformedRepair } from "./types";
 import type { DeviceRepair } from "../../lib/catalogStorage";
-import { QuoteBuilder, soucetPolozek } from "./QuoteBuilder";
-import { korunami } from "../../lib/slevaZakazky";
+import { QuoteBuilder, RadekSlevy, soucetPolozek } from "./QuoteBuilder";
+import { konecnaCena, korunami } from "../../lib/slevaZakazky";
 import { zkopirovat } from "../../lib/schranka";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { tr } from "../../i18n/preklad";
@@ -50,6 +51,8 @@ export type PortalCardTicket = PortalTicketFields & {
   customerPhone?: string;
   estimatedPrice?: number;
   performedRepairs?: PerformedRepair[];
+  discountType?: "percentage" | "amount" | null;
+  discountValue?: number;
 };
 
 const POLL_MS = 60_000;
@@ -57,6 +60,7 @@ const POLL_MS = 60_000;
 /** Rozpis odeslané nabídky. Bez položek ukáže aspoň částku – starší nabídky rozpis nemají. */
 function QuoteSummary({ items, amount }: { items?: QuoteItem[]; amount?: number }) {
   const celkem = amount ?? soucetPolozek(items ?? []);
+  const sleva = soucetPolozek(items ?? []) - celkem;
   if ((items ?? []).length === 0) {
     return amount === undefined ? null : <span style={{ fontWeight: 700 }}>{korunami(celkem)}</span>;
   }
@@ -68,6 +72,7 @@ function QuoteSummary({ items, amount }: { items?: QuoteItem[]; amount?: number 
           <span style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>{korunami(Number(i.price) || 0)}</span>
         </div>
       ))}
+      {sleva >= 0.01 && <RadekSlevy sleva={sleva} />}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border)", paddingTop: 3, fontWeight: 800 }}>
         <span>{tr("Celkem")}</span>
         <span style={{ whiteSpace: "nowrap" }}>{korunami(celkem)}</span>
@@ -311,15 +316,26 @@ export function PortalCard({
     return [];
   }, [fields.quoteItems, ticket.performedRepairs, ticket.estimatedPrice]);
 
-  const showQuoteForm = quoteStatus === "none" || (quoteStatus === "rejected" && composing);
+  const predvyplneno = useRef<QuoteItem[]>(navrhItemu);
+  const showQuoteForm = quoteStatus === "none" || ((quoteStatus === "rejected" || quoteStatus === "approved") && composing);
 
   useEffect(() => {
     if (!showQuoteForm) return;
     setItemy(navrhItemu);
+    predvyplneno.current = navrhItemu;
     setNoteInput(fields.quoteNote ?? "");
     // Předvyplnit jen při otevření formuláře; další změny opravují text ručně.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showQuoteForm, ticketId]);
+
+  // Opravy přidané do zakázky při otevřeném detailu doplnit do rozpisu,
+  // dokud na něj technik nesáhl.
+  useEffect(() => {
+    const drive = predvyplneno.current;
+    if (!showQuoteForm || drive === navrhItemu) return;
+    predvyplneno.current = navrhItemu;
+    setItemy((ted) => (JSON.stringify(ted) === JSON.stringify(drive) ? navrhItemu : ted));
+  }, [navrhItemu, showQuoteForm]);
 
   const copyLink = async () => {
     if (!url) return;
@@ -360,7 +376,10 @@ export function PortalCard({
         polozky.map((i) => ({
           id: i.id,
           name: i.name,
-          type: i.type === "selected" ? "selected" : "manual",
+          type: i.type ?? "manual",
+          hodiny: i.hodiny,
+          sazba: i.sazba,
+          technik: i.technik,
           repairId: i.repairId,
           price: i.price,
           costs: i.costs,
@@ -386,7 +405,7 @@ export function PortalCard({
   const submitQuote = async () => {
     if (busy) return;
     const polozky = itemy.filter((i) => i.name.trim() !== "");
-    const amount = soucetPolozek(polozky);
+    const amount = konecnaCena(soucetPolozek(polozky), ticket.discountType, ticket.discountValue);
     if (polozky.length === 0) {
       showToast(tr("Přidejte do nabídky aspoň jednu položku"), "error");
       return;
@@ -397,7 +416,7 @@ export function PortalCard({
     }
     setBusy("quote");
     try {
-      const next = await sendQuote({ ticketId, amount, note: noteInput, items: polozky });
+      const next = await sendQuote({ ticketId, amount, note: noteInput, items: polozky, videnyStav: quoteStatus });
       applyFields(next);
       setComposing(false);
       await logPortalEvent(ticketId, serviceId, "quote_sent", { amount, items: polozky.length, note: noteInput.trim() || undefined });
@@ -426,33 +445,31 @@ export function PortalCard({
       }
       void refreshEvents();
     } catch (error) {
+      if (error instanceof NabidkaSeZmenila) {
+        await refreshFields();
+        showToast(error.message, "info");
+        return;
+      }
       /*
-       * Rozpis nabídky žije jen ve stavu téhle karty. Když zápis neprojde
-       * kvůli spojení, stačilo zavřít detail zakázky a položky, které nad
-       * nimi technik seděl deset minut, byly pryč – karta si je při dalším
-       * otevření předvyplní znovu z oprav a jeho ceny jsou fuč. Fronta drží
-       * cílový stav řádku a nabídku dopíše sama; formulář zůstává otevřený,
-       * ať je do té doby vidět, co v ní je.
+       * Do fronty jde jen rozpis, ne odeslání: nabídka dopsaná až po obnovení
+       * spojení by se tvářila jako odeslaná, ale zákazník by o ní nevěděl
+       * (SMS jde až po uložení). Rozpis se tím neztratí ani po zavření detailu.
+       * U zamítnuté nebo schválené nabídky databáze rozpis bez nového odeslání
+       * měnit nedovolí – tam zůstává jen ve formuláři.
        */
       if (!jeTrvalaChyba(error)) {
-        ulozNaPozdeji({
-          klic: `tickets:${ticketId}:nabidka`,
-          tabulka: "tickets",
-          id: ticketId,
-          data: {
-            quote_amount: amount,
-            quote_items: polozky,
-            quote_note: noteInput.trim() || null,
-            quote_status: "sent",
-            quote_sent_at: new Date().toISOString(),
-            quote_decided_at: null,
-            quote_decision_meta: null,
-          },
-          popis: tr("Cenová nabídka · {code}", { code }),
-          serviceId,
-          chyba: error,
-        });
-        showToast(tr("Spojení vypadlo – nabídka se uloží sama, jakmile bude připojení. Rozepsané položky se neztratí."), "info");
+        if (quoteStatus === "none") {
+          ulozNaPozdeji({
+            klic: `tickets:${ticketId}:nabidka`,
+            tabulka: "tickets",
+            id: ticketId,
+            data: { quote_items: polozky, quote_note: noteInput.trim() || null },
+            popis: tr("Cenová nabídka · {code}", { code }),
+            serviceId,
+            chyba: error,
+          });
+        }
+        showToast(tr("Spojení vypadlo – nabídka se zákazníkovi neodeslala. Položky zůstaly ve formuláři, pošlete ji znovu, až bude připojení."), "error");
         return;
       }
       reportError({ code: "portal.quote_send_failed", error, userMessage: tr("Nabídku se nepodařilo odeslat"), source: "PortalCard", serviceId, context: { ticketId } });
@@ -603,7 +620,7 @@ export function PortalCard({
                 <QuoteSummary items={fields.quoteItems} amount={fields.quoteAmount} />
               </div>
             )}
-            {quoteStatus === "approved" && (
+            {quoteStatus === "approved" && !composing && (
               <div style={{ display: "grid", gap: "var(--space-2)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
                   <Pill color="var(--success-text)" icon={<CheckIcon size={12} />}>
@@ -615,6 +632,9 @@ export function PortalCard({
                       {busy === "prenest" ? tr("Přenáším…") : tr("Přenést do provedených oprav")}
                     </Button>
                   )}
+                  <Button size="sm" variant="ghost" onClick={() => setComposing(true)} disabled={busy !== null} title={tr("Když se rozsah opravy změnil: nová nabídka nahradí schválenou a zákazník rozhodne znovu.")}>
+                    {tr("Poslat novou nabídku")}
+                  </Button>
                 </div>
                 <QuoteSummary items={fields.quoteItems} amount={fields.quoteAmount} />
               </div>
@@ -637,14 +657,14 @@ export function PortalCard({
               <div style={{ display: "grid", gap: "var(--space-3)" }}>
                 <div>
                   <Label>{tr("Rozpis")}</Label>
-                  <QuoteBuilder items={itemy} onChange={setItemy} availableRepairs={availableRepairs} />
+                  <QuoteBuilder items={itemy} onChange={setItemy} availableRepairs={availableRepairs} slevaTyp={ticket.discountType} slevaHodnota={ticket.discountValue} />
                 </div>
                 <div>
                   <Label>{tr("Poznámka pro zákazníka")}</Label>
                   <Input value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder={tr("Např. displej je originální, oprava do dvou dnů")} />
                 </div>
                 <div style={{ display: "flex", gap: "var(--space-2)", justifyContent: "flex-end" }}>
-                  {quoteStatus === "rejected" && (
+                  {quoteStatus !== "none" && (
                     <Button size="sm" variant="ghost" onClick={() => setComposing(false)} disabled={busy !== null}>
                       {tr("Zpět")}
                     </Button>

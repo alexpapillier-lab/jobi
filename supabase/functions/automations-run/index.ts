@@ -120,6 +120,8 @@ type Conditions = {
   review_only_walk_in?: boolean;
   /** Jen zakázky s tímto druhem předání (SMS a e-mail); nevyplněné předání = osobně. */
   handoff_kind?: DruhPredani[];
+  /** Jen dokud zákazník nerozhodl o odeslané cenové nabídce. */
+  quote_pending?: boolean;
 };
 
 type Rule = {
@@ -161,12 +163,15 @@ type TicketRow = {
   customer_id?: string | null;
   /** Způsob předání servisu – volný text („Osobně“, „Poštou – DPD“, …). */
   handoff_method?: string | null;
+  quote_status?: string | null;
+  /** Od kdy je zakázka ve stavu (udržuje databáze). */
+  status_changed_at?: string | null;
 };
 
 const TICKET_COLUMNS =
   "id, service_id, code, status, notes, created_at, updated_at, deleted_at, expected_completion_at, " +
   "customer_name, customer_phone, customer_email, title, device_label, device_brand, device_model, " +
-  "performed_repairs, discount_type, discount_value, portal_token, branch_id, customer_id, handoff_method";
+  "performed_repairs, discount_type, discount_value, portal_token, branch_id, customer_id, handoff_method, quote_status";
 
 type StatusInfo = { key: string; label: string; is_final: boolean };
 
@@ -605,16 +610,18 @@ async function actionSms(
   let conversationId: string | null = null;
   const { data: existingConv } = await svc
     .from("sms_conversations")
-    .select("id, customer_name")
+    .select("id, customer_name, ticket_id")
     .eq("service_id", ctx.serviceId)
     .eq("customer_phone", to)
     .maybeSingle();
   if (existingConv) {
     conversationId = (existingConv as { id: string }).id;
-    const updates: Record<string, unknown> = { ticket_id: ticket.id };
+    /* Připomínka nebo žádost o recenzi ke staré zakázce nesmí konverzaci
+       odpojit od té, která se právě řeší – odpověď by se ukázala u staré. */
+    const updates: Record<string, unknown> = ucel === "servisni" || !(existingConv as { ticket_id?: string | null }).ticket_id ? { ticket_id: ticket.id } : {};
     const cn = (existingConv as { customer_name?: string | null }).customer_name;
     if (!cn?.trim() && ticket.customer_name?.trim()) updates.customer_name = ticket.customer_name.trim().slice(0, 200);
-    await svc.from("sms_conversations").update(updates).eq("id", conversationId);
+    if (Object.keys(updates).length > 0) await svc.from("sms_conversations").update(updates).eq("id", conversationId);
   } else {
     const { data: newConv, error: convErr } = await svc
       .from("sms_conversations")
@@ -745,7 +752,15 @@ async function actionSetStatus(svc: SupabaseClient, ctx: ServiceCtx, ticket: Tic
   if (error) return ["error", `Změna stavu selhala: ${error.message}`];
   const from = ctx.statuses.get(ticket.status)?.label ?? ticket.status;
   ticket.status = statusKey;
-  return ["ok", `Stav „${from}“ → „${ctx.statuses.get(statusKey)?.label ?? statusKey}“`];
+  let dily = "";
+  if (ctx.statuses.get(statusKey)?.is_final) {
+    // Koncový stav odečítá díly ze skladu stejně, jako když ho nastaví člověk.
+    const { data: odpis, error: odpisErr } = await svc.rpc("inventory_consume_ticket", { p_ticket_id: ticket.id });
+    const pocet = Number((odpis as { consumed?: number } | null)?.consumed ?? 0);
+    if (odpisErr) dily = " – díly se nepodařilo odečíst ze skladu, zkontrolujte zásobu ručně";
+    else if (pocet > 0) dily = ` – díly odečtené ze skladu (${pocet})`;
+  }
+  return ["ok", `Stav „${from}“ → „${ctx.statuses.get(statusKey)?.label ?? statusKey}“${dily}`];
 }
 
 async function actionAddFee(
@@ -1052,6 +1067,11 @@ async function evaluateRule(
       if (mimoPredani) return await log("skipped", mimoPredani);
     }
 
+    // Zákazník už v portálu rozhodl, jen zakázku zatím nikdo nepřesunul dál.
+    if (c.quote_pending === true && ticket.quote_status !== "sent") {
+      return await log("skipped", "Na zakázce není nabídka, která čeká na rozhodnutí zákazníka");
+    }
+
     const a = rule.action;
     // Jednorázové pravidlo má na zakázce jediný klíč; opakované ho má pro každý výskyt.
     const jednou = c.once_per_ticket !== false && !repeating && a.type !== "review_request";
@@ -1132,18 +1152,19 @@ async function runStatusChange(
 async function runStatusAgeRule(svc: SupabaseClient, ctx: ServiceCtx, rule: Rule, now: Date, counters: Counters): Promise<void> {
   const t = rule.trigger as Extract<Trigger, { type: "status_age" }>;
   const afterHours = toNumber(t.after_hours) ?? 0;
-  const repeatHours = toNumber(t.repeat_hours);
+  // Poplatek se na zakázku připisuje jen jednou – opakování by jen plnilo log.
+  const repeatHours = rule.action.type === "add_fee" ? null : toNumber(t.repeat_hours);
   if (!t.status_key || afterHours <= 0) return;
   if ((rule.action.type === "sms" || rule.action.type === "email") && vecerniKlid(now, rule.conditions?.time_zone)) return;
 
   // Jen to, co je potřeba k výběru. Strop 200 platí pro odeslané, ne pro načtené:
   // vyřízené zakázky by jinak obsadily všechna místa a na novější by nedošlo.
-  type Lehka = { id: string; updated_at: string | null; created_at: string };
+  type Lehka = { id: string; status_changed_at: string | null; updated_at: string | null; created_at: string };
   const lehke: Lehka[] = [];
   for (let od = 0; od < MAX_PROJITYCH_ZAKAZEK; od += 1000) {
     const { data, error } = await svc
       .from("tickets")
-      .select("id, updated_at, created_at")
+      .select("id, status_changed_at, updated_at, created_at")
       .eq("service_id", ctx.serviceId)
       .eq("status", t.status_key)
       .is("deleted_at", null)
@@ -1215,7 +1236,7 @@ async function runStatusAgeRule(svc: SupabaseClient, ctx: ServiceCtx, rule: Rule
   let provedeno = 0;
   for (const lehka of lehke) {
     if (provedeno >= MAX_TICKETS_PER_RULE) break;
-    const from = since.get(lehka.id) ?? new Date(lehka.updated_at ?? lehka.created_at);
+    const from = since.get(lehka.id) ?? new Date(lehka.status_changed_at ?? lehka.updated_at ?? lehka.created_at);
     const hoursInStatus = hoursBetween(from, now);
     if (!Number.isFinite(hoursInStatus) || hoursInStatus < afterHours) continue;
 
@@ -1625,7 +1646,12 @@ async function processPripominka(
     });
   }
 
-  const [vysledek, detail] = outcome;
+  const [vysledek, detail, pozdeji] = outcome;
+  if (pozdeji === "pozdeji") {
+    // Minutový strop: nic neodešlo, zkusí to další tik.
+    await finishPripominka(svc, row.id, "planovano", detail, { claimed_at: null });
+    return;
+  }
   if (vysledek === "ok") {
     counters.ran += 1;
     await finishPripominka(svc, row.id, "odeslano", detail, { odeslano_at: now.toISOString(), claimed_at: null });
