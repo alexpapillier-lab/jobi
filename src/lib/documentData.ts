@@ -5,7 +5,7 @@
  * renderer v JobiDocs, takže vypadá stejně v náhledu, na tiskárně
  * i ve webové verzi.
  */
-import { zarukaDo } from "./zarukaOpravy";
+import { zarukaZeZakazky, zarukaZMesicu } from "./zarukaOpravy";
 import { radkyPoli, textPoli, type TypZarizeni } from "../../supabase/functions/_shared/obory";
 import type { DocumentData, LineItem, Party } from "../../jobidocs/core/types";
 import { hrubaCena, konecnaCena } from "./slevaZakazky";
@@ -64,40 +64,11 @@ function repairsToItems(ticket: TicketEx): LineItem[] {
     );
 }
 
-/** Přičte měsíce bez přetečení: 31. 1. + 1 měsíc = 28./29. 2., ne 3. 3. */
-export function pridejMesice(d: Date, mesicu: number): Date {
-  const den = d.getDate();
-  const x = new Date(d.getTime());
-  x.setDate(1);
-  x.setMonth(x.getMonth() + mesicu);
-  const posledni = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
-  x.setDate(Math.min(den, posledni));
-  return x;
-}
-
-/** Přičte dny na přesný okamžik – 45 dnů je 45 dnů, ne půldruhého měsíce. */
-export function pridejDny(d: Date, dnu: number): Date {
-  return new Date(d.getTime() + dnu * 24 * 60 * 60 * 1000);
-}
-
-/** Délka záruky zpětně z data u zakázky: celé měsíce, když sedí na den, jinak dny. */
-function zarukaZeZakazky(until: string | undefined, vydano: string | undefined): DocumentData["warranty"] {
-  if (!until) return undefined;
-  const od = vydano ? new Date(vydano) : null;
-  if (!od || Number.isNaN(od.getTime())) return { until };
-  const den = until.slice(0, 10);
-  const [rok, mesic, d] = den.split("-").map(Number);
-  const mesicu = (rok - od.getFullYear()) * 12 + (mesic - 1 - od.getMonth());
-  if (zarukaDo(od, mesicu) === den) return { months: mesicu, until };
-  const dnu = Math.round((Date.UTC(rok, mesic - 1, d) - Date.UTC(od.getFullYear(), od.getMonth(), od.getDate())) / 86_400_000);
-  return dnu > 0 ? { days: dnu, until } : { until };
-}
-
 /** Zakázkový list, záruční list, diagnostika. */
 export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<string, unknown>, opts?: {
   completedAt?: string;
+  /** Délka z Nastavení pro zakázku, která ještě záruku zapsanou nemá. */
   warrantyMonths?: number;
-  warrantyDays?: number;
   /** Typy zařízení servisu a doklad, pro který se vlastní pole vybírají (viditelnost pole). */
   typyZarizeni?: TypZarizeni[];
   misto?: "zakazkovyList" | "protokol";
@@ -108,21 +79,11 @@ export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<st
   // na dokladu vidět, ale Celkem by zůstalo bez ní.
   const total = konecnaCena(hruba, ticket.discountType, ticket.discountValue);
   const hasPrices = items.some((it) => it.total != null);
-  const t = ticket as TicketEx & { completedAt?: string | null; notes?: string; warrantyMonths?: number };
+  const t = ticket as TicketEx & { completedAt?: string | null; notes?: string };
   const completed = opts?.completedAt ?? t.completedAt ?? undefined;
-  // Délka záruky je slib servisu, ne údaj zakázky: bere se z nastavení
-  // dokumentů servisu (viz zarucniDobaProTisk v documentHelpers.ts) a jen
-  // pro jistotu se dá přebít údajem uloženým u zakázky.
-  const warrantyMonths = opts?.warrantyMonths ?? t.warrantyMonths;
-  const warrantyDays = warrantyMonths ? undefined : opts?.warrantyDays;
-  let warrantyUntil: string | undefined;
-  if (completed) {
-    if (warrantyMonths) warrantyUntil = pridejMesice(new Date(completed), warrantyMonths).toISOString();
-    else if (warrantyDays) warrantyUntil = pridejDny(new Date(completed), warrantyDays).toISOString();
-  }
-  // Servis bez délky v nastavení dokumentů: platí záruka zapsaná u zakázky
-  // (Nastavení → záruka, nebo ruční datum) – jinak list tiskl větu bez délky.
-  const zeZakazky = !warrantyMonths && !warrantyDays ? zarukaZeZakazky(s(ticket.warrantyUntil), completed) : undefined;
+  // Záruka zapsaná u zakázky při vydání (nebo ručně); dokud tam není, délka
+  // z Nastavení, kterou dodá tisk (lib/zarukaProTisk.ts).
+  const warranty = zarukaZeZakazky(s(ticket.warrantyUntil), completed) ?? zarukaZMesicu(opts?.warrantyMonths, completed);
   const portalToken = (ticket as TicketEx & { portalToken?: string | null }).portalToken;
   // Podpis převzetí a elektronické odsouhlasení z webu (lib/souhlasPrevzeti):
   // dotahuje je tisk zvlášť, tady se jen převedou do dat dokumentu.
@@ -189,7 +150,7 @@ export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<st
       : undefined,
     note: s(t.notes),
     photos: (ticket.diagnosticPhotos ?? []).filter((u) => typeof u === "string" && u.trim()),
-    warranty: warrantyMonths ? { months: warrantyMonths, until: warrantyUntil } : warrantyDays ? { days: warrantyDays, until: warrantyUntil } : zeZakazky,
+    warranty,
     // Záruka na provedenou opravu, jak ji databáze zapsala při vydání ({{ticket.warrantyUntil}}).
     ticket: { warrantyUntil: s(ticket.warrantyUntil) },
     extra: { external_id: ticket.externalId ?? "" },
@@ -203,7 +164,7 @@ export function claimDocumentData(
   claim: WarrantyClaimRow,
   cd: CompanyData | Record<string, unknown>,
   originalTicketCode = "",
-  opts?: { warrantyMonths?: number; warrantyDays?: number; releasedAt?: string }
+  opts?: { warrantyMonths?: number; releasedAt?: string }
 ): DocumentData {
   let items: LineItem[] = [];
   if (claim.resolution_summary?.trim().startsWith("[")) {
@@ -215,16 +176,8 @@ export function claimDocumentData(
     }
   }
   // Záruka na výdejce reklamace: jen když se v rámci reklamace něco
-  // opravovalo, a stejně dlouhá jako na záručním listu (nastavení dokumentů),
-  // počítaná ode dne vydání.
+  // opravovalo; délka z Nastavení, počítaná ode dne vydání.
   const released = s(claim.released_at) ?? opts?.releasedAt;
-  const warrantyMonths = items.length ? opts?.warrantyMonths : undefined;
-  const warrantyDays = items.length && !warrantyMonths ? opts?.warrantyDays : undefined;
-  let warrantyUntil: string | undefined;
-  if (released) {
-    if (warrantyMonths) warrantyUntil = pridejMesice(new Date(released), warrantyMonths).toISOString();
-    else if (warrantyDays) warrantyUntil = pridejDny(new Date(released), warrantyDays).toISOString();
-  }
   return {
     number: claim.code,
     relatedNumber: originalTicketCode || undefined,
@@ -259,7 +212,7 @@ export function claimDocumentData(
     handoff: { receive: s((claim as { handoff_method?: string | null }).handoff_method) },
     items,
     totals: { currency: "CZK" },
-    warranty: warrantyMonths ? { months: warrantyMonths, until: warrantyUntil } : warrantyDays ? { days: warrantyDays, until: warrantyUntil } : undefined,
+    warranty: items.length ? zarukaZMesicu(opts?.warrantyMonths, released) : undefined,
     note: items.length ? undefined : s(claim.resolution_summary),
     extra: { reklamovaneOpravy: reklamovaneOpravyReklamace(claim).map((o) => o.name).join(", ") },
     // Elektronický souhlas z webu u reklamace z objednávky (stejné podmínky

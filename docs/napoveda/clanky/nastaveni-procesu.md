@@ -51,6 +51,8 @@ Vrací vám zákazník náhradní zařízení vždy při vyzvednutí opravy? Zap
 
 V **{{nastaveni:orders_reklamace}}** nastavíte délku záruky zvlášť pro spotřebitele a pro firmy (zákazníky s IČO). Při vydání se na zakázku zapíše „Záruka na opravu do …“ podle nejdelší záruky z provedených oprav. Když zákazník přijde reklamovat, jobi hned ukáže, jestli je oprava v záruce, a po záruce nabídne placenou opravu. Oprava v ceníku může mít vlastní délku záruky.
 
+Stejná délka se tiskne na záruční list a na výdejku reklamace. V úpravě dokumentů se nenastavuje; když si tam ale napíšete délku do vlastního textu, vytiskne se váš text.
+
 ## Stavy zakázek
 
 Stavy a automatické zprávy zákazníkům popisuje článek [Stavy zakázek a automatizace](/napoveda/stavy-a-automatizace).
