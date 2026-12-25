@@ -10,6 +10,7 @@
  */
 import { POLE_SEKCE, type PolePovinna } from "./povinnaPoleFirmy";
 import { smiVidet, type SettingsSubsection, type Viditelnost } from "./strukturaNastaveni";
+import { tr } from "../../i18n/preklad";
 
 export type Dulezitost = "nutne" | "doporucene";
 
@@ -49,76 +50,76 @@ export function polozkyZaciname(v: StavVstup): PolozkaZaciname[] {
   const vse: PolozkaZaciname[] = [
     {
       id: "firma",
-      nazev: "Údaje firmy",
-      popis: "Název, IČO, adresa a zkratka – tisknou se na doklady a ze zkratky je číslo zakázky.",
+      nazev: tr("Údaje firmy"),
+      popis: tr("Název, IČO, adresa a zkratka – tisknou se na doklady a ze zkratky je číslo zakázky."),
       cil: "service_basic",
       hotovo: POLE_SEKCE.service_basic.every(([k]) => vyplneno(f[k])),
       dulezitost: "nutne",
-      akce: "Doplnit údaje",
+      akce: tr("Doplnit údaje"),
     },
     {
       id: "kontakt",
-      nazev: "Telefon a e-mail servisu",
-      popis: "Zákazník je uvidí na dokladech i v odkazu na stav zakázky.",
+      nazev: tr("Telefon a e-mail servisu"),
+      popis: tr("Zákazník je uvidí na dokladech i v odkazu na stav zakázky."),
       cil: "service_contact",
       hotovo: POLE_SEKCE.service_contact.every(([k]) => vyplneno(f[k])),
       dulezitost: "nutne",
-      akce: "Doplnit kontakt",
+      akce: tr("Doplnit kontakt"),
     },
     v.desktop
       ? {
           id: "dokumenty",
-          nazev: "Tisk dokumentů (JobiDocs)",
-          popis: "Zakázkový a záruční list se tisknou jedním kliknutím, bez dialogu prohlížeče.",
+          nazev: tr("Tisk dokumentů (JobiDocs)"),
+          popis: tr("Zakázkový a záruční list se tisknou jedním kliknutím, bez dialogu prohlížeče."),
           cil: "orders_tisk_dokumentu",
           hotovo: v.jobiDocsBezi,
           dulezitost: "nutne",
-          akce: "Nastavit tisk",
+          akce: tr("Nastavit tisk"),
         }
       : {
           id: "dokumenty",
-          nazev: "Vzhled dokumentů",
-          popis: "Logo a texty na zakázkovém listu a faktuře. Výchozí šablony fungují i bez úprav.",
+          nazev: tr("Vzhled dokumentů"),
+          popis: tr("Logo a texty na zakázkovém listu a faktuře. Výchozí šablony fungují i bez úprav."),
           cil: "documents_sablony",
           hotovo: v.sablonyUlozene,
           dulezitost: "doporucene",
-          akce: "Upravit dokumenty",
+          akce: tr("Upravit dokumenty"),
         },
     {
       id: "banka",
-      nazev: "Bankovní účet",
-      popis: "Na faktuře se pak objeví číslo účtu a QR kód pro platbu.",
+      nazev: tr("Bankovní účet"),
+      popis: tr("Na faktuře se pak objeví číslo účtu a QR kód pro platbu."),
       cil: "service_contact",
       hotovo: vyplneno(f.bankAccount) || vyplneno(f.iban),
       dulezitost: "doporucene",
-      akce: "Doplnit účet",
+      akce: tr("Doplnit účet"),
     },
     {
       id: "sazba",
-      nazev: "Hodinová sazba",
-      popis: "Předvyplní se u práce účtované po hodinách, technik ji nemusí psát.",
+      nazev: tr("Hodinová sazba"),
+      popis: tr("Předvyplní se u práce účtované po hodinách, technik ji nemusí psát."),
       cil: "orders_prace",
       hotovo: Number.isFinite(sazba) && sazba > 0,
       dulezitost: "doporucene",
-      akce: "Nastavit sazbu",
+      akce: tr("Nastavit sazbu"),
     },
     {
       id: "tym",
-      nazev: "Kolegové v týmu",
-      popis: "Každý uvidí stejné zakázky a v historii je poznat, kdo co udělal.",
+      nazev: tr("Kolegové v týmu"),
+      popis: tr("Každý uvidí stejné zakázky a v historii je poznat, kdo co udělal."),
       cil: "service_team",
       hotovo: (v.clenu ?? 1) > 1,
       dulezitost: "doporucene",
-      akce: "Pozvat kolegu",
+      akce: tr("Pozvat kolegu"),
     },
     {
       id: "sms",
-      nazev: "Číslo pro SMS",
-      popis: "Zákazník dostane SMS, že má zařízení hotové – z čísla vašeho servisu.",
+      nazev: tr("Číslo pro SMS"),
+      popis: tr("Zákazník dostane SMS, že má zařízení hotové – z čísla vašeho servisu."),
       cil: "service_sms",
       hotovo: v.smsCislo,
       dulezitost: "doporucene",
-      akce: "Nastavit SMS",
+      akce: tr("Nastavit SMS"),
     },
   ];
   // Jen to, co uživatel smí otevřít – technik nemá co dělat s pozváním kolegů.
