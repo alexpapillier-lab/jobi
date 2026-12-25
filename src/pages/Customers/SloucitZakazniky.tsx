@@ -6,7 +6,7 @@ import { supabase } from "../../lib/supabaseClient";
 import type { CustomerRecord } from "./CustomerList";
 import { bezDiakritiky } from "./zakaznici";
 import {
-  druhyTelefon, jePresun, nicKPresunu, popisPresunu, radkySlouceni, volbyProServer, vyslednaHodnota,
+  druhyTelefon, jePresun, nicKPresunu, popisPresunu, prohozeneVolby, radkySlouceni, volbyProServer, vyslednaHodnota,
   type PoleSlouceni, type PresunSlouceni, type VolbaPole,
 } from "./slouceni";
 import { tr, trD } from "../../i18n/preklad";
@@ -95,9 +95,26 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
       .slice(0, NAVRHU_VE_VYBERU);
   }, [zdrojVychozi, cilVychozi, kandidati, navrhy, hledat]);
 
+  // Posluchač na dokumentu: po otevření je fokus ještě na tlačítku mimo okno.
+  useEffect(() => {
+    if (!open || slucuji) return;
+    const naKlavesu = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      onZavrit();
+    };
+    document.addEventListener("keydown", naKlavesu);
+    return () => document.removeEventListener("keydown", naKlavesu);
+  }, [open, slucuji, onZavrit]);
+
   if (typeof document === "undefined") return null;
 
   const zavrit = () => { if (!slucuji) onZavrit(); };
+  /** Prohodí karty; údaj, který už člověk vybral, zůstane vybraný (jen teď patří druhé kartě). */
+  const prohodit = () => {
+    setProhozeno((p) => !p);
+    setVolby((v) => prohozeneVolby(v));
+  };
 
   const sloucit = async () => {
     if (!cil || !zdroj || !activeServiceId || !supabase) return;
@@ -140,7 +157,6 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
         className="zk-okno"
         data-otevreno={open ? "true" : "false"}
         data-slouceni={open ? "otevreno" : "zavreno"}
-        onKeyDown={(e) => { if (e.key === "Escape") zavrit(); }}
       >
         <div className="zk-okno__hlava">
           <div>
@@ -187,7 +203,7 @@ export function SloucitZakazniky({ open, activeServiceId, cil: cilVychozi, zdroj
                     <b>{cil.name || tr("Bez jména")}</b>
                     <span>{popisKarty(cil)}</span>
                   </div>
-                  <Button size="sm" variant="ghost" aria-label={tr("Prohodit, která karta zůstane")} title={tr("Prohodit")} onClick={() => setProhozeno((p) => !p)}>⇄</Button>
+                  <Button size="sm" variant="ghost" aria-label={tr("Prohodit, která karta zůstane")} title={tr("Prohodit")} onClick={prohodit}>⇄</Button>
                   <div className="zk-slouceni-karta" data-zdroj-slouceni>
                     <small>{tr("Sloučí se a zmizí")}</small>
                     <b>{zdroj.name || tr("Bez jména")}</b>
