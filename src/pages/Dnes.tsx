@@ -10,7 +10,7 @@ import { useChatZapnuty } from "../hooks/useChatZapnuty";
 import { useNastaveniServisu } from "./Orders/hooks/useNastaveniServisu";
 import { jeMimoPobocku, umisteniZakazky } from "../lib/zasilky";
 import { otevriChat } from "../lib/chat";
-import type { Rezervace } from "../lib/rezervace";
+import { popisTerminu, type Rezervace } from "../lib/rezervace";
 import { otevritRezervaci } from "./Calendar/Rezervace";
 import {
   dnuOd,
@@ -349,7 +349,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 }}
                 titulek={r.customerName || tr("Zákazník")}
                 podtitulek={[r.deviceLabel, r.repairName].filter(Boolean).join(" · ")}
-                poznamka={r.preferredAt ? casFmt(r.preferredAt) : undefined}
+                poznamka={r.kdykoliv ? tr("kdykoliv") : r.preferredAt ? casFmt(r.preferredAt) : undefined}
                 poznamkaTon="info"
                 vpravo={<span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>{maZakazku ? tr("Zakázka") : tr("Založit zakázku")}</span>}
                 title={maZakazku ? tr("Otevřít zakázku z rezervace") : tr("Založit zakázku s údaji z rezervace")}
@@ -376,7 +376,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 onClick={() => otevritRezervaci(r.id, "potvrdit")}
                 titulek={r.customerName || tr("Zákazník")}
                 podtitulek={[r.deviceLabel, r.repairName].filter(Boolean).join(" · ")}
-                poznamka={r.preferredAt ? datumCasText(new Date(r.preferredAt), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : tr("bez termínu")}
+                poznamka={r.preferredAt && r.kdykoliv ? popisTerminu({ preferred_at: r.preferredAt, preferred_kdykoliv: true }) : r.preferredAt ? datumCasText(new Date(r.preferredAt), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : tr("bez termínu")}
                 poznamkaTon="info"
                 vpravo={<span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>{tr("Potvrdit")}</span>}
                 title={tr("Potvrdit rezervaci v Kalendáři")}

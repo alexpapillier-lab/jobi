@@ -15,6 +15,9 @@ import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
 
 /** Věta a tlačítko k odkazu, kterým si zákazník rezervaci sám změní nebo zruší. */
 export const TEXT_ZMENY = "Nemůžete přijít? Termín si změníte nebo rezervaci zrušíte sami, nejpozději hodinu před termínem.";
+/** Totéž u rezervace jen na den („Kdykoliv během otevírací doby“). */
+export const TEXT_ZMENY_KDYKOLIV = "Nemůžete přijít? Termín si změníte nebo rezervaci zrušíte sami, nejpozději hodinu před koncem otevírací doby v ten den.";
+export const textZmeny = (preferredAt: string | null, kdykoliv?: boolean | null): string => (preferredAt && kdykoliv ? TEXT_ZMENY_KDYKOLIV : TEXT_ZMENY);
 export const TLACITKO_ZMENY = "Změnit nebo zrušit rezervaci";
 
 export type KontaktServisu = {
@@ -33,6 +36,8 @@ export type RezervaceMail = {
   model_name: string | null;
   price_estimate: number | null;
   preferred_at: string | null;
+  /** Zákazník zvolil jen den („Kdykoliv během otevírací doby“) – čas v preferred_at není skutečný. */
+  preferred_kdykoliv?: boolean | null;
   note: string | null;
   /** Oprava je vybraná z ceníku servisu (ne volný text z formuláře). */
   oprava_z_ceniku?: boolean;
@@ -41,13 +46,19 @@ export type RezervaceMail = {
 };
 
 /** Termín v pražském čase; bez termínu se řekne, že si zákazník žádný nevybral. */
-function kdyProServis(preferredAt: string | null): string {
+function kdyProServis(preferredAt: string | null, kdykoliv?: boolean | null): string {
+  if (preferredAt && kdykoliv) {
+    return `${new Date(preferredAt).toLocaleDateString("cs-CZ", { timeZone: "Europe/Prague", dateStyle: "medium" })} kdykoliv během otevírací doby`;
+  }
   return preferredAt
     ? new Date(preferredAt).toLocaleString("cs-CZ", { timeZone: "Europe/Prague", dateStyle: "medium", timeStyle: "short" })
     : "kdykoliv";
 }
 
-function kdyProZakaznika(preferredAt: string | null): string {
+function kdyProZakaznika(preferredAt: string | null, kdykoliv?: boolean | null): string {
+  if (preferredAt && kdykoliv) {
+    return `${new Date(preferredAt).toLocaleDateString("cs-CZ", { timeZone: "Europe/Prague", dateStyle: "full" })} kdykoliv během otevírací doby`;
+  }
   return preferredAt
     ? new Date(preferredAt).toLocaleString("cs-CZ", { timeZone: "Europe/Prague", dateStyle: "full", timeStyle: "short" })
     : "termín upřesníme po telefonu";
@@ -64,7 +75,7 @@ export function mailServisuHtml(r: RezervaceMail): string {
     ["E-mail", r.customer_email ?? "—"],
     ["Zařízení", r.model_name ? `${r.device_label} (${r.model_name})` : r.device_label],
     ["Oprava", r.repair_name ? `${r.repair_name}${r.price_estimate ? ` – cca ${r.price_estimate.toLocaleString("cs-CZ")} Kč` : ""}` : "—"],
-    ["Termín", kdyProServis(r.preferred_at)],
+    ["Termín", kdyProServis(r.preferred_at, r.preferred_kdykoliv)],
     ["Poznámka", r.note ?? "—"],
   ];
   const bunky = radky
@@ -96,10 +107,10 @@ export function mailZakaznikoviHtml(servis: KontaktServisu, r: RezervaceMail): s
     radky: [
       ["Zařízení", r.model_name ?? ""],
       ["Oprava", oprava ?? ""],
-      ["Termín", kdyProZakaznika(r.preferred_at)],
+      ["Termín", kdyProZakaznika(r.preferred_at, r.preferred_kdykoliv)],
     ],
     ...(r.odkaz_zmeny
-      ? { zaver: [TEXT_ZMENY], tlacitko: { text: TLACITKO_ZMENY, odkaz: r.odkaz_zmeny } }
+      ? { zaver: [textZmeny(r.preferred_at, r.preferred_kdykoliv)], tlacitko: { text: TLACITKO_ZMENY, odkaz: r.odkaz_zmeny } }
       : { zaver: ["Kdybyste se nemohli dostavit, dejte nám prosím vědět."] }),
     poznamka: "Tento e-mail byl odeslán automaticky po vyplnění rezervačního formuláře na webu servisu.",
   });

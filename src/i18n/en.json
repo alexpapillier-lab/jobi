@@ -3544,6 +3544,7 @@
   "{co} se nepodařilo načíst. Uložené údaje nezmizely, jen se k nim teď aplikace nedostala.": "{co}: couldn’t load. Your saved data hasn’t gone, the app just can’t reach it right now.",
   "{co} zůstanou zachované, jen už nebudou u karty.": "{co} will be kept, just no longer linked to this card.",
   "{co} – zkopírováno": "{co} – copied",
+  "{den} kdykoliv": "{den}, any time",
   "{den} {cislo}.": "{den} {cislo}",
   "{den}, {n} termínů|{den}, {n} termínů|{den}, {n} termínů": "{den}, {n} item|{den}, {n} items",
   "{den}: {n} termínů|{den}: {n} termínů|{den}: {n} termínů": "{den}: {n} item|{den}: {n} items",
