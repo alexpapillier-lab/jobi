@@ -47,7 +47,7 @@ export function PrintMenu({
   const [launching, setLaunching] = useState(false);
 
   // Anglické názvy dokumentů jsou delší, do 300 px se vedle dvou tlačítek nevejdou.
-  const MENU_WIDTH = jazyk() === "cs" ? 300 : 360;
+  const MENU_WIDTH = jazyk() === "cs" ? 340 : 360;
 
   useLayoutEffect(() => {
     if (!open || !btnRef.current) return;

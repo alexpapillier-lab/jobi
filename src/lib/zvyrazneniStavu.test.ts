@@ -5,6 +5,8 @@
  * sám, takže plná výplň libovolnou barvou nesmí skončit bílým textem na
  * žluté.
  */
+import { kontrast, parseBarva } from "./barvyStavu";
+import { STATUS_COLOR_PALETTE } from "../utils/statusColors";
 import { describe, it, expect } from "vitest";
 import { barvaTextu, jas, rozlozBarvu, stylStavu, jeZvyrazneni, promenneRadku, promenneOvladani } from "./zvyrazneniStavu";
 
@@ -116,6 +118,18 @@ describe("promenneRadku", () => {
     const svetle = promenneRadku(stylStavu("#FFE500", "vyrazne"));
     expect(svetle["--text"]).toBe(CERNA);
     expect(svetle["--muted"]).toContain("16,23,26");
+  });
+});
+
+describe("čitelnost tlumeného písma", () => {
+  it("na každé barvě z palety má aspoň 4,5 : 1 (nebo je to plné písmo)", () => {
+    for (const { bg } of STATUS_COLOR_PALETTE) {
+      const muted = promenneRadku(stylStavu(bg, "plne"))["--muted"];
+      const [r, g, b, a = 1] = muted.match(/[\d.]+/g)!.map(Number);
+      const p = parseBarva(bg)!;
+      const smes = [r, g, b].map((x, i) => x * a + p[i] * (1 - a)) as [number, number, number];
+      expect(a === 1 || kontrast(smes, p) >= 4.45, `${bg} ${muted}`).toBe(true);
+    }
   });
 });
 

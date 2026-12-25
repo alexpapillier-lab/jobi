@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { filtrujPrikazy, type Prikaz } from "../lib/paletaPrikazu";
+import { filtrujPrikazy, MIN_DOTAZ_ZAZNAMU, prikazyZeZaznamu, type Prikaz } from "../lib/paletaPrikazu";
 import { tr, trD } from "../i18n/preklad";
 
 /** Tlačítko v liště paletu otevírá touhle událostí – stav drží paleta sama. */
@@ -10,7 +10,7 @@ export const UDALOST_OTEVRIT_PALETU = "jobsheet:otevrit-paletu";
  * Hledání a rychlý skok (⌘K / Ctrl+K). V obou vzhledech; styly má ve
  * společném styles/theme.css.
  */
-export function PaletaPrikazu({ prikazy, onVyber }: { prikazy: Prikaz[]; onVyber: (klic: string, dotaz: string) => void }) {
+export function PaletaPrikazu({ prikazy, serviceId, onVyber }: { prikazy: Prikaz[]; serviceId: string | null; onVyber: (klic: string, dotaz: string) => void }) {
   const [otevreno, setOtevreno] = useState(false);
   const [dotaz, setDotaz] = useState("");
   const [vyber, setVyber] = useState(0);
@@ -33,7 +33,26 @@ export function PaletaPrikazu({ prikazy, onVyber }: { prikazy: Prikaz[]; onVyber
     };
   }, []);
 
-  const nalezene = useMemo(() => filtrujPrikazy(prikazy, dotaz), [prikazy, dotaz]);
+  /* Konkrétní zakázky a zákazníci z databáze. Platí jen pro dotaz a servis,
+     na které odpovídají – pozdní odpověď na starší text se nezobrazí. */
+  const hledany = dotaz.trim();
+  const [zaznamy, setZaznamy] = useState<{ dotaz: string; servis: string; polozky: Prikaz[] } | null>(null);
+  useEffect(() => {
+    if (!otevreno || !serviceId || hledany.length < MIN_DOTAZ_ZAZNAMU) return;
+    let zruseno = false;
+    const t = window.setTimeout(() => {
+      void import("../lib/chat")
+        .then((m) => m.napovezZminky(serviceId, hledany))
+        .then((z) => { if (!zruseno) setZaznamy({ dotaz: hledany, servis: serviceId, polozky: prikazyZeZaznamu(z) }); })
+        .catch(() => { /* Bez spojení zůstává hledání v seznamu zakázek. */ });
+    }, 250);
+    return () => { zruseno = true; window.clearTimeout(t); };
+  }, [otevreno, serviceId, hledany]);
+
+  const nalezene = useMemo(
+    () => [...filtrujPrikazy(prikazy, dotaz), ...(zaznamy && zaznamy.dotaz === hledany && zaznamy.servis === serviceId ? zaznamy.polozky : [])],
+    [prikazy, dotaz, zaznamy, hledany, serviceId],
+  );
 
   useEffect(() => {
     seznamRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -79,7 +98,7 @@ export function PaletaPrikazu({ prikazy, onVyber }: { prikazy: Prikaz[]; onVyber
               onMouseEnter={() => setVyber(i)}
               onMouseDown={(e) => { e.preventDefault(); potvrd(p); }}
             >
-              <span className="app-paleta__nazev">{p.nazev}</span>
+              <span className="app-paleta__nazev">{p.nazev}{p.detail && <span className="app-paleta__detail"> · {p.detail}</span>}</span>
               {p.zkratka && <kbd className="app-paleta__zkratka">{p.zkratka}</kbd>}
               <span className="app-paleta__druh">{trD(p.druh)}</span>
             </div>

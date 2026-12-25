@@ -70,7 +70,7 @@ export function ReschedulePopover({ item, anchor, dole, now, poDnech, rezervace,
       <div className="kl-volby">
         {volby.map((v) => {
           const n = poDnech.get(v.den) ?? 0;
-          const sub = v.klic === "plus1" ? tr("od původního") : v.klic === "za2h" ? formatTime(new Date(v.iso)) : n === 0 ? tr("volno") : pluralTerminy(n);
+          const sub = !otevreno(new Date(v.iso)) ? tr("zavřeno") : v.klic === "plus1" ? tr("od původního") : v.klic === "za2h" ? formatTime(new Date(v.iso)) : n === 0 ? tr("volno") : pluralTerminy(n);
           return (
             <button key={v.klic} type="button" className="kl-volba" onClick={() => commit(v.iso)}>
               {v.popisek}
