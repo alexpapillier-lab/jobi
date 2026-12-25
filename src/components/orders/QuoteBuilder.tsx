@@ -120,7 +120,6 @@ export function QuoteBuilder({
                 value={polozka.name}
                 onChange={(e) => upravit(polozka.id, { name: e.target.value })}
                 aria-label={tr("Název položky")}
-                title={polozka.name}
                 style={{ ...vstup, flex: "1 1 180px", minWidth: 0 }}
               />
               <PoleCastky
