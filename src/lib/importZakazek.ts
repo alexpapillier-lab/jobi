@@ -14,6 +14,7 @@
  */
 import { sId, uzVlozeno } from "./importVlozeni";
 import { ZKRACENE_CISLO, type CsvTabulka } from "./csv";
+import { tr, trText } from "../i18n/preklad";
 export { parseCsv } from "./csv";
 
 /** Pole zakázky, do kterých se sloupce CSV mapují. */
@@ -43,29 +44,29 @@ export type PoleZakazky =
   | "status_history";
 
 export const POPIS_POLE_ZAKAZKY: Record<PoleZakazky, string> = {
-  code: "Číslo zakázky",
-  created_at: "Datum přijetí",
-  completed_at: "Datum vydání",
-  status: "Stav",
-  customer_name: "Zákazník – jméno",
-  customer_phone: "Zákazník – telefon",
-  customer_email: "Zákazník – e-mail",
-  customer_company: "Zákazník – firma",
-  device_label: "Zařízení",
-  device_brand: "Značka",
-  device_serial: "Sériové číslo",
-  device_imei: "IMEI",
-  device_passcode: "Heslo / kód zařízení",
-  notes: "Požadovaná oprava (závada)",
-  device_condition: "Popis stavu zařízení",
-  estimated_price: "Předpokládaná cena",
-  external_id: "Externí označení",
-  performed_repairs: "Provedené opravy (název;cena;náklady|…)",
-  repair_name: "Oprava – název",
-  repair_price: "Oprava – cena",
-  repair_costs: "Oprava – náklady",
-  total_price: "Celková cena",
-  status_history: "Historie stavů (datum;stav;kdo|…)",
+  code: trText("Číslo zakázky"),
+  created_at: trText("Datum přijetí"),
+  completed_at: trText("Datum vydání"),
+  status: trText("Stav"),
+  customer_name: trText("Zákazník – jméno"),
+  customer_phone: trText("Zákazník – telefon"),
+  customer_email: trText("Zákazník – e-mail"),
+  customer_company: trText("Zákazník – firma"),
+  device_label: trText("Zařízení", "jedno"),
+  device_brand: trText("Značka"),
+  device_serial: trText("Sériové číslo"),
+  device_imei: trText("IMEI"),
+  device_passcode: trText("Heslo / kód zařízení"),
+  notes: trText("Požadovaná oprava (závada)"),
+  device_condition: trText("Popis stavu zařízení"),
+  estimated_price: trText("Předpokládaná cena"),
+  external_id: trText("Externí označení"),
+  performed_repairs: trText("Provedené opravy (název;cena;náklady|…)"),
+  repair_name: trText("Oprava – název"),
+  repair_price: trText("Oprava – cena"),
+  repair_costs: trText("Oprava – náklady"),
+  total_price: trText("Celková cena"),
+  status_history: trText("Historie stavů (datum;stav;kdo|…)"),
 };
 
 /** Pořadí polí v nabídce mapování (nejdřív to, co bývá v každém exportu). */
@@ -88,8 +89,9 @@ export type Predvolba = "zl" | "myrepair" | "vlastni";
  */
 export const PREDVOLBY: Record<Predvolba, { label: string; popis: string; sloupce: Partial<Record<PoleZakazky, string[]>> }> = {
   zl: {
-    label: "Zakázkový list",
-    popis: "Sloupce podle detailu zakázky v Zakázkovém listu (Přijetí zařízení do opravy, Zakázka vydána, Jméno a příjmení…).",
+    popis: trText("Sloupce podle detailu zakázky v Zakázkovém listu (Přijetí zařízení do opravy, Zakázka vydána, Jméno a příjmení…)."),
+    label: "Zakázkový list", // bez-prekladu: název programu
+    // bez-prekladu-od: názvy sloupců v exportovaných souborech
     sloupce: {
       code: ["Kód", "Kód zakázky", "Číslo zakázky", "Zakázka", "Číslo"],
       created_at: ["Přijetí zařízení do opravy", "Datum přijetí", "Přijato"],
@@ -111,10 +113,12 @@ export const PREDVOLBY: Record<Predvolba, { label: string; popis: string; sloupc
       total_price: ["Celková cena", "Cena celkem", "Celkem"],
       status_history: ["Historie stavů", "Historie stavu"],
     },
+    // bez-prekladu-do
   },
   myrepair: {
-    label: "MyRepair",
-    popis: "Odhad názvů sloupců z exportu MyRepair (Číslo zakázky, Datum přijetí, Datum vydání, Stav, Zákazník, Telefon…). Přemapujte, co nesedí.",
+    popis: trText("Odhad názvů sloupců z exportu MyRepair (Číslo zakázky, Datum přijetí, Datum vydání, Stav, Zákazník, Telefon…). Přemapujte, co nesedí."),
+    label: "MyRepair", // bez-prekladu: název programu
+    // bez-prekladu-od: názvy sloupců v exportovaných souborech
     sloupce: {
       code: ["Číslo zakázky", "Číslo", "Zakázka", "ID", "Kód"],
       created_at: ["Datum přijetí", "Přijato", "Datum vytvoření", "Vytvořeno", "Datum"],
@@ -139,15 +143,17 @@ export const PREDVOLBY: Record<Predvolba, { label: string; popis: string; sloupc
       repair_costs: ["Náklady", "Nákup"],
       total_price: ["Cena celkem", "Celková cena", "Celkem", "Cena", "K úhradě"],
     },
+    // bez-prekladu-do
   },
   vlastni: {
-    label: "Vlastní",
-    popis: "Obecná tabulka – sloupce se odhadnou podle názvů, zbytek přiřaďte ručně.",
+    label: trText("Vlastní"),
+    popis: trText("Obecná tabulka – sloupce se odhadnou podle názvů, zbytek přiřaďte ručně."),
     sloupce: {},
   },
 };
 
 /** Obecné vzory pro sloupce, které předvolba nezná. Pořadí = priorita. */
+// bez-prekladu-od: názvy sloupců v nahraných souborech
 const VZORY: Array<[PoleZakazky, RegExp]> = [
   ["status_history", /histori/i],
   ["completed_at", /vyd[aá]n|p[řr]ed[aá]n|dokon[čc]en|uzav[řr]en|deliver|complet|finish|closed/i],
@@ -172,6 +178,7 @@ const VZORY: Array<[PoleZakazky, RegExp]> = [
   ["notes", /z[aá]vad|po[žz]ad|popis|pozn|note/i],
   ["external_id", /extern/i],
 ];
+// bez-prekladu-do
 
 /** Porovnávání názvů bez diakritiky, velikosti písmen a okolních mezer. */
 export function normalizujText(v: string): string {
@@ -222,7 +229,7 @@ export function odhadniMapovaniZakazek(hlavicka: string[], predvolba: Predvolba 
 /** Hodnoty, které exporty používají místo prázdné buňky. */
 function jePrazdne(text: string): boolean {
   const t = text.trim();
-  return t === "" || t === "-" || t === "–" || t === "—" || /^nevypln[eě]no$/i.test(t);
+  return t === "" || t === "-" || t === "–" || t === "—" || /^nevypln[eě]no$/i.test(t); // bez-prekladu: hodnota v exportu
 }
 
 /**
@@ -275,7 +282,7 @@ export function parsujDatum(text: string): string | null | undefined {
  */
 export function parsujCastku(text: string): number | null {
   if (jePrazdne(text)) return null;
-  let t = text.replace(/\u00a0/g, " ").replace(/\s*(kč|czk|eur|€)\s*/gi, "").replace(/\s+/g, "").trim();
+  let t = text.replace(/\u00a0/g, " ").replace(/\s*(kč|czk|eur|€)\s*/gi, "").replace(/\s+/g, "").trim(); // bez-prekladu: zápis ceny v souboru
   if (!/\d/.test(t)) return null;
   // „1250,-“ a „1250,--“ jsou celé koruny.
   t = t.replace(/[.,][-–—]+$/, "");
@@ -311,8 +318,8 @@ export function parsujOpravy(text: string): { opravy: ImportovanaOprava[]; chyba
     if (!nazev) continue;
     const cena = parsujCastku(cenaText);
     const naklady = parsujCastku(nakladyText);
-    if (Number.isNaN(cena)) return { opravy, chyba: `nečitelná cena opravy „${nazev}“: ${cenaText}` };
-    if (Number.isNaN(naklady)) return { opravy, chyba: `nečitelné náklady opravy „${nazev}“: ${nakladyText}` };
+    if (Number.isNaN(cena)) return { opravy, chyba: tr("nečitelná cena opravy „{nazev}“: {cenaText}", { nazev, cenaText }) };
+    if (Number.isNaN(naklady)) return { opravy, chyba: tr("nečitelné náklady opravy „{nazev}“: {nakladyText}", { nazev, nakladyText }) };
     opravy.push({ id: noveIdOpravy(), name: nazev, type: "manual", price: cena ?? 0, ...(naklady != null ? { costs: naklady } : {}) });
   }
   return { opravy };
@@ -331,9 +338,9 @@ export function parsujHistoriiStavu(text: string): { zmeny: ZmenaStavuZeSouboru[
   if (jePrazdne(text)) return { zmeny };
   for (const p of text.split(/\s*(?:\||\r?\n)\s*/).map((x) => x.trim()).filter(Boolean)) {
     const [datum = "", stav = "", kdo = ""] = p.split(";").map((x) => x.trim());
-    if (!stav) return { zmeny, chyba: `historie stavů bez stavu: ${p}` };
+    if (!stav) return { zmeny, chyba: tr("historie stavů bez stavu: {p}", { p }) };
     const at = parsujDatum(datum);
-    if (!at) return { zmeny, chyba: `nečitelné datum v historii stavů: ${datum || p}` };
+    if (!at) return { zmeny, chyba: tr("nečitelné datum v historii stavů: {datum}", { datum: datum || p }) };
     zmeny.push({ at, stav, kdo: kdo || null });
   }
   return { zmeny };
@@ -497,8 +504,8 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
     const chyba = (zprava: string) => { zaznamy.push({ radek, stav: "chyba", zprava }); };
 
     const code = hodnota("code");
-    if (!code) return chyba("chybí číslo zakázky");
-    if (ZKRACENE_CISLO.test(code)) return chyba(`číslo zakázky zkrátil Excel (${code}) – nastavte sloupci formát Text a uložte soubor znovu`);
+    if (!code) return chyba(tr("chybí číslo zakázky"));
+    if (ZKRACENE_CISLO.test(code)) return chyba(tr("číslo zakázky zkrátil Excel ({code}) – nastavte sloupci formát Text a uložte soubor znovu", { code }));
     if (volby.existujiciKody.has(code) || videneKody.has(code)) {
       zaznamy.push({ radek, stav: "duplicita", kod: code });
       return;
@@ -507,20 +514,20 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
     let created_at: string;
     if (jeMapovano("created_at")) {
       const d = parsujDatum(hodnota("created_at"));
-      if (d === undefined) return chyba(`nečitelné datum přijetí: ${hodnota("created_at")}`);
-      if (d === null) return chyba("chybí datum přijetí");
+      if (d === undefined) return chyba(tr("nečitelné datum přijetí: {hodnota}", { hodnota: hodnota("created_at") }));
+      if (d === null) return chyba(tr("chybí datum přijetí"));
       created_at = d;
     } else {
       created_at = ted();
     }
     const vydano = parsujDatum(hodnota("completed_at"));
-    if (vydano === undefined) return chyba(`nečitelné datum vydání: ${hodnota("completed_at")}`);
+    if (vydano === undefined) return chyba(tr("nečitelné datum vydání: {hodnota}", { hodnota: hodnota("completed_at") }));
     const completed_at = vydano ?? null;
 
     const estimated_price = parsujCastku(hodnota("estimated_price"));
-    if (Number.isNaN(estimated_price)) return chyba(`nečitelná předpokládaná cena: ${hodnota("estimated_price")}`);
+    if (Number.isNaN(estimated_price)) return chyba(tr("nečitelná předpokládaná cena: {hodnota}", { hodnota: hodnota("estimated_price") }));
     const total = parsujCastku(hodnota("total_price"));
-    if (Number.isNaN(total)) return chyba(`nečitelná celková cena: ${hodnota("total_price")}`);
+    if (Number.isNaN(total)) return chyba(tr("nečitelná celková cena: {hodnota}", { hodnota: hodnota("total_price") }));
 
     // Opravy: složený sloupec, nebo samostatné sloupce název/cena/náklady (jedna oprava na řádek).
     const slozene = parsujOpravy(hodnota("performed_repairs"));
@@ -530,13 +537,13 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
     if (nazevOpravy) {
       const cena = parsujCastku(hodnota("repair_price"));
       const naklady = parsujCastku(hodnota("repair_costs"));
-      if (Number.isNaN(cena)) return chyba(`nečitelná cena opravy: ${hodnota("repair_price")}`);
-      if (Number.isNaN(naklady)) return chyba(`nečitelné náklady opravy: ${hodnota("repair_costs")}`);
+      if (Number.isNaN(cena)) return chyba(tr("nečitelná cena opravy: {hodnota}", { hodnota: hodnota("repair_price") }));
+      if (Number.isNaN(naklady)) return chyba(tr("nečitelné náklady opravy: {hodnota}", { hodnota: hodnota("repair_costs") }));
       performed_repairs.push({ id: noveIdOpravy(), name: nazevOpravy, type: "manual", price: cena ?? 0, ...(naklady != null ? { costs: naklady } : {}) });
     }
     // Jen celková cena bez položek: jedna oprava, ať se částka neztratí ve statistikách.
     if (performed_repairs.length === 0 && total != null && total > 0) {
-      performed_repairs.push({ id: noveIdOpravy(), name: "Oprava (z importu)", type: "manual", price: total });
+      performed_repairs.push({ id: noveIdOpravy(), name: "Oprava (z importu)", type: "manual", price: total }); // bez-prekladu: ukládá se do zakázky
     }
 
     const hist = parsujHistoriiStavu(hodnota("status_history"));
@@ -560,7 +567,7 @@ export function pripravZakazky(tabulka: CsvTabulka, mapovani: Array<PoleZakazky 
         created_at,
         completed_at,
         status,
-        title: device_label ?? "Importovaná zakázka",
+        title: device_label ?? "Importovaná zakázka", // bez-prekladu: ukládá se do zakázky
         notes: hodnota("notes") || "—",
         customer_name: hodnota("customer_name") || hodnota("customer_company") || null,
         customer_phone: cele("customer_phone"),
@@ -672,7 +679,7 @@ export async function zapisZakazky(
         const e1 = await vloz(radek);
         if (!e1) v.novych += 1;
         else if (e1.code === "23505") v.preskoceno += 1;
-        else { v.chyb += 1; v.chyby.push({ kod: radek.code, zprava: e1.message ?? "zápis selhal" }); }
+        else { v.chyb += 1; v.chyby.push({ kod: radek.code, zprava: e1.message ?? tr("zápis selhal") }); }
       }
     }
     onPostup?.(Math.min(100, Math.round(((i + davka.length) / Math.max(1, radky.length)) * 100)));

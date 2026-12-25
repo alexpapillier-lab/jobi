@@ -18,7 +18,7 @@ import { odebirejZmeny } from "./zivyOdber";
 import { NIC_SE_NEZMENILO, nicSeNezmenilo } from "./nicSeNezmenilo";
 import { bezDiakritiky } from "./bezDiakritiky";
 import { supabase } from "./supabaseClient";
-import { tr, trN } from "../i18n/preklad";
+import { tr, trD, trN } from "../i18n/preklad";
 import { datumText } from "../i18n/format";
 
 export type StavZasilky = "draft" | "sent" | "received" | "cancelled";
@@ -393,7 +393,7 @@ export async function ulozHlavickuZasilky(id: string, patch: { carrier?: string;
   if (patch.note !== undefined) row.note = patch.note.trim() || null;
   const { data, error } = await (supabase.from("ticket_shipments") as any).update(row).eq("id", id).select("id");
   if (error) throw new Error(error.message);
-  if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
+  if (nicSeNezmenilo(data)) throw new Error(trD(NIC_SE_NEZMENILO));
 }
 
 export async function pridejDoZasilky(shipmentId: string, ticketId: string): Promise<void> {
@@ -409,14 +409,14 @@ export async function odeberZeZasilky(shipmentId: string, ticketId: string): Pro
   if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { data, error } = await (supabase.from("ticket_shipment_items") as any).delete().eq("shipment_id", shipmentId).eq("ticket_id", ticketId).select("id");
   if (error) throw new Error(error.message);
-  if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
+  if (nicSeNezmenilo(data)) throw new Error(trD(NIC_SE_NEZMENILO));
 }
 
 export async function smazKoncept(id: string): Promise<void> {
   if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { data, error } = await (supabase.from("ticket_shipments") as any).delete().eq("id", id).eq("status", "draft").select("id");
   if (error) throw new Error(error.message);
-  if (nicSeNezmenilo(data)) throw new Error(NIC_SE_NEZMENILO);
+  if (nicSeNezmenilo(data)) throw new Error(trD(NIC_SE_NEZMENILO));
 }
 
 export async function odesliZasilku(id: string): Promise<void> {

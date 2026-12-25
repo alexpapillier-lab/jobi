@@ -14,6 +14,7 @@ import { primyZapis } from "./frontaZapisu";
 import { supabase } from "./supabaseClient";
 import { jenPoVypadku, odebirejZmeny } from "./zivyOdber";
 import type { CompanyData } from "./companyData";
+import { tr, trD } from "../i18n/preklad";
 
 export type Branch = {
   id: string;
@@ -106,7 +107,7 @@ export async function loadBranches(serviceId: string): Promise<{ branches: Branc
 }
 
 export async function saveBranch(serviceId: string, input: BranchInput): Promise<{ branch?: Branch; error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const row: Record<string, unknown> = {
     service_id: serviceId,
     name: input.name.trim(),
@@ -134,33 +135,33 @@ export async function saveBranch(serviceId: string, input: BranchInput): Promise
 }
 
 export async function deleteBranch(id: string): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { data, error } = await (supabase.from("branches") as any).delete().eq("id", id).select("id");
   if (error) return { error: humanizeBranchError(error.message ?? String(error)) };
-  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
+  return nicSeNezmenilo(data) ? { error: trD(NIC_SE_NEZMENILO) } : {};
 }
 
 export async function setBranchDefault(id: string): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { data, error } = await (supabase.from("branches") as any).update({ is_default: true }).eq("id", id).select("id");
   if (error) return { error: humanizeBranchError(error.message ?? String(error)) };
-  return nicSeNezmenilo(data) ? { error: NIC_SE_NEZMENILO } : {};
+  return nicSeNezmenilo(data) ? { error: trD(NIC_SE_NEZMENILO) } : {};
 }
 
 /** Přesun zakázky na jinou pobočku. */
 export async function setTicketBranch(ticketId: string, branchId: string): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const zapsano = primyZapis("tickets", ticketId);
   const { data, error } = await (supabase.from("tickets") as any).update({ branch_id: branchId }).eq("id", ticketId).select("id");
   if (error) return { error: error.message };
-  if (nicSeNezmenilo(data)) return { error: NIC_SE_NEZMENILO };
+  if (nicSeNezmenilo(data)) return { error: trD(NIC_SE_NEZMENILO) };
   zapsano({ branch_id: branchId });
   return {};
 }
 
 /** Domovská pobočka člena (sám sobě, nebo owner/admin komukoli). */
 export async function setMemberHomeBranch(serviceId: string, userId: string, branchId: string | null): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { error } = await (supabase as any).rpc("set_member_home_branch", {
     p_service_id: serviceId,
     p_user_id: userId,
@@ -212,7 +213,7 @@ export async function loadMyBranchAccess(serviceId: string, userId: string): Pro
 
 /** Nastaví členovi pobočky, na které vidí; null = všechny. Jen majitel a správce (hlídá databáze). */
 export async function setMemberBranches(serviceId: string, userId: string, branchIds: string[] | null): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { error } = await (supabase as any).rpc("set_member_branches", {
     p_service_id: serviceId,
     p_user_id: userId,
@@ -227,11 +228,13 @@ export function subscribeBranches(serviceId: string, onChange: () => void): () =
   jenPoVypadku(onChange));
 }
 
+const VYCHOZI_NEJDE_SMAZAT = /Výchozí pobočku nelze smazat/; // bez-prekladu: hlášení databáze
+
 function humanizeBranchError(msg: string): string {
-  if (/uq_branches_code/.test(msg)) return "Tuhle zkratku už má jiná pobočka.";
-  if (/branches_code_check/.test(msg)) return "Zkratka smí mít jen velká písmena A–Z, nejvýš tři.";
-  if (/Výchozí pobočku nelze smazat/.test(msg)) return "Výchozí pobočku nelze smazat. Nejdřív nastavte jako výchozí jinou pobočku.";
-  if (/row-level security/i.test(msg)) return "Pobočky může měnit jen majitel nebo správce servisu.";
+  if (/uq_branches_code/.test(msg)) return tr("Tuhle zkratku už má jiná pobočka.");
+  if (/branches_code_check/.test(msg)) return tr("Zkratka smí mít jen velká písmena A–Z, nejvýš tři.");
+  if (VYCHOZI_NEJDE_SMAZAT.test(msg)) return tr("Výchozí pobočku nelze smazat. Nejdřív nastavte jako výchozí jinou pobočku.");
+  if (/row-level security/i.test(msg)) return tr("Pobočky může měnit jen majitel nebo správce servisu.");
   return msg;
 }
 

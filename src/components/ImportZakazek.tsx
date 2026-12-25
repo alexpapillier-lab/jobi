@@ -19,7 +19,9 @@ import {
   type VysledekZapisu,
 } from "../lib/importZakazek";
 import type { CsvTabulka } from "../lib/csv";
-import { nactiTabulku, spojJmenoAPrijmeni } from "../lib/tabulkaZeSouboru";
+import { SPOJENE_JMENO, nactiTabulku, spojJmenoAPrijmeni } from "../lib/tabulkaZeSouboru";
+import { tr, trD, trN } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 
 /**
  * Import zakázek z CSV – přechod ze Zakázkového listu, MyRepair nebo jiné
@@ -91,7 +93,7 @@ export function ImportZakazek({
     ).then((r) => {
       if (zruseno) return;
       if (r.error) {
-        setChyba("Nepodařilo se načíst stávající zakázky, duplicity se nepoznají předem (při zápisu se přesto přeskočí).");
+        setChyba(tr("Nepodařilo se načíst stávající zakázky, duplicity se nepoznají předem (při zápisu se přesto přeskočí)."));
         setExistujiciKody(new Set());
         return;
       }
@@ -107,12 +109,12 @@ export function ImportZakazek({
     try {
       t = spojJmenoAPrijmeni(await nactiTabulku(soubor));
     } catch (e) {
-      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Soubor se nepodařilo přečíst.");
+      setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : tr("Soubor se nepodařilo přečíst."));
       setTabulka(null);
       return;
     }
     if (t.hlavicka.length === 0 || t.radky.length === 0) {
-      setChyba("Soubor je prázdný nebo v něm chybí hlavička se sloupci.");
+      setChyba(tr("Soubor je prázdný nebo v něm chybí hlavička se sloupci."));
       setTabulka(null);
       return;
     }
@@ -173,30 +175,30 @@ export function ImportZakazek({
       <div style={{ background: "var(--panel)", color: "var(--text)", borderRadius: 14, border: "1px solid var(--border)", padding: 20, width: "min(100%, 960px)", maxHeight: "90vh", overflow: "auto", display: "grid", gap: 14, boxShadow: "0 20px 60px rgba(0,0,0,0.35)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>
-            <h2 id="import-zakazek-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Import zakázek ze souboru</h2>
+            <h2 id="import-zakazek-nadpis" style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>{tr("Import zakázek ze souboru")}</h2>
             <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
-              Export zakázek z jiného systému. První řádek jsou názvy sloupců. Zakázka s číslem, které už máte, se přeskočí; datum vydání se zapíše jako datum dokončení.
+              {tr("Export zakázek z jiného systému. První řádek jsou názvy sloupců. Zakázka s číslem, které už máte, se přeskočí; datum vydání se zapíše jako datum dokončení.")}
             </div>
           </div>
-          <Button size="sm" variant="ghost" onClick={onClose} disabled={bezi}>Zavřít</Button>
+          <Button size="sm" variant="ghost" onClick={onClose} disabled={bezi}>{tr("Zavřít")}</Button>
         </div>
 
         {!vysledek && (
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gap: 6, fontSize: 13 }}>
-              <span style={{ color: "var(--muted)" }}>Odkud data jsou (předvolba názvů sloupců)</span>
+              <span style={{ color: "var(--muted)" }}>{tr("Odkud data jsou (předvolba názvů sloupců)")}</span>
               <Segmented
-                ariaLabel="Předvolba sloupců"
+                ariaLabel={tr("Předvolba sloupců")}
                 size="sm"
                 value={predvolba}
                 onChange={zmenPredvolbu}
-                options={(Object.keys(PREDVOLBY) as Predvolba[]).map((p) => ({ value: p, label: PREDVOLBY[p].label, title: PREDVOLBY[p].popis, disabled: bezi }))}
+                options={(Object.keys(PREDVOLBY) as Predvolba[]).map((p) => ({ value: p, label: p === "vlastni" ? trD(PREDVOLBY[p].label) : PREDVOLBY[p].label, title: trD(PREDVOLBY[p].popis), disabled: bezi }))}
               />
-              <span style={{ color: "var(--muted)", fontSize: 12 }}>{PREDVOLBY[predvolba].popis}</span>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>{trD(PREDVOLBY[predvolba].popis)}</span>
             </div>
             <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
-              <span style={{ color: "var(--muted)" }}>Soubor (Excel .xlsx, CSV nebo TXT)</span>
-              <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Soubor CSV se zakázkami" disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
+              <span style={{ color: "var(--muted)" }}>{tr("Soubor (Excel .xlsx, CSV nebo TXT)")}</span>
+              <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label={tr("Soubor CSV se zakázkami")} disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
             </label>
           </div>
         )}
@@ -205,7 +207,7 @@ export function ImportZakazek({
         {tabulka && !vysledek && (
           <>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              {nazevSouboru} · {tabulka.radky.length} řádků · oddělovač „{tabulka.oddelovac === "\t" ? "tabulátor" : tabulka.oddelovac}“
+              {trN(tabulka.radky.length, "{soubor} · {n} řádek · oddělovač „{oddelovac}“", "{soubor} · {n} řádky · oddělovač „{oddelovac}“", "{soubor} · {n} řádků · oddělovač „{oddelovac}“", { soubor: nazevSouboru, oddelovac: tabulka.oddelovac === "\t" ? tr("tabulátor") : tabulka.oddelovac })}
             </div>
             <div style={{ overflowX: "auto" }}>
               <table style={{ borderCollapse: "collapse", fontSize: 12, minWidth: "100%" }}>
@@ -213,10 +215,10 @@ export function ImportZakazek({
                   <tr>
                     {tabulka.hlavicka.map((h, i) => (
                       <th key={i} style={{ textAlign: "left", padding: "6px 6px", borderBottom: "1px solid var(--border)", verticalAlign: "top", minWidth: 150 }}>
-                        <div style={{ fontWeight: 700, marginBottom: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 200 }}>{h || `Sloupec ${i + 1}`}</div>
-                        <select aria-label={`Význam sloupce ${h || i + 1}`} value={mapovani[i] ?? ""} onChange={(e) => zmenMapovani(i, (e.target.value || null) as PoleZakazky | null)} disabled={bezi} style={input}>
-                          <option value="">– nepoužít –</option>
-                          {POLE_ZAKAZKY.map((p) => <option key={p} value={p}>{POPIS_POLE_ZAKAZKY[p]}</option>)}
+                        <div style={{ fontWeight: 700, marginBottom: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 200 }}>{h === SPOJENE_JMENO ? trD(h) : h || tr("Sloupec {cislo}", { cislo: i + 1 })}</div>
+                        <select aria-label={tr("Význam sloupce {sloupec}", { sloupec: h === SPOJENE_JMENO ? trD(h) : h || i + 1 })} value={mapovani[i] ?? ""} onChange={(e) => zmenMapovani(i, (e.target.value || null) as PoleZakazky | null)} disabled={bezi} style={input}>
+                          <option value="">{tr("– nepoužít –")}</option>
+                          {POLE_ZAKAZKY.map((p) => <option key={p} value={p}>{trD(POPIS_POLE_ZAKAZKY[p], undefined, p === "device_label" ? "jedno" : undefined)}</option>)}
                         </select>
                       </th>
                     ))}
@@ -231,19 +233,19 @@ export function ImportZakazek({
                 </tbody>
               </table>
             </div>
-            {!maKod && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>Určete, který sloupec je číslo zakázky – podle něj se poznají duplicity.</div>}
+            {!maKod && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{tr("Určete, který sloupec je číslo zakázky – podle něj se poznají duplicity.")}</div>}
 
             {priprava && priprava.stavyVeVstupu.length > 0 && (
               <div style={{ display: "grid", gap: 6 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>Stavy ze souboru → stavy servisu</div>
-                <div style={{ fontSize: 12, color: "var(--muted)" }}>Přiřazeno podle názvu; nepoznané stavy jdou do výchozího „{statuses.find((s) => s.key === fallbackKey)?.label ?? fallbackKey}“, vydané zakázky do koncového stavu.</div>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{tr("Stavy ze souboru → stavy servisu")}</div>
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Přiřazeno podle názvu; nepoznané stavy jdou do výchozího „{stav}“, vydané zakázky do koncového stavu.", { stav: statuses.find((s) => s.key === fallbackKey)?.label ?? fallbackKey })}</div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 6 }}>
                   {priprava.stavyVeVstupu.map((s) => (
                     <label key={s} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, alignItems: "center", fontSize: 12 }}>
                       <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={s}>{s}</span>
-                      <select aria-label={`Stav ${s}`} value={mapovaniStavu[s] ?? ""} onChange={(e) => setMapovaniStavu((prev) => ({ ...prev, [s]: e.target.value }))} disabled={bezi} style={input}>
-                        <option value="">– podle data vydání –</option>
-                        {statuses.map((st) => <option key={st.key} value={st.key}>{st.label}{st.isFinal ? " (koncový)" : ""}</option>)}
+                      <select aria-label={tr("Stav {stav}", { stav: s })} value={mapovaniStavu[s] ?? ""} onChange={(e) => setMapovaniStavu((prev) => ({ ...prev, [s]: e.target.value }))} disabled={bezi} style={input}>
+                        <option value="">{tr("– podle data vydání –")}</option>
+                        {statuses.map((st) => <option key={st.key} value={st.key}>{st.isFinal ? tr("{stav} (koncový)", { stav: st.label }) : st.label}</option>)}
                       </select>
                     </label>
                   ))}
@@ -253,25 +255,25 @@ export function ImportZakazek({
 
             {priprava && priprava.chyby.length > 0 && (
               <div role="alert" style={{ fontSize: 12, color: "#dc2626", display: "grid", gap: 2 }}>
-                <div style={{ fontWeight: 700 }}>Řádky s chybou se neimportují ({priprava.chyby.length}):</div>
-                {priprava.chyby.slice(0, 10).map((c) => <div key={c.radek}>řádek {c.radek}: {c.zprava}</div>)}
-                {priprava.chyby.length > 10 && <div>… a dalších {priprava.chyby.length - 10}</div>}
+                <div style={{ fontWeight: 700 }}>{tr("Řádky s chybou se neimportují ({pocet}):", { pocet: priprava.chyby.length })}</div>
+                {priprava.chyby.slice(0, 10).map((c) => <div key={c.radek}>{tr("řádek {radek}: {zprava}", { radek: c.radek, zprava: c.zprava })}</div>)}
+                {priprava.chyby.length > 10 && <div>{tr("… a dalších {pocet}", { pocet: priprava.chyby.length - 10 })}</div>}
               </div>
             )}
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <div style={{ fontSize: 13 }}>
-                {!priprava ? "Načítám stávající zakázky…" : (
+                {!priprava ? tr("Načítám stávající zakázky…") : (
                   <>
-                    <b>{priprava.novych}</b> nových
-                    {priprava.duplicit > 0 ? <> · <b>{priprava.duplicit}</b> už máte (přeskočí se)</> : null}
-                    {priprava.chyb > 0 ? <> · <b>{priprava.chyb}</b> s chybou</> : null}
-                    {priprava.prazdnych > 0 ? <> · {priprava.prazdnych} prázdných řádků</> : null}
+                    <b>{priprava.novych}</b> {trN(priprava.novych, "nová", "nové", "nových")}
+                    {priprava.duplicit > 0 ? <> · <Tr t="<b>{pocet}</b> už máte (přeskočí se)" b={(o) => <b>{o}</b>} pocet={priprava.duplicit} /></> : null}
+                    {priprava.chyb > 0 ? <> · <Tr t="<b>{pocet}</b> s chybou" b={(o) => <b>{o}</b>} pocet={priprava.chyb} /></> : null}
+                    {priprava.prazdnych > 0 ? <> · {trN(priprava.prazdnych, "{n} prázdný řádek", "{n} prázdné řádky", "{n} prázdných řádků")}</> : null}
                   </>
                 )}
               </div>
               <Button variant="primary" onClick={() => void importovat()} disabled={bezi || !maKod || !priprava || priprava.novych === 0}>
-                {bezi ? `Importuji… ${postup} %` : `Importovat ${priprava?.novych ?? 0} zakázek`}
+                {bezi ? tr("Importuji… {postup} %", { postup }) : trN(priprava?.novych ?? 0, "Importovat {n} zakázku", "Importovat {n} zakázky", "Importovat {n} zakázek")}
               </Button>
             </div>
           </>
@@ -279,20 +281,20 @@ export function ImportZakazek({
 
         {vysledek && (
           <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
-            <div style={{ fontWeight: 800 }}>Hotovo</div>
+            <div style={{ fontWeight: 800 }}>{tr("Hotovo")}</div>
             <div>
-              Založeno <b>{vysledek.novych}</b> zakázek
-              {vysledek.preskoceno > 0 ? `, ${vysledek.preskoceno} přeskočeno (číslo zakázky už v servisu bylo)` : ""}
-              {vysledek.chybnychRadku > 0 ? `, ${vysledek.chybnychRadku} řádků s chybou vynecháno` : ""}
-              {vysledek.chyb > 0 ? `, ${vysledek.chyb} se nepodařilo uložit` : ""}.
-              {vysledek.historie ? ` Historie stavů: ${vysledek.historie.zapsano} změn${vysledek.historie.chyb > 0 ? `, ${vysledek.historie.chyb} se nezapsalo` : ""}.` : ""}
+              {trN(vysledek.novych, "Založena", "Založeny", "Založeno")} <b>{vysledek.novych}</b> {trN(vysledek.novych, "zakázka", "zakázky", "zakázek")}
+              {vysledek.preskoceno > 0 ? tr(", {pocet} přeskočeno (číslo zakázky už v servisu bylo)", { pocet: vysledek.preskoceno }) : ""}
+              {vysledek.chybnychRadku > 0 ? trN(vysledek.chybnychRadku, ", {n} řádek s chybou vynechán", ", {n} řádky s chybou vynechány", ", {n} řádků s chybou vynecháno") : ""}
+              {vysledek.chyb > 0 ? tr(", {pocet} se nepodařilo uložit", { pocet: vysledek.chyb }) : ""}.
+              {vysledek.historie ? <> {trN(vysledek.historie.zapsano, "Historie stavů: {n} změna", "Historie stavů: {n} změny", "Historie stavů: {n} změn")}{vysledek.historie.chyb > 0 ? trN(vysledek.historie.chyb, ", {n} se nezapsala", ", {n} se nezapsaly", ", {n} se nezapsalo") : ""}.</> : null}
             </div>
             {vysledek.chyby.length > 0 && (
               <div style={{ fontSize: 12, color: "#dc2626", display: "grid", gap: 2 }}>
                 {vysledek.chyby.slice(0, 10).map((c) => <div key={c.kod}>{c.kod}: {c.zprava}</div>)}
               </div>
             )}
-            <div><Button variant="primary" onClick={onClose}>Zavřít</Button></div>
+            <div><Button variant="primary" onClick={onClose}>{tr("Zavřít")}</Button></div>
           </div>
         )}
       </div>

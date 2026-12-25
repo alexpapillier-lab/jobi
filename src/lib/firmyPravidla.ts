@@ -24,6 +24,7 @@ import {
 } from "../../supabase/functions/_shared/kategorieZarizeni";
 import { DRUHY_PREDANI, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
 import type { Firma } from "./firmy";
+import { tr } from "../i18n/preklad";
 
 export type { KodZarizeni, NastaveniPrirazeni, PravidloPrirazeni, VysledekVyberu };
 export { KODY_ZARIZENI, POPIS_ZARIZENI, zarizeniNeurcene } from "../../supabase/functions/_shared/kategorieZarizeni";
@@ -70,9 +71,9 @@ export function firmyBezIco(firmy: readonly Firma[], pravidla: readonly Pick<Pra
 }
 
 function lidskaChyba(msg: string): string {
-  if (/row-level security/i.test(msg)) return "Pravidla může měnit jen majitel nebo správce servisu.";
-  if (/nepatří tomuto servisu/i.test(msg)) return msg;
-  if (/zarizeni_check/i.test(msg)) return "Neznámý druh zařízení – obnovte stránku.";
+  if (/row-level security/i.test(msg)) return tr("Pravidla může měnit jen majitel nebo správce servisu.");
+  if (/zarizeni_check/i.test(msg)) return tr("Neznámý druh zařízení – obnovte stránku.");
+  if (/nepatří tomuto servisu/i.test(msg)) return msg; // bez-prekladu: hlášení databáze
   return msg;
 }
 
@@ -95,7 +96,7 @@ export async function nactiPravidla(serviceId: string): Promise<{ data: DataPrav
  * úplně a servis se chová jako bez pravidel.
  */
 export async function ulozPravidla(serviceId: string, nastaveni: NastaveniPrirazeni | null, pravidla: readonly Pravidlo[], puvodniIds: readonly string[]): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const radky = pravidla.map((p, i) => ({
     id: p.id,
     service_id: serviceId,
@@ -215,7 +216,7 @@ export function nahledFirmy(data: DataPravidel, firmy: readonly Firma[], v: Vstu
 
 /** Zpět na pravidla: firma zakázky přestane být ruční a server ji přepočítá. */
 export async function firmaZakazkyPodlePravidel(ticketId: string): Promise<{ firmaId?: string | null; pravidloId?: string | null; error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { data, error } = await (supabase.from("tickets") as any)
     .update({ firma_rucne: false })
     .eq("id", ticketId)
