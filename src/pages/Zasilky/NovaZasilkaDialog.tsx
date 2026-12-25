@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { cisloZasilky, druhaPobocka, muzeJetDomu, nactiVracejiciSe, otevrenyKoncept, type Zasilka, type ZakazkaZasilky } from "../../lib/zasilky";
+import { tr, trN } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 /**
  * Dialog „Nová zásilka“: odkud → kam (s prohozením), nabídka zakázek, které
@@ -73,20 +75,20 @@ export function NovaZasilkaDialog({
   return createPortal(
     <div className="zs-dialog-pozadi" data-escape-vlastni onClick={onZavrit}>
       <div className="zs-dialog" role="dialog" aria-modal="true" aria-labelledby="zs-nova-nadpis" onClick={(e) => e.stopPropagation()}>
-        <div className="zs-dialog__hlava" id="zs-nova-nadpis">Nová zásilka</div>
+        <div className="zs-dialog__hlava" id="zs-nova-nadpis">{tr("Nová zásilka")}</div>
         <div className="zs-dialog__telo">
           <div className="zs-odkudkam" data-tour="zasilky-pobocky">
             <label>
-              Odkud
-              <select data-tour="zasilky-z-pobocky" className="ui-input" aria-label="Z pobočky" value={odkud} onChange={(e) => { setOdkud(e.target.value); if (e.target.value === kam) setKam(druhaPobocka(branches, e.target.value) ?? ""); }}>
+              {tr("Odkud")}
+              <select data-tour="zasilky-z-pobocky" className="ui-input" aria-label={tr("Z pobočky")} value={odkud} onChange={(e) => { setOdkud(e.target.value); if (e.target.value === kam) setKam(druhaPobocka(branches, e.target.value) ?? ""); }}>
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </label>
-            <Button variant="soft" onClick={prohodit} disabled={!kam} aria-label="Prohodit odkud a kam" title="Prohodit odkud a kam">⇄</Button>
+            <Button variant="soft" onClick={prohodit} disabled={!kam} aria-label={tr("Prohodit odkud a kam")} title={tr("Prohodit odkud a kam")}>⇄</Button>
             <label>
-              Kam
-              <select data-tour="zasilky-cilova-pobocka" className="ui-input" aria-label="Na pobočku" value={kam} onChange={(e) => setKam(e.target.value)}>
-                <option value="">– cílová pobočka –</option>
+              {tr("Kam")}
+              <select data-tour="zasilky-cilova-pobocka" className="ui-input" aria-label={tr("Na pobočku")} value={kam} onChange={(e) => setKam(e.target.value)}>
+                <option value="">{tr("– cílová pobočka –")}</option>
                 {branches.filter((b) => b.id !== odkud).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </label>
@@ -96,29 +98,29 @@ export function NovaZasilkaDialog({
             <label className="zs-navrh" style={{ cursor: "pointer", justifyContent: "flex-start" }}>
               <input type="checkbox" checked={pridatVracejici} onChange={(e) => setPridatVracejici(e.target.checked)} style={{ width: 18, height: 18 }} />
               <span>
-                <b>Na cestu domů do pobočky {nazevPobocky(kam)} čeká {nabidka.length} {nabidka.length === 1 ? "zakázka" : nabidka.length < 5 ? "zakázky" : "zakázek"}.</b>
+                <b>{trN(nabidka.length, "Na cestu domů do pobočky {pobocka} čeká {n} zakázka.", "Na cestu domů do pobočky {pobocka} čeká {n} zakázky.", "Na cestu domů do pobočky {pobocka} čeká {n} zakázek.", { pobocka: nazevPobocky(kam) })}</b>
                 <br />
-                <span style={{ color: "var(--muted)" }}>Přidat je rovnou do zásilky.</span>
+                <span style={{ color: "var(--muted)" }}>{tr("Přidat je rovnou do zásilky.")}</span>
               </span>
             </label>
           )}
 
           {koncept && (
             <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              Na tuhle trasu už je otevřený koncept <b style={{ color: "var(--text)" }}>{cisloZasilky(koncept)}</b> ({koncept.polozky.length} v něm). Můžete pokračovat v něm.
+              <Tr t="Na tuhle trasu už je otevřený koncept <b>{cislo}</b> ({pocet} v něm). Můžete pokračovat v něm." b={(o) => <b style={{ color: "var(--text)" }}>{o}</b>} cislo={cisloZasilky(koncept)} pocet={koncept.polozky.length} />
             </div>
           )}
         </div>
         <div className="zs-dialog__pata">
-          <Button variant="ghost" onClick={onZavrit}>Zrušit</Button>
-          {koncept && <Button variant="soft" onClick={() => onOtevrit(koncept.id)}>Otevřít {cisloZasilky(koncept)}</Button>}
+          <Button variant="ghost" onClick={onZavrit}>{tr("Zrušit")}</Button>
+          {koncept && <Button variant="soft" onClick={() => onOtevrit(koncept.id)}>{tr("Otevřít {cislo}", { cislo: cisloZasilky(koncept) })}</Button>}
           <Button
             data-tour="zasilky-zalozit"
             variant="primary"
             disabled={zaneprazdneno || !odkud || !kam}
             onClick={() => onZalozit({ odkud, kam, pridat: pridatVracejici ? nabidka.map((t) => t.id) : [] })}
           >
-            Založit zásilku
+            {tr("Založit zásilku")}
           </Button>
         </div>
       </div>

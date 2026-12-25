@@ -4,9 +4,17 @@
  * Čisté funkce bez databáze – testy v zasilkyPrehled.test.ts.
  */
 import { cisloZasilky, nepreveztePolozky, type Zasilka } from "./zasilky";
+import { tr, trD, trText } from "../i18n/preklad";
 
-/** Dopravci v nabídce; jinak se píše vlastní název. */
-export const DOPRAVCI = ["PPL", "Zásilkovna", "Česká pošta", "DPD", "GLS", "Vlastní svoz"] as const;
+const VLASTNI_SVOZ = trText("Vlastní svoz");
+/** Dopravci v nabídce; jinak se píše vlastní název. Ukládá se česky, ať ho kolegové i předávací protokol mají stejný. */
+// bez-prekladu: vlastní jména dopravců
+export const DOPRAVCI = ["PPL", "Zásilkovna", "Česká pošta", "DPD", "GLS", VLASTNI_SVOZ] as const;
+
+/** Dopravce na obrazovce: jména firem zůstávají, „Vlastní svoz“ se překládá. */
+export function nazevDopravce(carrier: string): string {
+  return carrier.toLowerCase() === VLASTNI_SVOZ.toLowerCase() ? trD(VLASTNI_SVOZ) : carrier;
+}
 
 const bezMezer = (s: string) => s.replace(/\s+/g, "");
 const normal = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -99,18 +107,18 @@ export function skupinyZasilek(zasilky: readonly Zasilka[], mojePobocka: string 
   const smer = (z: Zasilka) => smerZasilky(z, mojePobocka);
   const skupiny = mojePobocka
     ? [
-        s("k_nam", "K převzetí u nás", (z) => z.status === "sent" && smer(z) === "k_nam"),
-        s("od_nas", "Odesláno od nás", (z) => z.status === "sent" && smer(z) === "od_nas"),
-        s("koncepty", "Koncepty", (z) => z.status === "draft"),
-        s("na_ceste_jinde", "Na cestě mezi jinými pobočkami", (z) => z.status === "sent" && smer(z) === "jinde"),
-        s("prevzate", "Převzaté", (z) => z.status === "received"),
-        s("stornovane", "Stornované", (z) => z.status === "cancelled"),
+        s("k_nam", tr("K převzetí u nás"), (z) => z.status === "sent" && smer(z) === "k_nam"),
+        s("od_nas", tr("Odesláno od nás"), (z) => z.status === "sent" && smer(z) === "od_nas"),
+        s("koncepty", tr("Koncepty"), (z) => z.status === "draft"),
+        s("na_ceste_jinde", tr("Na cestě mezi jinými pobočkami"), (z) => z.status === "sent" && smer(z) === "jinde"),
+        s("prevzate", tr("Převzaté"), (z) => z.status === "received"),
+        s("stornovane", tr("Stornované"), (z) => z.status === "cancelled"),
       ]
     : [
-        s("na_ceste", "Na cestě", (z) => z.status === "sent"),
-        s("koncepty", "Koncepty", (z) => z.status === "draft"),
-        s("prevzate", "Převzaté", (z) => z.status === "received"),
-        s("stornovane", "Stornované", (z) => z.status === "cancelled"),
+        s("na_ceste", tr("Na cestě"), (z) => z.status === "sent"),
+        s("koncepty", tr("Koncepty"), (z) => z.status === "draft"),
+        s("prevzate", tr("Převzaté"), (z) => z.status === "received"),
+        s("stornovane", tr("Stornované"), (z) => z.status === "cancelled"),
       ];
   return skupiny.filter((g) => g.zasilky.length > 0);
 }

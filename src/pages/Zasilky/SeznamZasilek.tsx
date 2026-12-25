@@ -1,9 +1,10 @@
 import { Input, Segmented } from "../../components/ui";
 import { cisloZasilky, nepreveztePolozky, type Zasilka } from "../../lib/zasilky";
-import { chybiPriPrevzeti, prubehPrevzeti, smerZasilky, type FiltrSmeru, type FiltrStavu, type SkupinaZasilek } from "../../lib/zasilkyPrehled";
+import { chybiPriPrevzeti, nazevDopravce, prubehPrevzeti, smerZasilky, type FiltrSmeru, type FiltrStavu, type SkupinaZasilek } from "../../lib/zasilkyPrehled";
 import { stavDpdText, type ObjednavkaDpd } from "../../lib/prepravaDpd";
 import { jeZiva, stavPplText, type ZasilkaPpl } from "../../lib/prepravaPpl";
-import { datumZasilky, StitekStavu } from "./spolecne";
+import { datumZasilky, pocetZakazek, StitekStavu } from "./spolecne";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Levý panel: hledání, stav, směr a trasa nahoře, pod tím zásilky ve
@@ -55,20 +56,20 @@ export function SeznamZasilek({
   return (
     <div className="zs-panel">
       <div className="zs-panel__hlava">
-        <Input data-tour="zasilky-hledat-zasilku" type="search" value={dotaz} onChange={(e) => onDotaz(e.target.value)} placeholder="Číslo zásilky, zakázky, zákazník, sledovací číslo…" aria-label="Hledat zásilku" />
+        <Input data-tour="zasilky-hledat-zasilku" type="search" value={dotaz} onChange={(e) => onDotaz(e.target.value)} placeholder={tr("Číslo zásilky, zakázky, zákazník, sledovací číslo…")} aria-label={tr("Hledat zásilku")} />
         <Segmented<FiltrStavu>
           size="sm"
-          ariaLabel="Stav zásilek"
+          ariaLabel={tr("Stav zásilek")}
           dataTour="zasilky-zalozky"
           value={stav}
           onChange={onStav}
           options={[
-            { value: "aktivni", label: `Aktivní ${pocty.aktivni}` },
-            { value: "draft", label: `Koncepty ${pocty.draft}`, dataTour: "zasilky-zalozka-koncepty" },
-            { value: "sent", label: `Na cestě ${pocty.sent}`, dataTour: "zasilky-zalozka-na-ceste" },
-            { value: "received", label: `Převzaté ${pocty.received}`, dataTour: "zasilky-zalozka-prevzate" },
+            { value: "aktivni", label: tr("Aktivní {pocet}", { pocet: pocty.aktivni }) },
+            { value: "draft", label: tr("Koncepty {pocet}", { pocet: pocty.draft }), dataTour: "zasilky-zalozka-koncepty" },
+            { value: "sent", label: tr("Na cestě {pocet}", { pocet: pocty.sent }), dataTour: "zasilky-zalozka-na-ceste" },
+            { value: "received", label: tr("Převzaté {pocet}", { pocet: pocty.received }), dataTour: "zasilky-zalozka-prevzate" },
             // Stornované jen když nějaké jsou – běžně se nestornuje.
-            ...(pocty.cancelled > 0 || stav === "cancelled" ? [{ value: "cancelled" as FiltrStavu, label: `Storno ${pocty.cancelled}` }] : []),
+            ...(pocty.cancelled > 0 || stav === "cancelled" ? [{ value: "cancelled" as FiltrStavu, label: tr("Storno {pocet}", { pocet: pocty.cancelled }) }] : []),
           ]}
         />
         {(mojePobocka || trasy.length > 1) && (
@@ -76,19 +77,19 @@ export function SeznamZasilek({
             {mojePobocka && (
               <Segmented<FiltrSmeru>
                 size="sm"
-                ariaLabel="Směr"
+                ariaLabel={tr("Směr")}
                 value={smer}
                 onChange={onSmer}
                 options={[
-                  { value: "vse", label: "Vše" },
-                  { value: "k_nam", label: "K nám" },
-                  { value: "od_nas", label: "Od nás" },
+                  { value: "vse", label: tr("Vše") },
+                  { value: "k_nam", label: tr("K nám") },
+                  { value: "od_nas", label: tr("Od nás") },
                 ]}
               />
             )}
             {trasy.length > 1 && (
-              <select className="ui-input" aria-label="Trasa" value={trasa} onChange={(e) => onTrasa(e.target.value)} style={{ width: "auto", fontSize: 12, padding: "4px 8px" }}>
-                <option value="">Všechny trasy</option>
+              <select className="ui-input" aria-label={tr("Trasa")} value={trasa} onChange={(e) => onTrasa(e.target.value)} style={{ width: "auto", fontSize: 12, padding: "4px 8px" }}>
+                <option value="">{tr("Všechny trasy")}</option>
                 {trasy.map((t) => <option key={t} value={t}>{nazevTrasy(t)}</option>)}
               </select>
             )}
@@ -97,7 +98,7 @@ export function SeznamZasilek({
       </div>
 
       {nacitam ? (
-        <div className="zs-prazdne">Načítám…</div>
+        <div className="zs-prazdne">{tr("Načítám…")}</div>
       ) : skupiny.length === 0 ? (
         prazdne
       ) : (
@@ -132,8 +133,8 @@ function RadekZasilky({ z, dataTour, aktivni, onOtevrit, mojePobocka, nazevPoboc
   const chybi = nepreveztePolozky(z).length;
   const dopravce = dpd && dpd.status !== "cancelled" ? `DPD ${stavDpdText(dpd)}`
     : ppl && jeZiva(ppl) ? `PPL ${stavPplText(ppl)}`
-    : [z.carrier, z.trackingNumber].filter(Boolean).join(" · ");
-  const kdy = z.status === "draft" ? `založeno ${datumZasilky(z.createdAt)}` : z.status === "sent" ? `odesláno ${datumZasilky(z.sentAt)}` : z.status === "cancelled" ? `stornováno ${datumZasilky(z.cancelledAt)}` : `převzato ${datumZasilky(z.receivedAt)}`;
+    : [nazevDopravce(z.carrier), z.trackingNumber].filter(Boolean).join(" · ");
+  const kdy = z.status === "draft" ? tr("založeno {kdy}", { kdy: datumZasilky(z.createdAt) }) : z.status === "sent" ? tr("odesláno {kdy}", { kdy: datumZasilky(z.sentAt) }) : z.status === "cancelled" ? tr("stornováno {kdy}", { kdy: datumZasilky(z.cancelledAt) }) : tr("převzato {kdy}", { kdy: datumZasilky(z.receivedAt) });
   return (
     <button type="button" className="zs-radek" data-tour={dataTour} aria-current={aktivni} onClick={() => onOtevrit(z.id)}>
       <span className="zs-radek__horni">
@@ -142,22 +143,22 @@ function RadekZasilky({ z, dataTour, aktivni, onOtevrit, mojePobocka, nazevPoboc
           {nazevPobocky(z.fromBranchId)} → {nazevPobocky(z.toBranchId)}
         </span>
         {z.status === "sent" && chybiPriPrevzeti(z) ? (
-          <span className="zs-stitek zs-stitek--chybi">chybí {chybi}</span>
+          <span className="zs-stitek zs-stitek--chybi">{tr("chybí {pocet}", { pocet: chybi })}</span>
         ) : z.status === "sent" && smer === "k_nam" ? (
-          <span className="zs-stitek zs-stitek--knam">k nám</span>
+          <span className="zs-stitek zs-stitek--knam">{tr("k nám")}</span>
         ) : z.status === "sent" && smer === "od_nas" ? (
-          <span className="zs-stitek zs-stitek--koncept">od nás</span>
+          <span className="zs-stitek zs-stitek--koncept">{tr("od nás")}</span>
         ) : (
           <StitekStavu z={z} />
         )}
       </span>
       <span className="zs-radek__meta">
-        {celkem} {celkem === 1 ? "zakázka" : celkem >= 2 && celkem <= 4 ? "zakázky" : "zakázek"} · {kdy}{dopravce ? ` · ${dopravce}` : ""}
+        {pocetZakazek(celkem)} · {kdy}{dopravce ? ` · ${dopravce}` : ""}
       </span>
       {z.status === "sent" && celkem > 0 && (
         <span className="zs-prubeh">
           <span className="zs-prubeh__pruh"><i style={{ width: `${Math.round((prevzato / celkem) * 100)}%` }} /></span>
-          {prevzato} / {celkem} převzato
+          {tr("{prevzato} / {celkem} převzato", { prevzato, celkem })}
         </span>
       )}
     </button>

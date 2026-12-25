@@ -3,7 +3,14 @@ import type { Zasilka } from "./zasilky";
 import {
   chybiPriPrevzeti, filtrujZasilky, najdiPodleKodu, odkazSledovani, prubehPrevzeti,
   skupinyZasilek, smerZasilky, trasyZasilek, ukolyZasilek, type InfoZakazky,
+  DOPRAVCI,
+  nazevDopravce,
 } from "./zasilkyPrehled";
+import { textPrepravy } from "./prepravaDpd";
+import { predaniText } from "../../supabase/functions/_shared/dpd";
+import { predaniTextPpl } from "../../supabase/functions/_shared/ppl";
+import { nastavSlovnikProTest } from "../i18n/preklad";
+import en from "../i18n/en.json";
 
 const A = "pob-a";
 const B = "pob-b";
@@ -115,5 +122,30 @@ describe("najdiPodleKodu", () => {
   it("nic nenajde u prázdného a neznámého kódu", () => {
     expect(najdiPodleKodu("", zakazky)).toBeNull();
     expect(najdiPodleKodu("J-01", zakazky)).toBeNull();
+  });
+});
+
+describe("překlad zásilek", () => {
+  it("uložený dopravce zůstává česky, na obrazovce se překládá jen „Vlastní svoz“", () => {
+    expect(DOPRAVCI).toContain("Vlastní svoz");
+    expect(nazevDopravce("Vlastní svoz")).toBe("Vlastní svoz");
+    nastavSlovnikProTest(en);
+    try {
+      expect(nazevDopravce("vlastní svoz")).toBe("Own collection");
+      expect(nazevDopravce("Česká pošta")).toBe("Česká pošta");
+      expect(nazevDopravce("Můj kurýr")).toBe("Můj kurýr");
+    } finally {
+      nastavSlovnikProTest(null);
+    }
+  });
+  it("pokyn k předání z naší funkce se přeloží, událost dopravce zůstane, jak přišla", () => {
+    nastavSlovnikProTest(en);
+    try {
+      const pokyny = [predaniText("standard_shop", "label"), predaniText("standard", "label"), predaniText("standard", "courier"), predaniText("return", "label"), predaniText("collection", "courier"), predaniTextPpl(true), predaniTextPpl(false)];
+      for (const p of pokyny) expect(textPrepravy(p)).not.toBe(p);
+      expect(textPrepravy("Zásilka je v depu Brno")).toBe("Zásilka je v depu Brno");
+    } finally {
+      nastavSlovnikProTest(null);
+    }
   });
 });

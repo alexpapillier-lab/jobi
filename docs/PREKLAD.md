@@ -122,8 +122,9 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 2. Příjem zakázky (okno Nová zakázka), detail zakázky, reklamace a historie, První kroky – hotovo. Dál společná okna (po menších PR).
    V detailu zůstává česky platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav, poznámky a diagnostika při převodu reklamace a texty zpráv zákazníkům; česky zůstávají i řádky automatické faktury v historii a výchozí kontrolní seznamy podle oboru.
 3. Kódy chyb místo znění a stav s vlastností „storno“.
-4. Sklad, Zařízení, chat týmu a SMS chaty – hotovo. Dál zásilky a Statistiky.
+4. Sklad, Zařízení, chat týmu, SMS chaty a Zásilky s přepravou DPD a PPL – hotovo. Dál Statistiky.
    V chatech zůstává česky to, co odejde zákazníkovi: text SMS, podpis, dovětek STOP a v rychlých odpovědích i místa k doplnění („[Celková cena]“). Česky zatím přijdou i chybové odpovědi funkce `sms-send` (krok 3).
+   V Zásilkách zůstává česky předávací protokol, uložený dopravce „Vlastní svoz“ (překládá se jen na obrazovce), události ze sledování od dopravců a chybové odpovědi funkcí `zasilka-dpd` a `zasilka-ppl` (krok 3).
 5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.
 6. Pokladna, faktury a EET: nejdřív po náběhu EET v lednu 2027.
 7. Země servisu: měna, daně, předvolba, časové pásmo.
