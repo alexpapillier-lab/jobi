@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../components/Toast";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
+import { tr } from "../../i18n/preklad";
 
 /** Sdílené mezi všemi na servisu v reálném čase – viz komentář u DeviceOptionsSettingsSection. */
 export function HandoffOptionsSettingsSection({ activeServiceId }: { activeServiceId: string | null }) {
@@ -47,7 +48,7 @@ export function HandoffOptionsSettingsSection({ activeServiceId }: { activeServi
     if (activeServiceId) {
       // Chyba se vrací, nevyhazuje – bez téhle kontroly zmizí potichu.
       void mergeServiceConfig(activeServiceId, { handoffOptions: next }).then((r) => {
-        if (r.error) showToast("Nastavení se nepodařilo uložit: " + r.error, "error");
+        if (r.error) showToast(tr("Nastavení se nepodařilo uložit: ") + r.error, "error");
       });
     }
   }, [activeServiceId, nacteno]);
@@ -77,40 +78,40 @@ export function HandoffOptionsSettingsSection({ activeServiceId }: { activeServi
     <Card>
       {chybaNacteni && (
         <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
-          Způsoby předání se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložily výchozí.
+          {tr("Způsoby předání se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložily výchozí.")}
         </div>
       )}
-      <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Způsoby převzetí a předání</div>
+      <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>{tr("Způsoby převzetí a předání")}</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>
-        Možnosti pro „Způsob převzetí“ a „Způsob předání“ při zakládání a úpravě zakázky. V zakázce lze vybírat pouze z tohoto seznamu (dropdown). Změny se ukládají automaticky.
+        {tr("Možnosti pro „Způsob převzetí“ a „Způsob předání“ při zakládání a úpravě zakázky. V zakázce lze vybírat pouze z tohoto seznamu (dropdown). Změny se ukládají automaticky.")}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>Způsob převzetí</div>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>{tr("Způsob převzetí")}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <input className="ui-input ui-input--sm" aria-label="Nový způsob převzetí" value={newReceive} onChange={(e) => setNewReceive(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addReceive())} placeholder="Přidat (např. Na pobočce, Poštou)…" style={inputStyle} />
-            <button type="button" onClick={addReceive} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>Přidat</button>
+            <input className="ui-input ui-input--sm" aria-label={tr("Nový způsob převzetí")} value={newReceive} onChange={(e) => setNewReceive(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addReceive())} placeholder={tr("Přidat (např. Na pobočce, Poštou)…")} style={inputStyle} />
+            <button type="button" onClick={addReceive} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>{tr("Přidat")}</button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {options.receiveMethods.map((item, idx) => (
               <div key={idx} style={rowStyle}>
                 <span style={{ color: "var(--text)", fontSize: 13 }}>{item}</span>
-                <button type="button" onClick={() => removeReceive(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
+                <button type="button" onClick={() => removeReceive(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>{tr("Odstranit")}</button>
               </div>
             ))}
           </div>
         </div>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>Způsob předání</div>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>{tr("Způsob předání")}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <input className="ui-input ui-input--sm" aria-label="Nový způsob předání" value={newReturn} onChange={(e) => setNewReturn(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addReturn())} placeholder="Přidat (např. Vyzvednutí na pobočce, Poštou)…" style={inputStyle} />
-            <button type="button" onClick={addReturn} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>Přidat</button>
+            <input className="ui-input ui-input--sm" aria-label={tr("Nový způsob předání")} value={newReturn} onChange={(e) => setNewReturn(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addReturn())} placeholder={tr("Přidat (např. Vyzvednutí na pobočce, Poštou)…")} style={inputStyle} />
+            <button type="button" onClick={addReturn} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>{tr("Přidat")}</button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {options.returnMethods.map((item, idx) => (
               <div key={idx} style={rowStyle}>
                 <span style={{ color: "var(--text)", fontSize: 13 }}>{item}</span>
-                <button type="button" onClick={() => removeReturn(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
+                <button type="button" onClick={() => removeReturn(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>{tr("Odstranit")}</button>
               </div>
             ))}
           </div>

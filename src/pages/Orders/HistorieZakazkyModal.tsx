@@ -161,7 +161,7 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
                 const z = val as { nazev?: string; vraceno?: string | null };
                 return `${z.nazev ?? "—"}${z.vraceno ? tr(" (vráceno)") : tr(" (u zákazníka)")}`;
               }
-              if (key === "quote_items" && Array.isArray(val)) return trN(val.length, "{n} položek", "{n} položek", "{n} položek");
+              if (key === "quote_items" && Array.isArray(val)) return trN(val.length, "{n} položka", "{n} položky", "{n} položek");
               if (key === "quote_status") return ({ none: tr("bez nabídky"), draft: tr("koncept"), sent: tr("odeslána"), approved: tr("schválena"), rejected: tr("zamítnuta") } as Record<string, string>)[String(val)] ?? String(val);
               if (key === "quote_amount" && typeof val === "number") return formatCurrency(val);
               if ((key === "handoff_method" || key === "handback_method") && typeof val === "string") return nazevPredani(val);
@@ -170,7 +170,7 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
               if (key === "intake_signature_url") return tr("podepsáno");
               if (key === "warranty_until" && typeof val === "string") return formatDatumZaruky(val) || val;
               if ((key === "expected_completion_at" || key === "completed_at" || key === "quote_sent_at" || key === "quote_decided_at" || key === "intake_signed_at") && typeof val === "string") return formatCZ(val);
-              if (Array.isArray(val)) return trN(val.length, "{n} položek", "{n} položek", "{n} položek");
+              if (Array.isArray(val)) return trN(val.length, "{n} položka", "{n} položky", "{n} položek");
               if (typeof val === "object") return JSON.stringify(val).slice(0, 80);
               return String(val);
             };

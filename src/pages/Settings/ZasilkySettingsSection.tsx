@@ -6,6 +6,7 @@ import { useBranches } from "../../context/BranchContext";
 import { useStatuses } from "../../state/StatusesStore";
 import { showToast } from "../../components/Toast";
 import { klicTrasy, normalizujNastaveniZasilek, type NastaveniZasilek } from "../../lib/zasilky";
+import { tr } from "../../i18n/preklad";
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -60,7 +61,7 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
       hint.show();
     } catch (e) {
       console.error("[Zasilky] uložení selhalo", e);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, nacteno, hint]);
 
@@ -74,30 +75,30 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
       hint.show();
     } catch (e) {
       console.error("[Zasilky] uložení selhalo", e);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, nacteno, hint]);
 
   return (
     <Card data-config-nacteno={nacteno ? "1" : "0"}>
       <CardHeader
-        title="Přesuny mezi pobočkami"
-        description="Zakázka se přijme na jedné pobočce, opraví na druhé a vydá zase na první. Místo stavů typu „Posláno do Prahy“ vede aplikace zvlášť, kde zařízení fyzicky je: zásilky (koncept → odesláno → převzato) s dopravcem a sledovacím číslem, karta „Kde je zakázka“ v detailu a štítek místa v seznamu. Člen omezený na pobočku vidí i zakázky, které k němu přijely."
+        title={tr("Přesuny mezi pobočkami")}
+        description={tr("Zakázka se přijme na jedné pobočce, opraví na druhé a vydá zase na první. Místo stavů typu „Posláno do Prahy“ vede aplikace zvlášť, kde zařízení fyzicky je: zásilky (koncept → odesláno → převzato) s dopravcem a sledovacím číslem, karta „Kde je zakázka“ v detailu a štítek místa v seznamu. Člen omezený na pobočku vidí i zakázky, které k němu přijely.")}
         right={hint.node}
       />
       <SettingRows>
         <SettingRow
           clickable
-          label="Zásilky mezi pobočkami"
+          label={tr("Zásilky mezi pobočkami")}
           description={isMulti
-            ? `Přidá stránku Zásilky do navigace. Pobočky: ${branches.map((b) => b.name).join(", ")}.`
-            : "Servis má jednu pobočku – zásilky nemají kam jet. Pobočky přidáte v Nastavení → Firma → Pobočky."}
+            ? tr("Přidá stránku Zásilky do navigace. Pobočky: {branches}.", { branches: branches.map((b) => b.name).join(", ") })
+            : tr("Servis má jednu pobočku – zásilky nemají kam jet. Pobočky přidáte v Nastavení → Firma → Pobočky.")}
           control={
             <input
               type="checkbox"
               checked={zapnuto}
               disabled={!nacteno || (!isMulti && !zapnuto)}
-              aria-label="Zapnout zásilky mezi pobočkami"
+              aria-label={tr("Zapnout zásilky mezi pobočkami")}
               onChange={(e) => void ulozit(e.target.checked)}
             />
           }
@@ -106,23 +107,23 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
           <>
             <SettingRow
               clickable
-              label="Kroky přesunu v Postupu zakázky"
-              description="V detailu se do postupu přidá „Odesláno do Prahy → Převzato v Praze → Zpět v Brně“, aby recepce viděla, kde zakázka vázne. Jen u zakázek, které někam jely."
-              control={<input type="checkbox" checked={volby.postup} disabled={!nacteno} aria-label="Kroky přesunu v postupu zakázky" onChange={(e) => { setVolby({ ...volby, postup: e.target.checked }); void ulozPatch({ zasilky_postup: e.target.checked }); }} />}
+              label={tr("Kroky přesunu v Postupu zakázky")}
+              description={tr("V detailu se do postupu přidá „Odesláno do Prahy → Převzato v Praze → Zpět v Brně“, aby recepce viděla, kde zakázka vázne. Jen u zakázek, které někam jely.")}
+              control={<input type="checkbox" checked={volby.postup} disabled={!nacteno} aria-label={tr("Kroky přesunu v postupu zakázky")} onChange={(e) => { setVolby({ ...volby, postup: e.target.checked }); void ulozPatch({ zasilky_postup: e.target.checked }); }} />}
             />
             <SettingRow
               clickable
-              label="Rychlý filtr „Přesuny“ v seznamu zakázek"
-              description="Vedle Aktivní / Vše přibude záložka se zakázkami, které jsou na cestě nebo leží na jiné pobočce. Z Aktivních se skryjí; ve Vše zůstávají vidět (se štítkem, kde jsou)."
-              control={<input type="checkbox" checked={volby.filtr} disabled={!nacteno} aria-label="Rychlý filtr Přesuny" onChange={(e) => { setVolby({ ...volby, filtr: e.target.checked }); void ulozPatch({ zasilky_filtr: e.target.checked }); }} />}
+              label={tr("Rychlý filtr „Přesuny“ v seznamu zakázek")}
+              description={tr("Vedle Aktivní / Vše přibude záložka se zakázkami, které jsou na cestě nebo leží na jiné pobočce. Z Aktivních se skryjí; ve Vše zůstávají vidět (se štítkem, kde jsou).")}
+              control={<input type="checkbox" checked={volby.filtr} disabled={!nacteno} aria-label={tr("Rychlý filtr Přesuny")} onChange={(e) => { setVolby({ ...volby, filtr: e.target.checked }); void ulozPatch({ zasilky_filtr: e.target.checked }); }} />}
             />
             <SettingRow
-              label="Ve kterých stavech může zakázka jet domů"
+              label={tr("Ve kterých stavech může zakázka jet domů")}
               description={volby.stavyDomu
-                ? `V konceptu zásilky nabídneme „můžou jet domů“ jen zakázky ve stavech: ${statuses.filter((s) => volby.stavyDomu?.includes(s.key)).map((s) => s.label).join(", ") || "vybrané stavy"}. Zakázky v jiných stavech jdou do zásilky přidat ručně.`
-                : "Zatím nevybráno: nabízíme domů všechny zakázky z cizí pobočky bez ohledu na stav. Vyberte stavy, ve kterých je opravdu posíláte zpátky, třeba „K otestování“ nebo „Hotovo“."}
+                ? tr("V konceptu zásilky nabídneme „můžou jet domů“ jen zakázky ve stavech: {statuses}. Zakázky v jiných stavech jdou do zásilky přidat ručně.", { statuses: statuses.filter((s) => volby.stavyDomu?.includes(s.key)).map((s) => s.label).join(", ") || tr("vybrané stavy") })
+                : tr("Zatím nevybráno: nabízíme domů všechny zakázky z cizí pobočky bez ohledu na stav. Vyberte stavy, ve kterých je opravdu posíláte zpátky, třeba „K otestování“ nebo „Hotovo“.")}
               control={
-                <div role="group" aria-label="Stavy, ve kterých může zakázka jet domů" data-tour="settings-zasilky-stavy-domu" style={{ display: "flex", flexWrap: "wrap", gap: 6, maxWidth: 420, justifyContent: "flex-end" }}>
+                <div role="group" aria-label={tr("Stavy, ve kterých může zakázka jet domů")} data-tour="settings-zasilky-stavy-domu" style={{ display: "flex", flexWrap: "wrap", gap: 6, maxWidth: 420, justifyContent: "flex-end" }}>
                   {statuses.map((s) => {
                     const vybrano = !!volby.stavyDomu?.includes(s.key);
                     return (
@@ -159,10 +160,10 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
             />
             {isMulti && (
               <SettingRow
-                label="Výchozí dopravce podle trasy"
-                description="Platí, když máte zapnutou přepravu DPD i PPL. Vybraný dopravce se v novém konceptu předvybere, druhý zůstane v přepínači. Automaticky: z pobočky se svozem PPL jede PPL, odjinud DPD."
+                label={tr("Výchozí dopravce podle trasy")}
+                description={tr("Platí, když máte zapnutou přepravu DPD i PPL. Vybraný dopravce se v novém konceptu předvybere, druhý zůstane v přepínači. Automaticky: z pobočky se svozem PPL jede PPL, odjinud DPD.")}
                 control={
-                  <div role="group" aria-label="Výchozí dopravce podle trasy" data-tour="settings-zasilky-dopravce-tras" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 280 }}>
+                  <div role="group" aria-label={tr("Výchozí dopravce podle trasy")} data-tour="settings-zasilky-dopravce-tras" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 280 }}>
                     {branches.flatMap((odkud) => branches.filter((kam) => kam.id !== odkud.id).map((kam) => {
                       const klic = klicTrasy(odkud.id, kam.id);
                       return (
@@ -172,7 +173,7 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
                             className="ui-input"
                             style={{ width: 150 }}
                             disabled={!nacteno}
-                            aria-label={`Výchozí dopravce ${odkud.name} → ${kam.name}`}
+                            aria-label={tr("Výchozí dopravce {name} → {name2}", { name: odkud.name, name2: kam.name })}
                             value={volby.dopravceTras[klic] ?? ""}
                             onChange={(e) => {
                               const nove = { ...volby.dopravceTras };
@@ -181,9 +182,9 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
                               void ulozPatch({ zasilky_dopravce_tras: nove });
                             }}
                           >
-                            <option value="">Automaticky</option>
-                            <option value="ppl">PPL</option>
-                            <option value="dpd">DPD</option>
+                            <option value="">{tr("Automaticky")}</option>
+                            <option value="ppl">{tr("PPL")}</option>
+                            <option value="dpd">{tr("DPD")}</option>
                           </select>
                         </label>
                       );
@@ -193,8 +194,8 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
               />
             )}
             <SettingRow
-              label="Upozornit, když zakázka leží jinde bez změny"
-              description="Zakázka mimo svou pobočku, která se tolik dní neuložila (žádná změna stavu ani oprav), dostane v seznamu červený štítek a v detailu upozornění. 0 = vypnuto."
+              label={tr("Upozornit, když zakázka leží jinde bez změny")}
+              description={tr("Zakázka mimo svou pobočku, která se tolik dní neuložila (žádná změna stavu ani oprav), dostane v seznamu červený štítek a v detailu upozornění. 0 = vypnuto.")}
               control={
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <input
@@ -205,7 +206,7 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
                     step={1}
                     defaultValue={volby.upozorneniDni}
                     disabled={!nacteno}
-                    aria-label="Počet dní bez změny"
+                    aria-label={tr("Počet dní bez změny")}
                     style={{ width: 80 }}
                     onBlur={(e) => {
                       const n = Math.max(0, Math.min(365, Math.floor(Number(e.target.value) || 0)));
@@ -213,15 +214,15 @@ export function ZasilkySettingsSection({ activeServiceId }: { activeServiceId: s
                       if (n !== volby.upozorneniDni) { setVolby({ ...volby, upozorneniDni: n }); void ulozPatch({ zasilky_upozorneni_dni: n }); }
                     }}
                   />
-                  <span style={{ color: "var(--muted)", fontSize: 13 }}>dní</span>
+                  <span style={{ color: "var(--muted)", fontSize: 13 }}>{tr("dní")}</span>
                 </span>
               }
             />
             <SettingRow
               clickable
-              label="Zákaznický portál: „Zařízení je v opravně“"
-              description="Když je zakázka mimo svou pobočku nebo na cestě, portál zákazníkovi řekne jen to, že zařízení je v opravně – bez názvu pobočky. Vyžaduje nasazenou edge funkci portal-ticket."
-              control={<input type="checkbox" checked={volby.portal} disabled={!nacteno} aria-label="Zákaznický portál: zařízení je v opravně" onChange={(e) => { setVolby({ ...volby, portal: e.target.checked }); void ulozPatch({ zasilky_portal: e.target.checked }); }} />}
+              label={tr("Zákaznický portál: „Zařízení je v opravně“")}
+              description={tr("Když je zakázka mimo svou pobočku nebo na cestě, portál zákazníkovi řekne jen to, že zařízení je v opravně – bez názvu pobočky. Vyžaduje nasazenou edge funkci portal-ticket.")}
+              control={<input type="checkbox" checked={volby.portal} disabled={!nacteno} aria-label={tr("Zákaznický portál: zařízení je v opravně")} onChange={(e) => { setVolby({ ...volby, portal: e.target.checked }); void ulozPatch({ zasilky_portal: e.target.checked }); }} />}
             />
           </>
         )}

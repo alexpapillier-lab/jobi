@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { naplanuj, popisPlanu, pouziteObory } from "./oborPridat";
-import { VSECHNY_CASTI } from "../../supabase/functions/_shared/obory";
+import { naplanuj, popisPlanu, popisPreskoceneho, pouziteObory, TEXTY_OBORU } from "./oborPridat";
+import { VOLBY_OBORU, VSECHNY_CASTI } from "../../supabase/functions/_shared/obory";
 
 describe("náhled přidání oboru", () => {
   const stav = {
@@ -12,6 +12,16 @@ describe("náhled přidání oboru", () => {
       obory: [{ obor: "elektronika", verze: 1, pouzito: "2026-12-01T00:00:00Z", casti: [] }],
     } as Record<string, unknown>,
   };
+
+  it("zná všechny názvy a popisy oborů pro překlad", () => {
+    expect(TEXTY_OBORU).toEqual(VOLBY_OBORU.flatMap((o) => [o.nazev, o.popis]));
+  });
+
+  it("vypíše, co zůstalo beze změny, stejně jako společná funkce", () => {
+    const { preskoceno } = naplanuj(stav, ["kola"], VSECHNY_CASTI);
+    expect(preskoceno.length).toBeGreaterThan(0);
+    expect(preskoceno.map(popisPreskoceneho)).toEqual(preskoceno);
+  });
 
   it("popíše jen to, co přibude", () => {
     const plan = naplanuj(stav, ["kola"], VSECHNY_CASTI);

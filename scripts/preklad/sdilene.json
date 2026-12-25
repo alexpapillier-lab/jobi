@@ -4,6 +4,7 @@
   "supabase/functions/_shared/objednavky.ts#POPIS_STAVU",
   "supabase/functions/_shared/ppl.ts#predaniTextPpl",
   "supabase/functions/_shared/pripominky.ts#NAZVY_STAVU",
+  "supabase/functions/_shared/pripominky.ts#chybaData",
   "supabase/functions/_shared/smsDorucenky.ts#VYSVETLENI_CHYB",
   "supabase/functions/_shared/smsDorucenky.ts#popisStavuSms",
   "supabase/functions/_shared/smsDorucenky.ts#vysvetleniChyby",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../components/Toast";
 import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "../../lib/serviceSettingsSync";
 import { useConfigNacteno } from "./useConfigNacteno";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Nabídka stavů zařízení/příslušenství sdílená mezi všemi na servisu,
@@ -63,7 +64,7 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
     if (activeServiceId) {
       // Chyba se vrací, nevyhazuje – bez téhle kontroly zmizí potichu.
       void mergeServiceConfig(activeServiceId, { deviceOptions: next }).then((r) => {
-        if (r.error) showToast("Nastavení se nepodařilo uložit: " + r.error, "error");
+        if (r.error) showToast(tr("Nastavení se nepodařilo uložit: ") + r.error, "error");
       });
     }
   }, [activeServiceId, nacteno]);
@@ -92,40 +93,40 @@ export function DeviceOptionsSettingsSection({ activeServiceId }: { activeServic
     <Card>
       {chybaNacteni && (
         <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
-          Nabídky se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložily výchozí.
+          {tr("Nabídky se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložily výchozí.")}
         </div>
       )}
-      <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>Stavy zařízení a příslušenství</div>
+      <div style={{ fontWeight: 950, fontSize: 14, marginBottom: 12, color: "var(--text)" }}>{tr("Stavy zařízení a příslušenství")}</div>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>
-        Přednastavené možnosti se zobrazí při zakládání zakázky v polích „Popis stavu“ a „Příslušenství“. Uživatel může vybrat z listu nebo napsat vlastní text. Změny se ukládají automaticky (tlačítko Uložit není potřeba).
+        {tr("Přednastavené možnosti se zobrazí při zakládání zakázky v polích „Popis stavu“ a „Příslušenství“. Uživatel může vybrat z listu nebo napsat vlastní text. Změny se ukládají automaticky (tlačítko Uložit není potřeba).")}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>Stavy zařízení</div>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>{tr("Stavy zařízení")}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <input className="ui-input ui-input--sm" aria-label="Nový stav zařízení" value={newCondition} onChange={(e) => setNewCondition(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCondition())} placeholder="Přidat stav…" style={inputStyle} />
-            <button type="button" onClick={addCondition} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>Přidat</button>
+            <input className="ui-input ui-input--sm" aria-label={tr("Nový stav zařízení")} value={newCondition} onChange={(e) => setNewCondition(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCondition())} placeholder={tr("Přidat stav…")} style={inputStyle} />
+            <button type="button" onClick={addCondition} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>{tr("Přidat")}</button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {options.deviceConditions.map((item, idx) => (
               <div key={idx} style={rowStyle}>
                 <span style={{ color: "var(--text)", fontSize: 13 }}>{item}</span>
-                <button type="button" onClick={() => removeCondition(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
+                <button type="button" onClick={() => removeCondition(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>{tr("Odstranit")}</button>
               </div>
             ))}
           </div>
         </div>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>Příslušenství</div>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: "var(--text)" }}>{tr("Příslušenství")}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-            <input className="ui-input ui-input--sm" aria-label="Nové příslušenství" value={newAccessory} onChange={(e) => setNewAccessory(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addAccessory())} placeholder="Přidat položku…" style={inputStyle} />
-            <button type="button" onClick={addAccessory} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>Přidat</button>
+            <input className="ui-input ui-input--sm" aria-label={tr("Nové příslušenství")} value={newAccessory} onChange={(e) => setNewAccessory(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addAccessory())} placeholder={tr("Přidat položku…")} style={inputStyle} />
+            <button type="button" onClick={addAccessory} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 600, cursor: "pointer" }}>{tr("Přidat")}</button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {options.deviceAccessories.map((item, idx) => (
               <div key={idx} style={rowStyle}>
                 <span style={{ color: "var(--text)", fontSize: 13 }}>{item}</span>
-                <button type="button" onClick={() => removeAccessory(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>Odstranit</button>
+                <button type="button" onClick={() => removeAccessory(idx)} className="ui-dotyk" style={{ padding: "4px 8px", fontSize: 11, border: "none", background: "var(--panel-2)", color: "var(--muted)", borderRadius: 6, cursor: "pointer" }}>{tr("Odstranit")}</button>
               </div>
             ))}
           </div>

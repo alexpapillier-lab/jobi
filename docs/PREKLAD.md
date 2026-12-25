@@ -126,7 +126,8 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 4. Sklad, Zařízení, chat týmu, SMS chaty, Zásilky s přepravou DPD a PPL a Statistiky – hotovo. Soubory ze Statistik (CSV, přehled pro AI) a statistiky e-mailem zůstávají česky.
    V chatech zůstává česky to, co odejde zákazníkovi: text SMS, podpis, dovětek STOP a v rychlých odpovědích i místa k doplnění („[Celková cena]“). Česky zatím přijdou i chybové odpovědi funkce `sms-send` (krok 3).
    V Zásilkách zůstává česky předávací protokol, uložený dopravce „Vlastní svoz“ (překládá se jen na obrazovce), události ze sledování od dopravců a chybové odpovědi funkcí `zasilka-dpd` a `zasilka-ppl` (krok 3).
-5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.
+5. Nastavení po částech. Hotovo: sekce kolem zakázek a zařízení (rezervace, souhlasy při příjmu, kontroly po opravě, převzetí a předání, stavy a typy zařízení, náhradní zařízení, návrh termínu, dlouho ve stavu, části detailu, obory, připomínky, slevy, přesuny mezi pobočkami). Obsah šablon oborů a nová šablona kontroly zůstávají česky, ukládají se do servisu.
+   Zbývá menu a nadpisy Nastavení, firma, tým, SMS a automatizace, web a API, průvodci; přepínač jazyka u účtu, stále jen pro majitele.
 6. Pokladna, faktury a EET: nejdřív po náběhu EET v lednu 2027.
 7. Země servisu: měna, daně, předvolba, časové pásmo.
 8. Doklady, e-maily, SMS, portál, formuláře, výchozí hodnoty.

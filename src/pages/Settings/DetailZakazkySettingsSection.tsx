@@ -4,6 +4,7 @@ import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "
 import { useConfigNacteno } from "./useConfigNacteno";
 import { SKRYTELNE_SEKCE, normalizujSkryteSekce, type SkrytelnaSekce } from "../../lib/sekceDetailu";
 import { showToast } from "../../components/Toast";
+import { tr, trD } from "../../i18n/preklad";
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -67,7 +68,7 @@ export function DetailZakazkySettingsSection({ activeServiceId }: { activeServic
       hint.show();
     } catch (e) {
       console.error("[DetailZakazky] uložení selhalo", e);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, nacteno, hint]);
 
@@ -82,13 +83,13 @@ export function DetailZakazkySettingsSection({ activeServiceId }: { activeServic
   return (
     <Card data-config-nacteno={nacteno ? "1" : "0"} data-tour="settings-detail-sekce">
       <CardHeader
-        title="Sekce v detailu zakázky"
-        description="Co nepoužíváte, vypněte – detail zakázky bude kratší. Platí pro všechny v servisu."
+        title={tr("Sekce v detailu zakázky")}
+        description={tr("Co nepoužíváte, vypněte – detail zakázky bude kratší. Platí pro všechny v servisu.")}
         right={hint.node}
       />
       {chybaNacteni && (
         <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
-          Nastavení se nepodařilo načíst. Dokud se nenačte, nejde ho měnit.
+          {tr("Nastavení se nepodařilo načíst. Dokud se nenačte, nejde ho měnit.")}
         </div>
       )}
       <SettingRows>
@@ -96,14 +97,14 @@ export function DetailZakazkySettingsSection({ activeServiceId }: { activeServic
           <SettingRow
             key={s.klic}
             clickable
-            label={s.nazev}
-            description={s.popis}
+            label={trD(s.nazev)}
+            description={trD(s.popis)}
             control={
               <input
                 type="checkbox"
                 checked={!skryte.has(s.klic)}
                 disabled={!nacteno}
-                aria-label={`Zobrazit sekci ${s.nazev}`}
+                aria-label={tr("Zobrazit sekci {nazev}", { nazev: trD(s.nazev) })}
                 onChange={(e) => prepnout(s.klic, e.target.checked)}
               />
             }
@@ -112,14 +113,14 @@ export function DetailZakazkySettingsSection({ activeServiceId }: { activeServic
         <SettingRow
           clickable
           dataTour="settings-detail-technik"
-          label="Technik"
-          description="Přidělení zakázky technikovi („Přidělit mně“), v seznamu skupina Moje a jméno technika na kartě. Stejný přepínač je v Nastavení → Tým."
+          label={tr("Technik")}
+          description={tr("Přidělení zakázky technikovi („Přidělit mně“), v seznamu skupina Moje a jméno technika na kartě. Stejný přepínač je v Nastavení → Tým.")}
           control={
             <input
               type="checkbox"
               checked={pridelovaniTechnika}
               disabled={!nacteno}
-              aria-label="Zobrazit sekci Technik"
+              aria-label={tr("Zobrazit sekci Technik")}
               onChange={(e) => { setPridelovaniTechnika(e.target.checked); void ulozit({ pridelovani_technika: e.target.checked }); }}
             />
           }
