@@ -109,7 +109,7 @@ const seber = (v: unknown, klic = ""): void => {
 // Obsah šablon oborů se ukládá do nastavení servisu, takže zůstává v jeho jazyce. Názvy oborů ne.
 for (const s of Object.values(SABLONY)) seber({ ...s, nazev: "", popis: "" });
 seber(VYCHOZI_KONTROLY); seber(getDefaultDeviceOptions());
-const vlastni = [...OBOROVE, PRIPOMINKY_VYCHOZI.text, PRIPOMINKY_VYCHOZI.predmet, "Nová šablona", "Základní funkce zařízení", "Petr Bývalý", "Bez souhlasu", "Zkouška ěš", "Na pobočce", "Poštou", "Společný stav"];
+const vlastni = [...OBOROVE, PRIPOMINKY_VYCHOZI.text, PRIPOMINKY_VYCHOZI.predmet, "Nová šablona", "Základní funkce zařízení", "Petr Bývalý", "Bez souhlasu", "Zkouška ěš", "Na pobočce", "Poštou", "Osobně"];
 
 const PREVEDENO = ".settings-obsah > .ui-card:not(:has([data-tour=settings-povinny-telefon])), .settings-obsah > div > .ui-card, .nast-vypadek, [role=dialog], [role=alertdialog], [data-hlasky], #test-dotaz";
 const bezHlasek = async ({ page, zkus }: Scena) => { while (await zkus("[data-hlasky] [title]")) await page.waitForTimeout(300); };

@@ -16,19 +16,34 @@ import {
   type PlanZmen,
   type TypZarizeni,
 } from "../../supabase/functions/_shared/obory";
+import { tr, trText, type TextKPrekladu } from "../i18n/preklad";
 
 export type StavNahledu = { config: Record<string, unknown>; otisk: string; klicoveStavu: string[] };
 
-export const NAZVY_CASTI: Record<CastSablony, string> = {
-  stavy: "Stavy zakázek",
-  typyZarizeni: "Typy zařízení a jejich pole",
-  typyUkonu: "Návrhy úkonů (bez cen)",
-  kontroly: "Kontroly po opravě",
-  seznamyPrijmu: "Stav zařízení a příslušenství při příjmu",
+export const NAZVY_CASTI: Record<CastSablony, TextKPrekladu> = {
+  stavy: trText("Stavy zakázek"),
+  typyZarizeni: trText("Typy zařízení a jejich pole"),
+  typyUkonu: trText("Návrhy úkonů (bez cen)"),
+  kontroly: trText("Kontroly po opravě"),
+  seznamyPrijmu: trText("Stav zařízení a příslušenství při příjmu"),
 };
 
+/**
+ * Názvy a popisy oborů k překladu. Samotné šablony jsou společné se serverem
+ * a jejich obsah (stavy, pole, úkony) se ukládá servisu, ten se nepřekládá.
+ */
+export const TEXTY_OBORU: readonly TextKPrekladu[] = [
+  trText("Elektronika a IT"), trText("Telefony, tablety, počítače, konzole"),
+  trText("Domácí spotřebiče"), trText("Pračky, myčky, lednice, kávovary, malé spotřebiče"),
+  trText("Kola a elektromobilita"), trText("Jízdní kola, elektrokola, koloběžky"),
+  trText("Nářadí a zahradní technika"), trText("Sekačky, pily, křovinořezy, elektrické nářadí"),
+  trText("Hodinky a šperky"), trText("Hodinky, šperky, hodiny"),
+  trText("Něco jiného"), trText("Univerzální nastavení pro jakýkoli servis"),
+  trText("Vlastní nastavení"), trText("Bez přednastavení, nastavíte si sami"),
+];
+
 export async function nactiStavProNahled(serviceId: string): Promise<StavNahledu> {
-  if (!supabase) throw new Error("Aplikace není připojená ke cloudu.");
+  if (!supabase) throw new Error(tr("Aplikace není připojená ke cloudu."));
   const { data, error } = await (supabase as any).rpc("nastaveni_otisk", { p_service_id: serviceId });
   if (error) throw new Error(error.message);
   const r = Array.isArray(data) ? data[0] : data;
@@ -38,7 +53,7 @@ export async function nactiStavProNahled(serviceId: string): Promise<StavNahledu
 export class ZmenaBehemNahledu extends Error {}
 
 export async function pouzijPlan(serviceId: string, otisk: string, plan: PlanZmen): Promise<void> {
-  if (!supabase) throw new Error("Aplikace není připojená ke cloudu.");
+  if (!supabase) throw new Error(tr("Aplikace není připojená ke cloudu."));
   const { error } = await (supabase as any).rpc("obor_pridat", {
     p_service_id: serviceId,
     p_otisk: otisk,
@@ -56,8 +71,8 @@ export function naplanuj(stav: StavNahledu, obory: OborKlic[], casti: CastSablon
 }
 
 /** Čitelný náhled: co přesně přibude (nic se nemaže ani nepřejmenovává). */
-export function popisPlanu(plan: PlanZmen, configPred: Record<string, unknown>): Array<{ cast: string; polozky: string[] }> {
-  const vysledek: Array<{ cast: string; polozky: string[] }> = [];
+export function popisPlanu(plan: PlanZmen, configPred: Record<string, unknown>): Array<{ cast: TextKPrekladu; polozky: string[] }> {
+  const vysledek: Array<{ cast: TextKPrekladu; polozky: string[] }> = [];
   if (plan.noveStavy.length) vysledek.push({ cast: NAZVY_CASTI.stavy, polozky: plan.noveStavy.map((s) => s.label) });
   if (plan.config.typyZarizeni) {
     const pred = typyZarizeniZConfigu(configPred, true);
@@ -67,12 +82,12 @@ export function popisPlanu(plan: PlanZmen, configPred: Record<string, unknown>):
       if (!p) polozky.push(t.pole.length ? `${t.nazev} (${t.pole.map((x) => x.nazev).join(", ")})` : t.nazev);
       else {
         const nova = t.pole.filter((x) => !p.pole.some((y) => y.id === x.id));
-        if (nova.length) polozky.push(`${p.nazev}: nová pole ${nova.map((x) => x.nazev).join(", ")}`);
+        if (nova.length) polozky.push(tr("{nazev}: nová pole {nova}", { nazev: p.nazev, nova: nova.map((x) => x.nazev).join(", ") }));
       }
     }
     if (polozky.length) vysledek.push({ cast: NAZVY_CASTI.typyZarizeni, polozky });
   }
-  const pridane = (klic: string, pred: unknown, cast: string) => {
+  const pridane = (klic: string, pred: unknown, cast: TextKPrekladu) => {
     const novy = plan.config[klic] as unknown[] | undefined;
     if (!novy) return;
     const p = Array.isArray(pred) ? pred : [];
@@ -93,6 +108,13 @@ export function popisPlanu(plan: PlanZmen, configPred: Record<string, unknown>):
     if (polozky.length) vysledek.push({ cast: NAZVY_CASTI.seznamyPrijmu, polozky });
   }
   return vysledek;
+}
+
+/** „stav Přijato“, „typ Kolo“ ze společné funkce naplanujZmeny; název je od servisu, druh se překládá. */
+export function popisPreskoceneho(text: string): string {
+  const [, druh, nazev] = /^(stav|typ) (.*)$/s.exec(text) ?? [];
+  if (druh === "stav") return tr("stav {nazev}", { nazev });
+  return druh === "typ" ? tr("typ {nazev}", { nazev }) : text;
 }
 
 /** Obory, které servis použil, a jestli je od té doby novější verze šablony. */

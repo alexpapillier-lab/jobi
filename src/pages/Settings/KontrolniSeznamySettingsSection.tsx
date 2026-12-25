@@ -5,6 +5,7 @@ import { nactiServiceConfig, mergeServiceConfig, subscribeServiceConfig } from "
 import { useConfigNacteno } from "./useConfigNacteno";
 import { VYCHOZI_SABLONY, normalizujSablony, type SablonaKontroly } from "../../lib/kontrolniSeznamy";
 import { showToast } from "../../components/Toast";
+import { tr, trN } from "../../i18n/preklad";
 
 /**
  * Nastavení → Průběh zakázky → Kontrola po opravě: šablony kontrolních seznamů.
@@ -52,7 +53,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
       if (r.error) throw new Error(r.error);
     } catch (err) {
       console.error("[KontrolniSeznamy] uložení selhalo", err);
-      showToast("Šablony se nepodařilo uložit", "error");
+      showToast(tr("Šablony se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, nacteno]);
 
@@ -62,6 +63,7 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
 
   const pridat = () => {
     const id = `s_${Date.now().toString(36)}`;
+    // bez-prekladu: ukládá se servisu a tiskne do protokolu, který je česky
     void ulozit([...sablony, { id, nazev: "Nová šablona", klicovaSlova: [], polozky: ["Základní funkce zařízení"] }]);
     setRozbalena(id);
   };
@@ -72,17 +74,17 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
     <Card>
       {chybaNacteni && (
         <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
-          Šablony se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložily prázdné.
+          {tr("Šablony se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložily prázdné.")}
         </div>
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
         <div>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>Kontrola po opravě</div>
+          <div style={{ fontWeight: 800, fontSize: 15 }}>{tr("Kontrola po opravě")}</div>
           <div style={{ color: "var(--muted)", fontSize: 13, marginTop: 4 }}>
-            Co technik ověří před předáním. Šablona se v zakázce vybere podle názvu zařízení (klíčová slova); šablona bez klíčových slov je obecná záloha. Výsledek jde do protokolu.
+            {tr("Co technik ověří před předáním. Šablona se v zakázce vybere podle názvu zařízení (klíčová slova); šablona bez klíčových slov je obecná záloha. Výsledek jde do protokolu.")}
           </div>
         </div>
-        <Button data-tour="settings-kontrola-nova" size="sm" variant="soft" onClick={pridat}>+ Šablona</Button>
+        <Button data-tour="settings-kontrola-nova" size="sm" variant="soft" onClick={pridat}>{tr("+ Šablona")}</Button>
       </div>
       <div style={{ display: "grid", gap: 10 }}>
         {sablony.map((s, i) => {
@@ -98,30 +100,30 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
                   className="ui-dotyk"
                   style={{ background: "transparent", border: "none", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer", padding: 0, textAlign: "left" }}
                 >
-                  {otevrena ? "▾" : "▸"} {s.nazev} <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {s.polozky.length} položek{s.klicovaSlova.length === 0 ? " · obecná" : ""}</span>
+                  {otevrena ? "▾" : "▸"} {s.nazev} <span style={{ color: "var(--muted)", fontWeight: 500 }}>· {trN(s.polozky.length, "{n} položek", "{n} položek", "{n} položek")}{s.klicovaSlova.length === 0 ? tr(" · obecná") : ""}</span>
                 </button>
                 <Button size="sm" variant="ghost" onClick={() => setPotvrdit({ smazat: s })} disabled={sablony.length <= 1}>
-                  Smazat
+                  {tr("Smazat")}
                 </Button>
               </div>
               {otevrena && (
                 <div data-tour="settings-kontrola-editor" style={{ display: "grid", gap: 8 }}>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-                    Název
+                    {tr("Název")}
                     <input className="ui-input ui-input--sm" type="text" key={s.nazev} defaultValue={s.nazev} onBlur={(e) => { const nazev = e.target.value.trim(); if (!nazev) { e.target.value = s.nazev; return; } if (nazev !== s.nazev) uprav(s.id, { nazev }); }} style={input} />
                   </label>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-                    Klíčová slova v názvu zařízení (oddělená čárkou)
+                    {tr("Klíčová slova v názvu zařízení (oddělená čárkou)")}
                     <input className="ui-input ui-input--sm"
                       type="text"
                       defaultValue={s.klicovaSlova.join(", ")}
                       onBlur={(e) => uprav(s.id, { klicovaSlova: e.target.value.split(",").map((k) => k.trim().toLowerCase()).filter(Boolean) })}
-                      placeholder="např. iphone, samsung, telefon"
+                      placeholder={tr("např. iphone, samsung, telefon")}
                       style={input}
                     />
                   </label>
                   <label style={{ display: "grid", gap: 4, fontSize: 12, color: "var(--muted)" }}>
-                    Položky (každá na vlastní řádek)
+                    {tr("Položky (každá na vlastní řádek)")}
                     <textarea className="ui-input ui-input--sm"
                       defaultValue={s.polozky.join("\n")}
                       onBlur={(e) => {
@@ -138,16 +140,16 @@ export function KontrolniSeznamySettingsSection({ activeServiceId }: { activeSer
           );
         })}
         <div>
-          <Button data-tour="settings-kontrola-obnovit" size="sm" variant="ghost" onClick={() => setPotvrdit("vychozi")}>Obnovit výchozí šablony</Button>
+          <Button data-tour="settings-kontrola-obnovit" size="sm" variant="ghost" onClick={() => setPotvrdit("vychozi")}>{tr("Obnovit výchozí šablony")}</Button>
         </div>
       </div>
       <ConfirmDialog
         open={potvrdit !== null}
-        title={potvrdit === "vychozi" ? "Obnovit výchozí šablony?" : "Smazat šablonu?"}
+        title={potvrdit === "vychozi" ? tr("Obnovit výchozí šablony?") : tr("Smazat šablonu?")}
         message={potvrdit === "vychozi"
-          ? "Vaše vlastní šablony kontroly zmizí všem v servisu a nahradí je výchozí. Kontroly uložené v zakázkách zůstanou."
-          : potvrdit ? `„${potvrdit.smazat.nazev}“ zmizí všem v servisu. Kontroly uložené v zakázkách zůstanou.` : ""}
-        confirmLabel={potvrdit === "vychozi" ? "Obnovit výchozí" : "Smazat"}
+          ? tr("Vaše vlastní šablony kontroly zmizí všem v servisu a nahradí je výchozí. Kontroly uložené v zakázkách zůstanou.")
+          : potvrdit ? tr("„{nazev}“ zmizí všem v servisu. Kontroly uložené v zakázkách zůstanou.", { nazev: potvrdit.smazat.nazev }) : ""}
+        confirmLabel={potvrdit === "vychozi" ? tr("Obnovit výchozí") : tr("Smazat")}
         variant="danger"
         onConfirm={async () => {
           const co = potvrdit;

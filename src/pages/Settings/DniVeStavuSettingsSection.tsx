@@ -16,6 +16,7 @@ import {
   vychoziDniProNovyStav,
   type NastaveniDniVeStavu,
 } from "../../lib/dniVeStavu";
+import { tr } from "../../i18n/preklad";
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -72,7 +73,7 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
     } catch (e) {
       console.error("[DniVeStavu] uložení selhalo", e);
       setN(pred);
-      showToast("Nastavení se nepodařilo uložit", "error");
+      showToast(tr("Nastavení se nepodařilo uložit"), "error");
     }
   }, [activeServiceId, zamceno, n, hint]);
 
@@ -95,23 +96,23 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
   return (
     <Card data-config-nacteno={nacteno ? "1" : "0"} data-sekce="dni-ve-stavu">
       <CardHeader
-        title="Dlouho ve stavu"
-        description="Zakázka, která je ve vybraném stavu zadaný počet dní nebo déle, dostane v seznamu zakázek i v detailu výrazný štítek. Hodí se třeba na „Dokončeno“, které někdo zapomněl přepnout na „Připraveno k vyzvednutí“. Počítá se od poslední změny stavu, jiné úpravy zakázky ho nenulují."
+        title={tr("Dlouho ve stavu")}
+        description={tr("Zakázka, která je ve vybraném stavu zadaný počet dní nebo déle, dostane v seznamu zakázek i v detailu výrazný štítek. Hodí se třeba na „Dokončeno“, které někdo zapomněl přepnout na „Připraveno k vyzvednutí“. Počítá se od poslední změny stavu, jiné úpravy zakázky ho nenulují.")}
         right={hint.node}
       />
       {!muzeMenit && (
         <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)" }}>
-          Nastavení může měnit jen admin nebo člen s oprávněním upravovat nastavení servisu.
+          {tr("Nastavení může měnit jen admin nebo člen s oprávněním upravovat nastavení servisu.")}
         </div>
       )}
       <SettingRows>
         <SettingRow
-          label="Hlídané stavy"
+          label={tr("Hlídané stavy")}
           description={zapnuto
-            ? `Zapnuto: ${vybrane.map((s) => `${s.label} ${pocetDni(n.dniPodleStavu[s.key])}`).join(", ") || "vybrané stavy"}. U každého stavu zadejte, po kolika celých dnech (po 24 hodinách) se štítek ukáže.`
-            : "Vypnuto. Zaškrtněte aspoň jeden stav a u něj zadejte počet dní."}
+            ? tr("Zapnuto: {vybrane}. U každého stavu zadejte, po kolika celých dnech (po 24 hodinách) se štítek ukáže.", { vybrane: vybrane.map((s) => `${s.label} ${pocetDni(n.dniPodleStavu[s.key])}`).join(", ") || tr("vybrané stavy") })
+            : tr("Vypnuto. Zaškrtněte aspoň jeden stav a u něj zadejte počet dní.")}
           control={
-            <div role="group" aria-label="Hlídané stavy" data-tour="settings-dni-ve-stavu-stavy" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "stretch", minWidth: 280, maxWidth: 420 }}>
+            <div role="group" aria-label={tr("Hlídané stavy")} data-tour="settings-dni-ve-stavu-stavy" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "stretch", minWidth: 280, maxWidth: 420 }}>
               {statuses.map((s) => {
                 const vybrano = Object.prototype.hasOwnProperty.call(n.dniPodleStavu, s.key);
                 const dni = n.dniPodleStavu[s.key];
@@ -137,7 +138,7 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
                     </label>
                     {vybrano && (
                       <span data-tour="settings-dni-ve-stavu-dni" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <span style={{ color: "var(--muted)", fontSize: 13 }}>po</span>
+                        <span style={{ color: "var(--muted)", fontSize: 13 }}>{tr("po")}</span>
                         <input
                           key={`${activeServiceId}-${s.key}-${dni}`}
                           type="number"
@@ -147,7 +148,7 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
                           step={1}
                           defaultValue={dni}
                           disabled={zamceno}
-                          aria-label={`Počet dní ve stavu ${s.label}`}
+                          aria-label={tr("Počet dní ve stavu {label}", { label: s.label })}
                           style={{ width: 72 }}
                           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
                           onBlur={(e) => {
@@ -156,7 +157,7 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
                             nastavDni(s.key, cislo);
                           }}
                         />
-                        <span style={{ color: "var(--muted)", fontSize: 13, minWidth: 26 }}>dnech</span>
+                        <span style={{ color: "var(--muted)", fontSize: 13, minWidth: 26 }}>{tr("dnech")}</span>
                       </span>
                     )}
                   </div>
@@ -167,8 +168,8 @@ export function DniVeStavuSettingsSection({ activeServiceId, muzeMenit }: { acti
         />
         {zapnuto && ukazka && (
           <SettingRow
-            label="Ukázka štítku"
-            description={`Takhle bude v seznamu vypadat zakázka, která je ve stavu „${ukazka.label}“ ${pocetDni(n.dniPodleStavu[ukazka.key])}.`}
+            label={tr("Ukázka štítku")}
+            description={tr("Takhle bude v seznamu vypadat zakázka, která je ve stavu „{label}“ {pocetDni}.", { label: ukazka.label, pocetDni: pocetDni(n.dniPodleStavu[ukazka.key]) })}
             control={<TicketDniVeStavu dni={n.dniPodleStavu[ukazka.key]} />}
           />
         )}
