@@ -37,6 +37,8 @@ export function InventoryDialog({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
+        // Pole, která se ukládají při opuštění (detail objednávky), by se zavřením okna neuložila.
+        if (panelRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
         onClose();
       }
     };
