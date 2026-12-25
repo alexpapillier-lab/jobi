@@ -29,7 +29,7 @@ import { supabase, resetTauriFetchState } from "../lib/supabaseClient";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { DeviceTree, DeviceTreeSheet, TreeTriggerButton } from "./Devices/DeviceTree";
 import { RepairsPane } from "./Devices/RepairsPane";
-import {
+import { KIND_ACCUSATIVE,
   EMPTY_REPAIR_DRAFT,
   KIND_KEY,
   type Brand,
@@ -44,7 +44,7 @@ import {
 } from "./Devices/types";
 
 import { textChyby } from "../utils/errorNormalizer";
-import { tr, trD, trN, trText } from "../i18n/preklad";
+import { tr, trD, trN } from "../i18n/preklad";
 import { Tr } from "../i18n/Tr";
 /**
  * Zařízení a opravy.
@@ -95,7 +95,6 @@ function loadDevicesFromKey(key: string): DevicesData {
 const EMPTY_DEVICES: DevicesData = { brands: [], categories: [], models: [], repairs: [] };
 
 /** Čtvrtý pád pro titulky dialogů („Smazat značku …“). */
-const KIND_ACCUSATIVE: Record<NodeKind, string> = { brand: trText("značku"), category: trText("kategorii"), model: trText("model") };
 
 /** Přeskládá sourozence podle `order`; ostatní položky pole zůstanou, kde byly. */
 function reorderWithin<T extends { id: string }>(list: T[], siblingIds: Set<string>, order: string[]): T[] {

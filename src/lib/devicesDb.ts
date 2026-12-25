@@ -149,7 +149,7 @@ async function nactiStav(serviceId: string): Promise<StavVDatabazi> {
     });
 
   // Sekvenčně místo paralelně – méně tlak na connection pool (PGRST683)
-  const brandsRes = await nacti("device_brands", "id, name, created_at, public_visible", ["created_at"]);
+  const brandsRes = await nacti("device_brands", "id, name, created_at, public_visible, order_index", ["order_index", "created_at"]);
   const categoriesRes = await nacti("device_categories", "id, brand_id, name, created_at, public_visible, order_index", ["order_index", "created_at"]);
   const modelsRes = await nacti("device_models", "id, category_id, name, created_at, public_visible, order_index", ["order_index", "created_at"]);
   const opravy = (sloupce: string) => nacti("repairs", `${sloupce}, order_index`, ["order_index", "created_at"]);
@@ -163,7 +163,7 @@ async function nactiStav(serviceId: string): Promise<StavVDatabazi> {
     return { data: PRAZDNY_CENIK, poradi: new Map(), error: msg };
   }
   const poradi: Poradi = new Map();
-  for (const r of [...categoriesRes.data, ...modelsRes.data, ...repairsRes.data]) poradi.set(r.id, Number(r.order_index ?? 0));
+  for (const r of [...brandsRes.data, ...categoriesRes.data, ...modelsRes.data, ...repairsRes.data]) poradi.set(r.id, Number(r.order_index ?? 0));
   return {
     data: {
       brands: brandsRes.data.map(mapBrandRow),
@@ -217,8 +217,9 @@ type Radek = Record<string, unknown> & { id: string };
 
 function radkyCeniku(d: DevicesData, serviceId: string, poradi: (id: string, i: number) => number): Record<Tabulka, Radek[]> {
   return {
-    device_brands: d.brands.map((b) => ({
-      id: b.id, service_id: serviceId, name: b.name, public_visible: b.publicVisible !== false, created_at: b.createdAt,
+    device_brands: d.brands.map((b, i) => ({
+      id: b.id, service_id: serviceId, name: b.name, public_visible: b.publicVisible !== false,
+      order_index: poradi(b.id, i), created_at: b.createdAt,
     })),
     device_categories: d.categories.map((c, i) => ({
       id: c.id, service_id: serviceId, brand_id: c.brandId, name: c.name, public_visible: c.publicVisible !== false,

@@ -45,7 +45,7 @@ const cena = (id: string) => db.repairs.find((r) => r.id === id)?.price;
 const zmenCenu = (d: DevicesData, id: string, price: number): DevicesData => ({ ...d, repairs: d.repairs.map((r) => (r.id === id ? { ...r, price } : r)) });
 
 beforeEach(() => {
-  db.device_brands = [{ id: "b1", service_id: S, name: "Apple", created_at: cas, public_visible: true }];
+  db.device_brands = [{ id: "b1", service_id: S, name: "Apple", created_at: cas, public_visible: true, order_index: 0 }];
   db.device_categories = [{ id: "c1", service_id: S, brand_id: "b1", name: "iPhone", created_at: cas, public_visible: true, order_index: 0 }];
   db.device_models = [{ id: "m1", service_id: S, category_id: "c1", name: "iPhone 13", created_at: cas, public_visible: true, order_index: 0 }];
   db.repairs = [oprava("r1", 0), oprava("r2", 1)];
@@ -79,6 +79,13 @@ describe("ukládání ceníku", () => {
     const { data } = await loadDevicesFromDb(S);
     await Promise.all([saveDevicesToDb(S, zmenCenu(data, "r1", 150), data), saveDevicesToDb(S, zmenCenu(data, "r1", 100), data)]);
     expect(cena("r1")).toBe(100);
+  });
+
+  it("přesunutá značka zůstane na místě i po novém načtení", async () => {
+    db.device_brands.push({ id: "b2", service_id: S, name: "Samsung", created_at: cas, public_visible: true, order_index: 1 });
+    const { data } = await loadDevicesFromDb(S);
+    await saveDevicesToDb(S, { ...data, brands: [...data.brands].reverse() }, data);
+    expect((await loadDevicesFromDb(S)).data.brands.map((b) => b.id)).toEqual(["b2", "b1"]);
   });
 
   it("nová oprava je v pořadí poslední, i když jsou v order_index mezery", async () => {

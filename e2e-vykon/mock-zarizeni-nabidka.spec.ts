@@ -1,0 +1,30 @@
+import { expect, test } from "@playwright/test";
+import { pripojBackend, vytvorData } from "./mock/backend";
+
+/** Nabídka „…“ u značky: v krátkém stromu z ní karta nechala vidět jen první položku. */
+test("nabídka u značky je vidět celá", async ({ page }) => {
+  await pripojBackend(page, vytvorData(20), { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
+  const cas = "2026-01-01T00:00:00Z";
+  await page.route("**/rest/v1/device_brands*", (route) => route.request().method() !== "GET" ? route.fallback() : route.fulfill({
+    status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json", "content-range": "0-0/1" },
+    body: JSON.stringify([{ id: "00000000-0000-4000-8000-00000000b001", name: "Značka", created_at: cas, public_visible: true, order_index: 0 }]),
+  }));
+  await page.goto("/");
+  await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
+  await page.locator('input[type="password"]').first().fill("x");
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
+  await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 30_000 });
+  await page.getByRole("navigation", { name: "Hlavní navigace" }).getByRole("button", { name: "Zařízení" }).click();
+  const radek = page.locator(".devtree-row").first();
+  await radek.hover();
+  await radek.getByRole("button", { name: "Další akce" }).click();
+  const polozky = page.locator(".devtree-menu button, .devtree-menu [role=menuitem]");
+  await expect(polozky.last()).toBeVisible();
+  const skryte = await polozky.evaluateAll((vse) => vse.filter((e) => {
+    const r = e.getBoundingClientRect();
+    const nahore = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !nahore || !e.contains(nahore);
+  }).map((e) => e.textContent));
+  expect(skryte).toEqual([]);
+  await expect(page.locator(".devtree-menu")).toContainText("Smazat značku");
+});
