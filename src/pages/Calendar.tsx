@@ -4,6 +4,7 @@ import { nactiServiceConfig } from "../lib/serviceSettingsSync";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePriPrepnutiServisu } from "../hooks/usePriPrepnutiServisu";
 import { Button } from "../components/ui";
+import { terminZaLhutou } from "../lib/reklamacePrijem";
 import { showToast, showPersistentToast, removeToast } from "../components/Toast";
 import { SearchIcon, XIcon } from "../components/icons";
 import { supabase } from "../lib/supabaseClient";
@@ -615,6 +616,9 @@ export default function Calendar({ activeServiceId, onOpenTicket, onOpenClaim, o
         zapsano({ expected_completion_at: iso });
         setZvyraznena(item.id);
         window.setTimeout(() => setZvyraznena((z) => (z === item.id ? null : z)), 2500);
+        if (!bezZpet && item.type === "claim" && iso && terminZaLhutou(item.createdAt, new Date(iso))) {
+          showToast(tr("Reklamace {code}: termín je víc než 30 dní od přijetí. Delší lhůta platí jen po dohodě se zákazníkem.", { code: item.code }), "info");
+        }
         if (bezZpet) {
           showToast(tr("Termín vrácen"));
         } else {

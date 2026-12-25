@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../ui";
+import { PoleCastky } from "../ui/PoleCastky";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { dnesDatum, doplnKdo, rozdelPodlePobocky, type Aktor, type NahradniZarizeni, type ZapujckaData } from "../../lib/zapujcka";
 import { tr } from "../../i18n/preklad";
@@ -109,7 +110,7 @@ export function ZapujckaKarta({
           </label>
           <label style={stitek}>
             {tr("Kauce (Kč)")}
-            <input type="number" min={0} step={100} value={navrh.kauce ?? ""} onChange={(e) => setNavrh({ ...navrh, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder={tr("0 = bez kauce")} style={input} />
+            <PoleCastky nezaporna value={navrh.kauce ?? ""} onChange={(e) => setNavrh({ ...navrh, kauce: e.target.value === "" ? undefined : Number(e.target.value) })} placeholder={tr("0 = bez kauce")} style={input} />
           </label>
           <label style={stitek}>
             {tr("Půjčeno dne")}

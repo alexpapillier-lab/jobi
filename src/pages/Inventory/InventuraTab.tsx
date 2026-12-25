@@ -1,3 +1,4 @@
+import { formatKc } from "./kcSkladu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Label, Pill, Segmented } from "../../components/ui";
 import { BoxIcon, CheckIcon, DownloadIcon, HistoryIcon, PlusIcon, SearchIcon, WarningIcon, XIcon } from "../../components/icons";
@@ -21,7 +22,6 @@ import { InventoryDialog } from "./InventoryDialog";
 import { tr, trD, trN } from "../../i18n/preklad";
 import { datumCasText, ksText } from "../../i18n/format";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 const formatKcPresne = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", minimumFractionDigits: 0, maximumFractionDigits: 2 }); // bez-prekladu: měna servisu
 
 /** Kolik řádků se vykreslí najednou – tisíc polí naráz by stránku zpomalilo. */

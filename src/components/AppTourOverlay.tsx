@@ -251,7 +251,7 @@ function BublinaPruvodce({ cil, step, stepIndex, celkem, onNext, onPrev, onClose
       if (e.key !== "Escape" || e.defaultPrevented) return;
       // Esc nejdřív patří oknu nebo nabídce, kterou si člověk podle kroku otevřel.
       const bublina = ref.current;
-      const okno = (e.target as HTMLElement | null)?.closest<HTMLElement>('[role="dialog"], [role="menu"]');
+      const okno = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[role="dialog"], [role="menu"]');
       if (okno && okno !== bublina) return;
       for (const o of document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]')) if (o !== bublina && o.getAttribute("aria-hidden") !== "true" && o.getClientRects().length > 0) return;
       onClose();

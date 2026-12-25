@@ -14,6 +14,7 @@
  * Panel je vždy namontovaný (jen se skrývá), stejně jako dřív v Orders.tsx.
  * Vyneseno beze změny obsahu.
  */
+import { useEffect, useRef } from "react";
 import type React from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
@@ -22,6 +23,7 @@ import type { TicketEx } from "./typy";
 import { border, card } from "./styly";
 import { CastDetailuProvider } from "./castDetailu";
 import { useNovyVzhled } from "../../theme/useNovyVzhled";
+import { useHlaskyPodHlavickou } from "../../hooks/useHlaskyPodHlavickou";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
 import { tr } from "../../i18n/preklad";
 
@@ -71,6 +73,17 @@ export function DetailZakazky({
   const novyVzhled = useNovyVzhled();
   const uzke = useIsNarrow();
   const dvaSloupce = novyVzhled && !uzke;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const teloRef = useRef<HTMLDivElement>(null);
+  useHlaskyPodHlavickou(!!(detailId || detailClaimId), panelRef);
+  /* Panel je pořád namontovaný a posuv by si pamatoval od předchozí zakázky:
+     nová reklamace i začátek úprav se otevíraly odrolované doprostřed. */
+  useEffect(() => {
+    if ((detailId || detailClaimId) && teloRef.current) teloRef.current.scrollTop = 0;
+  }, [detailId, detailClaimId]);
+  useEffect(() => {
+    if (isEditing && teloRef.current) teloRef.current.scrollTop = 0;
+  }, [isEditing]);
   return createPortal(
     <>
       <div
@@ -89,6 +102,7 @@ export function DetailZakazky({
       <div
     // Rozdělaná práce: tichá obnova webu (lib/aktualizaceWebu) čeká, dokud je detail otevřený.
     data-jobi-rozdelano={(detailId || detailClaimId) ? "" : undefined}
+    ref={panelRef}
     className="zk-detail"
     data-sloupce={dvaSloupce ? "" : undefined}
     // Zavřený detail je jen průhledný; inert do něj nepustí klávesnici ani čtečku.
@@ -127,7 +141,7 @@ export function DetailZakazky({
   >
     {hlavicka}
 
-    <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: 18 }}>
+    <div ref={teloRef} style={{ flex: 1, minHeight: 0, overflow: "auto", padding: 18 }}>
     {reklamace}
     {/* Zbytek sloupců zakázky se dotahuje jedním dotazem podle `id`.
         Trvá to desítky milisekund, ale prázdné okno by v tu chvíli vypadalo

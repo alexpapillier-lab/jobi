@@ -237,7 +237,7 @@ export async function zapisCenik(klient: KlientCeniku, serviceId: string, plan: 
   const postup = () => { krok += 1; onPostup?.(Math.round((krok / kroky) * 100)); };
 
   if (plan.brands.length > 0) {
-    const { data, error } = await klient.from("device_brands").insert(plan.brands.map((b) => ({ service_id: serviceId, name: b.name }))).select("id, name");
+    const { data, error } = await klient.from("device_brands").insert(plan.brands.map((b, i) => ({ service_id: serviceId, name: b.name, order_index: 100000 + i }))).select("id, name");
     if (error || !data) { v.chyby.push(`Značky: ${error?.message ?? "zápis selhal"}`); return v; }
     for (const b of plan.brands) {
       const radek = data.find((d) => normalizujText(String(d.name)) === normalizujText(b.name));

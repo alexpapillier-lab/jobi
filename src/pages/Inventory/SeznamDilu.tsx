@@ -1,3 +1,4 @@
+import { formatKc } from "./kcSkladu";
 import { useState } from "react";
 import { Button } from "../../components/ui";
 import { BoxIcon } from "../../components/icons";
@@ -14,7 +15,6 @@ export type DilSkladu = DilProVypocet & {
 };
 
 const PO_KOLIKA = 100;
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 
 export const POPIS_STAVU: Record<StavDilu, string> = { ok: trText("Skladem"), dochazi: trText("Dochází"), vyprodano: trText("Vyprodáno") };
 

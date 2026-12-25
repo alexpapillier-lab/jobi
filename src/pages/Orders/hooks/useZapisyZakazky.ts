@@ -383,6 +383,24 @@ export function useZapisyZakazky({
     odlozene.set(ticketId, { casovac: setTimeout(proved, 500), proved });
   }, [sOkamzitymZapisem, popisZakazky]);
 
+  /**
+   * Cena zakázky (opravy a sleva) je v databázi: odložené zápisy pošle hned
+   * a počká na ně. Okno platby čte částku z databáze – hned po změně slevy
+   * by jinak chtělo ještě starou.
+   */
+  const dopisCenu = useCallback(async (ticketId: string): Promise<void> => {
+    for (const odlozene of [odlozeneZapisyOpravRef.current, odlozenaSlevaRef.current]) {
+      const cekajici = odlozene.get(ticketId);
+      if (!cekajici) continue;
+      clearTimeout(cekajici.casovac);
+      cekajici.proved();
+    }
+    // Pomalé spojení: po pěti vteřinách se jde dál a rozhodne čerstvé načtení ceny.
+    for (let i = 0; i < 100 && (rozpracovaneZapisyOpravRef.current.get(ticketId) ?? 0) > 0; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }, [odlozeneZapisyOpravRef, odlozenaSlevaRef, rozpracovaneZapisyOpravRef]);
+
   /** Náhradní zařízení se ukládá hned – smlouva se tiskne vzápětí a data musí být v DB. */
   const ulozZapujcku = useCallback(async (ticketId: string, zapujcka: ZapujckaData | null) => {
     const puvodni = cloudTicketsRef.current.find((t) => t.id === ticketId)?.loaner;
@@ -586,5 +604,6 @@ export function useZapisyZakazky({
     ulozKontrolu,
     ulozDiagnostikuZakazky,
     ulozSlevu,
+    dopisCenu,
   };
 }

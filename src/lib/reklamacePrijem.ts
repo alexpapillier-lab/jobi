@@ -400,6 +400,14 @@ export function vychoziTerminVyrizeni(prijato: Date): string {
   return d.toISOString();
 }
 
+/** Termín je až po dni, kdy zákonných 30 dní od přijetí končí (v ten den je ještě v pořádku). */
+export function terminZaLhutou(prijato: Date, termin: Date): boolean {
+  const konec = new Date(prijato.getTime());
+  konec.setDate(konec.getDate() + LHUTA_VYRIZENI_DNI);
+  konec.setHours(23, 59, 59, 999);
+  return termin.getTime() > konec.getTime();
+}
+
 const n = (v: string) => v.trim() || null;
 
 /**

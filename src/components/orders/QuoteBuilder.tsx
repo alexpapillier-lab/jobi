@@ -107,8 +107,10 @@ export function QuoteBuilder({
             <div
               key={polozka.id}
               style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 110px 28px",
+                // Na úzké kartě spadne cena pod název, jinak z něj na telefonu zbylo pár písmen.
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "flex-end",
                 gap: 8,
                 alignItems: "center",
               }}
@@ -118,13 +120,13 @@ export function QuoteBuilder({
                 value={polozka.name}
                 onChange={(e) => upravit(polozka.id, { name: e.target.value })}
                 aria-label={tr("Název položky")}
-                style={vstup}
+                style={{ ...vstup, flex: "1 1 180px", minWidth: 0 }}
               />
               <PoleCastky
                 value={polozka.price ?? 0}
                 onChange={(e) => upravit(polozka.id, { price: Number(e.target.value) || 0 })}
                 aria-label={tr("Cena položky {name}", { name: polozka.name })}
-                style={{ ...vstup, textAlign: "right" }}
+                style={{ ...vstup, textAlign: "right", flex: "0 0 110px", width: 110, minWidth: 0 }}
               />
               <button
                 type="button"
@@ -132,6 +134,7 @@ export function QuoteBuilder({
                 aria-label={tr("Odebrat {name}", { name: polozka.name })}
                 title={tr("Odebrat položku")}
                 style={{
+                  flexShrink: 0,
                   width: 28,
                   height: 28,
                   display: "grid",

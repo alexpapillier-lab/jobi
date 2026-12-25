@@ -48,13 +48,15 @@ export function poZmeneSlevy(d: CenaZarizeni, soucetZCeniku: number, typ: TypSle
 /**
  * Po přidání/odebrání opravy z ceníku. Cena se přepíše jen dokud ji člověk
  * nezadal ručně – tedy dokud se rovná tomu, co formulář sám dopočítal.
+ * Ruční cenu pozná podle `cenaPredSlevou`: ta je sama základem výpočtu,
+ * takže porovnání s dopočtenou cenou by ji vždycky označilo za nedotčenou.
  */
 export function poZmeneOprav(d: CenaZarizeni, staryZCeniku: number, novyZCeniku: number): CenaZarizeni {
+  if (d.cenaPredSlevou !== undefined) return d;
   const drivDopocitana = dopocitanaCena(d, staryZCeniku);
   const nedotcena = d.estimatedPrice === undefined || d.estimatedPrice === drivDopocitana;
   if (!nedotcena) return d;
-  const bezRucni: CenaZarizeni = { ...d, cenaPredSlevou: undefined };
-  return { ...bezRucni, estimatedPrice: dopocitanaCena(bezRucni, novyZCeniku) };
+  return { ...d, estimatedPrice: dopocitanaCena(d, novyZCeniku) };
 }
 
 /** Člověk napsal cenu sám: platí, jak je, a od teď je základem pro slevu. */

@@ -1,3 +1,4 @@
+import { formatKc } from "./kcSkladu";
 import { BoxIcon, CoinsIcon, OutboxIcon, WarningIcon } from "../../components/icons";
 import { tr } from "../../i18n/preklad";
 import { ksText } from "../../i18n/format";
@@ -5,7 +6,6 @@ import { ksText } from "../../i18n/format";
 /** Filtr seznamu dílů. Úkoly nahoře i čipy nad seznamem nastavují tentýž. */
 export type FiltrZasoby = "all" | "inStock" | "dochazi" | "outOfStock" | "chybi" | "cesta" | "noModels";
 
-const formatKc = new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", maximumFractionDigits: 0 }); // bez-prekladu: měna servisu
 
 /**
  * Čtyři úkoly nad seznamem: co dochází, co chybí na zakázky, co je na cestě

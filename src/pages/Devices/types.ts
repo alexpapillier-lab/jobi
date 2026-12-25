@@ -118,3 +118,6 @@ export const KIND_LABEL: Record<NodeKind, string> = {
   category: trText("Kategorie", "jedna"),
   model: trText("Model"),
 };
+
+/** Čtvrtý pád: „Smazat značku“. */
+export const KIND_ACCUSATIVE: Record<NodeKind, string> = { brand: trText("značku"), category: trText("kategorii"), model: trText("model") };

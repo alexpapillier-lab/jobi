@@ -279,13 +279,14 @@ export function RepairsPane(p: RepairsPaneProps) {
                   compact
                 />
               ) : (
-                <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-4)" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                /* Na telefonu se cena a tlačítka zalomí pod název – vedle něj z něj zbývalo jedno písmeno. */
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "var(--space-2) var(--space-4)" }}>
+                  <div style={{ flex: "1 1 200px", minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0 }}>
                       {tahnoutJde && (
                         <span aria-hidden="true" title={tr("Přetáhněte pro změnu pořadí")} style={{ color: "var(--muted)", fontSize: 14, lineHeight: 1, letterSpacing: -2, userSelect: "none", flexShrink: 0 }}>⋮⋮</span>
                       )}
-                      <span style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <span style={{ fontWeight: 800, fontSize: "var(--text-base)", color: "var(--text)", minWidth: 0, overflowWrap: "anywhere" }}>
                         {r.name}
                       </span>
                       {p.showPublic && (
@@ -314,7 +315,7 @@ export function RepairsPane(p: RepairsPaneProps) {
                       </div>
                     )}
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexShrink: 0 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-1) var(--space-3)", marginLeft: "auto", maxWidth: "100%" }}>
                     <div style={{ textAlign: "right" }}>
                       <div style={{ fontSize: "var(--text-base)", fontWeight: 800, color: "var(--text)", whiteSpace: "nowrap" }}>{formatKc(r.price)}</div>
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap" }}>

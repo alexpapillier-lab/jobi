@@ -180,7 +180,8 @@ function HlaskyPuvodni({ hlasky }: { hlasky: Toast[] }) {
       data-hlasky=""
       style={{
         position: "fixed",
-        top: 20,
+        // Otevřený detail nebo příjem hlášky posune pod svou hlavičku (useHlaskyPodHlavickou).
+        top: "var(--hlasky-shora, 20px)",
         right: 20,
         zIndex: 10000,
         display: "flex",

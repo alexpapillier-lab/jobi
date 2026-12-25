@@ -248,7 +248,7 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
                   if (zapnuto) void ulozit(n);
                 }}
               >
-                {LETA.map((n) => <option key={n} value={n}>{n} let{n === VYCHOZI_POCET_LET ? " (doporučeno)" : ""}</option>)}
+                {LETA.map((n) => <option key={n} value={n}>{n} {n === 1 ? "rok" : n < 5 ? "roky" : "let"}{n === VYCHOZI_POCET_LET ? " (doporučeno)" : ""}</option>)}
               </select>
             }
           />

@@ -30,7 +30,7 @@ import {
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
   return (
     <div style={{ marginBottom: "var(--space-3)" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)" }}>
         <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>{title}</div>
         {right}
       </div>
@@ -151,7 +151,8 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
   const td: React.CSSProperties = { padding: "6px 10px", borderBottom: "1px solid var(--border)" };
 
   return (
-    <div style={{ display: "grid", gap: "var(--space-4)" }}>
+    // minmax(0, …): široká tabulka pravidel se posouvá uvnitř karty a neroztáhne na telefonu celou stránku.
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-4)" }}>
       {chybaNacteni && (
         <div role="alert" style={{ padding: 12, borderRadius: 10, border: "1px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", fontSize: 13 }}>
           Nastavení se nepodařilo načíst – změny se teď neukládají, ať se nepřepíše, co je v databázi.

@@ -11,6 +11,12 @@ type DiscountPickerProps = {
   onChange: (type: "percentage" | "amount" | null, value: number) => void;
 };
 
+/** Sleva nemůže být záporná a procent nejde víc než 100. */
+function vMezich(typ: "percentage" | "amount" | null, hodnota: number): number {
+  const kladna = Math.max(0, hodnota);
+  return typ === "percentage" ? Math.min(100, kladna) : kladna;
+}
+
 export function DiscountPicker({ discountType, discountValue, onChange }: DiscountPickerProps) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -78,14 +84,16 @@ export function DiscountPicker({ discountType, discountValue, onChange }: Discou
   }, [open]);
 
   const handleOptionSelect = (type: "percentage" | "amount" | null) => {
-    onChange(type, type ? discountValue : 0);
+    onChange(type, type ? vMezich(type, discountValue) : 0);
     setOpen(false);
   };
 
   const handleInputChange = (value: string) => {
-    setInputValue(value);
-    const numValue = parseFloat(value) || 0;
-    onChange(discountType, numValue);
+    const text = value.replace(/-/g, "");
+    const zadano = parseFloat(text) || 0;
+    const cislo = vMezich(discountType, zadano);
+    setInputValue(cislo === zadano ? text : String(cislo));
+    onChange(discountType, cislo);
   };
 
   const menu = open ? (
