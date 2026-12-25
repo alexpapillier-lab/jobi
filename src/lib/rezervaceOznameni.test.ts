@@ -6,6 +6,8 @@ import {
   predmetOznameni,
   smsOznameni,
   stavSediKAkci,
+  terminKdy,
+  terminNa,
   terminSlovy,
   type ZaznamOznameni,
 } from "../../supabase/functions/_shared/rezervaceOznameni";
@@ -18,6 +20,16 @@ const data = { preferred_at: "2026-12-14T09:00:00Z", model_name: "iPhone 13 <scr
 describe("šablony oznámení", () => {
   it("termín v pražském čase", () => {
     expect(terminSlovy("2026-12-14T09:00:00Z")).toBe("pondělí 14. prosince 2026 v 10:00");
+  });
+
+  it("den v týdnu je ve větě ve správném tvaru", () => {
+    // 14. 12. 2026 je pondělí
+    const den = (d: number) => `2026-12-${d}T09:00:00Z`;
+    expect([14, 15, 16, 17, 18, 19, 20].map((d) => terminKdy(den(d)).split(" ").slice(0, 2).join(" ")))
+      .toEqual(["v pondělí", "v úterý", "ve středu", "ve čtvrtek", "v pátek", "v sobotu", "v neděli"]);
+    expect(terminNa(den(16))).toBe("středu 16. prosince 2026 v 10:00");
+    expect(htmlOznameni("potvrzeno", servis, { ...data, preferred_at: den(16) })).toContain("Těšíme se na vás ve středu 16. prosince 2026 v 10:00.");
+    expect(htmlOznameni("zruseno", servis, { ...data, preferred_at: den(19) })).toContain("vaši rezervaci na sobotu 19. prosince 2026 v 10:00 jsme");
   });
 
   it("e-mail escapuje data a obsahuje kontakt servisu", () => {

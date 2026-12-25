@@ -10,7 +10,7 @@ import { escapeHtml as esc } from "./html.ts";
 import { TEXT_ZMENY, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
 import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
 import { posunDatum, prazskyDenACas, zavrenoZConfigu, type ZavrenoOdDo } from "./rezervaceTermin.ts";
-import { terminKratce, terminSlovy } from "./rezervaceOznameni.ts";
+import { terminKdy, terminKratce, terminSlovy } from "./rezervaceOznameni.ts";
 
 export type NastaveniRezervaci = {
   zapnuto: boolean;
@@ -169,7 +169,7 @@ export function htmlPripominky(servis: KontaktServisu, r: { preferred_at: string
   return zakaznickyMailHtml({
     servis,
     nadpis: "Připomínáme vaši rezervaci",
-    odstavce: ["Dobrý den,", `připomínáme vaši rezervaci – těšíme se na vás ${terminSlovy(r.preferred_at)}.`],
+    odstavce: ["Dobrý den,", `připomínáme vaši rezervaci – těšíme se na vás ${terminKdy(r.preferred_at)}.`],
     radky: [
       ["Zařízení", r.model_name ?? ""],
       ["Oprava", oprava ?? ""],

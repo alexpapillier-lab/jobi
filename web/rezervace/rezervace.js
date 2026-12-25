@@ -144,7 +144,7 @@
     $('zprava').textContent = '';
     nacti('POST', { akce: 'presunout', termin: prazskyTermin(den, cas).toISOString() })
       .then(function (d) {
-        konec('Nový termín jsme předali servisu', 'Navrhli jste ' + terminText(d.termin) + '. Servis vám ho potvrdí, případně se ozve s jiným.');
+        konec('Nový termín jsme předali servisu', 'Navržený termín: ' + terminText(d.termin) + '. Servis vám ho potvrdí, případně se ozve s jiným.');
       })
       .catch(function (e) { b.disabled = false; $('zprava').textContent = e.message; });
   });
