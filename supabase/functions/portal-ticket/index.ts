@@ -241,7 +241,7 @@ const POBOCKA_SLOUPCE =
   "name, phone, email, address_street, address_city, address_zip, opening_hours, is_default, company_name, ico, bank_account, iban";
 
 /** Nastavení, název, pobočka a firma zakázky – z toho se skládá název a kontakt servisu. */
-async function nactiZdrojeServisu(svc: Svc, t: TicketRow): Promise<ZdrojeServisu> {
+async function nactiZdrojeServisu(svc: Svc, t: TicketRow, znovu = true): Promise<ZdrojeServisu> {
   const [settingsRes, serviceRes, branchRes, firmaRes, firmyRes] = await Promise.all([
     svc.from("service_settings").select("config").eq("service_id", t.service_id).maybeSingle(),
     svc.from("services").select("name").eq("id", t.service_id).maybeSingle(),
@@ -258,6 +258,13 @@ async function nactiZdrojeServisu(svc: Svc, t: TicketRow): Promise<ZdrojeServisu
       ? Promise.resolve({ count: 1, error: null })
       : svc.from("firmy").select("id", { count: "exact", head: true }).eq("service_id", t.service_id),
   ]);
+  // Nenačtená firma nebo pobočka by zákazníkovi ukázala QR platbu na účet jiné firmy.
+  const chyba = [settingsRes, serviceRes, branchRes, firmaRes, firmyRes].find((r) => r.error)?.error;
+  if (chyba) {
+    if (znovu) return nactiZdrojeServisu(svc, t, false);
+    console.error("[portal-ticket] údaje servisu:", chyba);
+    throw new VypadekDatabaze();
+  }
   return {
     config: (settingsRes.data?.config ?? {}) as Record<string, unknown>,
     nazevServisu: (serviceRes.data?.name ?? null) as string | null,
@@ -282,7 +289,11 @@ async function buildPayload(svc: Svc, t: TicketRow) {
     svc.from("invoice_tickets").select("invoices!inner(id)").eq("ticket_id", t.id).eq("aktivni", true)
       .eq("invoices.kind", "invoice").eq("invoices.status", "paid").is("invoices.deleted_at", null).limit(1),
   ]);
-  if (fakturyRes.error) console.error("[portal-ticket] faktury zakázky:", fakturyRes.error);
+  // Nezjištěná úhrada nesmí nabídnout zaplacení už zaplacené zakázky.
+  if (fakturyRes.error) {
+    console.error("[portal-ticket] faktury zakázky:", fakturyRes.error);
+    throw new VypadekDatabaze();
+  }
 
   const payload = sestavPayload({ ...zdroje, zaplaceno: (fakturyRes.data ?? []).length > 0, ticket: t, stav: (statusRes.data ?? null) as StavRow });
 
@@ -593,7 +604,12 @@ serve(async (req) => {
 
     // Akce už je zapsaná – výpadek při čtení z ní nesmí udělat chybu.
     const fresh = (await loadTicket(svc, token).catch(() => null)) ?? ticket;
-    return json(await buildPayload(svc, fresh));
+    try {
+      return json(await buildPayload(svc, fresh));
+    } catch (e) {
+      if (!(e instanceof VypadekDatabaze)) throw e;
+      return json({ error: "Vaše volba je uložená, jen se teď nepodařilo načíst stránku. Obnovte ji prosím za chvíli." }, 503);
+    }
   } catch (error) {
     // Text výjimky ven nepatří. Portál je otevřený komukoli s odkazem a
     // hlášky jako „clientIp is not defined“ nebo chyba z databáze prozradí

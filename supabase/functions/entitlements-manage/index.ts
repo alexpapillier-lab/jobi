@@ -182,12 +182,14 @@ serve(async (req) => {
     if (action === "grant") {
       // Pole, která tělo neposlalo, se nepřepisují – jinak by nastavení počtu
       // poboček smazalo poznámku i platnost, které se nastavovaly zvlášť.
-      const { data: existing } = await svc
+      const { data: existing, error: chybaExisting } = await svc
         .from("service_entitlements")
         .select("valid_until, note, quota, active")
         .eq("service_id", serviceId)
         .eq("module", module)
         .maybeSingle();
+      // Bez původních hodnot by zápis smazal platnost, poznámku i limit.
+      if (chybaExisting) return json({ error: "Současné nastavení modulu se nepodařilo načíst. Zkuste to znovu." }, 503);
 
       const validUntil = "validUntil" in (body ?? {})
         ? (typeof body.validUntil === "string" && body.validUntil.trim() ? body.validUntil : null)

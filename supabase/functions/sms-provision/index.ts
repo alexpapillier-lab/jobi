@@ -136,7 +136,8 @@ serve(async (req) => {
     }
 
     if (vysledek.stav === "ok" && forwardingNumber) {
-      await svc.from("service_phone_numbers").update({ forwarding_number: forwardingNumber }).eq("service_id", serviceId);
+      const { error: chybaPresmerovani } = await svc.from("service_phone_numbers").update({ forwarding_number: forwardingNumber }).eq("service_id", serviceId);
+      if (chybaPresmerovani) console.error("[sms-provision] přesměrování hovorů se neuložilo:", serviceId, chybaPresmerovani.message);
     }
 
     return new Response(

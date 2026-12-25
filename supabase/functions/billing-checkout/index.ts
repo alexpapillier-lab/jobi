@@ -115,12 +115,15 @@ serve(async (req) => {
     }
 
     // Zákazník Stripe patří servisu, ne uživateli – předplatné platí za dílnu.
-    const { data: billing } = await svc
+    const { data: billing, error: chybaBilling } = await svc
       .from("service_billing")
       .select("stripe_customer_id, stripe_subscription_id, status")
       .eq("service_id", serviceId)
       .maybeSingle();
 
+    // Nenačtený stav není „předplatné nemá“ – založilo by se druhé a platilo by se dvakrát.
+    const zkusitZnovu = () => json({ error: "Stav předplatného se nepodařilo ověřit. Zkuste to prosím za chvíli znovu." }, 503);
+    if (chybaBilling) return zkusitZnovu();
     // Druhé předplatné na stejnou dílnu = dvojí platba. Změna tarifu, karty
     // nebo zrušení patří do portálu Stripe („Karta, faktury a zrušení“).
     if (billing?.stripe_subscription_id && ["active", "trialing", "past_due", "unpaid"].includes(String(billing.status))) {
@@ -135,12 +138,14 @@ serve(async (req) => {
      */
     let konecZkusebni: number | null = null;
     if (!billing?.stripe_subscription_id) {
-      const { data: pristup } = await svc
+      const { data: pristup, error: chybaPristupu } = await svc
         .from("service_entitlements")
         .select("valid_until, active")
         .eq("service_id", serviceId)
         .eq("module", "access")
         .maybeSingle();
+      // Bez konce zkušebního období by se zbytek zdarma ztratil a platilo by se hned.
+      if (chybaPristupu) return zkusitZnovu();
       const doKdy = pristup?.active && pristup.valid_until ? Date.parse(pristup.valid_until as string) : NaN;
       if (Number.isFinite(doKdy) && doKdy - Date.now() > 49 * 3_600_000) konecZkusebni = Math.floor(doKdy / 1000);
     }

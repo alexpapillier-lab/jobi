@@ -68,7 +68,8 @@ async function cerstvePredplatne(sub: Subscription): Promise<Subscription> {
 async function najitServis(svc: SupabaseClient, sub: Subscription): Promise<string | null> {
   const zMeta = sub.metadata?.service_id;
   if (zMeta) return zMeta;
-  const { data } = await svc.from("service_billing").select("service_id").eq("stripe_customer_id", sub.customer).maybeSingle();
+  const { data, error } = await svc.from("service_billing").select("service_id").eq("stripe_customer_id", sub.customer).maybeSingle();
+  if (error) throw new ZapisError(`service_billing: ${error.message}`);
   if (data?.service_id) return data.service_id as string;
   // Poslední pokus: metadata u zákazníka (zakládá je billing-checkout).
   try {
@@ -245,7 +246,8 @@ serve(async (req) => {
       if (skoncilo) {
         // Konec staršího předplatného nesmí vypnout novější, které servis
         // mezitím sjednal (třeba po zrušení a novém nákupu).
-        const { data: ted } = await svc.from("service_billing").select("stripe_subscription_id, status").eq("service_id", serviceId).maybeSingle();
+        const { data: ted, error: chybaTed } = await svc.from("service_billing").select("stripe_subscription_id, status").eq("service_id", serviceId).maybeSingle();
+        if (chybaTed) throw new ZapisError(`service_billing: ${chybaTed.message}`);
         if (ted?.stripe_subscription_id && ted.stripe_subscription_id !== sub.id && ted.status !== "canceled") {
           console.log("[billing-webhook] konec starého předplatného, servis má jiné:", sub.id, ted.stripe_subscription_id);
           return json({ ok: true, ignorovano: "starší předplatné" });

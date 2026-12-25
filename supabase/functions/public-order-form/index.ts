@@ -63,15 +63,20 @@ const LIMIT_NA_SERVIS_HOD = 60;
 type Svc = SupabaseClient<any, any, any>;
 type Servis = { id: string; nazev: string | null; nastaveni: NastaveniFormulare; companyData: Record<string, unknown> };
 
-async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
+async function najdiServis(svc: Svc, slug: string): Promise<Servis | null | "vypadek"> {
   if (!slug) return null;
-  const { data: servis } = await svc.from("services").select("id, name, active").eq("public_slug", slug).maybeSingle();
+  const { data: servis, error: chybaServisu } = await svc.from("services").select("id, name, active").eq("public_slug", slug).maybeSingle();
+  // Výpadek čtení není vypnutý formulář: zákazník má vědět, že to může zkusit znovu.
+  if (chybaServisu) return "vypadek";
   if (!servis || servis.active === false) return null;
-  const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_formulare" });
+  const { data: narok, error: chybaNaroku } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_formulare" });
+  if (chybaNaroku) return "vypadek";
   if (narok !== true) return null;
   // Konec předplatného: formulář zmizí stejně jako u vypnutého modulu.
-  if ((await zamceniServisu(svc, servis.id as string)).zamceno) return null;
-  const { data: nast } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
+  const zamceni = await zamceniServisu(svc, servis.id as string);
+  if (zamceni.zamceno) return zamceni.chyba ? "vypadek" : null;
+  const { data: nast, error: chybaNastaveni } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
+  if (chybaNastaveni) return "vypadek";
   const config = (nast?.config ?? {}) as Record<string, unknown>;
   const nastaveni = nastaveniFormulare((config.objednavky as Record<string, unknown> | undefined)?.formular);
   if (!nastaveni.zapnuto) return null;
@@ -160,6 +165,7 @@ serve(async (req) => {
       return new Response(embedSkript(slug), { headers: { ...cors, "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=60" } });
     }
     const servis = await najdiServis(svc, slug);
+    if (servis === "vypadek") return json({ error: "Formulář se teď nepodařilo načíst. Zkuste to prosím za chvíli znovu." }, 503, { "Retry-After": "30" });
     if (!servis) return json({ error: "Formulář není k dispozici" }, 404);
     if (url.searchParams.get("firma") === "1") {
       const modelId = url.searchParams.get("model_id")?.trim() ?? "";
@@ -187,6 +193,7 @@ serve(async (req) => {
 
   const slug = (typeof telo.service === "string" ? telo.service.trim().toLowerCase() : "").slice(0, 80);
   const servis = await najdiServis(svc, slug);
+  if (servis === "vypadek") return json({ error: "Formulář se teď nepodařilo načíst. Zkuste to prosím za chvíli znovu." }, 503, { "Retry-After": "30" });
   if (!servis) return json({ error: "Formulář není k dispozici" }, 404);
 
   const klic = await otiskKlienta(req);
@@ -220,19 +227,23 @@ serve(async (req) => {
 
   // Model a oprava z ceníku jen tohoto servisu; cizí id se tiše vynechá.
   // Názvy (a cena) jdou do potvrzení zákazníkovi – jen u veřejných položek ceníku.
+  const docasne = () => json({ error: "Objednávku se teď nepodařilo uložit. Zkuste to prosím za chvíli znovu." }, 503);
   const zCeniku: { model: string | null; oprava: string | null; cena: number | null } = { model: null, oprava: null, cena: null };
   for (const [klicSloupce, tabulka] of [["model_id", "device_models"], ["repair_id", "repairs"]] as const) {
     const id = v.hodnoty[klicSloupce];
     if (typeof id !== "string") continue;
-    const { data } = await svc.from(tabulka).select(tabulka === "repairs" ? "id, name, price, public_visible" : "id, name, public_visible")
+    const { data, error: chybaCeniku } = await svc.from(tabulka).select(tabulka === "repairs" ? "id, name, price, public_visible" : "id, name, public_visible")
       .eq("service_id", servis.id).eq("id", id).maybeSingle();
+    // Výpadek čtení není cizí id: objednávka by přišla o vybraný model nebo opravu.
+    if (chybaCeniku) return docasne();
     if (!data) { delete v.hodnoty[klicSloupce]; continue; }
     const radek = data as { name?: unknown; price?: unknown; public_visible?: unknown };
     if (radek.public_visible !== true || typeof radek.name !== "string") continue;
     if (tabulka === "repairs") { zCeniku.oprava = radek.name; 
       if (typeof radek.price === "number") {
         // Zákazník vidí cenu s DPH, i když si servis vede ceník bez něj.
-        const { data: dph } = await svc.from("services").select("vat_payer, default_vat_rate, prices_include_vat").eq("id", servis.id).maybeSingle();
+        const { data: dph, error: chybaDph } = await svc.from("services").select("vat_payer, default_vat_rate, prices_include_vat").eq("id", servis.id).maybeSingle();
+        if (chybaDph) return docasne();
         zCeniku.cena = cenaSDphServisu([radek.price], (dph ?? {}) as { vat_payer?: boolean | null; default_vat_rate?: unknown; prices_include_vat?: boolean | null });
       }
     }

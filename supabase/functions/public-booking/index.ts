@@ -58,16 +58,20 @@ type Nastaveni = NastaveniRezervaci;
 type Servis = { id: string; name: string | null; nastaveni: Nastaveni; email: string | null; telefon: string | null; adresa: string | null };
 
 /** Servis podle slugu, včetně kontroly modulu a zapnutých rezervací. */
-async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
+async function najdiServis(svc: Svc, slug: string): Promise<Servis | null | "vypadek"> {
   if (!slug) return null;
   // `active` schválně: servis vypnutý majitelem aplikace nesmí přijímat
   // rezervace. Databázová hradba se edge funkcí netýká (jede pod service_role),
   // takže se to musí zkontrolovat tady.
-  const { data: servis } = await svc.from("services").select("id, name, active").eq("public_slug", slug).maybeSingle();
+  const { data: servis, error: chybaServisu } = await svc.from("services").select("id, name, active").eq("public_slug", slug).maybeSingle();
+  // Výpadek čtení není vypnutý formulář: zákazník má vědět, že to může zkusit znovu.
+  if (chybaServisu) return "vypadek";
   if (!servis || servis.active === false) return null;
   // Konec předplatného: rezervace se nepřijímají (stejně jako u vypnutého servisu).
-  if ((await zamceniServisu(svc, (servis as { id: string }).id)).zamceno) return null;
-  const { data: nast } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
+  const zamceni = await zamceniServisu(svc, (servis as { id: string }).id);
+  if (zamceni.zamceno) return zamceni.chyba ? "vypadek" : null;
+  const { data: nast, error: chybaNastaveni } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
+  if (chybaNastaveni) return "vypadek";
   const config = (nast?.config ?? {}) as Record<string, unknown>;
   const nastaveni = nastaveniZConfigu(config.rezervace);
   if (!nastaveni.zapnuto) return null;
@@ -76,13 +80,15 @@ async function najdiServis(svc: Svc, slug: string): Promise<Servis | null> {
 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** Má servis aspoň jeden z nároků (has_entitlement: aktivní a v platnosti)? */
-async function maNarok(svc: Svc, serviceId: string, moduly: string[]): Promise<boolean> {
+/** Má servis aspoň jeden z nároků (has_entitlement: aktivní a v platnosti)? null = nepodařilo se ověřit. */
+async function maNarok(svc: Svc, serviceId: string, moduly: string[]): Promise<boolean | null> {
+  let vypadek = false;
   for (const m of moduly) {
-    const { data } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: m });
+    const { data, error } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: m });
     if (data === true) return true;
+    if (error) vypadek = true;
   }
-  return false;
+  return vypadek ? null : false;
 }
 
 /** SHA-256 adresy malými písmeny – do počítadla potvrzení se adresa neukládá. */
@@ -697,6 +703,7 @@ serve(async (req) => {
       return new Response(embedSkript(slug), { headers: { ...cors, "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=60" } });
     }
     const servis = await najdiServis(svc, slug);
+    if (servis === "vypadek") return json({ error: "Rezervace se teď nepodařilo načíst. Zkuste to prosím za chvíli znovu." }, 503, { "Retry-After": "30" });
     if (!servis) return json({ error: "Rezervace nejsou k dispozici" }, 404);
     // Stejný limit jako ceník (60/min z adresy, 600/min na servis). Počítá se
     // až po nalezení servisu, aby cizí slug nešel použít k vyčerpání limitu.
@@ -732,6 +739,7 @@ serve(async (req) => {
 
   const slug = s(telo.service, 80).toLowerCase();
   const servis = await najdiServis(svc, slug);
+  if (servis === "vypadek") return json({ error: "Rezervace se teď nepodařilo načíst. Zkuste to prosím za chvíli znovu." }, 503, { "Retry-After": "30" });
   if (!servis) return json({ error: "Rezervace nejsou k dispozici" }, 404);
 
   // Limit návštěvníka se započítá hned – i nevalidní pokusy stojí dotazy do
@@ -768,6 +776,7 @@ serve(async (req) => {
   // Oprava a model z ceníku – ověřují se v databázi, cena se bere odtud.
   let repairId: string | null = null;
   let repairName: string | null = repair || null;
+  const docasne = () => json({ error: "Rezervaci se teď nepodařilo uložit. Zkuste to prosím za chvíli znovu." }, 503);
   let priceEstimate: number | null = null;
   /** Totéž s DPH – do e-mailu zákazníkovi. V Jobi zůstává cena, jak ji má servis v ceníku. */
   let cenaProZakaznika: number | null = null;
@@ -784,11 +793,17 @@ serve(async (req) => {
   // Výběr opravy s cenou z ceníku je součást Jobi Webu (rezervace_ceny) nebo
   // API (api_catalog). Bez nich se vybrané opravy ignorují a rezervace vznikne
   // jen s textem, který zákazník napsal – i kdyby někdo poslal repair_ids ručně.
-  if (vstupOprav.length > 0 && !(await maNarok(svc, servis.id, ["rezervace_ceny", "api_catalog"]))) vstupOprav.length = 0;
+  if (vstupOprav.length > 0) {
+    const narok = await maNarok(svc, servis.id, ["rezervace_ceny", "api_catalog"]);
+    if (narok === null) return docasne();
+    if (!narok) vstupOprav.length = 0;
+  }
   if (vstupOprav.length > 0) {
     // Jen opravy a modely, které servis ukazuje ve veřejném ceníku – skrytá
     // oprava by jinak i s cenou přišla v potvrzení komukoli, kdo zná její id.
-    const { data: opravy } = await svc.from("repairs").select("id, name, price, estimated_time").eq("service_id", servis.id).eq("public_visible", true).in("id", vstupOprav.slice(0, 10));
+    const { data: opravy, error: chybaOprav } = await svc.from("repairs").select("id, name, price, estimated_time").eq("service_id", servis.id).eq("public_visible", true).in("id", vstupOprav.slice(0, 10));
+    // Rezervace bez vybrané opravy a ceny by vypadala v pořádku. Radši ať to zákazník zkusí znovu.
+    if (chybaOprav) return docasne();
     const nalezene = (opravy ?? []) as Array<{ id: string; name: string; price: number | string | null; estimated_time: number | null }>;
     // Pořadí podle toho, jak je zákazník vybral.
     const serazene = vstupOprav.map((id) => nalezene.find((o) => o.id === id)).filter((o): o is typeof nalezene[number] => !!o);
@@ -799,7 +814,8 @@ serve(async (req) => {
       const cena = serazene.reduce((a, o) => a + (Number(o.price) || 0), 0);
       priceEstimate = cena > 0 ? Math.round(cena * 100) / 100 : null;
       if (priceEstimate !== null) {
-        const { data: dph } = await svc.from("services").select("vat_payer, default_vat_rate, prices_include_vat").eq("id", servis.id).maybeSingle();
+        const { data: dph, error: chybaDph } = await svc.from("services").select("vat_payer, default_vat_rate, prices_include_vat").eq("id", servis.id).maybeSingle();
+        if (chybaDph) return docasne();
         const d = (dph ?? {}) as { vat_payer?: boolean | null; default_vat_rate?: unknown; prices_include_vat?: boolean | null };
         cenaProZakaznika = cenaSDphServisu(serazene.map((o) => Number(o.price) || 0), d);
       }
@@ -811,7 +827,8 @@ serve(async (req) => {
   }
   const mid = s(telo.model_id, 40);
   if (mid && uuid.test(mid)) {
-    const { data: m } = await svc.from("device_models").select("name").eq("id", mid).eq("service_id", servis.id).eq("public_visible", true).maybeSingle();
+    const { data: m, error: chybaModelu } = await svc.from("device_models").select("name").eq("id", mid).eq("service_id", servis.id).eq("public_visible", true).maybeSingle();
+    if (chybaModelu) return docasne();
     if (m?.name) modelName = String(m.name);
   }
   // Zařízení může zůstat prázdné jen s modelem z ceníku – pak se doplní jeho

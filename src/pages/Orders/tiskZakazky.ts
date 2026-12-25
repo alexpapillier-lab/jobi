@@ -187,7 +187,8 @@ export async function runTicketDocument(mode: DocMode, docType: DocTypeForPrint,
     try {
       withToken = { ...withToken, ...(await nactiPodpisPrevzeti(ticket.id)) };
     } catch {
-      /* tiskne se bez podpisu */
+      // Tiskne se dál, ale obsluha to musí vědět.
+      showToast(tr("Podpis zákazníka z příjmu se nepodařilo načíst, doklad je bez něj. Zkontrolujte připojení a vytiskněte ho znovu."), "error");
     }
   }
   // Nevydaná (nebo stará) zakázka záruku zapsanou nemá: délka podle Nastavení.

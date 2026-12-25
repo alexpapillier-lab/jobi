@@ -65,7 +65,7 @@ serve(async (req) => {
     tajnyKlic()!,
   );
 
-  const { data: servis } = await svc
+  const { data: servis, error: chybaServisu } = await svc
     .from("services")
     .select("id, name, vat_payer, default_vat_rate, prices_include_vat")
     .eq("public_slug", slug)
@@ -74,13 +74,17 @@ serve(async (req) => {
   // Neexistující servis a vypnutý modul vracejí totéž, aby přes tenhle
   // endpoint nešlo zjišťovat, které slugy existují.
   const nenalezeno = () => json({ error: "Ceník není k dispozici" }, 404);
+  // Výpadek čtení není „neexistuje“: web by si zapamatoval prázdno.
+  const docasne = () => json({ error: "Ceník se teď nepodařilo načíst" }, 503, { "Retry-After": "30" });
+  if (chybaServisu) return docasne();
   if (!servis) return nenalezeno();
 
-  const { data: moduly } = await svc
+  const { data: moduly, error: chybaModulu } = await svc
     .from("service_entitlements")
     .select("active, valid_until")
     .eq("service_id", servis.id)
     .in("module", ["web_cenik", "rezervace_ceny", "api_catalog"]);
+  if (chybaModulu) return docasne();
 
   const platny = (moduly ?? []).some((m) =>
     m.active === true && (!m.valid_until || new Date(m.valid_until).getTime() > Date.now())
@@ -88,7 +92,8 @@ serve(async (req) => {
   if (!platny) return nenalezeno();
   // Vypnutý servis nebo konec předplatného. Limit členů/poboček veřejné
   // čtení neblokuje – zákazníci servisu nad limitem vidí ceník dál.
-  if ((await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true })).zamceno) return nenalezeno();
+  const zamceni = await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true });
+  if (zamceni.zamceno) return zamceni.chyba ? docasne() : nenalezeno();
 
   // Limit se počítá až tady – neexistující slug nesmí jít použít k tomu,
   // aby někomu vyčerpal jeho limit.

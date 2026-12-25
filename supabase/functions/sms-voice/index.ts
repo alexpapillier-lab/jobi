@@ -95,12 +95,16 @@ serve(async (req) => {
   const serviceKey = tajnyKlic()!;
   const svc = createClient(supabaseUrl, serviceKey);
 
-  const { data: phoneRow } = await svc
+  const najdiCislo = () => svc
     .from("service_phone_numbers")
     .select("forwarding_number")
     .eq("twilio_number", to)
     .eq("active", true)
     .maybeSingle();
+  // Při výpadku jeden pokus navíc – jinak by zákazník slyšel, že servis není dostupný.
+  let { data: phoneRow, error } = await najdiCislo();
+  if (error) ({ data: phoneRow, error } = await najdiCislo());
+  if (error) console.error("[sms-voice] číslo pro přesměrování:", error.message);
 
   const forwarding = phoneRow?.forwarding_number?.trim();
   const xml = forwarding ? twimlDial(forwarding) : twimlSayUnavailable();

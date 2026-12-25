@@ -2009,6 +2009,7 @@
   "Podpis převzetí": "Check-in signature",
   "Podpis převzetí (obrázek)": "Check-in signature (image)",
   "Podpis zákazníka": "Customer’s signature",
+  "Podpis zákazníka z příjmu se nepodařilo načíst, doklad je bez něj. Zkontrolujte připojení a vytiskněte ho znovu.": "The customer's intake signature could not be loaded, so the document is without it. Check your connection and print it again.",
   "Podpora jobi": "jobi support",
   "Podrobnosti": "Details",
   "Podrobnosti u tohoto záznamu nejsou – zaznamenávají se až u novějších změn.": "No details for this entry – they are only recorded for newer changes.",
