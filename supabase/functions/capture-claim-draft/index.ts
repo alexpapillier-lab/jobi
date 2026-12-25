@@ -67,14 +67,14 @@ serve(async (req) => {
 
     const { data: tokenRow, error: tokenErr } = await svc
       .from("capture_tokens")
-      .select("id, service_id")
+      .select("id, service_id, ticket_id")
       .eq("token", token)
-      .is("ticket_id", null)
       // Platnost omezuje nahrávání (`capture-upload`). Tady je přihlášený člen
       // servisu a fotky už existují: příjem delší než 15 minut o ně přicházel.
       .single();
 
-    if (tokenErr || !tokenRow) {
+    // Opakování po ztracené odpovědi (stejná zakázka) projde, jiná zakázka ne.
+    if (tokenErr || !tokenRow || (tokenRow.ticket_id && tokenRow.ticket_id !== ticketId)) {
       return new Response(
         JSON.stringify({ error: "Draft token nenalezen nebo již byl použit." }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -118,38 +118,9 @@ serve(async (req) => {
       );
     }
 
-    const { data: draftPhotos, error: fotkyErr } = await svc
-      .from("draft_capture_photos")
-      .select("photo_url")
-      .eq("capture_token_id", tokenRow.id)
-      .order("created_at", { ascending: true });
-
-    // Bez téhle kontroly by se nenačtené fotky o pár řádků níž smazaly.
-    if (fotkyErr) {
-      console.error("[capture-claim-draft] čtení fotek:", fotkyErr);
-      return new Response(
-        JSON.stringify({ error: "Fotky se nepodařilo načíst." }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    const urls = (draftPhotos ?? []).map((r: { photo_url: string }) => r.photo_url);
-
-    /* Připojení po jedné, ale zápisem v databázi – načíst pole a přepsat ho
-       celé znamená, že souběžné nahrávání z telefonu o fotky přijde. */
-    let updateErr: unknown = null;
-    for (const url of urls) {
-      const { error } = await svc.rpc("pridej_fotku_zakazky", {
-        p_ticket_id: ticketId,
-        p_url: url,
-        p_pred: true,
-      });
-      if (error) {
-        updateErr = error;
-        break;
-      }
-    }
-
+    // Převod odkazu na zakázku a připojení fotek naráz. Odkaz se nemaže:
+    // fotka, která se z telefonu ještě nahrává, doputuje k založené zakázce.
+    const { data: pocet, error: updateErr } = await svc.rpc("capture_prevezmi_fotky", { p_token_id: tokenRow.id, p_ticket_id: ticketId });
     if (updateErr) {
       console.error("[capture-claim-draft] ticket update error:", updateErr);
       return new Response(
@@ -158,11 +129,8 @@ serve(async (req) => {
       );
     }
 
-    await svc.from("draft_capture_photos").delete().eq("capture_token_id", tokenRow.id);
-    await svc.from("capture_tokens").delete().eq("id", tokenRow.id);
-
     return new Response(
-      JSON.stringify({ ok: true, count: urls.length }),
+      JSON.stringify({ ok: true, count: pocet }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
