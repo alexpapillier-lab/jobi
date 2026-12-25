@@ -6,6 +6,7 @@ import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { nazevMesice } from "../../lib/odmeny";
 import { dalsiNevyplaceneMesice, lzeVyplatit, posledniVyplata, radkyVyplaceni, zbyvaVyplatit, type RadekVyplaty } from "../../lib/odmenyVyplaty";
 import { nactiPokladny, type Pokladna } from "../../lib/pokladna";
+import { tr } from "../../i18n/preklad";
 import { Sekce } from "./Casti";
 import { Rozpis } from "./Rozpis";
 import { VyplatitDialog } from "./VyplatitDialog";
@@ -75,7 +76,7 @@ export function Vyplaceni({ stav, tentoMesic, clenove, akce, nacti, otevriZakazk
   const zrusit = useCallback(async (r: RadekVyplaty) => {
     if (!supabase || !r.userId || !r.vyplata) return;
     const sPokladnou = r.vyplata.pokladnaPohybId ? " Výdej v pokladně se stornuje." : "";
-    if (!window.confirm(`Zrušit vyplacení pro ${r.jmeno} za ${nazevMesice(mesic).toLowerCase()} (${kc(r.vyplata.castka)})?${sPokladnou}`)) return;
+    if (!window.confirm(`Zrušit vyplacení pro ${r.jmeno} za ${nazevMesice(mesic).toLowerCase()} (${kc(r.vyplata.castka)})?${sPokladnou} ${tr("Odměny se odemknou a spočítají podle dnešních pravidel.")}`)) return;
     // deno-lint-ignore no-explicit-any
     const { data: storno, error } = await (supabase as any).rpc("odmeny_vyplatu_zrusit", { p_service_id: serviceId, p_user_id: r.userId, p_obdobi: mesic });
     if (error) { showToast(`Zrušení selhalo: ${error.message}`, "error"); void nacti(); return; }
@@ -110,6 +111,9 @@ export function Vyplaceni({ stav, tentoMesic, clenove, akce, nacti, otevriZakazk
           <span data-testid="vyplaceni-souhrn" style={{ fontSize: 14, fontWeight: 800, color: "var(--text)" }}>
             {zbyva > 0 ? `Zbývá vyplatit ${kc(zbyva)}` : radky.some((r) => r.vyplata) && kVyplaceni.length === 0 ? "✓ Všechno vyplaceno" : "Není co vyplácet"}
           </span>
+          {radky.some((r) => r.vyplata) && (
+            <span data-testid="vyplaceni-uzavreno"> · {kVyplaceni.length === 0 ? tr("měsíc je uzavřený, změna pravidel jeho částky nezmění") : tr("vyplacené odměny jsou uzavřené, změna pravidel je nezmění")}</span>
+          )}
           {mesic === tentoMesic && <span> · měsíc ještě běží</span>}
           {pobockaNazev && <span> · vyplácí se za celý servis, ne jen za pobočku {pobockaNazev}</span>}
         </>
