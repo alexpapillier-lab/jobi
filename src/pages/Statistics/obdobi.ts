@@ -7,6 +7,9 @@
  * Evropa/Praha), ne v UTC. Zakázka založená 1. ledna v 00:30 patří do ledna,
  * i když v UTC je pořád 31. prosince.
  */
+import { denMesic, nazevMesice } from "../../i18n/format";
+import { jazyk } from "../../i18n/jazyk";
+import { tr } from "../../i18n/preklad";
 
 export type PeriodType = "all" | "today" | "week" | "month" | "quarter" | "year" | "custom";
 
@@ -207,56 +210,49 @@ export function rozsahPorovnani(
   return { start, end: konecCelehoObdobi(period, start) };
 }
 
-const MESICE_1P = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
-/** 2. pád měsíce – „oproti listopadu“. */
-const MESICE_2P = ["lednu", "únoru", "březnu", "dubnu", "květnu", "červnu", "červenci", "srpnu", "září", "říjnu", "listopadu", "prosinci"];
+/** 3. pád měsíce – „oproti listopadu“. */
+const MESICE_3P = ["lednu", "únoru", "březnu", "dubnu", "květnu", "červnu", "červenci", "srpnu", "září", "říjnu", "listopadu", "prosinci"]; // bez-prekladu: jen česky, jinak nazevMesice
 
-function kratkeDatum(d: Date): string {
-  return `${d.getDate()}. ${d.getMonth() + 1}.`;
-}
-
-function velke(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+const kvartal = (d: Date): number => Math.floor(d.getMonth() / 3) + 1;
 
 /** Popisek období do šipek: „Prosinec 2026“, „3. kvartál 2026“, „30. 11. – 6. 12. 2026“. */
 export function popisObdobi(period: PeriodType, range: DateRange | null, posun: number): string {
-  if (!range) return period === "all" ? "Celá historie" : "Zvolte datum od–do";
+  if (!range) return period === "all" ? tr("Celá historie") : tr("Zvolte datum od–do");
   const s = range.start;
   const e = range.end;
   switch (period) {
     case "today":
-      return posun === 0 ? "Dnes" : posun === -1 ? "Včera" : `${kratkeDatum(s)} ${s.getFullYear()}`;
+      return posun === 0 ? tr("Dnes") : posun === -1 ? tr("Včera") : `${denMesic(s)} ${s.getFullYear()}`;
     case "week":
-      return posun === 0 ? "Tento týden" : `${kratkeDatum(s)} – ${kratkeDatum(e)} ${e.getFullYear()}`;
+      return posun === 0 ? tr("Tento týden") : `${denMesic(s)} – ${denMesic(e)} ${e.getFullYear()}`;
     case "month":
-      return `${velke(MESICE_1P[s.getMonth()])} ${s.getFullYear()}`;
+      return `${nazevMesice(s.getMonth())} ${s.getFullYear()}`;
     case "quarter":
-      return `${Math.floor(s.getMonth() / 3) + 1}. kvartál ${s.getFullYear()}`;
+      return tr("{kvartal}. kvartál {rok}", { kvartal: kvartal(s), rok: s.getFullYear() });
     case "year":
-      return `Rok ${s.getFullYear()}`;
+      return tr("Rok {rok}", { rok: s.getFullYear() });
     default:
-      return `${kratkeDatum(s)} ${s.getFullYear()} – ${kratkeDatum(e)} ${e.getFullYear()}`;
+      return `${denMesic(s)} ${s.getFullYear()} – ${denMesic(e)} ${e.getFullYear()}`;
   }
 }
 
 /** Krátký popis srovnávacího období do vět: „oproti listopadu“, „oproti stejnému období loni“. */
 export function popisPorovnani(period: PeriodType, srovnani: DateRange | null, rezim: RezimPorovnani): string | null {
   if (!srovnani || rezim === "vypnuto") return null;
-  if (rezim === "loni") return "oproti stejnému období loni";
+  if (rezim === "loni") return tr("oproti stejnému období loni");
   const s = srovnani.start;
   switch (period) {
     case "today":
-      return "oproti předchozímu dni";
+      return tr("oproti předchozímu dni");
     case "week":
-      return "oproti předchozímu týdnu";
+      return tr("oproti předchozímu týdnu");
     case "month":
-      return `oproti ${MESICE_2P[s.getMonth()]}`;
+      return tr("oproti {mesic}", { mesic: jazyk() === "cs" ? MESICE_3P[s.getMonth()] : nazevMesice(s.getMonth()) });
     case "quarter":
-      return `oproti ${Math.floor(s.getMonth() / 3) + 1}. kvartálu`;
+      return tr("oproti {kvartal}. kvartálu", { kvartal: kvartal(s) });
     case "year":
-      return `oproti roku ${s.getFullYear()}`;
+      return tr("oproti roku {rok}", { rok: s.getFullYear() });
     default:
-      return "oproti předchozímu období";
+      return tr("oproti předchozímu období");
   }
 }

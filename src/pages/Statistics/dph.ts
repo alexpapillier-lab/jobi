@@ -16,6 +16,8 @@
  * sazbu u jednotlivých oprav nemají; u snížené sazby je to odhad a stránka
  * to říká v „Jak se počítá“.
  */
+import { localeJazyka } from "../../i18n/format";
+import { tr, trD } from "../../i18n/preklad";
 import type { Kpis, Rozpracovano } from "./kpi";
 import type { MarginRow } from "./margin";
 import type { MonthStat } from "./typy";
@@ -29,6 +31,7 @@ import {
   upravRadekDph,
   upravRozpracovanoDph,
   ziskZeZakladu,
+  type DphServisu,
   type Prepocet,
   type RezimDph,
 } from "../../../supabase/functions/_shared/statistikyDph.ts";
@@ -44,6 +47,26 @@ export {
   type Prepocet,
   type RezimDph,
 } from "../../../supabase/functions/_shared/statistikyDph.ts";
+
+/** Štítek k tržbám na obrazovku; v `Prepocet` zůstává česky (jde i do exportu). */
+export function stitekDph(p: Prepocet): string | null {
+  return p.stitek && trD(p.stitek);
+}
+
+/** Věta o DPH do „Jak se počítá“ – česky totéž co `vetaODph` v e-mailovém reportu (hlídá dph.test.ts). */
+export function vetaODphText(dph: DphServisu | null, rezim: RezimDph): string {
+  if (!dph) return "";
+  if (!dph.platce) return tr("Servis není plátce DPH – částky jsou tak, jak jsou na zakázkách.");
+  const h = { sazba: dph.sazba.toLocaleString(localeJazyka()) };
+  const zdroj = dph.cenySDph
+    ? rezim === "s"
+      ? tr("Ceny oprav jsou zadané s DPH, tržby jsou zobrazené včetně DPH (výchozí sazba servisu {sazba} %).", h)
+      : tr("Ceny oprav jsou zadané s DPH, tržby jsou zobrazené bez DPH (výchozí sazba servisu {sazba} %).", h)
+    : rezim === "s"
+      ? tr("Ceny oprav jsou zadané bez DPH, tržby jsou zobrazené včetně DPH (výchozí sazba servisu {sazba} %).", h)
+      : tr("Ceny oprav jsou zadané bez DPH, tržby jsou zobrazené bez DPH (výchozí sazba servisu {sazba} %).", h);
+  return `${zdroj} ${tr("Zisk a marže jsou vždy bez DPH – daň není peníz servisu.")} ${tr("Náklady se berou, jak jsou zadané.")}`;
+}
 
 export function upravKpi(k: Kpis, p: Prepocet): Kpis {
   return upravKpiDph(k, p);

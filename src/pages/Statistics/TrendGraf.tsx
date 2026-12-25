@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { formatCurrencyRounded, monthLabelLong, monthLabelShort, zakazky } from "./format";
 import type { MonthStat } from "./typy";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Tržby (sloupce) a zisk (čára) po měsících, čárkovaně tržby stejného
@@ -16,9 +17,12 @@ const MESICU = 12;
 function osaPopis(n: number): string {
   if (n === 0) return "0";
   const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `${(n / 1_000_000).toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} mil.`;
-  if (abs >= 1000) return `${(n / 1000).toLocaleString("cs-CZ", { maximumFractionDigits: 0 })} tis.`;
-  return n.toLocaleString("cs-CZ");
+  // bez-prekladu-od: částky se řídí zemí servisu, přeloží se jen „tis.“ a „mil.“
+  const castka = (x: number, desetinnych = 0) => x.toLocaleString("cs-CZ", { maximumFractionDigits: desetinnych });
+  // bez-prekladu-do
+  if (abs >= 1_000_000) return tr("{castka} mil.", { castka: castka(n / 1_000_000, 1) });
+  if (abs >= 1000) return tr("{castka} tis.", { castka: castka(n / 1000) });
+  return castka(n, 3);
 }
 
 /** Hezký krok osy: 1, 2, 2,5, 5 × 10^n. */
@@ -65,7 +69,7 @@ export function TrendGraf({
   if (posledni.length === 0 || posledni.every((m) => m.revenue === 0 && m.margin === 0)) {
     return (
       <div ref={obal} className="st-tlumene" style={{ padding: "var(--space-4) 0" }}>
-        Za posledních 12 měsíců tu zatím nejsou žádné tržby. Graf se naplní, jakmile se vydají první zakázky s cenou.
+        {tr("Za posledních 12 měsíců tu zatím nejsou žádné tržby. Graf se naplní, jakmile se vydají první zakázky s cenou.")}
       </div>
     );
   }
@@ -122,7 +126,7 @@ export function TrendGraf({
   return (
     <div ref={obal}>
       {sirka > 0 && (
-        <svg className="st-graf" width={w} height={vyska} viewBox={`0 0 ${w} ${vyska}`} role="group" aria-label="Tržby a zisk po měsících">
+        <svg className="st-graf" width={w} height={vyska} viewBox={`0 0 ${w} ${vyska}`} role="group" aria-label={tr("Tržby a zisk po měsících")}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={vlevo} x2={w - vpravo} y1={y(t)} y2={y(t)} stroke="var(--border)" strokeWidth={t === 0 ? 1.5 : 1} />
@@ -135,7 +139,7 @@ export function TrendGraf({
             const x = stred(i) - sloupec / 2;
             const y0 = y(0);
             const y1 = y(Math.max(0, m.revenue));
-            const popis = `${monthLabelLong(m.year, m.monthIndex)}: tržby ${formatCurrencyRounded(m.revenue)}, zisk ${formatCurrencyRounded(m.margin)}`;
+            const popis = tr("{mesic}: tržby {trzby}, zisk {zisk}", { mesic: monthLabelLong(m.year, m.monthIndex), trzby: formatCurrencyRounded(m.revenue), zisk: formatCurrencyRounded(m.margin) });
             return (
               <g
                 key={`${m.year}-${m.monthIndex}`}
@@ -167,10 +171,10 @@ export function TrendGraf({
       )}
       <div className="st-detail-mesice" aria-live="polite">
         <b>{monthLabelLong(aktivni.year, aktivni.monthIndex)}</b>
-        <span>tržby {formatCurrencyRounded(aktivni.revenue)}</span>
-        <span>zisk {formatCurrencyRounded(aktivni.margin)}</span>
-        <span>přijato {zakazky(aktivni.count)}</span>
-        {aktivniLoni && <span className="st-tlumene">před rokem {formatCurrencyRounded(aktivniLoni.revenue)}</span>}
+        <span>{tr("tržby {castka}", { castka: formatCurrencyRounded(aktivni.revenue) })}</span>
+        <span>{tr("zisk {castka}", { castka: formatCurrencyRounded(aktivni.margin) })}</span>
+        <span>{tr("přijato {zakazky}", { zakazky: zakazky(aktivni.count) })}</span>
+        {aktivniLoni && <span className="st-tlumene">{tr("před rokem {castka}", { castka: formatCurrencyRounded(aktivniLoni.revenue) })}</span>}
       </div>
     </div>
   );

@@ -3,8 +3,10 @@ import { Card, Segmented } from "../../components/ui";
 import type { ServerClen } from "../../lib/statistikyServer";
 import { MAX_OTEVRENY_USEK_HODIN } from "../../lib/usekyPrace";
 import { ZmenaStitek } from "./Dlazdice";
-import { celeCislo, cislo, formatCurrencyRounded, formatDoba, zakazky } from "./format";
+import { celeCislo, formatCurrencyRounded, formatDoba, procenta, zakazky } from "./format";
 import { marginPercent } from "./margin";
+import { localeJazyka } from "../../i18n/format";
+import { tr, trD, trText } from "../../i18n/preklad";
 
 /**
  * Záložka Členové: kdo kolik přijal, opravil a vydal, kolik na tom servis
@@ -14,6 +16,10 @@ import { marginPercent } from "./margin";
  * čísla z Nastavení → Tým. Opravil, tržba, zisk a doba jsou ze zakázek
  * přidělených technikovi a vydaných v období (stejná pravidla jako Tržby).
  */
+
+/** Řádek „bez technika“ pojmenovává databáze česky. */
+const BEZ_TECHNIKA = trText("Bez technika (portál, automat)");
+const jmeno = (r: ServerClen): string => (r.name === BEZ_TECHNIKA ? trD(BEZ_TECHNIKA) : r.name);
 
 type Razeni = "trzba" | "opraveno" | "doba";
 
@@ -73,14 +79,14 @@ export function Clenove({
   if (chyba) {
     return (
       <Card className="st-karta" data-tour="statistics-clenove">
-        <div className="st-tlumene">Statistiky členů se nepodařilo načíst: {chyba}</div>
+        <div className="st-tlumene">{tr("Statistiky členů se nepodařilo načíst: {chyba}", { chyba })}</div>
       </Card>
     );
   }
   if (radky === null || (nacitam && radky.length === 0)) {
     return (
       <Card className="st-karta" data-tour="statistics-clenove">
-        <div className="st-tlumene">Načítám členy…</div>
+        <div className="st-tlumene">{tr("Načítám členy…")}</div>
       </Card>
     );
   }
@@ -88,41 +94,41 @@ export function Clenove({
   return (
     <Card className="st-karta" data-tour="statistics-clenove" data-nacteno={nacitam ? undefined : "ano"}>
       <div className="st-karta__hlava">
-        <h2>Členové týmu</h2>
-        <span className="st-tlumene">Přijal, Dokončil a Na opravách = Nastavení → Tým</span>
+        <h2>{tr("Členové týmu")}</h2>
+        <span className="st-tlumene">{tr("Přijal, Dokončil a Na opravách = Nastavení → Tým")}</span>
       </div>
       {radky.length === 0 ? (
-        <div className="st-tlumene">V období nikdo nic nepřijal, neopravil ani nevydal. Zkuste šipkou předchozí období.</div>
+        <div className="st-tlumene">{tr("V období nikdo nic nepřijal, neopravil ani nevydal. Zkuste šipkou předchozí období.")}</div>
       ) : (
         <>
           <div className="st-souhrn">
             <div>
-              <span className="st-tlumene">Opraveno</span>
+              <span className="st-tlumene">{tr("Opraveno")}</span>
               <b>{celeCislo(celkem.opraveno)}</b>
-              <small>vydaných zakázek</small>
+              <small>{tr("vydaných zakázek")}</small>
             </div>
             <div>
-              <span className="st-tlumene">Tržby{stitek ? ` ${stitek}` : ""}</span>
+              <span className="st-tlumene">{tr("Tržby")}{stitek ? ` ${stitek}` : ""}</span>
               <b>{formatCurrencyRounded(celkem.trzba)}</b>
-              <small>zisk {formatCurrencyRounded(celkem.zisk)}{ziskStitek ? ` ${ziskStitek}` : ""}</small>
+              <small>{tr("zisk {castka}", { castka: `${formatCurrencyRounded(celkem.zisk)}${ziskStitek ? ` ${ziskStitek}` : ""}` })}</small>
             </div>
             <div>
-              <span className="st-tlumene">Reklamace</span>
+              <span className="st-tlumene">{tr("Reklamace", undefined, "počet")}</span>
               <b>{celeCislo(celkem.reklamace)}</b>
-              <small>přijaté v období</small>
+              <small>{tr("přijaté v období")}</small>
             </div>
           </div>
 
           <div className="st-clenove__razeni">
             <Segmented<Razeni>
-              ariaLabel="Řadit členy"
+              ariaLabel={tr("Řadit členy")}
               size="sm"
               value={razeni}
               onChange={setRazeni}
               options={[
-                { value: "trzba", label: "Tržby" },
-                { value: "opraveno", label: "Opraveno" },
-                { value: "doba", label: "Nejrychlejší" },
+                { value: "trzba", label: tr("Tržby") },
+                { value: "opraveno", label: tr("Opraveno") },
+                { value: "doba", label: tr("Nejrychlejší") },
               ]}
             />
           </div>
@@ -138,15 +144,15 @@ export function Clenove({
               <table className="st-tabulka st-tabulka--clenove">
                 <thead>
                   <tr>
-                    <th>Člen</th>
-                    <th className="c" title="Založené zakázky (jako v Týmu)">Přijal</th>
-                    <th className="c" title="Zakázky přidělené technikovi a vydané v období">Opravil</th>
-                    <th className="c" title="Kdo zakázku naposledy přepnul do hotového stavu (jako v Týmu)">Dokončil</th>
-                    <th className="c">Tržby{stitek ? ` (${stitek})` : ""}</th>
-                    <th className="c">Zisk{ziskStitek ? ` (${ziskStitek})` : ""}</th>
-                    <th className="c" title="Medián / průměr od přijetí po vydání">Doba opravy</th>
-                    <th className="c">Reklamace</th>
-                    <th className="c" title="Čas ze stopek (jako v Týmu)">Na opravách</th>
+                    <th>{tr("Člen")}</th>
+                    <th className="c" title={tr("Založené zakázky (jako v Týmu)")}>{tr("Přijal")}</th>
+                    <th className="c" title={tr("Zakázky přidělené technikovi a vydané v období")}>{tr("Opravil")}</th>
+                    <th className="c" title={tr("Kdo zakázku naposledy přepnul do hotového stavu (jako v Týmu)")}>{tr("Dokončil")}</th>
+                    <th className="c">{tr("Tržby")}{stitek ? ` (${stitek})` : ""}</th>
+                    <th className="c">{tr("Zisk")}{ziskStitek ? ` (${ziskStitek})` : ""}</th>
+                    <th className="c" title={tr("Medián / průměr od přijetí po vydání")}>{tr("Doba opravy")}</th>
+                    <th className="c">{tr("Reklamace", undefined, "sloupec")}</th>
+                    <th className="c" title={tr("Čas ze stopek (jako v Týmu)")}>{tr("Na opravách")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -154,7 +160,7 @@ export function Clenove({
                     const p = r.predchozi;
                     return (
                       <tr key={r.klic} data-clen={r.klic} data-trzba={Math.round(r.trzba)} data-opraveno={r.opraveno}>
-                        <td className="n"><b>{r.name}</b></td>
+                        <td className="n"><b>{jmeno(r)}</b></td>
                         <td className="c">{celeCislo(r.prijato)}</td>
                         <td className="c">
                           <b>{celeCislo(r.opraveno)}</b>
@@ -170,7 +176,7 @@ export function Clenove({
                         </td>
                         <td className="c">
                           {r.trzba > 0 || r.zisk !== 0 ? formatCurrencyRounded(r.zisk) : "—"}
-                          {r.trzba > 0 && <div className="st-tlumene">{cislo(marginPercent(r.zisk, r.trzba * zakladKZobrazeni), 0)} %</div>}
+                          {r.trzba > 0 && <div className="st-tlumene">{procenta(marginPercent(r.zisk, r.trzba * zakladKZobrazeni))}</div>}
                         </td>
                         <td className="c">
                           {formatDoba(r.dobaMedian)}
@@ -192,14 +198,19 @@ export function Clenove({
           )}
 
           <details className="st-poznamka">
-            <summary>Jak se počítá ▾</summary>
+            <summary>{tr("Jak se počítá ▾")}</summary>
             <div>
-              Přijal, Dokončil a Na opravách jsou stejná čísla jako v Nastavení → Tým: přijal = založil zakázku, dokončil = naposledy ji
-              přepnul do hotového stavu (bez storna), na opravách = čas ze stopek{bezici ? ` (nezastavené stopky nejvýš ${MAX_OTEVRENY_USEK_HODIN} h za úsek)` : ""}.
-              Opravil, tržby, zisk a doba jsou ze zakázek přidělených technikovi a vydaných v období – stejná pravidla jako Tržby na
-              Přehledu, součet všech řádků je tedy stejný jako Tržby a Zisk tam{stitek ? `; tržby ${stitek}, zisk vždy bez DPH` : ""}.
-              Reklamace podle technika původní zakázky. „Bez technika“ = zakázky bez přiděleného technika, z portálu a automatizací.
-              {porovnani ? ` Šipky ukazují změnu ${porovnani}.` : ""}
+              {[
+                bezici
+                  ? tr("Přijal, Dokončil a Na opravách jsou stejná čísla jako v Nastavení → Tým: přijal = založil zakázku, dokončil = naposledy ji přepnul do hotového stavu (bez storna), na opravách = čas ze stopek (nezastavené stopky nejvýš {hodin} h za úsek).", { hodin: MAX_OTEVRENY_USEK_HODIN })
+                  : tr("Přijal, Dokončil a Na opravách jsou stejná čísla jako v Nastavení → Tým: přijal = založil zakázku, dokončil = naposledy ji přepnul do hotového stavu (bez storna), na opravách = čas ze stopek."),
+                stitek
+                  ? tr("Opravil, tržby, zisk a doba jsou ze zakázek přidělených technikovi a vydaných v období – stejná pravidla jako Tržby na Přehledu, součet všech řádků je tedy stejný jako Tržby a Zisk tam; tržby {stitek}, zisk vždy bez DPH.", { stitek })
+                  : tr("Opravil, tržby, zisk a doba jsou ze zakázek přidělených technikovi a vydaných v období – stejná pravidla jako Tržby na Přehledu, součet všech řádků je tedy stejný jako Tržby a Zisk tam."),
+                tr("Reklamace podle technika původní zakázky."),
+                tr("„Bez technika“ = zakázky bez přiděleného technika, z portálu a automatizací."),
+                porovnani ? tr("Šipky ukazují změnu {porovnani}.", { porovnani }) : "",
+              ].filter(Boolean).join(" ")}
             </div>
           </details>
         </>
@@ -209,7 +220,7 @@ export function Clenove({
 }
 
 function hodiny(h: number): string {
-  return h > 0 ? `${h.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} h` : "—";
+  return h > 0 ? `${h.toLocaleString(localeJazyka(), { maximumFractionDigits: 1 })} h` : "—";
 }
 
 /** Telefon: jedna karta na člena, nic se neposouvá do strany. */
@@ -218,25 +229,25 @@ function ClenKarta({ r, maxTrzba, porovnani }: { r: ServerClen; maxTrzba: number
   return (
     <div className="st-clen" data-clen={r.klic} data-trzba={Math.round(r.trzba)} data-opraveno={r.opraveno}>
       <div className="st-clen__hlava">
-        <span className="st-clen__jmeno">{r.name}</span>
+        <span className="st-clen__jmeno">{jmeno(r)}</span>
         <span className="st-clen__trzba">{r.trzba > 0 ? formatCurrencyRounded(r.trzba) : "—"}</span>
       </div>
       <span className="st-pruh st-pruh--modry" aria-hidden="true"><i style={{ width: `${(Math.max(0, r.trzba) / maxTrzba) * 100}%` }} /></span>
       <dl className="st-clen__cisla">
-        <div><dt>Přijal</dt><dd>{celeCislo(r.prijato)}</dd></div>
-        <div><dt>Opravil</dt><dd>{celeCislo(r.opraveno)}</dd></div>
-        <div><dt>Dokončil</dt><dd>{celeCislo(r.dokonceno)}</dd></div>
-        <div><dt>Zisk</dt><dd>{r.trzba > 0 || r.zisk !== 0 ? formatCurrencyRounded(r.zisk) : "—"}</dd></div>
-        <div><dt>Doba (medián)</dt><dd>{formatDoba(r.dobaMedian)}</dd></div>
-        <div><dt>Reklamace</dt><dd>{r.reklamace > 0 ? celeCislo(r.reklamace) : "—"}</dd></div>
+        <div><dt>{tr("Přijal")}</dt><dd>{celeCislo(r.prijato)}</dd></div>
+        <div><dt>{tr("Opravil")}</dt><dd>{celeCislo(r.opraveno)}</dd></div>
+        <div><dt>{tr("Dokončil")}</dt><dd>{celeCislo(r.dokonceno)}</dd></div>
+        <div><dt>{tr("Zisk")}</dt><dd>{r.trzba > 0 || r.zisk !== 0 ? formatCurrencyRounded(r.zisk) : "—"}</dd></div>
+        <div><dt>{tr("Doba (medián)")}</dt><dd>{formatDoba(r.dobaMedian)}</dd></div>
+        <div><dt>{tr("Reklamace", undefined, "sloupec")}</dt><dd>{r.reklamace > 0 ? celeCislo(r.reklamace) : "—"}</dd></div>
       </dl>
       <div className="st-clen__pata">
         <span className="st-tlumene">
-          {r.odpracovanoHodin > 0 ? `na opravách ${hodiny(r.odpracovanoHodin)}` : zakazky(r.opraveno)}
+          {r.odpracovanoHodin > 0 ? tr("na opravách {cas}", { cas: hodiny(r.odpracovanoHodin) }) : zakazky(r.opraveno)}
         </span>
         {p && (p.trzba > 0 || r.trzba > 0) && (
           <span className="st-clen__trend">
-            <span className="st-tlumene">tržby</span>
+            <span className="st-tlumene">{tr("tržby")}</span>
             <ZmenaStitek zmena={{ current: r.trzba, previous: p.trzba, formatAbsolute: formatCurrencyRounded }} popis={porovnani} />
           </span>
         )}

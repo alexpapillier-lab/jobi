@@ -1,5 +1,6 @@
 import type { TicketEx } from "../Orders";
 import { castkaSlevy } from "../../lib/slevaZakazky";
+import { trD, trText } from "../../i18n/preklad";
 
 /**
  * Výpočet marže pro Statistiky.
@@ -28,6 +29,13 @@ import { castkaSlevy } from "../../lib/slevaZakazky";
  * i když má vyplněné ceny oprav. Do počtů se počítá dál: ta práce se odvedla.
  * Co je storno, říká `lib/stornoStav`; stejné pravidlo má i databáze.
  */
+
+/** Náhradní názvy drží řádek česky (jdou i do exportu); na obrazovku přes `nazevRadku`. */
+export const BEZ_POBOCKY = trText("Bez pobočky");
+export const NEZNAMY_SERVIS = trText("Neznámý servis");
+export function nazevRadku(name: string): string {
+  return name === BEZ_POBOCKY || name === NEZNAMY_SERVIS ? trD(name) : name;
+}
 
 /** Ceník a sklad – zdroj záložních nákladů. Chybí-li, počítá se jen z `costs`. */
 export type CostSources = {
@@ -260,7 +268,7 @@ export function marginByBranch(tickets: TicketEx[], sources: CostSources, nameOf
     const key = t.branchId ?? "";
     const storno = jeStorno(t);
     const m = ticketMargin(t, sources, storno);
-    const g = groups.get(key) ?? { name: key ? nameOf(key) : "Bez pobočky", count: 0, revenue: 0, cost: 0, margin: 0, withCost: 0 };
+    const g = groups.get(key) ?? { name: key ? nameOf(key) : BEZ_POBOCKY, count: 0, revenue: 0, cost: 0, margin: 0, withCost: 0 };
     g.count += 1;
     g.revenue += m.revenue;
     g.cost += m.cost;
@@ -278,7 +286,7 @@ export function marginByService(tickets: TicketEx[], sources: CostSources, nameO
     const key = (t as TicketEx & { service_id?: string }).service_id ?? "";
     const storno = jeStorno(t);
     const m = ticketMargin(t, sources, storno);
-    const g = groups.get(key) ?? { name: key ? nameOf(key) : "Neznámý servis", count: 0, revenue: 0, cost: 0, margin: 0, withCost: 0 };
+    const g = groups.get(key) ?? { name: key ? nameOf(key) : NEZNAMY_SERVIS, count: 0, revenue: 0, cost: 0, margin: 0, withCost: 0 };
     g.count += 1;
     g.revenue += m.revenue;
     g.cost += m.cost;

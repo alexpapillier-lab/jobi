@@ -9,5 +9,7 @@
   "supabase/functions/_shared/smsDorucenky.ts#vysvetleniChyby",
   "supabase/functions/_shared/smsSouhlas.ts#NAZEV_DRUHU",
   "supabase/functions/_shared/smsSouhlas.ts#POPIS_ZPUSOBU",
+  "supabase/functions/_shared/statistikyDph.ts#prepocetDph",
+  "supabase/functions/_shared/statistikyPostrehy.ts#sestavPostrehy",
   "supabase/functions/_shared/zpusobPredani.ts#DRUH_PREDANI_LABELS"
 ]

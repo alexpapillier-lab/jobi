@@ -16,6 +16,14 @@ export const KLIC_JAZYKA = "jobi_jazyk_v1";
 const jeJazyk = (v: unknown): v is Jazyk => JAZYKY.includes(v as Jazyk);
 
 let aktualni: Jazyk | null = null;
+let vynucenaCestina = false;
+
+/** Spustí `fn`, jako by rozhraní bylo česky. Volá se přes `cesky` z preklad.ts. */
+export function sCestinou<T>(fn: () => T): T {
+  const pred = vynucenaCestina;
+  vynucenaCestina = true;
+  try { return fn(); } finally { vynucenaCestina = pred; }
+}
 
 function prectiJazyk(): Jazyk {
   if (typeof window === "undefined") return "cs";
@@ -31,6 +39,7 @@ function prectiJazyk(): Jazyk {
 
 /** Jazyk se čte jednou při startu; změna se projeví po obnovení stránky. */
 export function jazyk(): Jazyk {
+  if (vynucenaCestina) return "cs";
   return (aktualni ??= prectiJazyk());
 }
 

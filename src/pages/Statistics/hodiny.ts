@@ -11,6 +11,9 @@
  * stavu (completed_at). Storno se do výdejů nepočítá – nikdo si nic
  * neodnesl.
  */
+import { datumText } from "../../i18n/format";
+import { jazyk } from "../../i18n/jazyk";
+import { tr } from "../../i18n/preklad";
 
 export type ZakazkaProHodiny = {
   createdAt: string;
@@ -68,8 +71,15 @@ export type RozlozeniHodin = {
   spicky: Array<{ den: number; hodina: number; pocet: number }>;
 };
 
+// bez-prekladu-od: česky pro export, na obrazovku přes denDlouze a denZkratka
 export const DNY_KRATCE = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 export const DNY_DLOUZE = ["pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"];
+// bez-prekladu-do
+
+/** Pondělí = 0; „pondělí“ / „Monday“. */
+export function denDlouze(index: number): string {
+  return jazyk() === "cs" ? DNY_DLOUZE[index] : datumText(new Date(2024, 0, 1 + index), { weekday: "long" });
+}
 
 const formatovace = new Map<string, Intl.DateTimeFormat>();
 
@@ -131,7 +141,12 @@ export function rozsahHodin(r: RozlozeniHodin): { od: number; do: number } {
 
 /** „10–11 h“ */
 export function popisHodiny(h: number): string {
-  return `${h}–${(h + 1) % 24} h`;
+  return rozsahHodinText(h, (h + 1) % 24);
+}
+
+/** „10–12 h“ */
+export function rozsahHodinText(od: number, doH: number): string {
+  return tr("{od}–{do} h", { od, do: doH });
 }
 
 /**
@@ -141,7 +156,6 @@ export function popisHodiny(h: number): string {
  */
 export function shrnutiHodin(r: RozlozeniHodin, udalost: Udalost): string | null {
   if (r.celkem < 5) return null;
-  const slovo = udalost === "prijem" ? "příjmů" : "výdejů";
   const denMax = r.podleDne.indexOf(Math.max(...r.podleDne));
   const hodMax = r.podleHodiny.indexOf(Math.max(...r.podleHodiny));
   // Souvislý blok tří hodin kolem špičky, který pobere nejvíc.
@@ -154,8 +168,11 @@ export function shrnutiHodin(r: RozlozeniHodin, udalost: Udalost): string | null
   const blokDo = nejlepsi.od === hodMax && nejlepsi.pocet === r.podleHodiny[hodMax] ? hodMax + 1 : nejlepsi.od + 3;
   const procent = Math.round((nejlepsi.pocet / r.celkem) * 100);
   const procentDne = Math.round((r.podleDne[denMax] / r.celkem) * 100);
-  return `Nejvíc ${slovo} je v ${DNY_DLOUZE[denMax] === "úterý" ? "úterý" : DNY_DLOUZE[denMax]} (${procentDne} %). ` +
-    `Nejsilnější hodiny jsou ${nejlepsi.od}–${blokDo} h, připadá na ně ${procent} % ${slovo}.`;
+  const den = { den: denDlouze(denMax), procent: procentDne };
+  const hodiny = { od: nejlepsi.od, do: blokDo, procent };
+  return udalost === "prijem"
+    ? `${tr("Nejvíc příjmů je v {den} ({procent} %).", den)} ${tr("Nejsilnější hodiny jsou {od}–{do} h, připadá na ně {procent} % příjmů.", hodiny)}`
+    : `${tr("Nejvíc výdejů je v {den} ({procent} %).", den)} ${tr("Nejsilnější hodiny jsou {od}–{do} h, připadá na ně {procent} % výdejů.", hodiny)}`;
 }
 
 function zMatice(matice: number[][]): RozlozeniHodin {
