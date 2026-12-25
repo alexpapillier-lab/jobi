@@ -10,7 +10,7 @@ import { escapeHtml as esc } from "./html.ts";
 import { TEXT_ZMENY, TLACITKO_ZMENY, type KontaktServisu } from "./bookingMail.ts";
 import { zakaznickyMailHtml } from "./zakaznickyMail.ts";
 import { posunDatum, prazskyDenACas, zavrenoZConfigu, type ZavrenoOdDo } from "./rezervaceTermin.ts";
-import { terminKdy, terminKratce, terminSlovy } from "./rezervaceOznameni.ts";
+import { terminKdy, terminKratce, terminNa, terminSlovy } from "./rezervaceOznameni.ts";
 
 export type NastaveniRezervaci = {
   zapnuto: boolean;
@@ -125,8 +125,8 @@ export function predmetZmenyServisu(z: ZaznamHistorie, jmeno: string): string {
 export function htmlZmenyServisu(z: ZaznamHistorie, r: { customer_name: string; customer_phone: string; device_label: string }): string {
   const kdy = (iso: string | null) => (iso ? terminSlovy(iso) : "bez termínu");
   const veta = z.akce === "zrusil"
-    ? `Zákazník zrušil rezervaci na ${kdy(z.z)}.`
-    : `Zákazník přesunul rezervaci z ${kdy(z.z)} na ${kdy(z.na)}. Rezervace teď čeká na vaše potvrzení.`;
+    ? `Zákazník zrušil rezervaci ${z.z ? `na ${terminNa(z.z)}` : "bez termínu"}.`
+    : `Zákazník změnil termín rezervace. Původní termín: ${kdy(z.z)}. Nový termín: ${kdy(z.na)}. Rezervace teď čeká na vaše potvrzení.`;
   const radky: Array<[string, string]> = [["Zákazník", r.customer_name], ["Telefon", r.customer_phone], ["Zařízení", r.device_label]];
   return `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px;color:#111">
 <h2 style="margin:0 0 12px">${esc(z.akce === "zrusil" ? "Rezervace zrušena zákazníkem" : "Změna termínu od zákazníka")}</h2>
