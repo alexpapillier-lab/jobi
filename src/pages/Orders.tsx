@@ -3,7 +3,7 @@ import { useIsNarrow } from "../hooks/useIsNarrow";
 import { useStatuses } from "../state/StatusesStore";
 import { useServiceVat } from "../hooks/useServiceVat";
 import { TicketComments, type TicketCardData } from "../components/tickets";
-import { showToast } from "../components/Toast";
+import { showToast, skryjHlasku } from "../components/Toast";
 import { reportError } from "../lib/reportError";
 import { claimDocumentData } from "../lib/documentData";
 import type { NavKey } from "../layout/Sidebar";
@@ -1988,6 +1988,11 @@ export default function Orders({
     const ok = await ulozZakazku(detailedTicket, zaklad, upravene);
     if (ok && !zapisSkoncilVeFronteRef.current) showToast(tr("Zakázka je teď u zákazníka {customerName}.", { customerName: upravene.customerName ?? "" }), "success");
   }, [detailedTicket, editedTicket, activeServiceId, ulozZakazku]);
+
+  /* Upozornění platí jen během úprav; po uložení nebo zrušení by dál mátlo. */
+  useEffect(() => {
+    if (!isEditing && !isEditingClaim) skryjHlasku(tr("Máte neuložené změny. Uložte nebo zrušte úpravy."));
+  }, [isEditing, isEditingClaim]);
 
   const handleCloseDetail = useCallback(async () => {
     devLog("[Close] clicked - about to save?");
