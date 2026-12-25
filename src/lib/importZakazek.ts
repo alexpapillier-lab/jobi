@@ -12,6 +12,7 @@
  * 3 500 zakázek (klíče detailu zakázky), pro MyRepair z běžných českých
  * názvů.
  */
+import { sId, uzVlozeno } from "./importVlozeni";
 import { ZKRACENE_CISLO, type CsvTabulka } from "./csv";
 export { parseCsv } from "./csv";
 
@@ -596,10 +597,7 @@ type ChybaZapisu = { code?: string; message?: string } | null;
 /** Kousek supabase klienta, který zápis potřebuje – v testech ho nahradí atrapa. */
 export type KlientZapisu = {
   from: (tabulka: string) => {
-    insert: (radky: unknown) => PromiseLike<{ error: ChybaZapisu }> & {
-      /** Jen kvůli historii stavů – vrácená id zakázek. */
-      select?: (sloupce: string) => PromiseLike<{ data: Array<{ id: string; code: string }> | null; error: ChybaZapisu }>;
-    };
+    insert: (radky: unknown) => PromiseLike<{ error: ChybaZapisu }>;
   };
 };
 
@@ -641,7 +639,9 @@ export function radkyHistorie(ticketId: string, serviceId: string, historie: Pol
 /**
  * Vloží zakázky po dávkách. Když dávka spadne (typicky kolize čísla
  * zakázky, kterou někdo založil během importu), projde se po jednom, aby
- * jedna kolize nezahodila zbylých 199 řádků. `completed_at` se posílá
+ * jedna kolize nezahodila zbylých 199 řádků. Řádky mají id už z aplikace:
+ * dávka, která se uložila a jen se ztratila odpověď, se tak pozná a počítá
+ * jako založená (viz importVlozeni.ts). `completed_at` se posílá
  * výslovně – trigger ho doplní jen tam, kde chybí.
  */
 export async function zapisZakazky(
@@ -656,17 +656,14 @@ export async function zapisZakazky(
   const v: VysledekZapisu = { novych: 0, preskoceno: 0, chyb: 0, chyby: [] };
   const sHistorii = !!historie && Object.keys(historie).length > 0;
   const idPodleKodu = new Map<string, string>();
-  const vloz = async (data: unknown) => {
-    const dotaz = klient.from("tickets").insert(data);
-    if (sHistorii && dotaz.select) {
-      const r = await dotaz.select("id, code");
-      for (const t of r.data ?? []) idPodleKodu.set(t.code, t.id);
-      return r.error;
-    }
-    return (await dotaz).error;
+  const vloz = async (data: { id: string; code: string } | Array<{ id: string; code: string }>) => {
+    const { error } = await klient.from("tickets").insert(data);
+    if (error && !(!Array.isArray(data) && uzVlozeno(error))) return error;
+    for (const t of Array.isArray(data) ? data : [data]) idPodleKodu.set(t.code, t.id);
+    return null;
   };
   for (let i = 0; i < radky.length; i += velikostDavky) {
-    const davka = radky.slice(i, i + velikostDavky).map((r) => ({ ...r, service_id: serviceId }));
+    const davka = sId(radky.slice(i, i + velikostDavky).map((r) => ({ ...r, service_id: serviceId })));
     const error = await vloz(davka);
     if (!error) {
       v.novych += davka.length;

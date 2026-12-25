@@ -153,22 +153,46 @@ function claimItems(raw: unknown): LineItem[] | undefined {
   }
 }
 
-function claimToData(row: Rec, service: Party): DocumentData {
+/**
+ * Řádek `warranty_claims` jako data dokladu – totéž, co při tisku skládá
+ * claimDocumentData v Jobi (shodu hlídá src/lib/nahledSkutecnaData.test.ts).
+ * Chybí jen elektronický podpis z webové objednávky.
+ */
+export function claimToData(row: Rec, service: Party, docType: "prijemka_reklamace" | "vydejka_reklamace" = "prijemka_reklamace", nastaveni: NastaveniNahledu = {}, kodPuvodni?: string): DocumentData {
   const items = claimItems(row.resolution_summary);
+  const vydejka = docType === "vydejka_reklamace";
+  const released = s(row.released_at) ?? (vydejka ? (s(row.completed_at) ?? new Date().toISOString()) : undefined);
+  const mesicu = vydejka && items?.length && nastaveni.zaruka ? delkaZarukyOpravy([], () => null, jeZakazkaFirmy(s(row.customer_ico)), nastaveni.zaruka) : undefined;
+  const reklamovane = (Array.isArray(row.claimed_repairs) ? (row.claimed_repairs as Rec[]) : []).map((o) => s(o?.name)).filter(Boolean);
   return {
     number: s(row.code),
+    relatedNumber: kodPuvodni || undefined,
     service,
     customer: {
       name: s(row.customer_name),
+      company: s(row.customer_company),
+      ico: s(row.customer_ico),
       phone: s(row.customer_phone),
       email: s(row.customer_email),
       address: address(row.customer_address_street, row.customer_address_city, row.customer_address_zip),
     },
-    device: { name: s(row.device_label), serial: s(row.device_serial), imei: s(row.device_imei), condition: s(row.device_condition), issue: s(row.notes) },
-    dates: { received: s(row.received_at) ?? s(row.created_at), released: s(row.released_at), completed: s(row.completed_at) },
+    device: {
+      name: s(row.device_label) ?? s([s(row.device_brand), s(row.device_model)].filter(Boolean).join(" ")),
+      serial: s(row.device_serial),
+      imei: s(row.device_imei),
+      passcode: s(row.device_passcode),
+      condition: s(row.device_condition),
+      accessories: s(row.device_accessories),
+      issue: s(row.notes),
+      note: s(row.device_note),
+    },
+    dates: { received: s(row.received_at) ?? s(row.created_at), released, completed: s(row.completed_at), eta: s(row.expected_completion_at) },
+    handoff: { receive: s(row.handoff_method) },
     items: items ?? [],
     note: items ? undefined : s(row.resolution_summary),
     totals: { currency: "CZK" },
+    warranty: zarukaZMesicu(mesicu, released),
+    extra: { reklamovaneOpravy: reklamovane.join(", ") },
   };
 }
 
@@ -329,7 +353,14 @@ export async function loadRecentWithClient(sb: KlientPoslednichDokladu, serviceI
     }
     if (docType === "prijemka_reklamace" || docType === "vydejka_reklamace") {
       const { data } = await sb.from("warranty_claims").select("*").eq("service_id", serviceId).order("created_at", { ascending: false }).limit(limit);
-      return ((data ?? []) as Rec[]).map((row) => ({ id: String(row.id), label: `${s(row.code) ?? "?"} · ${s(row.customer_name) ?? ""} · ${s(row.device_label) ?? ""}`.trim(), data: claimToData(row, service) }));
+      const radky = (data ?? []) as Rec[];
+      const kody = new Map<string, string>();
+      const puvodni = [...new Set(radky.map((r) => s(r.source_ticket_id)).filter((x): x is string => !!x))];
+      if (puvodni.length > 0) {
+        const { data: zakazky } = await sb.from("tickets").select("id, code").eq("service_id", serviceId).in("id", puvodni);
+        for (const z of (zakazky ?? []) as Rec[]) kody.set(String(z.id), s(z.code) ?? "");
+      }
+      return radky.map((row) => ({ id: String(row.id), label: `${s(row.code) ?? "?"} · ${s(row.customer_name) ?? ""} · ${s(row.device_label) ?? ""}`.trim(), data: claimToData(row, service, docType, nastaveni, kody.get(String(row.source_ticket_id))) }));
     }
     const { data } = await sb.from("tickets").select("*").eq("service_id", serviceId).is("deleted_at", null).order("created_at", { ascending: false }).limit(limit);
     const ids = [...new Set(((data ?? []) as Rec[]).flatMap((r) => (Array.isArray(r.performed_repairs) ? (r.performed_repairs as Rec[]) : []).map((o) => s(o?.repairId))))].filter((x): x is string => !!x && /^[0-9a-f-]{36}$/i.test(x));

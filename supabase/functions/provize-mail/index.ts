@@ -47,13 +47,19 @@ serve(async (req) => {
     if (eV) throw new Error(eV.message);
     if (!v) return json({ error: "Vyúčtování neexistuje." }, 404);
 
-    const [{ data: servis }, { data: nast }, { data: polozkyRaw, error: eP }] = await Promise.all([
+    const [{ data: servis }, { data: nast }] = await Promise.all([
       svc.from("services").select("name").eq("id", v.service_id).maybeSingle(),
       svc.from("provize_nastaveni").select("email").eq("service_id", v.service_id).maybeSingle(),
-      svc.from("provize_polozky").select("zakazka_kod, poradi, zaklad, provize, ticket_id").eq("vyuctovani_id", v.id).order("zapsano_at", { ascending: true }),
     ]);
-    if (eP) throw new Error(eP.message);
-    const polozky = (polozkyRaw ?? []) as Polozka[];
+    // Po stránkách: jedna odpověď má nejvýš 1000 řádků a delší vyúčtování by se tiše uřízlo.
+    const polozky: Polozka[] = [];
+    for (let od = 0; ; od += 1000) {
+      const { data, error } = await svc.from("provize_polozky").select("zakazka_kod, poradi, zaklad, provize, ticket_id")
+        .eq("vyuctovani_id", v.id).order("zapsano_at", { ascending: true }).order("id", { ascending: true }).range(od, od + 999);
+      if (error) throw new Error(error.message);
+      polozky.push(...((data ?? []) as Polozka[]));
+      if ((data ?? []).length < 1000) break;
+    }
 
     const ticketIds = [...new Set(polozky.map((p) => p.ticket_id).filter((x): x is string => !!x))];
     const zarizeni = new Map<string, string>();
