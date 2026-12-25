@@ -115,10 +115,11 @@ export default function Zasilky({
     setDpd(null);
     setPpl(null);
     setNastaveni(normalizujNastaveniZasilek(undefined));
-    if (activeServiceId) {
-      void nactiNastaveniDpd(activeServiceId).then(setDpd);
-      void nactiNastaveniPpl(activeServiceId).then(setPpl);
-    }
+    if (!activeServiceId) return;
+    let zruseno = false;
+    void nactiNastaveniDpd(activeServiceId).then((n) => { if (!zruseno) setDpd(n); });
+    void nactiNastaveniPpl(activeServiceId).then((n) => { if (!zruseno) setPpl(n); });
+    return () => { zruseno = true; };
   }, [activeServiceId]);
 
   useEffect(() => {
@@ -135,6 +136,9 @@ export default function Zasilky({
   const zakazkyRef = useRef(zakazky);
   useEffect(() => { zakazkyRef.current = zakazky; }, [zakazky]);
 
+  const servisRef = useRef(activeServiceId);
+  useEffect(() => { servisRef.current = activeServiceId; }, [activeServiceId]);
+
   const nacti = useCallback(async () => {
     if (!activeServiceId || !supabase) return;
     const servis = activeServiceId;
@@ -148,6 +152,7 @@ export default function Zasilky({
         nactiObjednavkyDpd(servis).catch(() => new Map<string, ObjednavkaDpd>()),
         nactiZasilkyPpl(servis).catch(() => new Map<string, ZasilkaPpl>()),
       ]);
+      if (servisRef.current !== servis) return; // odpověď předchozího servisu
       setZasilky(z);
       setZakazky((prev) => { const m = new Map(prev); for (const t of nove) m.set(t.id, t); return m; });
       setObjednavkyDpd(dpdMapa);
@@ -155,10 +160,11 @@ export default function Zasilky({
       setVerze((v) => v + 1);
       setNenacteno(false);
     } catch (error) {
+      if (servisRef.current !== servis) return;
       setNenacteno(true);
       reportError({ code: "zasilky.load_failed", error, userMessage: tr("Zásilky se nepodařilo načíst."), source: "Zasilky", serviceId: servis });
     } finally {
-      setNacitam(false);
+      if (servisRef.current === servis) setNacitam(false);
     }
   }, [activeServiceId]);
 

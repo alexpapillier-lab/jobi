@@ -27,6 +27,9 @@ export function useHistorieReklamace(claimHistoryModalOpen: boolean, detailClaim
       return;
     }
     const claimId = detailClaimId;
+    // Zavřít a otevřít historii jiné zakázky: pomalejší první odpověď ji nesmí přepsat.
+    let zruseno = false;
+    setClaimHistoryEntries([]);
     setClaimHistoryLoading(true);
     setClaimHistoryError(null);
     (async () => {
@@ -42,17 +45,20 @@ export function useHistorieReklamace(claimHistoryModalOpen: boolean, detailClaim
           .map((e) => ({ ...e, changed_by: autorProOstatni(e.changed_by, mojeId) }));
         const userIds = [...new Set(entries.map((e) => e.changed_by).filter(Boolean))] as string[];
         const nicknames = await nactiPrezdivkyClenu(activeServiceId, userIds);
+        if (zruseno) return;
         setClaimHistoryEntries(
           entries.map((e) => ({ ...e, nickname: (e.changed_by && nicknames[e.changed_by]) || null }))
         );
       } catch (err) {
+        if (zruseno) return;
         console.error("[Orders] claim history load error", err);
         setClaimHistoryError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Nelze načíst historii"));
         setClaimHistoryEntries([]);
       } finally {
-        setClaimHistoryLoading(false);
+        if (!zruseno) setClaimHistoryLoading(false);
       }
     })();
+    return () => { zruseno = true; };
   }, [claimHistoryModalOpen, detailClaimId, activeServiceId, supabase, mojeId]);
 
   return { claimHistoryEntries, claimHistoryLoading, claimHistoryError };
