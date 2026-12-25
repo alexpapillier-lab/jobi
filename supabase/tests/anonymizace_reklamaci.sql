@@ -218,5 +218,24 @@ begin
   if (v ->> 'pocetReklamaciBezKarty')::int is distinct from 1 then raise exception 'FAIL cron: %', v; end if;
 end $$;
 
+-- ── 5. Protokol: běh majitele aplikace je pro servis „Systém“, ne přezdívka ──
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000a802', 'ar-root@example.com');
+insert into public.profiles (id, nickname) values ('00000000-0000-0000-0000-00000000a802', 'Tajná přezdívka')
+  on conflict (id) do update set nickname = excluded.nickname;
+insert into public.app_nastaveni (klic, hodnota) values ('root_owner_id', '00000000-0000-0000-0000-00000000a802')
+  on conflict (klic) do update set hodnota = excluded.hodnota;
+do $$
+declare v jsonb; v_beh jsonb; v_s uuid := (select s from t_id);
+begin
+  v := public.anonymizace_provest(v_s, 'rucne', '00000000-0000-0000-0000-00000000a802');
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000a801","role":"authenticated"}', true);
+  select b into v_beh from jsonb_array_elements(public.anonymizace_protokol(v_s, 50) -> 'behy') b where b ->> 'id' = v ->> 'logId';
+  if v_beh ->> 'spustil' is distinct from 'Systém' then raise exception 'FAIL protokol prozradil majitele aplikace: %', v_beh; end if;
+  if not exists (select 1 from jsonb_array_elements(public.anonymizace_protokol(v_s, 50) -> 'behy') b where (b ->> 'pocetReklamaciBezKarty')::int = 3) then
+    raise exception 'FAIL protokol nemá počet reklamací bez karty';
+  end if;
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
 rollback;
 \echo 'anonymizace reklamací: vše prošlo'

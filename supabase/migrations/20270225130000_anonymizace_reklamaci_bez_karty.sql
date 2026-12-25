@@ -479,7 +479,8 @@ grant execute on function public.anonymizace_provest(uuid, text, uuid) to servic
 -- ---------------------------------------------------------------------------
 -- 6) Náhled a protokol: počet a seznam reklamací bez karty
 -- ---------------------------------------------------------------------------
--- Beze změny proti 20260927120000 kromě pocetReklamaciBezKarty, reklamaceBezKarty a jejich souborů.
+-- Náhled je beze změny proti 20260927120000, protokol proti 20261009160000 (běh
+-- majitele aplikace = „Systém“); přibývají jen reklamace bez karty a jejich soubory.
 create or replace function public.anonymizace_nahled(p_service_id uuid, p_po_letech integer default null)
 returns jsonb
 language plpgsql
@@ -591,7 +592,9 @@ begin
       'id', l.id,
       'spustenoAt', l.spusteno_at,
       'zdroj', l.zdroj,
-      'spustil', coalesce(nullif(btrim(p.nickname), ''), case when l.spustil is not null then 'člen týmu' end),
+      -- root: spuštění majitelem aplikace je pro ostatní „Systém“.
+      'spustil', case when l.spustil = public.root_owner_skryty_id() then 'Systém'
+                      else coalesce(nullif(btrim(p.nickname), ''), case when l.spustil is not null then 'člen týmu' end) end,
       'poLetech', l.po_letech,
       'hranice', l.hranice,
       'pocetZakazniku', l.pocet_zakazniku,
