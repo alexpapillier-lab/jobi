@@ -1813,6 +1813,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           {odmenyAvailable && visitedPages.has("odmeny") && (
             <div data-tour="page-odmeny" style={{ display: activePage === "odmeny" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "odmeny"}>
               <Odmeny
+                aktivni={activePage === "odmeny"}
                 activeServiceId={activeServiceId}
                 pokladnaDostupna={pokladnaAvailable}
                 onOpenTicket={(ticketId) => {
