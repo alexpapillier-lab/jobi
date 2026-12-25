@@ -26,6 +26,10 @@ export type Radek = {
   /** Nabídnuto zákazníkovi navíc – jen s tím se odměna počítá. */
   nabidnuto: boolean;
   nabidnutoPrepsano: boolean;
+  /** Vyplacená: částka je ze snímku a nejde měnit, dokud se výplata nezruší. */
+  uzavreno: boolean;
+  /** Přibyla až po vyplacení svého měsíce – převádí se do další výplaty. */
+  doplatek: boolean;
 };
 
 export type Vyplata = { userId: string; obdobi: string; castka: number; vyplacenoAt: string };
@@ -65,6 +69,8 @@ export type Prehled = {
 export const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
 export const datum = (iso: string) => new Date(iso).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" });
 const cislo = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+/** Server posílá `castka` i s doplatkem (starší aplikace z ní počítá převod); vyplacený měsíc ukazuje částku z chvíle výplaty. */
+const bezDoplatku = (r: Record<string, unknown>) => Math.round((cislo(r.castka) - cislo(r.doplatek)) * 100) / 100;
 /** 1 odměna, 2 odměny, 5 odměn */
 export const odmen = (n: number) => (n === 1 ? "odměna" : n >= 2 && n <= 4 ? "odměny" : "odměn");
 
@@ -99,9 +105,11 @@ export function prevedPrehled(raw: unknown, pobockaNeumi = false): Prehled {
       poznamka: typeof r.poznamka === "string" ? r.poznamka : null,
       nabidnuto: r.nabidnuto === true,
       nabidnutoPrepsano: r.nabidnutoPrepsano === true,
+      uzavreno: r.uzavreno === true,
+      doplatek: r.doplatek === true,
     })),
-    lide: pole(o.lide).map((l) => ({ userId: typeof l.userId === "string" ? l.userId : null, jmeno: String(l.jmeno ?? "Kolega"), pocet: cislo(l.pocet), castka: cislo(l.castka), pocetRucnich: cislo(l.pocetRucnich) })),
-    mesice: pole(o.mesice).map((m) => ({ mesic: String(m.mesic ?? ""), userId: typeof m.userId === "string" ? m.userId : null, jmeno: String(m.jmeno ?? "Kolega"), pocet: cislo(m.pocet), castka: cislo(m.castka) })),
+    lide: pole(o.lide).map((l) => ({ userId: typeof l.userId === "string" ? l.userId : null, jmeno: String(l.jmeno ?? "Kolega"), pocet: cislo(l.pocet) - cislo(l.doplatekPocet), castka: bezDoplatku(l), pocetRucnich: cislo(l.pocetRucnich) - cislo(l.doplatekRucnich) })),
+    mesice: pole(o.mesice).map((m) => ({ mesic: String(m.mesic ?? ""), userId: typeof m.userId === "string" ? m.userId : null, jmeno: String(m.jmeno ?? "Kolega"), pocet: cislo(m.pocet) - cislo(m.doplatekPocet), castka: bezDoplatku(m), doplatek: cislo(m.doplatek) })),
     vyplaty: pole(o.vyplaty).map((v) => ({ userId: String(v.userId ?? ""), obdobi: String(v.obdobi ?? ""), castka: cislo(v.castka), vyplacenoAt: String(v.vyplacenoAt ?? "") })),
     rucni: normalizujRucni(o.rucni),
     cekajici: normalizujRucni(o.cekajici),

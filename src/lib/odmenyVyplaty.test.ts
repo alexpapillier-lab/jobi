@@ -24,6 +24,14 @@ describe("převod z vyplacených měsíců", () => {
     expect(radek).toMatchObject({ zaMesic: 400, prevod: 200, zMesicu: ["2026-10"], kVyplaceni: 600 });
   });
 
+  it("doplatek vyplaceného měsíce se převede, ale součet měsíce nezmění", () => {
+    const mesice = [{ ...m("2026-10", "a", 800), doplatek: 200 }, m("2026-11", "a", 400)];
+    const vyplaty = [v("2026-10", "a", 800)];
+    expect(radkyVyplaceni("2026-10", mesice, vyplaty)[0]).toMatchObject({ zaMesic: 800, prevod: 200, kVyplaceni: 0 });
+    expect(radkyVyplaceni("2026-11", mesice, vyplaty)[0]).toMatchObject({ zaMesic: 400, prevod: 200, kVyplaceni: 600 });
+    expect(prevodCloveka("a", mesice, [...vyplaty, v("2026-11", "a", 600)]).castka).toBe(0);
+  });
+
   it("po vyplacení převodu se rozdíl sám vyrovná", () => {
     const mesice = [m("2026-10", "a", 1000), m("2026-11", "a", 400)];
     expect(prevodCloveka("a", mesice, [v("2026-10", "a", 800), v("2026-11", "a", 600)])).toEqual({ castka: 0, zMesicu: [] });
