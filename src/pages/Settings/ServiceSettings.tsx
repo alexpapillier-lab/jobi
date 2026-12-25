@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { supabase } from "../../lib/supabaseClient";
 import { safeLoadCompanyData } from "../../lib/companyData";
 import { Card, FieldLabel, TextInput, LanguagePicker } from "../../lib/settingsUi";
@@ -69,7 +70,7 @@ export function ServiceSettings({ activeServiceId, onSave }: ServiceSettingsProp
         setServiceSettingsLoading(false);
       } catch (err) {
         console.error("[Settings] Error loading service settings:", err);
-        setServiceSettingsError(err instanceof Error ? err.message : "Neznámá chyba");
+        setServiceSettingsError(err instanceof Error ? srozumitelnaChyba(err.message) : "Neznámá chyba");
         setServiceSettingsLoading(false);
       }
     };

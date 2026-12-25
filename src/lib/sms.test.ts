@@ -440,11 +440,11 @@ async function odesliSms(v: VstupSms): Promise<OdpovedSms> {
     return { status: 400, telo: { error: "Missing or invalid field: body" } };
   }
   if (v.body.length > SMS_MAX_BODY_LENGTH) {
-    return { status: 400, telo: { error: "Message too long (max 1600 characters)" } };
+    return { status: 400, telo: { error: `Zpráva je příliš dlouhá (nejvýš ${SMS_MAX_BODY_LENGTH} znaků).` } };
   }
   const to = normalizeE164(v.to);
   if (!v.cisloServisu) {
-    return { status: 403, telo: { error: "SMS not activated or no access to this service" } };
+    return { status: 403, telo: { error: "SMS nejsou v tomto servisu zapnuté, nebo k němu nemáte přístup." } };
   }
   if (!v.narokNaModul) {
     return { status: 403, telo: { error: "Modul SMS není pro tento servis aktivní." } };
@@ -461,13 +461,13 @@ async function odesliSms(v: VstupSms): Promise<OdpovedSms> {
   const odpoved = await v.posli({ From: v.cisloServisu.twilio_number, To: to, Body: text });
   if (!odpoved.ok) {
     if (odpoved.data?.code === 21211) {
-      return { status: 400, telo: { error: "Invalid phone number" } };
+      return { status: 400, telo: { error: "Telefonní číslo není platné." } };
     }
-    return { status: 502, telo: { error: "Twilio error", detail: odpoved.data?.message } };
+    return { status: 502, telo: { error: "Operátor zprávu odmítl. Zkontrolujte číslo zákazníka nebo mu zavolejte." } };
   }
   const ulozeni = v.ulozZpravu ? await v.ulozZpravu(text) : { chyba: null };
   if (ulozeni.chyba) {
-    return { status: 500, telo: { error: "Message sent but failed to save locally" } };
+    return { status: 500, telo: { error: "SMS zákazníkovi odešla, jen se neuložila do chatu. Neposílejte ji znovu.", odeslano: true } };
   }
   return { status: 200, telo: { twilio_sid: odpoved.data?.sid ?? null } };
 }
@@ -586,7 +586,7 @@ describe("sms-send: co se smí dostat k poskytovateli", () => {
     const { vstup } = zaklad({ ulozZpravu: async () => ({ chyba: "conflict" }) });
     const odp = await odesliSms(vstup);
     expect(odp.status).toBe(500);
-    expect(String(odp.telo.error)).toContain("Message sent but failed to save");
+    expect(String(odp.telo.error)).toContain("SMS zákazníkovi odešla, jen se neuložila");
   });
 });
 

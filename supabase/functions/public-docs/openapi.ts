@@ -315,7 +315,7 @@ export const POPIS = {
     "/write": {
       "post": {
         "summary": "Zápis do skladu a ceníku",
-        "description": "Produkty a opravy jde upravovat, zakládat (`create: true` u produktu;\noprava bez `id` se založí) i mazat (`delete: true`, jen podle `id`).\nZnačky, kategorie a modely (`brands`, `categories`, `models`) jde\nzakládat a přejmenovávat; mazání katalogu zůstává v aplikaci, protože\nkaskádou odnese modely i opravy. Vazby (`category_id`, `model_ids`,\n`product_ids`, `brand_id`) se přijmou jen na záznamy téhož servisu,\ncizí id se vynechá a oznámí v `errors`. Nová id jsou v `created_ids`.\n\nPořadí zpracování: brands → categories → models → repairs → products.\nLimit 30 zápisů za minutu na token.\n",
+        "description": "Produkty a opravy jde upravovat, zakládat (`create: true` u produktu;\noprava bez `id` se založí) i mazat (`delete: true`, jen podle `id`).\nZnačky, kategorie a modely (`brands`, `categories`, `models`) jde\nzakládat a přejmenovávat; mazání katalogu zůstává v aplikaci, protože\nkaskádou odnese modely i opravy. Vazby (`category_id`, `model_ids`,\n`product_ids`, `brand_id`) se přijmou jen na záznamy téhož servisu,\ncizí id se vynechá a oznámí v `errors`. Když v seznamu není žádné platné\nid, dosavadní vazby zůstanou; smaže je jen výslovně prázdný seznam.\nNová id jsou v `created_ids`.\n\nPořadí zpracování: brands → categories → models → repairs → products.\nLimit 30 zápisů za minutu na token.\n",
         "security": [
           {
             "TokenApi": []

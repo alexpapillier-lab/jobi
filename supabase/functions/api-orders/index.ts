@@ -322,7 +322,9 @@ serve(async (req) => {
   const vlastni = async (tabulka: string, ids: string[]) => {
     const unikatni = [...new Set(ids)].filter((x) => /^[0-9a-f-]{36}$/.test(x));
     if (unikatni.length === 0) return new Set<string>();
-    const { data } = await svc.from(tabulka).select("id").eq("service_id", sid).in("id", unikatni);
+    const { data, error } = await svc.from(tabulka).select("id").eq("service_id", sid).in("id", unikatni);
+    // Neověřeno není „neexistuje“: objednávka by se uložila bez pobočky a modelu.
+    if (error) { console.error("[api-orders] ověření vazeb:", tabulka, error.message); return null; }
     return new Set(((data ?? []) as { id: string }[]).map((x) => x.id));
   };
   const [pobocky, modely, opravy] = await Promise.all([
@@ -330,6 +332,7 @@ serve(async (req) => {
     vlastni("device_models", idsZ("model_id", "device")),
     vlastni("repairs", idsZ("repair_id")),
   ]);
+  if (!pobocky || !modely || !opravy) return json({ error: "Údaje se teď nepodařilo ověřit, nic se neuložilo. Pošlete požadavek znovu." }, 503, { "Retry-After": "5" });
 
   const vysledky: { index: number; external_id: string; result: "created" | "updated" | "unchanged"; status: string; ticket_code: string | null }[] = [];
   const chyby: string[] = [];

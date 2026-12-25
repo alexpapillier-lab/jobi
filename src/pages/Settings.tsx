@@ -1,4 +1,5 @@
 import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
@@ -634,7 +635,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         setServiceSettingsLoading(false);
       } catch (err) {
         console.error("[Settings] Error loading service settings:", err);
-        setServiceSettingsError(err instanceof Error ? err.message : tr("Neznámá chyba"));
+        setServiceSettingsError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Neznámá chyba"));
         setServiceSettingsLoading(false);
       }
     };

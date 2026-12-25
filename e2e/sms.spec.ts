@@ -214,7 +214,7 @@ test.describe("SMS chaty", () => {
         status: 502,
         contentType: "application/json",
         headers: { "access-control-allow-origin": "*" },
-        body: JSON.stringify({ error: "Twilio error", detail: "Unreachable destination handset", code: 30003 }),
+        body: JSON.stringify({ error: "Operátor zprávu odmítl (kód 30003). Zkontrolujte číslo zákazníka nebo mu zavolejte.", code: 30003 }),
       }),
     );
 
@@ -224,7 +224,7 @@ test.describe("SMS chaty", () => {
     await page.getByPlaceholder("Napište zprávu…").fill("Zkouška");
     await page.getByRole("button", { name: "Odeslat" }).click();
 
-    await expect(page.getByText(/Unreachable destination handset/)).toBeVisible();
+    await expect(page.getByText(/Operátor zprávu odmítl \(kód 30003\)/)).toBeVisible();
     expect(poruseni).toEqual([]);
   });
 

@@ -27,6 +27,7 @@
  *
  * Nasazuje se s --no-verify-jwt (plánovaný běh JWT nemá).
  */
+import { odkazVyprsel } from "../_shared/portalPayload.ts";
 import { nazevZarizeniZakazky } from "../_shared/zarizeniZakazky.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -138,6 +139,9 @@ type Rule = {
 
 type RunResult = "ok" | "skipped" | "error";
 
+/** Stejně jako public.portal_platnost_po_uzavreni() (90 dní). */
+const PLATNOST_ODKAZU_PO_UZAVRENI_MS = 90 * 24 * 60 * 60_000;
+
 type TicketRow = {
   id: string;
   service_id: string;
@@ -160,6 +164,7 @@ type TicketRow = {
   discount_type: string | null;
   discount_value: number | string | null;
   portal_token: string | null;
+  portal_token_expires_at?: string | null;
   customer_id?: string | null;
   /** Způsob předání servisu – volný text („Osobně“, „Poštou – DPD“, …). */
   handoff_method?: string | null;
@@ -171,7 +176,7 @@ type TicketRow = {
 const TICKET_COLUMNS =
   "id, service_id, code, status, notes, created_at, updated_at, deleted_at, expected_completion_at, " +
   "customer_name, customer_phone, customer_email, title, device_label, device_brand, device_model, " +
-  "performed_repairs, discount_type, discount_value, portal_token, branch_id, customer_id, handoff_method, quote_status";
+  "performed_repairs, discount_type, discount_value, portal_token, portal_token_expires_at, branch_id, customer_id, handoff_method, quote_status";
 
 type StatusInfo = { key: string; label: string; is_final: boolean };
 
@@ -441,24 +446,31 @@ async function hasOkRun(svc: SupabaseClient, ruleId: string, ticketId: string): 
 // ---------------------------------------------------------------------------
 // Proměnné šablon
 
-async function ensurePortalToken(svc: SupabaseClient, ticket: TicketRow): Promise<string | null> {
-  if (ticket.portal_token) return ticket.portal_token;
+/** Odkaz do portálu. Vypršelý se vymění za nový, stejně jako v RPC ensure_portal_token – zákazník by jinak dostal nefunkční. */
+async function ensurePortalToken(svc: SupabaseClient, ticket: TicketRow, uzavrena: boolean): Promise<string | null> {
+  const stary = ticket.portal_token;
+  if (stary && !odkazVyprsel({ portal_token_expires_at: ticket.portal_token_expires_at ?? null })) return stary;
+  const platnost = uzavrena ? new Date(Date.now() + PLATNOST_ODKAZU_PO_UZAVRENI_MS).toISOString() : null;
   // Stejný tvar jako RPC ensure_portal_token: 24 bajtů → base64url bez '='.
   for (let attempt = 0; attempt < 3; attempt++) {
     const bytes = new Uint8Array(24);
     crypto.getRandomValues(bytes);
     const token = btoa(String.fromCharCode(...bytes)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-    const { error } = await svc
-      .from("tickets")
-      .update({ portal_token: token })
-      .eq("id", ticket.id)
-      .is("portal_token", null);
+    const zapis = svc.from("tickets").update({ portal_token: token, portal_token_expires_at: platnost }).eq("id", ticket.id);
+    // Jen dokud je tam pořád ten starý (nebo žádný) – souběžný běh ho mohl vyměnit.
+    const { error } = await (stary ? zapis.eq("portal_token", stary) : zapis.is("portal_token", null));
     if (!error) break;
     if (error.code !== "23505") break; // jiná chyba než kolize – nemá smysl opakovat
   }
-  const { data } = await svc.from("tickets").select("portal_token").eq("id", ticket.id).maybeSingle();
-  const token = (data as { portal_token?: string | null } | null)?.portal_token ?? null;
-  if (token) ticket.portal_token = token;
+  const { data } = await svc.from("tickets").select("portal_token, portal_token_expires_at").eq("id", ticket.id).maybeSingle();
+  const radek = data as { portal_token?: string | null; portal_token_expires_at?: string | null } | null;
+  const token = radek?.portal_token ?? null;
+  if (token) {
+    ticket.portal_token = token;
+    ticket.portal_token_expires_at = radek?.portal_token_expires_at ?? null;
+  }
+  // Výměna se nepovedla: radši zpráva bez odkazu než s nefunkčním.
+  if (odkazVyprsel({ portal_token_expires_at: ticket.portal_token_expires_at ?? null })) return null;
   return token;
 }
 
@@ -476,7 +488,7 @@ async function buildVars(
   // Token portálu se zakládá jen když ho šablona opravdu používá.
   let portalUrl = "";
   if (templateText.includes("portal_url")) {
-    const token = await ensurePortalToken(svc, ticket);
+    const token = await ensurePortalToken(svc, ticket, ctx.statuses.get(ticket.status)?.is_final === true);
     if (token) portalUrl = `${PORTAL_BASE_URL}?t=${encodeURIComponent(token)}`;
   }
 

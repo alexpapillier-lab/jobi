@@ -1,4 +1,5 @@
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { bunkaCsv } from "../lib/csv";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavratNaStranku } from "../hooks/useNavratNaStranku";
@@ -498,7 +499,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         return q.order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to);
       });
       if (cancelled) return;
-      if (error) setOtevreneChyba((error as { message?: string }).message ?? String(error));
+      if (error) setOtevreneChyba(srozumitelnaChyba((error as { message?: string }).message ?? String(error)));
       else setOtevrene(data);
       setOtevreneNacitam(false);
     })();
@@ -555,7 +556,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         console.warn("[Statistics] statistiky_podrobnosti selhalo", err);
         if (!cancelled) {
           setPodrobnosti(null);
-          setPodrobnostiChyba((err as { message?: string }).message ?? String(err));
+          setPodrobnostiChyba(srozumitelnaChyba((err as { message?: string }).message ?? String(err)));
         }
       })
       .finally(() => {
@@ -592,7 +593,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         console.warn("[Statistics] statistiky_clenove selhalo", err);
         if (!cancelled) {
           setClenove(null);
-          setClenoveChyba((err as { message?: string }).message ?? String(err));
+          setClenoveChyba(srozumitelnaChyba((err as { message?: string }).message ?? String(err)));
         }
       })
       .finally(() => {
@@ -651,7 +652,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         setAllTickets((data || []).map((row) => mapSupabaseTicketToTicketEx(row)));
       } catch (err) {
         if (cancelled) return;
-        setTicketsError(err instanceof Error ? err.message : tr("Zakázky se nepodařilo načíst."));
+        setTicketsError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Zakázky se nepodařilo načíst."));
         setAllTickets([]);
       } finally {
         if (!cancelled) setTicketsLoading(false);
@@ -694,7 +695,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       if (err) {
         console.warn("[Statistics] Ceník/sklad se nenačetl, marže jen z nákladů oprav:", err);
         setCostSources(EMPTY_COST_SOURCES);
-        setCostSourcesError((err as { message?: string })?.message ?? tr("Ceník a sklad se nepodařilo načíst."));
+        setCostSourcesError(srozumitelnaChyba((err as { message?: string })?.message ?? tr("Ceník a sklad se nepodařilo načíst.")));
         return;
       }
       const purchasePrices = new Map<string, number | null>();
@@ -717,7 +718,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         if (cancelled) return;
         console.warn("[Statistics] Ceník/sklad se nenačetl:", err);
         setCostSources(EMPTY_COST_SOURCES);
-        setCostSourcesError(err instanceof Error ? err.message : tr("Ceník a sklad se nepodařilo načíst."));
+        setCostSourcesError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Ceník a sklad se nepodařilo načíst."));
       })
       .finally(() => {
         if (!cancelled) setCostSourcesHotove(true);
