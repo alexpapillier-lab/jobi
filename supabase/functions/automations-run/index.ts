@@ -1649,7 +1649,14 @@ async function processPripominka(
     const odkazPost = `${zaklad}/functions/v1/email-odhlaseni?t=${t}`;
     // Adresa se uloží před odesláním: odhlašovací odkaz musí fungovat, i kdyby
     // zápis výsledku po odeslání selhal.
-    await svc.from("pripominky_servisu").update({ odeslano_na: kontakt }).eq("id", row.id);
+    const { error: chybaAdresy } = await svc.from("pripominky_servisu").update({ odeslano_na: kontakt }).eq("id", row.id);
+    if (chybaAdresy) {
+      // Bez uložené adresy by odhlášení nefungovalo. Nic neodešlo, zkusí se znovu.
+      counters.errors += 1;
+      const pokusy = row.pokusy + 1;
+      await finishPripominka(svc, row.id, pokusy < MAX_SCHEDULE_ATTEMPTS ? "planovano" : "chyba", "Adresu pro odhlášení se nepodařilo uložit", { pokusy, claimed_at: now.toISOString() });
+      return;
+    }
     outcome = await actionEmail(svc, ctx, ticket, nastaveni.predmet, row.text, 0, {}, {
       komu: kontakt,
       paticka: patickaOdhlaseni(odkaz),

@@ -111,6 +111,12 @@ describe("výpadek čtení na veřejných adresách a u předplatného", () => {
       expect(f).toContain('zamceni.chyba ? "vypadek" : null');
     }
   });
+  it("obnova hesla: neodeslaný e-mail se nehlásí jako odeslaný a výpadek není špatný kód", () => {
+    expect(fn("password-reset-request")).toMatch(/if \(!odeslani\.ok\) \{[\s\S]+?status: 502/);
+    const potvrzeni = fn("password-reset-confirm");
+    expect(potvrzeni.indexOf("status: 503")).toBeGreaterThan(-1);
+    expect(potvrzeni.indexOf("status: 503")).toBeLessThan(potvrzeni.indexOf("Kód je neplatný"));
+  });
   it("předplatné: neověřený stav nezaloží druhé a neukončí to platné", () => {
     const koupe = fn("billing-checkout");
     expect(koupe.indexOf("if (chybaBilling) return zkusitZnovu()")).toBeGreaterThan(-1);

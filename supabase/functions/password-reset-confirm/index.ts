@@ -48,7 +48,15 @@ serve(async (req) => {
       .gt("expires_at", now)
       .maybeSingle();
 
-    if (selectErr || !row) {
+    // Výpadek není špatný kód – zákazník by zbytečně žádal o nový.
+    if (selectErr) {
+      console.error("[password-reset-confirm] čtení kódu:", selectErr.message);
+      return new Response(
+        JSON.stringify({ error: "Kód se teď nepodařilo ověřit. Zkuste to prosím za chvíli znovu." }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (!row) {
       return new Response(
         JSON.stringify({ error: "Kód je neplatný nebo vypršel. Požádejte znovu o obnovu hesla." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -83,7 +91,13 @@ serve(async (req) => {
       );
     }
 
-    await svc.from("password_reset_tokens").delete().eq("email", emailTrim).eq("token", token);
+    // Použitý kód nesmí zůstat platný: při chybě ještě jeden pokus, jinak aspoň záznam v logu.
+    const smazKod = () => svc.from("password_reset_tokens").delete().eq("email", emailTrim).eq("token", token);
+    const { error: chybaMazani } = await smazKod();
+    if (chybaMazani) {
+      const { error: podruhe } = await smazKod();
+      if (podruhe) console.error("[password-reset-confirm] použitý kód se nesmazal:", podruhe.message);
+    }
 
     return new Response(
       JSON.stringify({ ok: true, message: "Heslo bylo změněno. Můžete se přihlásit." }),

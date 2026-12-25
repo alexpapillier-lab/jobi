@@ -137,7 +137,7 @@ serve(async (req) => {
       "Jobi <onboarding@resend.dev>";
     if (resendKey) {
       const mail = mailObnovyHesla(token);
-      await resendFetch({
+      const odeslani = await resendFetch({
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
         body: JSON.stringify({
@@ -148,6 +148,18 @@ serve(async (req) => {
           html: mail.html,
         }),
       }, { svc, serviceId: null, druh: "reset_hesla" });
+      // Neodeslaný kód se nesmí tvářit jako odeslaný – člověk by na něj marně čekal.
+      if (!odeslani.ok) {
+        console.error("[password-reset-request] e-mail neodešel:", odeslani.status);
+        // Minutová prodleva se po neúspěchu ruší, jinak by další pokus jen ohlásil „odesláno“. Hodinový strop platí dál.
+        const { error: chybaProdlevy } = await svc.from("password_reset_rate_limit")
+          .update({ last_request_at: new Date(nowMs - MIN_INTERVAL_MS).toISOString() }).eq("email", emailTrim);
+        if (chybaProdlevy) console.error("[password-reset-request] prodleva se nezrušila:", chybaProdlevy.message);
+        return new Response(
+          JSON.stringify({ error: "E-mail s kódem se teď nepodařilo odeslat. Zkuste to prosím za chvíli znovu." }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
     }
 
     return new Response(
