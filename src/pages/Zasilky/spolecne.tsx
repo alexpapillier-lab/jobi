@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { Button, Input } from "../../components/ui";
 import { stavZasilkyText, type Zasilka } from "../../lib/zasilky";
+import { trN } from "../../i18n/preklad";
+import { datumCasText } from "../../i18n/format";
 
 export function datumZasilky(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  return datumCasText(d, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function StitekStavu({ z }: { z: Pick<Zasilka, "status"> }) {
@@ -15,12 +17,7 @@ export function StitekStavu({ z }: { z: Pick<Zasilka, "status"> }) {
 }
 
 export function pocetZakazek(n: number): string {
-  return `${n} ${n === 1 ? "zakázka" : n >= 2 && n <= 4 ? "zakázky" : "zakázek"}`;
-}
-
-/** 4. pád: „Převzít 1 zakázku / 3 zakázky / 5 zakázek“. */
-export function pocetZakazek4(n: number): string {
-  return `${n} ${n === 1 ? "zakázku" : n >= 2 && n <= 4 ? "zakázky" : "zakázek"}`;
+  return trN(n, "{n} zakázka", "{n} zakázky", "{n} zakázek");
 }
 
 const svg = (d: string, size = 20) => (

@@ -4,7 +4,9 @@ import { showToast } from "./Toast";
 import { reportError } from "../lib/reportError";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { jePracovniDenCz } from "../../supabase/functions/_shared/svatky";
-import { ChybaDpd, jdeZrusit, maStitek, objednatDpd, otevritStitek, sledovatDpd, stavDpdText, stitekDpd, zrusitDpd, type ObjednavkaDpd, type RezimDpd } from "../lib/prepravaDpd";
+import { ChybaDpd, jdeZrusit, maStitek, objednatDpd, otevritStitek, sledovatDpd, stavDpdText, stitekDpd, textPrepravy, zrusitDpd, type ObjednavkaDpd, type RezimDpd } from "../lib/prepravaDpd";
+import { tr, trN } from "../i18n/preklad";
+import { datumText } from "../i18n/format";
 
 /**
  * Přeprava DPD v detailu zásilky (Zásilky). Bez objednávky formulář
@@ -21,7 +23,7 @@ function nabidkaDnu(): Array<{ value: string; label: string }> {
     const iso = d.toISOString().slice(0, 10);
     // Víkendy i státní svátky DPD nesváží – v nabídce nejsou.
     if (jePracovniDenCz(iso)) {
-      out.push({ value: iso, label: d.toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" }) });
+      out.push({ value: iso, label: datumText(d, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" }) });
     }
     d.setUTCDate(d.getUTCDate() + 1);
   }
@@ -65,7 +67,7 @@ export function PrepravaDpd({
     try {
       await fn();
     } catch (error) {
-      reportError({ code: `zasilky.dpd_${co}_failed`, error, userMessage: error instanceof Error ? error.message : "Přeprava DPD selhala.", source: "PrepravaDpd", serviceId });
+      reportError({ code: `zasilky.dpd_${co}_failed`, error, userMessage: error instanceof Error ? error.message : tr("Přeprava DPD selhala."), source: "PrepravaDpd", serviceId });
     } finally {
       setPracuje(null);
       onZmena();
@@ -77,13 +79,13 @@ export function PrepravaDpd({
     if (r.labelBase64) otevritStitek(r.labelBase64, `DPD-${cislo}.pdf`);
     if (r.varovani) showToast(r.varovani, "error");
     // Pokyn k předání podle varianty (výdejna / kurýr) posílá funkce.
-    else showToast(r.objednavka.statusText ?? (rezim === "courier" ? "Přeprava objednána, kurýr přijede pro balík." : "Štítek je připravený."), "success");
+    else showToast(r.objednavka.statusText ? textPrepravy(r.objednavka.statusText) : (rezim === "courier" ? tr("Přeprava objednána, kurýr přijede pro balík.") : tr("Štítek je připravený.")), "success");
   });
 
   const titulek = (
     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>Přeprava DPD</span>
-      {testovaci && <Pill>testovací prostředí</Pill>}
+      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)" }}>{tr("Přeprava DPD")}</span>
+      {testovaci && <Pill>{tr("testovací prostředí")}</Pill>}
       {prepinac && <span style={{ marginLeft: "auto" }}>{prepinac}</span>}
     </div>
   );
@@ -93,14 +95,15 @@ export function PrepravaDpd({
       <div data-tour="zasilky-dpd" style={{ display: "grid", gap: 8, padding: 10, borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
         {titulek}
         <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", fontSize: 13 }}>
-          <strong>{ziva.mode === "courier" ? "Kurýr" : "Štítek"}</strong>
+          <strong>{ziva.mode === "courier" ? tr("Kurýr") : tr("Štítek")}</strong>
           <span>· {stavDpdText(ziva)}</span>
-          <span style={{ color: "var(--muted)" }}>· {ziva.parcels} {ziva.parcels === 1 ? "balík" : ziva.parcels < 5 ? "balíky" : "balíků"}</span>
+          <span style={{ color: "var(--muted)" }}>· {trN(ziva.parcels, "{n} balík", "{n} balíky", "{n} balíků")}</span>
         </div>
         {ziva.statusText && ziva.status !== "delivered" && (
           // Před prvním pohybem je tu pokyn k předání (z funkce), potom poslední událost DPD.
           <div style={{ fontSize: 12, color: ziva.status === "created" || ziva.status === "pickup_ordered" ? "var(--muted)" : "var(--text)" }}>
-            {ziva.status === "created" || ziva.status === "pickup_ordered" ? ziva.statusText : `DPD: ${ziva.statusText}`}
+            {/* bez-prekladu: jméno dopravce a jeho vlastní text */}
+            {ziva.status === "created" || ziva.status === "pickup_ordered" ? textPrepravy(ziva.statusText) : `DPD: ${ziva.statusText}`}
           </div>
         )}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
@@ -112,12 +115,12 @@ export function PrepravaDpd({
           {/* U svozu z adresy pobočky (Collection) štítek přiveze kurýr, DPD jeho tisk odmítá. */}
           {maStitek(ziva) && (
             <Button size="sm" variant="soft" disabled={!!pracuje} onClick={() => void akce("label", async () => otevritStitek(await stitekDpd(shipmentId), `DPD-${cislo}.pdf`))}>
-              {pracuje === "label" ? "Stahuji…" : "Tisk štítku"}
+              {pracuje === "label" ? tr("Stahuji…") : tr("Tisk štítku")}
             </Button>
           )}
           {ziva.status !== "delivered" && (
-            <Button size="sm" variant="ghost" disabled={!!pracuje} onClick={() => void akce("track", async () => { await sledovatDpd(shipmentId); })} title="Stav se jinak aktualizuje sám každou hodinu">
-              {pracuje === "track" ? "Zjišťuji…" : "Aktualizovat stav"}
+            <Button size="sm" variant="ghost" disabled={!!pracuje} onClick={() => void akce("track", async () => { await sledovatDpd(shipmentId); })} title={tr("Stav se jinak aktualizuje sám každou hodinu")}>
+              {pracuje === "track" ? tr("Zjišťuji…") : tr("Aktualizovat stav")}
             </Button>
           )}
           {jdeZrusit(ziva) && (
@@ -125,7 +128,7 @@ export function PrepravaDpd({
               try {
                 const varovani = await zrusitDpd(shipmentId);
                 if (varovani) showToast(varovani, "error");
-                else showToast(ziva.pickupOrderId ? "Svoz u DPD zrušen." : "Objednávka zrušena. Štítek už nepoužívejte.", "success");
+                else showToast(ziva.pickupOrderId ? tr("Svoz u DPD zrušen.") : tr("Objednávka zrušena. Štítek už nepoužívejte."), "success");
               } catch (e) {
                 if (e instanceof ChybaDpd && e.kod === "dpd_zruseni_nedostupne") {
                   setRucniZruseni({ pickupOrderId: typeof e.data.pickupOrderId === "string" ? e.data.pickupOrderId : ziva.pickupOrderId });
@@ -134,21 +137,23 @@ export function PrepravaDpd({
                 throw e;
               }
             })}>
-              {pracuje === "cancel" ? "Ruším…" : ziva.mode === "courier" ? "Zrušit svoz" : "Zrušit štítek"}
+              {pracuje === "cancel" ? tr("Ruším…") : ziva.mode === "courier" ? tr("Zrušit svoz") : tr("Zrušit štítek")}
             </Button>
           )}
         </div>
         <ConfirmDialog
           open={!!rucniZruseni}
-          title="DPD teď rušení svozu neumožňuje"
-          message={`DPD má rušení svozů přes aplikace dočasně vypnuté. Zrušte svoz${rucniZruseni?.pickupOrderId ? ` č. ${rucniZruseni.pickupOrderId}` : ""} v MojeDPD (moje.dpd.cz) nebo na +420 225 373 373. Až bude zrušený, označte ho tady – jobi už DPD volat nebude.`}
-          confirmLabel="Zrušeno v MojeDPD – označit"
-          cancelLabel="Zatím ne"
+          title={tr("DPD teď rušení svozu neumožňuje")}
+          message={rucniZruseni?.pickupOrderId
+            ? tr("DPD má rušení svozů přes aplikace dočasně vypnuté. Zrušte svoz č. {cislo} v MojeDPD (moje.dpd.cz) nebo na +420 225 373 373. Až bude zrušený, označte ho tady – jobi už DPD volat nebude.", { cislo: rucniZruseni.pickupOrderId })
+            : tr("DPD má rušení svozů přes aplikace dočasně vypnuté. Zrušte svoz v MojeDPD (moje.dpd.cz) nebo na +420 225 373 373. Až bude zrušený, označte ho tady – jobi už DPD volat nebude.")}
+          confirmLabel={tr("Zrušeno v MojeDPD – označit")}
+          cancelLabel={tr("Zatím ne")}
           onCancel={() => setRucniZruseni(null)}
           onConfirm={async () => {
             await zrusitDpd(shipmentId, { rucne: true });
             setRucniZruseni(null);
-            showToast("Svoz označen jako zrušený.", "success");
+            showToast(tr("Svoz označen jako zrušený."), "success");
             onZmena();
           }}
         />
@@ -164,33 +169,33 @@ export function PrepravaDpd({
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <Segmented<RezimDpd>
           size="sm"
-          ariaLabel="Způsob přepravy"
+          ariaLabel={tr("Způsob přepravy")}
           value={rezim}
           onChange={setRezim}
           options={[
-            { value: "label", label: "Štítek (podám sám)" },
-            { value: "courier", label: "Kurýr (svoz)" },
+            { value: "label", label: tr("Štítek (podám sám)") },
+            { value: "courier", label: tr("Kurýr (svoz)") },
           ]}
         />
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)" }}>
-          balíků
-          <Input type="number" min={1} max={10} value={baliku} onChange={(e) => setBaliku(e.target.value.replace(/\D/g, "").slice(0, 2))} style={{ width: 64 }} aria-label="Počet balíků" />
+          {tr("balíků")}
+          <Input type="number" min={1} max={10} value={baliku} onChange={(e) => setBaliku(e.target.value.replace(/\D/g, "").slice(0, 2))} style={{ width: 64 }} aria-label={tr("Počet balíků")} />
         </label>
         {rezim === "courier" && (
-          <select className="ui-input" aria-label="Den svozu" value={den} onChange={(e) => setDen(e.target.value)} style={{ width: "auto" }}>
-            <option value="asap">co nejdřív</option>
+          <select className="ui-input" aria-label={tr("Den svozu")} value={den} onChange={(e) => setDen(e.target.value)} style={{ width: "auto" }}>
+            <option value="asap">{tr("co nejdřív")}</option>
             {dny.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
           </select>
         )}
         <Button size="sm" variant="primary" disabled={!!pracuje || !(Number(baliku) >= 1 && Number(baliku) <= 10)} onClick={() => void objednat()}>
-          {pracuje === "create" ? "Objednávám…" : "Objednat DPD"}
+          {pracuje === "create" ? tr("Objednávám…") : tr("Objednat DPD")}
         </Button>
       </div>
       <div style={{ fontSize: 12, color: "var(--muted)" }}>
         {rezim === "label"
-          ? "Vytiskne se štítek. Kam s krabicí (výdejna, nebo i kurýr), napíše jobi po objednání – záleží na pobočce odeslání."
-          : "DPD pošle kurýra na adresu pobočky odeslání. „Co nejdřív“ zkusí dnešek a další pracovní dny."}
-        {" "}Číslo balíku se zapíše do zásilky, stav se pak aktualizuje sám.
+          ? tr("Vytiskne se štítek. Kam s krabicí (výdejna, nebo i kurýr), napíše jobi po objednání – záleží na pobočce odeslání.")
+          : tr("DPD pošle kurýra na adresu pobočky odeslání. „Co nejdřív“ zkusí dnešek a další pracovní dny.")}
+        {" "}{tr("Číslo balíku se zapíše do zásilky, stav se pak aktualizuje sám.")}
       </div>
     </div>
   );

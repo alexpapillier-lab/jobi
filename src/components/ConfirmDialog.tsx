@@ -24,7 +24,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = "Potvrdit",
+  confirmLabel = tr("Potvrdit"),
   cancelLabel = tr("Zrušit"),
   onConfirm,
   onCancel,
