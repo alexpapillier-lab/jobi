@@ -11,7 +11,7 @@ import { nactiPrezdivky } from "../../lib/casNaOprave";
 import type { Product, Warehouse } from "../../lib/inventoryDb";
 import {
   filtrujPolozky, lzeUzavrit, najdiPodleKodu, najdiProduktPodleKodu, nazevProtokolu, ocenitRozdil, parseNapocitano,
-  poctemZeCtecky, protokolCsv, prubehInventury, rozdilPolozky, souhrnInventury, zakladPolozky, bezDiakritiky,
+  poctemZeCtecky, protokolCsv, prubehInventury, rozdilPolozky, slouciPoVypadku, souhrnInventury, zakladPolozky, bezDiakritiky,
   type FiltrPolozek, type Inventura, type PolozkaInventury, type SouhrnInventury,
 } from "../../lib/inventura";
 import {
@@ -265,6 +265,23 @@ export function InventuraTab({
     aplikovatPolozky(id, await nactiPolozky(id));
   }, [aplikovatPolozky]);
 
+  /** Tiché dočtení po výpadku: řádek změněný během čtení nebo čekající na síť drží obrazovka. */
+  const dotahnoutPoVypadku = useCallback(async () => {
+    if (!activeServiceId) return;
+    const inv = await nactiInventury(activeServiceId);
+    if (!inv.error && !inv.nedostupne) setInventury(inv.data);
+    const id = vybranaRef.current;
+    if (!id) return;
+    const pred = polozkyRef.current;
+    const r = await nactiPolozky(id);
+    if (r.error || vybranaRef.current !== id) return;
+    const fronta = cekajiciVeFronte();
+    const radky = slouciPoVypadku(r.data, pred, polozkyRef.current, (rid) => (cekaRef.current.get(rid) ?? 0) > 0 || fronta.has(rid));
+    polozkyRef.current = radky;
+    setPolozky(radky);
+    setNactenoPolozky(true);
+  }, [activeServiceId]);
+
   /* Přepnutí servisu řeší rodič klíčem (`key={activeServiceId}`) – stav začne od nuly. */
   useEffect(() => {
     if (!activeServiceId) return;
@@ -329,7 +346,8 @@ export function InventuraTab({
           hlavickaRef.current = null;
           void prenacistInventury();
         }, 400);
-      }
+      },
+      () => void dotahnoutPoVypadku()
     );
     return () => {
       odhlasit();
@@ -338,7 +356,7 @@ export function InventuraTab({
       flushRef.current = null;
       hlavickaRef.current = null;
     };
-  }, [activeServiceId, nedostupne, prenacistInventury]);
+  }, [activeServiceId, nedostupne, prenacistInventury, dotahnoutPoVypadku]);
 
   /* Odchod ze záložky: co se ještě píše, se uloží hned. */
   useEffect(() => {

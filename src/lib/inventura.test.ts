@@ -13,6 +13,7 @@ import {
   protokolCsv,
   prubehInventury,
   rozdilPolozky,
+  slouciPoVypadku,
   souhrnInventury,
   type Inventura,
   type PolozkaInventury,
@@ -274,5 +275,23 @@ describe("protokol CSV", () => {
   it("název souboru z čísla inventury", () => {
     expect(nazevProtokolu(otevrena)).toBe("inventura-INV-2026-001.csv");
     expect(nazevProtokolu({ cislo: "", zahajenoAt: "2026-09-27T08:00:00Z" })).toBe("inventura-2026-09-27.csv");
+  });
+});
+
+describe("slouciPoVypadku", () => {
+  const nic = () => false;
+  it("dosadí, co mezitím napočítali ostatní", () => {
+    const a = polozka();
+    expect(slouciPoVypadku([{ ...a, napocitano: 5 }], [a], [a], nic)[0].napocitano).toBe(5);
+  });
+  it("počet zadaný během čtení ani čekající na síť nepřepíše", () => {
+    const a = polozka(), b = polozka({ napocitano: 2 });
+    const zadano = { ...a, napocitano: 7 };
+    const r = slouciPoVypadku([a, { ...b, napocitano: null }], [a, b], [zadano, b], (id) => id === b.id);
+    expect(r.map((p) => p.napocitano)).toEqual([7, 2]);
+  });
+  it("díl přidaný během čtení nezmizí, smazaný ano", () => {
+    const a = polozka(), smazany = polozka(), novy = polozka();
+    expect(slouciPoVypadku([a], [a, smazany], [a, smazany, novy], nic).map((p) => p.id)).toEqual([a.id, novy.id]);
   });
 });

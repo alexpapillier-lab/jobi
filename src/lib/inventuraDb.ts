@@ -14,6 +14,7 @@
 
 import { getSupabaseClient } from "./supabaseClient";
 import { fetchAllPages } from "./fetchAllPages";
+import { jenPoVypadku, odebirejZmeny } from "./zivyOdber";
 import { jeTrvalaChyba, neulozeneZmeny, ulozNaPozdeji } from "./frontaZapisu";
 import { jeChybaChybejicihoObjektu, type PoVysledek } from "./purchaseOrders";
 import { mapInventura, mapPolozka, mapSouhrn, type Inventura, type PolozkaInventury, type SouhrnInventury } from "./inventura";
@@ -178,26 +179,26 @@ export async function zapsatNapocitano(
 export function sledujInventury(
   serviceId: string,
   onRadek: (polozka: PolozkaInventury) => void,
-  onHlavicka: () => void
+  onHlavicka: () => void,
+  /** Po výpadku spojení nebo uspání telefonu: dočíst, co mezitím napočítali ostatní. */
+  poVypadku: () => void
 ): () => void {
-  const supabase = getSupabaseClient();
-  if (!supabase) return () => {};
-  const channel = supabase
-    .channel(`inventura:${serviceId}:${Math.random().toString(36).slice(2, 8)}`)
-    .on(
-      "postgres_changes" as any,
-      { event: "*", schema: "public", table: "inventory_stocktake_items", filter: `service_id=eq.${serviceId}` },
-      (payload: { new?: Record<string, unknown> }) => {
-        if (payload.new && payload.new.id) onRadek(mapPolozka(payload.new));
-      }
-    )
-    .on(
-      "postgres_changes" as any,
-      { event: "*", schema: "public", table: "inventory_stocktakes", filter: `service_id=eq.${serviceId}` },
-      () => onHlavicka()
-    )
-    .subscribe();
-  return () => {
-    void supabase.removeChannel(channel);
-  };
+  return odebirejZmeny(
+    `inventura:${serviceId}`,
+    (kanal) =>
+      kanal
+        .on(
+          "postgres_changes" as any,
+          { event: "*", schema: "public", table: "inventory_stocktake_items", filter: `service_id=eq.${serviceId}` },
+          (payload: { new?: Record<string, unknown> }) => {
+            if (payload.new && payload.new.id) onRadek(mapPolozka(payload.new));
+          }
+        )
+        .on(
+          "postgres_changes" as any,
+          { event: "*", schema: "public", table: "inventory_stocktakes", filter: `service_id=eq.${serviceId}` },
+          () => onHlavicka()
+        ),
+    jenPoVypadku(poVypadku)
+  );
 }
