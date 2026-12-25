@@ -78,3 +78,44 @@ it("výpadek databáze není neplatný odkaz", () => {
   expect(f).toMatch(/ticket lookup error:", error\);\s+throw new VypadekDatabaze/);
   expect(f).toMatch(/instanceof VypadekDatabaze\) return json\([^\n]+503\)/);
 });
+
+describe("výpadek čtení na veřejných adresách a u předplatného", () => {
+  const fn = (n: string) => zdroj(`supabase/functions/${n}/index.ts`);
+  it.each(["public-catalog", "public-inventory", "public-site"])("%s: výpadek je 503, ne „neexistuje“", (n) => {
+    const f = fn(n);
+    expect(f).toMatch(/if \(chybaServisu\) return docasne\(\);/);
+    expect(f.indexOf("if (chybaServisu)")).toBeLessThan(f.indexOf("if (!servis"));
+    expect(f).toMatch(/if \(chyba(Modulu|Naroku)\) return docasne\(\);/);
+  });
+  it("rezervace a objednávka nevzniknou bez opravy, modelu nebo ceny, které zákazník vybral", () => {
+    for (const f of [booking, objednavka]) {
+      expect(f).toMatch(/docasne = \(\) => json\([^\n]+503\)/);
+      expect(f.match(/if \(chyba(Oprav|Dph|Modelu|Ceniku)\) return docasne\(\);/g)?.length).toBeGreaterThanOrEqual(2);
+    }
+    expect(objednavka.indexOf("if (chybaCeniku)")).toBeLessThan(objednavka.indexOf("delete v.hodnoty[klicSloupce]"));
+  });
+  it.each(["api-orders", "api-write"])("%s: výpadek není neplatný token", (n) => {
+    const f = fn(n);
+    expect(f.indexOf("if (chybaZaznamu) return docasne()")).toBeGreaterThan(-1);
+    expect(f.indexOf("if (chybaZaznamu) return docasne()")).toBeLessThan(f.indexOf("if (!zaznam ||"));
+    expect(f).toContain("if (chybaServisu) return docasne()");
+  });
+  it("úprava modulu bez načtených původních hodnot nic nezapíše", () => {
+    const f = fn("entitlements-manage");
+    expect(f.indexOf("if (chybaExisting) return")).toBeGreaterThan(-1);
+    expect(f.indexOf("if (chybaExisting) return")).toBeLessThan(f.indexOf(".upsert("));
+  });
+  it("formulář při výpadku neřekne, že není k dispozici", () => {
+    for (const f of [booking, objednavka]) {
+      expect(f.match(/if \(servis === "vypadek"\) return json\([^\n]+503/g)?.length).toBe(2);
+      expect(f).toContain('zamceni.chyba ? "vypadek" : null');
+    }
+  });
+  it("předplatné: neověřený stav nezaloží druhé a neukončí to platné", () => {
+    const koupe = fn("billing-checkout");
+    expect(koupe.indexOf("if (chybaBilling) return zkusitZnovu()")).toBeGreaterThan(-1);
+    expect(koupe.indexOf("if (chybaBilling) return zkusitZnovu()")).toBeLessThan(koupe.indexOf('"/checkout/sessions"'));
+    expect(koupe).toContain("if (chybaPristupu) return zkusitZnovu()");
+    expect(fn("billing-webhook")).toMatch(/if \(chybaTed\) throw new ZapisError/);
+  });
+});

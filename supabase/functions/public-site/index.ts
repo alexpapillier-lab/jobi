@@ -8,7 +8,7 @@ import { nastaveniFormulare } from "../_shared/objednavky.ts";
 import { nastaveniZConfigu } from "../_shared/rezervaceServis.ts";
 import { sestavKatalog } from "../_shared/verejnyKatalog.ts";
 import { adresaWebu, normalizujWeb, prekazkaAdresyWebu, profilWebu, smiWebVen } from "../_shared/webServisu/nastaveni.ts";
-import { CESTA_MODELU, cspWebu, otiskSkriptu, sitemapWebu, strankyModelu, vykresliWeb } from "../_shared/webServisu/vykresli.ts";
+import { cspWebu, otiskSkriptu, sitemapWebu, strankyModelu, vykresliWeb } from "../_shared/webServisu/vykresli.ts";
 
 /**
  * Web servisu – hotová stránka v HTML. Bez přihlášení.
@@ -58,23 +58,28 @@ serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const svc = createClient(url, tajnyKlic()!);
 
-  const { data: servis } = await svc
+  const docasne = () => new Response("Web se teď nepodařilo načíst", { status: 503, headers: { ...cors, "Retry-After": "30" } });
+  const { data: servis, error: chybaServisu } = await svc
     .from("services")
     .select("id, name, active, vat_payer, default_vat_rate, prices_include_vat")
     .eq("public_slug", slug)
     .maybeSingle();
+  if (chybaServisu) return docasne();
   // Servis vypnutý majitelem aplikace web nemá (funkce jede pod service_role, hradba databáze se jí netýká).
   if (!servis || servis.active === false) return nenalezeno();
 
-  const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_stranky" });
+  const { data: narok, error: chybaNaroku } = await svc.rpc("has_entitlement", { p_service_id: servis.id, p_module: "web_stranky" });
+  if (chybaNaroku) return docasne();
   if (narok !== true) return nenalezeno();
 
   const { data: nast, error: chybaNast } = await svc.from("service_settings").select("config").eq("service_id", servis.id).maybeSingle();
-  if (chybaNast) return new Response("Web se teď nepodařilo načíst", { status: 503, headers: { ...cors, "Retry-After": "30" } });
+  if (chybaNast) return docasne();
   const config = (nast?.config && typeof nast.config === "object" ? nast.config : {}) as Record<string, unknown>;
   const web = normalizujWeb(config.web);
   if (!web.zverejneno) return nenalezeno();
-  const zamceno = (await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true })).zamceno;
+  const zamceni = await zamceniServisu(svc, servis.id, undefined, { bezLimitu: true });
+  if (zamceni.zamceno && zamceni.chyba) return docasne();
+  const zamceno = zamceni.zamceno;
   // Brána: pod tímhle řádkem se teprve čtou pobočky a ceník. Podmínky výš jsou
   // jen zkratky; rozhoduje tahle jedna funkce (testy v src/lib/webServisu.test.ts).
   if (!smiWebVen({ slug, servisExistuje: true, narok, web: config.web, zamceno })) return nenalezeno();

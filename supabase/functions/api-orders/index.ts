@@ -195,14 +195,18 @@ serve(async (req) => {
 
   const svc: Svc = createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!);
 
-  const { data: zaznam } = await svc
+  const { data: zaznam, error: chybaZaznamu } = await svc
     .from("api_tokens")
     .select("id, service_id, name, scopes, revoked_at")
     .eq("token_hash", await otisk(token))
     .maybeSingle();
   // Neplatný, odvolaný i token vypnutého servisu vracejí totéž.
+  // Výpadek databáze není neplatný token – napojení by se kvůli němu odpojilo.
+  const docasne = () => json({ error: "Token se teď nepodařilo ověřit, zkuste to za chvíli znovu" }, 503, { "Retry-After": "30" });
+  if (chybaZaznamu) return docasne();
   if (!zaznam || zaznam.revoked_at) return json({ error: "Neplatný token" }, 401);
-  const { data: servis } = await svc.from("services").select("active").eq("id", zaznam.service_id).maybeSingle();
+  const { data: servis, error: chybaServisu } = await svc.from("services").select("active").eq("id", zaznam.service_id).maybeSingle();
+  if (chybaServisu) return docasne();
   if (servis && (servis as { active?: boolean }).active === false) return json({ error: "Neplatný token" }, 401);
   const zamceni = await zamceniServisu(svc, zaznam.service_id);
   if (zamceni.zamceno) return json({ error: zamceni.duvod }, statusZamceni(zamceni));
@@ -210,7 +214,8 @@ serve(async (req) => {
   if (!((zaznam.scopes ?? []) as string[]).includes(ROZSAH)) return json({ error: `Token nemá rozsah ${ROZSAH}` }, 403);
   const modul = modulProRozsah(ROZSAH);
   const { data: maNarok, error: chybaNaroku } = await svc.rpc("has_entitlement", { p_service_id: zaznam.service_id, p_module: modul });
-  if (chybaNaroku || maNarok !== true) return json({ error: `${NAZEV_MODULU[modul]} není pro tento servis aktivní.` }, 403);
+  if (chybaNaroku) return docasne();
+  if (maNarok !== true) return json({ error: `${NAZEV_MODULU[modul]} není pro tento servis aktivní.` }, 403);
 
   // Limit i pro chybné požadavky – jinak by se dalo zkoušet donekonečna.
   const { data: pocet, error: chybaLimitu } = await svc.rpc("zapocitej_udalost", { p_kanal: "api-orders", p_klic: zaznam.id });

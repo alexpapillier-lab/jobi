@@ -63,7 +63,7 @@ serve(async (req) => {
   );
 
   // Hledá se podle otisku, samotný token v databázi není.
-  const { data: zaznam } = await svc
+  const { data: zaznam, error: chybaZaznamu } = await svc
     .from("api_tokens")
     .select("id, service_id, scopes, revoked_at")
     .eq("token_hash", await otisk(token))
@@ -71,12 +71,16 @@ serve(async (req) => {
 
   // Neplatný a odvolaný token vracejí totéž – ať se nedá zjišťovat,
   // který token existoval.
+  // Výpadek databáze není neplatný token – napojení by se kvůli němu odpojilo.
+  const docasne = () => json({ error: "Token se teď nepodařilo ověřit, zkuste to za chvíli znovu" }, 503, { "Retry-After": "30" });
+  if (chybaZaznamu) return docasne();
   if (!zaznam || zaznam.revoked_at) return json({ error: "Neplatný token" }, 401);
 
   // Vypnutý servis (Owner → deaktivovat) nesmí přes API zapisovat. Edge funkce
   // jede pod service_role, takže se jí databázová hradba netýká; odpověď je
   // stejná jako u neplatného tokenu, ať se navenek nepozná, co je vypnuté.
-  const { data: servis } = await svc.from("services").select("active").eq("id", zaznam.service_id).maybeSingle();
+  const { data: servis, error: chybaServisu } = await svc.from("services").select("active").eq("id", zaznam.service_id).maybeSingle();
+  if (chybaServisu) return docasne();
   if (servis && (servis as { active?: boolean }).active === false) return json({ error: "Neplatný token" }, 401);
   // Konec předplatného nebo servis nad limitem tarifu: token nezapisuje.
   const zamceni = await zamceniServisu(svc, zaznam.service_id);
@@ -99,7 +103,8 @@ serve(async (req) => {
     let ma = naroky.get(modul);
     if (ma === undefined) {
       const { data, error } = await svc.rpc("has_entitlement", { p_service_id: zaznam.service_id, p_module: modul });
-      ma = !error && data === true;
+      if (error) return docasne();
+      ma = data === true;
       naroky.set(modul, ma);
     }
     if (!ma) return json({ error: `${NAZEV_MODULU[modul]} není pro tento servis aktivní.` }, 403);
@@ -277,11 +282,12 @@ serve(async (req) => {
     chyby.push(...ch);
     const p = pocty();
     // Sklady servisu se načtou jednou, ne u každé položky.
-    const { data: sklady } = await svc.from("inventory_warehouses").select("id, name, is_default").eq("service_id", sid).order("order_index");
+    const { data: sklady, error: chybaSkladu } = await svc.from("inventory_warehouses").select("id, name, is_default").eq("service_id", sid).order("order_index");
     const seznamSkladu = (sklady ?? []) as { id: string; name: string; is_default: boolean }[];
     const vychoziSkladId = seznamSkladu.find((w) => w.is_default)?.id ?? seznamSkladu[0]?.id ?? null;
     const zapisStock = async (productIds: string[], stock: number, sklad: string | undefined, prefix: string): Promise<boolean> => {
       const cil = sklad ? seznamSkladu.find((w) => w.id === sklad || w.name === sklad)?.id ?? null : vychoziSkladId;
+      if (chybaSkladu) { chyby.push(`${prefix}: sklady se nepodařilo načíst, zkuste to znovu`); return false; }
       if (!cil) { chyby.push(`${prefix}: sklad „${sklad ?? "výchozí"}“ neexistuje`); return false; }
       for (const pid of productIds) {
         // Nula znamená smazat řádek, ne uložit nulu – stejně jako v aplikaci.
