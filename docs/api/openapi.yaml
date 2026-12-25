@@ -168,7 +168,9 @@ paths:
         zakládat a přejmenovávat; mazání katalogu zůstává v aplikaci, protože
         kaskádou odnese modely i opravy. Vazby (`category_id`, `model_ids`,
         `product_ids`, `brand_id`) se přijmou jen na záznamy téhož servisu,
-        cizí id se vynechá a oznámí v `errors`. Nová id jsou v `created_ids`.
+        cizí id se vynechá a oznámí v `errors`. Když v seznamu není žádné platné
+        id, dosavadní vazby zůstanou; smaže je jen výslovně prázdný seznam.
+        Nová id jsou v `created_ids`.
 
         Pořadí zpracování: brands → categories → models → repairs → products.
         Limit 30 zápisů za minutu na token.

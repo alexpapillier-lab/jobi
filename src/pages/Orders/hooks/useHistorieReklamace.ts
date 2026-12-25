@@ -3,6 +3,7 @@
  * Vyneseno z Orders.tsx beze změny obsahu; názvy stavů zůstávají.
  */
 import { useEffect, useState } from "react";
+import { srozumitelnaChyba } from "../../../lib/srozumitelnaChyba";
 import { supabase } from "../../../lib/supabaseClient";
 import { useAuth } from "../../../auth/AuthProvider";
 import { autorProOstatni } from "../../../lib/rootOwner";
@@ -46,7 +47,7 @@ export function useHistorieReklamace(claimHistoryModalOpen: boolean, detailClaim
         );
       } catch (err) {
         console.error("[Orders] claim history load error", err);
-        setClaimHistoryError(err instanceof Error ? err.message : tr("Nelze načíst historii"));
+        setClaimHistoryError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Nelze načíst historii"));
         setClaimHistoryEntries([]);
       } finally {
         setClaimHistoryLoading(false);

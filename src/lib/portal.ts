@@ -342,12 +342,13 @@ export async function sendPortalSms(params: { serviceId: string; to: string; bod
     body: JSON.stringify({ service_id: params.serviceId, to: params.to, body: params.body, ticket_id: params.ticketId, idempotency_key: klicOdeslani(otisk) }),
   });
   const raw = await res.text();
-  let data: { error?: string } = {};
+  let data: { error?: string; odeslano?: boolean } = {};
   try {
     if (raw) data = JSON.parse(raw);
   } catch {
     // tělo není JSON – rozhoduje HTTP status
   }
-  if (!res.ok || data.error) throw new Error(data.error ?? tr("SMS se nepodařilo odeslat"));
+  // `odeslano` i při chybě: zpráva odešla, jen se neuložila do chatu.
+  if (!data.odeslano && (!res.ok || data.error)) throw new Error(data.error ?? tr("SMS se nepodařilo odeslat"));
   odeslaniPotvrzeno(otisk);
 }

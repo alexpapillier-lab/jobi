@@ -82,7 +82,7 @@ serve(async (req) => {
     }
     if (messageBody.length > SMS_MAX_BODY_LENGTH) {
       return new Response(
-        JSON.stringify({ error: "Message too long (max 1600 characters)" }),
+        JSON.stringify({ error: `Zpráva je příliš dlouhá (nejvýš ${SMS_MAX_BODY_LENGTH} znaků).` }),
         { status: 400, headers: jsonHeaders }
       );
     }
@@ -101,8 +101,7 @@ serve(async (req) => {
     if (phoneErr || !phoneRow) {
       return new Response(
         JSON.stringify({
-          error: "SMS not activated or no access to this service",
-          detail: phoneErr?.message ?? "Ensure SMS is enabled and you are a member of the service.",
+          error: "SMS nejsou v tomto servisu zapnuté, nebo k němu nemáte přístup.",
         }),
         { status: 403, headers: jsonHeaders }
       );
@@ -190,7 +189,7 @@ serve(async (req) => {
     if (!accountSid || !authToken) {
       await zapisChybu(svc, "sms-send", "konfigurace", "Chybí přístup k Twiliu (secrets).", { serviceId, userId: userRes.user.id });
       return new Response(
-        JSON.stringify({ error: "SMS not configured" }),
+        JSON.stringify({ error: "Odesílání SMS teď není dostupné, ozvěte se podpoře jobi." }),
         { status: 503, headers: jsonHeaders }
       );
     }
@@ -346,7 +345,7 @@ serve(async (req) => {
         await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, phoneRow.twilio_number, to, vazba, null);
         await zapisChybu(svc, "sms-send", "konverzace", "Konverzaci se nepodařilo založit.", { serviceId, userId: userRes.user.id, detail: { kod: insertConvErr?.code } });
         return new Response(
-          JSON.stringify({ error: "Failed to create conversation", detail: insertConvErr?.message }),
+          JSON.stringify({ error: "Zpráva neodešla: konverzaci se nepodařilo založit. Zkuste to prosím znovu." }),
           { status: 500, headers: jsonHeaders }
         );
       }
@@ -375,28 +374,19 @@ serve(async (req) => {
       if (jeOdhlaseniTwilio(code)) {
         return new Response(JSON.stringify({ error: HLASKA_ODHLASENO, code: "odhlaseno" }), { status: 409, headers: jsonHeaders });
       }
-      const more = String(odeslani.data?.message ?? odeslani.data?.more_info ?? "");
       if (code === 21211) {
         return new Response(
-          JSON.stringify({ error: "Invalid phone number", detail: more }),
+          JSON.stringify({ error: "Telefonní číslo není platné.", code }),
           { status: 400, headers: jsonHeaders }
         );
       }
       // Odhlášení (409) a neplatné číslo (400) jsou běžný provoz, tohle už ne.
       await zapisChybu(svc, "sms-send", "twilio", "Twilio zprávu odmítl.", { serviceId, userId: userRes.user.id, detail: { status: odeslani.httpStatus, kod: typeof code === "number" ? code : undefined } });
-      const detail = odeslani.zprava;
-      let detailWithHint = detail;
-      if (String(more).includes("current combination") && (String(more).includes("To") || String(more).includes("From"))) {
-        const fromIsUs = /^\+?1\d/.test(phoneRow.twilio_number?.trim() ?? "");
-        const toIsCz = to.startsWith("+420");
-        if (fromIsUs && toIsCz) {
-          detailWithHint = `${detail}\n\nPokud na jiná česká čísla odesílání funguje, problém může být u tohoto konkrétního čísla (opt-out, typ linky, operátor). Pokud nefunguje na žádné +420, potřebuješ české Twilio číslo (viz docs/SMS_TWILIO_SECRETS.md).`;
-        }
-      }
+      // Text od Twilia je anglicky a pro správce – zůstává u rezervace a v logu, obsluze stačí kód.
+      console.error("[sms-send] Twilio odmítl:", odeslani.httpStatus, code ?? "bez kódu");
       return new Response(
         JSON.stringify({
-          error: "Twilio error",
-          detail: detailWithHint,
+          error: `Operátor zprávu odmítl${typeof code === "number" ? ` (kód ${code})` : ""}. Zkontrolujte číslo zákazníka nebo mu zavolejte.`,
           code,
         }),
         { status: 502, headers: jsonHeaders }
@@ -424,8 +414,9 @@ serve(async (req) => {
       await zapisChybu(svc, "sms-send", "ulozeni", "SMS odešla, ale neuložila se do chatu.", { serviceId, userId: userRes.user.id, detail: { kod: msgErr.code } });
       return new Response(
         JSON.stringify({
-          error: "Message sent but failed to save locally",
-          detail: msgErr.message,
+          // `odeslano`: klient text nevrátí do pole, jinak by ho obsluha poslala podruhé.
+          error: "SMS zákazníkovi odešla, jen se neuložila do chatu. Neposílejte ji znovu.",
+          odeslano: true,
           twilio_sid: twilioSid,
         }),
         { status: 500, headers: jsonHeaders }
@@ -442,13 +433,14 @@ serve(async (req) => {
       { status: 200, headers: jsonHeaders }
     );
   } catch (e) {
+    console.error("[sms-send]", e);
     await zapisChybu(
       createClient(Deno.env.get("SUPABASE_URL")!, tajnyKlic()!),
       "sms-send", "vyjimka", "Neočekávaná chyba při odesílání SMS.",
       { detail: { kod: e instanceof Error ? e.name : undefined } },
     );
     return new Response(
-      JSON.stringify({ error: "Internal error", detail: String(e) }),
+      JSON.stringify({ error: "Internal error" }),
       { status: 500, headers: jsonHeaders }
     );
   }

@@ -513,11 +513,18 @@ export function SmsChat({
         }),
       });
       const raw = await res.text();
-      let data: { error?: string; detail?: string; uncertain?: boolean; message_id?: string; conversation_id?: string; status?: string | null } = {};
+      let data: { error?: string; detail?: string; uncertain?: boolean; odeslano?: boolean; message_id?: string; conversation_id?: string; status?: string | null } = {};
       try {
         if (raw) data = JSON.parse(raw);
       } catch {
         if (!res.ok) data = { error: raw || `HTTP ${res.status}` };
+      }
+      if (data.odeslano && data.error) {
+        // Zpráva odešla, jen se neuložila: zůstane v chatu a do pole se nevrací, ať ji zákazník nedostane dvakrát.
+        odeslaniPotvrzeno(otisk);
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, pending: false } : m)));
+        showToast(data.error, "error");
+        return;
       }
       if (!res.ok) {
         // Nejisté odeslání: varování „možná odešla“ je důležitější než technický detail.

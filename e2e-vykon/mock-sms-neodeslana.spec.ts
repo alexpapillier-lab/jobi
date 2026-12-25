@@ -1,11 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { pripojBackend, vytvorData } from "./mock/backend";
 
 /** Neodeslaná SMS se vrátí do pole a nepřepíše další zprávu, kterou mezitím někdo píše. */
 const KONV = "abababab-0000-4000-8000-000000000001";
 const TEL = "+420700111222";
 
-test("neodeslaná SMS nepřepíše rozepsanou další zprávu", async ({ page }) => {
+/** Otevře konverzaci; `odpoved` je to, co na odeslání vrátí server. */
+async function otevriKonverzaci(page: Page, odpoved: () => Promise<{ status: number; body: string }>) {
   const data = vytvorData(5) as Record<string, Record<string, unknown>[]>;
   const service_id = data.services[0].id;
   const zprava = (n: number, body: string) => ({
@@ -20,12 +21,9 @@ test("neodeslaná SMS nepřepíše rozepsanou další zprávu", async ({ page })
     status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" },
     body: JSON.stringify([{ ...data.sms_conversations[0], zobrazene_jmeno: "Jana Zkušební", customer_id: null, ticket_code: null, ticket_status: null, ticket_zarizeni: null, posledni_text: "Dobrý den", posledni_smer: "inbound", posledni_at: new Date().toISOString(), posledni_stav: null, posledni_chyba: null, neprectene: 0 }]),
   }));
-  let uvolni = () => {};
-  const cekej = new Promise<void>((ok) => { uvolni = ok; });
   await page.route("**/functions/v1/sms-send", async (r) => {
     if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
-    await cekej;
-    return r.fulfill({ status: 502, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: '{"error":"Operátor neodpovídá."}' });
+    return r.fulfill({ ...(await odpoved()), headers: { "access-control-allow-origin": "*", "content-type": "application/json" } });
   });
   const prejdi = (kam: string) => page.evaluate((d) => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: d } })), kam);
 
@@ -38,7 +36,13 @@ test("neodeslaná SMS nepřepíše rozepsanou další zprávu", async ({ page })
   await page.getByTestId("sms-konverzace").first().click();
   const stranka = page.locator('[data-tour="page-sms"]');
   await expect(stranka.getByText("Dobrý den").last()).toBeVisible();
-  const pole = stranka.locator("textarea").last();
+  return { stranka, pole: stranka.locator("textarea").last() };
+}
+
+test("neodeslaná SMS nepřepíše rozepsanou další zprávu", async ({ page }) => {
+  let uvolni = () => {};
+  const cekej = new Promise<void>((ok) => { uvolni = ok; });
+  const { pole } = await otevriKonverzaci(page, async () => { await cekej; return { status: 502, body: '{"error":"Operátor neodpovídá."}' }; });
   await pole.fill("První zpráva");
   await page.keyboard.press("Enter");
   await expect(pole).toHaveValue("");
@@ -46,4 +50,14 @@ test("neodeslaná SMS nepřepíše rozepsanou další zprávu", async ({ page })
   uvolni();
   await expect(page.getByText("Operátor neodpovídá.").first()).toBeVisible();
   await expect(pole).toHaveValue("První zpráva\nDruhá zpráva");
+});
+
+test("SMS, která odešla a jen se neuložila, se do pole nevrací", async ({ page }) => {
+  const hlaska = "SMS zákazníkovi odešla, jen se neuložila do chatu. Neposílejte ji znovu.";
+  const { stranka, pole } = await otevriKonverzaci(page, async () => ({ status: 500, body: JSON.stringify({ error: hlaska, odeslano: true }) }));
+  await pole.fill("Hotovo, přijďte");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(hlaska).first()).toBeVisible();
+  await expect(pole).toHaveValue("");
+  await expect(stranka.getByText(/^Hotovo, prijdte/).first()).toBeVisible();
 });

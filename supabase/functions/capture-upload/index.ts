@@ -92,7 +92,9 @@ serve(async (req) => {
     }
 
     const isDraftToken = row.ticket_id === null;
-    if (!isDraftToken && ticketId !== row.ticket_id) {
+    // Odkaz z rozepsaného příjmu (`ticket=draft`) platí i po uložení: převedl se na založenou zakázku.
+    const odkazPrijmu = ticketId === "draft";
+    if (!isDraftToken && !odkazPrijmu && ticketId !== row.ticket_id) {
       return new Response(
         JSON.stringify({ error: "Neplatný odkaz pro tuto zakázku. Naskenujte QR kód znovu v aplikaci jobi." }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -168,7 +170,7 @@ serve(async (req) => {
     const pripona = PRIPONY[mime] ?? "jpg";
     const path = isDraftToken
       ? `${serviceId}/draft/${row.id}/${uuid}.${pripona}`
-      : `${serviceId}/${ticketId}/${uuid}.${pripona}`;
+      : `${serviceId}/${row.ticket_id}/${uuid}.${pripona}`;
 
     const { error: uploadErr } = await svc.storage
       .from(BUCKET)
@@ -191,40 +193,19 @@ serve(async (req) => {
     const { data: urlData } = svc.storage.from(BUCKET).getPublicUrl(path);
     const photoUrl = urlData.publicUrl;
 
-    if (isDraftToken) {
-      const { error: insertErr } = await svc.from("draft_capture_photos").insert({
-        capture_token_id: row.id,
-        photo_url: photoUrl,
-      });
-      if (insertErr) {
-        console.error("[capture-upload] draft_capture_photos insert error:", insertErr);
-        return new Response(
-          JSON.stringify({ error: "Nepodařilo se uložit fotku." }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      return new Response(
-        JSON.stringify({ ok: true }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    const isBefore = scope === "before";
-
-    /* Připojení jedním zápisem v databázi, ne načtením a přepsáním pole.
-       Technik na telefonu vybere víc fotek najednou, požadavky běží souběžně
-       a poslední přepis by ostatní fotky z pole vymazal – soubor by v úložišti
-       zůstal, ale zakázka by o něm nevěděla. */
-    const { error: updateErr } = await svc.rpc("pridej_fotku_zakazky", {
-      p_ticket_id: ticketId,
+    /* Připojení jedním zápisem v databázi pod zámkem odkazu. Technik posílá
+       víc fotek souběžně a kolega mezitím může uložit příjem: fotka pak jde
+       rovnou k založené zakázce, ne ke konceptu, který už neexistuje. */
+    const { error: updateErr } = await svc.rpc("capture_pridej_fotku", {
+      p_token_id: row.id,
       p_url: photoUrl,
-      p_pred: isBefore,
+      p_pred: odkazPrijmu || scope === "before",
     });
 
     if (updateErr) {
       console.error("[capture-upload] update error:", updateErr);
       return new Response(
-        JSON.stringify({ error: "Nepodařilo se přidat fotku k zakázce." }),
+        JSON.stringify({ error: "Fotku se nepodařilo uložit. Zkuste ji poslat znovu." }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

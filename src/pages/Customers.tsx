@@ -1,4 +1,5 @@
 import { jenPoVypadku, odebirejZmeny } from "../lib/zivyOdber";
+import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { useEffect, useMemo, useState, useCallback, useDeferredValue, useRef } from "react";
 import { useStrankaAktivni } from "../lib/strankaAktivni";
@@ -251,7 +252,7 @@ export default function Customers({
         if (zruseno) return;
         console.error("[Customers] Error loading customers:", err);
         if (tise) return;
-        setCustomersError(err instanceof Error ? err.message : tr("Neznámá chyba při načítání zákazníků"));
+        setCustomersError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Neznámá chyba při načítání zákazníků"));
         setCustomers([]);
       } finally {
         if (!zruseno) setCustomersLoading(false);

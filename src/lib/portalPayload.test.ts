@@ -788,6 +788,33 @@ describe("vlastní pole zařízení v portálu", () => {
 // Rozhodnutí o nabídce, která se mezitím změnila
 // ---------------------------------------------------------------------------
 
+describe("neschválená nabídka u uzavřené zakázky", () => {
+  const stav = (key: string, label: string, is_final = true) => ({ key, label, bg: null, fg: null, is_final });
+  const nabidka = (st: ReturnType<typeof stav>, quote_status = "sent") => sestavPayload(zdroje({ ticket: zakazka({ quote_status }), stav: st })).ticket.quote;
+
+  it("po vydání nebo stornu se zákazníkovi neukáže", () => {
+    for (const s of [stav("issued", "Vydáno"), stav("cancelled", "Stornováno")]) {
+      expect(nabidka(s)).toEqual({ amount: null, items: [], note: null, status: "none", sentAt: null, decidedAt: null });
+    }
+  });
+
+  it("u rozdělané zakázky a u „Dokončeno“, které čeká na vyzvednutí, zůstává", () => {
+    expect(nabidka(stav("repair", "V opravě", false)).status).toBe("sent");
+    expect(nabidka(stav("completed", "Dokončeno")).status).toBe("sent");
+  });
+
+  it("rozhodnutá nabídka je vidět i po vydání", () => {
+    expect(nabidka(stav("issued", "Vydáno"), "approved").status).toBe("approved");
+  });
+
+  it("funkce rozhodnutí odmítne dřív, než ho zapíše", () => {
+    const kod = readFileSync(join(process.cwd(), PORTAL), "utf8");
+    const kontrola = kod.indexOf("if (nabidkaPropadla(");
+    expect(kontrola).toBeGreaterThan(0);
+    expect(kontrola).toBeLessThan(kod.indexOf("quote_status: nextStatus"));
+  });
+});
+
 describe("nabidkaSeZmenila – zákazník rozhoduje o tom, co viděl", () => {
   const zakazka = { quote_amount: "5000.00", quote_sent_at: "2026-12-09T12:31:00.000000+00:00" };
 

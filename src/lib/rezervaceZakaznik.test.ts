@@ -106,6 +106,9 @@ describe("B3 – připomínka den předem", () => {
     expect(zabrani).toBeLessThan(f.indexOf("resendFetch("));
     expect(zabrani).toBeLessThan(f.indexOf("await posliSms(svc"));
     expect(f).toContain("servis.nastaveni.pripominka");
+    // Servisy s vypnutou připomínkou nesmí zaplnit strop jednoho běhu.
+    expect(f.indexOf('.in("service_id", servisyId)')).toBeGreaterThan(-1);
+    expect(f.indexOf('.in("service_id", servisyId)')).toBeLessThan(f.indexOf(".limit(MAX_NA_BEH)"));
     expect(f).toContain('druh: "rezervace"');
     expect(f).toContain('p_ucel: "servisni"');
   });
