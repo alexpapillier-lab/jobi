@@ -193,7 +193,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
     const prave = otevreno && !bylOtevreny.current;
     bylOtevreny.current = otevreno;
     const kde = document.activeElement;
-    if (!prave || kde?.closest("[data-chat-panel], input, textarea, select, [contenteditable]")) return;
+    if (!prave || kde?.closest?.("[data-chat-panel], input, textarea, select, [contenteditable]")) return;
     panelRef.current?.focus({ preventScroll: true });
   }, [otevreno]);
   const setOtevreno = useCallback((v: boolean) => {

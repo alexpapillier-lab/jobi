@@ -57,7 +57,7 @@ export function DetailServisu({ id, zalozka, souhrn, data, servisy, obnov, cesta
   // Klávesy J / K = další / předchozí servis v posledním (filtrovaném) seznamu.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.closest("input, textarea, select, dialog, [contenteditable]")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.closest?.("input, textarea, select, dialog, [contenteditable]")) return;
       if (e.key !== "j" && e.key !== "k") return;
       const o = sousede(id);
       const cil = e.key === "j" ? o?.dalsi : o?.predchozi;
