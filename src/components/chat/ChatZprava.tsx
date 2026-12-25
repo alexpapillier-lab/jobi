@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
-import { EMOJI_REAKCI, formatCasZpravy, inicialy, otevriZminku, rozdelTextPodleZminek, type Zminka, type ZpravaChatu } from "../../lib/chat";
+import { EMOJI_REAKCI, formatCasZpravy, inicialy, otevriZakazkuPodleKodu, otevriZminku, rozdelCislaZakazek, rozdelTextPodleZminek, type Zminka, type ZpravaChatu } from "../../lib/chat";
 import { EditIcon, PinIcon, SmileIcon, TrashIcon, XIcon } from "../icons";
+import { showToast } from "../Toast";
 import { Znak } from "../Znak";
 import { ChatPriloha } from "./ChatPriloha";
 import { tr } from "../../i18n/preklad";
@@ -12,12 +13,28 @@ import { tr } from "../../i18n/preklad";
  * lib/chat.ts). Klik na zakázku/zákazníka jde přes `otevriZminku` tamtéž.
  */
 
-export function TextSeZminkami({ text, mentions, moje }: { text: string; mentions: Zminka[]; moje: boolean }) {
+export function TextSeZminkami({ text, mentions, moje, serviceId }: { text: string; mentions: Zminka[]; moje: boolean; serviceId: string }) {
   const casti = rozdelTextPodleZminek(text, mentions);
   return (
     <>
       {casti.map((c, i) => {
-        if (c.typ === "text") return <span key={i}>{c.text}</span>;
+        if (c.typ === "text") {
+          return (
+            <span key={i}>
+              {rozdelCislaZakazek(c.text).map((t, j) => t.kod ? (
+                <button
+                  key={j}
+                  type="button"
+                  title={tr("Otevřít zakázku")}
+                  onClick={() => void otevriZakazkuPodleKodu(serviceId, t.kod!).then((chyba) => { if (chyba) showToast(chyba, "error"); })}
+                  style={{ border: "none", background: "none", padding: 0, font: "inherit", lineHeight: "inherit", color: "inherit", textDecoration: "underline", cursor: "pointer", display: "inline" }}
+                >
+                  {t.text}
+                </button>
+              ) : t.text)}
+            </span>
+          );
+        }
         const klikaci = c.zminka.typ !== "clen";
         const styl: CSSProperties = {
           fontWeight: 700,
@@ -175,7 +192,7 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
             <i style={{ opacity: 0.75 }}>{tr("Zpráva smazána")}</i>
           ) : (
             <>
-              {z.text && <TextSeZminkami text={z.text} mentions={z.mentions} moje={moje} />}
+              {z.text && <TextSeZminkami text={z.text} mentions={z.mentions} moje={moje} serviceId={z.serviceId} />}
               {z.attachments.map((p) => (
                 <ChatPriloha key={p.path} priloha={p} moje={moje} />
               ))}

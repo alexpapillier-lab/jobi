@@ -662,7 +662,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800 }}>{tr("Připnuto · {jmeno}", { jmeno: jmenoOdesilatele(chat.pripnuta.senderId) })}</div>
                   <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
-                    <TextSeZminkami text={chat.pripnuta.text || nahledZpravy(chat.pripnuta)} mentions={chat.pripnuta.mentions} moje={false} />
+                    <TextSeZminkami text={chat.pripnuta.text || nahledZpravy(chat.pripnuta)} mentions={chat.pripnuta.mentions} moje={false} serviceId={chat.pripnuta.serviceId} />
                   </div>
                 </div>
                 {jeSpravce && (

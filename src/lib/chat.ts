@@ -218,6 +218,36 @@ export function rozdelTextPodleZminek(text: string, mentions: readonly Zminka[] 
   return casti;
 }
 
+/**
+ * Čísla zakázek napsaná rukou (bez výběru z našeptávače), třeba „mrkni na IRP26000050“.
+ * Jestli zakázka existuje, se zjistí až po kliknutí (`otevriZakazkuPodleKodu`).
+ */
+export function rozdelCislaZakazek(text: string): { text: string; kod: string | null }[] {
+  const casti: { text: string; kod: string | null }[] = [];
+  let pozice = 0;
+  for (const m of text.matchAll(/#?([A-Z]{2,5}\d{7,10})(?![\p{L}\p{N}_-])/gu)) {
+    // Uprostřed slova nebo adresy to číslo zakázky není. Bez „lookbehind“ – starší Safari ho nezná a nespustilo by se nic.
+    if (m.index > 0 && /[\p{L}\p{N}/=._-]/u.test(text[m.index - 1])) continue;
+    if (m.index > pozice) casti.push({ text: text.slice(pozice, m.index), kod: null });
+    casti.push({ text: m[0], kod: m[1] });
+    pozice = m.index + m[0].length;
+  }
+  if (pozice < text.length) casti.push({ text: text.slice(pozice), kod: null });
+  return casti;
+}
+
+/** Otevře zakázku podle čísla. Vrací text chyby, nebo null. */
+export async function otevriZakazkuPodleKodu(serviceId: string, kod: string): Promise<string | null> {
+  const k = klient();
+  if (!k) return tr("Databáze není dostupná");
+  const { data, error } = await k.from("tickets").select("id").eq("service_id", serviceId).eq("code", kod).is("deleted_at", null).limit(1);
+  if (error) return tr("Zakázku se nepodařilo otevřít, zkuste to znovu.");
+  const id = (data as { id: string }[] | null)?.[0]?.id;
+  if (!id) return tr("Zakázka {kod} v servisu není.", { kod });
+  otevriZminku({ typ: "zakazka", id, popis: kod });
+  return null;
+}
+
 /** Zmínky, které v textu ještě jsou – uživatel je mohl před odesláním smazat. */
 export function zminkyVTextu(text: string, mentions: readonly Zminka[]): Zminka[] {
   const vysledek: Zminka[] = [];
