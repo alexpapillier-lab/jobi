@@ -95,10 +95,12 @@ serve(async (req) => {
   const r = data as Radek | null;
   if (!r) return json({ error: "Odkaz je neplatný. Rezervaci možná servis mezitím smazal." }, 404);
 
-  const [{ data: servisRow }, { data: nast }] = await Promise.all([
+  const [{ data: servisRow, error: chybaServisu }, { data: nast, error: chybaNastaveni }] = await Promise.all([
     svc.from("services").select("name, active").eq("id", r.service_id).maybeSingle(),
     svc.from("service_settings").select("config").eq("service_id", r.service_id).maybeSingle(),
   ]);
+  // Bez nastavení by se nabídla výchozí otevírací doba a šel by vybrat zavřený den.
+  if (chybaServisu || chybaNastaveni) return json({ error: "Něco se nepovedlo. Zkuste to prosím za chvíli znovu." }, 500);
   const config = ((nast as { config?: unknown } | null)?.config ?? {}) as Record<string, unknown>;
   const servis = kontaktZConfigu(config, (servisRow as { name?: unknown } | null)?.name);
   const nastaveni = nastaveniZConfigu(config.rezervace);
