@@ -237,7 +237,7 @@ test("kontrola po opravě zadaná při výpadku se neztratí", async ({ page }) 
   await zavriDetail(page);
 });
 
-test("cenová nabídka odeslaná při výpadku se uloží sama", async ({ page }) => {
+test("cenová nabídka při výpadku: rozpis se uloží sám, odeslat ji musí obsluha", async ({ page }) => {
   test.setTimeout(180_000);
   await prihlasSe(page);
   await otevriZakazku(page);
@@ -267,6 +267,14 @@ test("cenová nabídka odeslaná při výpadku se uloží sama", async ({ page }
   await page.reload();
   await expect(page.getByRole("button", { name: "+ Nová zakázka" })).toBeVisible({ timeout: 45_000 });
   await otevriZakazku(page);
+  /* Dopsal se rozpis, ne odeslání: zákazník o nabídce neví (zpráva jde až po
+     uložení), takže se nesmí tvářit jako odeslaná. Odešle ji až obsluha. */
+  await rozbalSekci(page, "Zákaznický portál");
+  await expect(page.getByLabel(`Cena položky ${nazev}`)).toHaveValue(/1\s?490/, { timeout: 20_000 });
+  await expect(page.getByText(/Čeká na schválení/)).toHaveCount(0);
+  // Z testu nesmí odejít skutečná (placená) zpráva.
+  await page.route(/\/functions\/v1\/sms/, (route) => route.abort());
+  await page.getByRole("button", { name: "Poslat ke schválení" }).click();
   await expect(page.getByText(/Čeká na schválení/).first()).toBeVisible({ timeout: 20_000 });
   await zavriDetail(page);
 });

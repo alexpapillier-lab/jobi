@@ -270,6 +270,7 @@ main { padding: 12px 16px 8px; }
 .ask-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulz 1.6s ease-in-out infinite; }
 @keyframes pulz { 50% { opacity: 0.35; } }
 .quote-amount { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.quote-discount { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--muted); }
 .quote-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .quote-total span:first-child { font-size: 15px; font-weight: 600; color: var(--muted); }
 .quote-note {

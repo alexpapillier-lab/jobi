@@ -70,9 +70,8 @@ serve(async (req) => {
       .select("id, service_id")
       .eq("token", token)
       .is("ticket_id", null)
-      // Platnost se kontroluje i tady; `capture-upload` to dělá, tyhle dvě
-      // funkce ne, takže odkaz na focení platil, dokud ho někdo nesmazal.
-      .gt("expires_at", new Date().toISOString())
+      // Platnost omezuje nahrávání (`capture-upload`). Tady je přihlášený člen
+      // servisu a fotky už existují: příjem delší než 15 minut o ně přicházel.
       .single();
 
     if (tokenErr || !tokenRow) {
@@ -119,11 +118,20 @@ serve(async (req) => {
       );
     }
 
-    const { data: draftPhotos } = await svc
+    const { data: draftPhotos, error: fotkyErr } = await svc
       .from("draft_capture_photos")
       .select("photo_url")
       .eq("capture_token_id", tokenRow.id)
       .order("created_at", { ascending: true });
+
+    // Bez téhle kontroly by se nenačtené fotky o pár řádků níž smazaly.
+    if (fotkyErr) {
+      console.error("[capture-claim-draft] čtení fotek:", fotkyErr);
+      return new Response(
+        JSON.stringify({ error: "Fotky se nepodařilo načíst." }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     const urls = (draftPhotos ?? []).map((r: { photo_url: string }) => r.photo_url);
 

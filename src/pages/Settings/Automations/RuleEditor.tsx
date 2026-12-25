@@ -276,7 +276,7 @@ export function RuleEditor({
     ? (draft.id ? "Upravit rychlou odpověď" : "Nová rychlá odpověď")
     : (draft.id ? "Upravit pravidlo" : "Nové pravidlo");
   const errors = validateDraft(draft);
-  const repeating = draft.triggerType === "status_age" && !!draft.repeatValue.trim();
+  const repeating = draft.triggerType === "status_age" && draft.actionType !== "add_fee" && !!draft.repeatValue.trim();
 
   const submit = () => {
     setTouched(true);
@@ -348,9 +348,9 @@ export function RuleEditor({
                 <Field label="Déle než">
                   <HoursInput value={draft.afterValue} unit={draft.afterUnit} onValue={(v) => set("afterValue", v)} onUnit={(u) => set("afterUnit", u)} placeholder="3" />
                 </Field>
-                <Field label="Opakovat každých" hint="Prázdné = spustí se jen jednou.">
+                {draft.actionType !== "add_fee" && <Field label="Opakovat každých" hint="Prázdné = spustí se jen jednou.">
                   <HoursInput value={draft.repeatValue} unit={draft.repeatUnit} onValue={(v) => set("repeatValue", v)} onUnit={(u) => set("repeatUnit", u)} placeholder="jednou" />
-                </Field>
+                </Field>}
               </div>
             )}
             {draft.triggerType === "event" && (
@@ -434,6 +434,10 @@ export function RuleEditor({
                 Na každou zakázku jen jednou
               </label>
             )}
+            <label style={checkboxLabelStyle}>
+              <input type="checkbox" checked={draft.quotePending} onChange={(e) => set("quotePending", e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
+              Jen dokud zákazník nerozhodl o odeslané cenové nabídce
+            </label>
             {draft.actionType === "sms" && (
               <label style={checkboxLabelStyle}>
                 <input type="checkbox" checked={draft.requirePhone} onChange={(e) => set("requirePhone", e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />

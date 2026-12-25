@@ -695,6 +695,23 @@ export function useNovaZakazkaKoncept({
     }
   }, []);
 
+  /* Odkaz na fotky z telefonu patří ke konceptu: po obnovení stránky by se
+     fotky k zakázce nepřipojily a po přepnutí servisu by se připojovaly
+     fotky z toho předchozího. */
+  useEffect(() => {
+    const token = newDraft.fotoToken ?? null;
+    if (draftCaptureTokenRef.current === token) return;
+    draftCaptureTokenRef.current = token;
+    setDraftCapturePreviewUrls([]);
+    setDraftCaptureLiveCount(0);
+    if (token) void loadDraftCapturePreviews(false);
+  }, [newDraft.fotoToken, draftCaptureTokenRef, loadDraftCapturePreviews, setDraftCaptureLiveCount, setDraftCapturePreviewUrls]);
+
+  // Po obnovení stránky nemusí být při připojení ještě načtené přihlášení.
+  useEffect(() => {
+    if (isNewOpen && draftCaptureTokenRef.current) void loadDraftCapturePreviews(false);
+  }, [isNewOpen, draftCaptureTokenRef, loadDraftCapturePreviews]);
+
   const closeCaptureQrModal = useCallback(() => {
     setCaptureQRItems(null);
     void loadDraftCapturePreviews(true);

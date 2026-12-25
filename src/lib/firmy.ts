@@ -221,8 +221,11 @@ export async function nastavFirmuZakazky(tabulka: "tickets" | "warranty_claims",
   // `rucne`: servis má pravidla přiřazení – výběr se uloží jako ruční (i hlavní firma),
   // aby ho pravidla nepřepsala (migrace 20270115100000).
   const zmena = tabulka === "tickets" && rucne ? { firma_id: firmaId, firma_rucne: true } : { firma_id: firmaId };
-  const { error } = await (supabase.from(tabulka) as any).update(zmena).eq("id", id);
-  return error ? { error: lidskaChyba(String(error.message ?? error)) } : {};
+  const { data, error } = await (supabase.from(tabulka) as any).update(zmena).eq("id", id).select("firma_id");
+  if (error) return { error: lidskaChyba(String(error.message ?? error)) };
+  // Hlásit úspěch jen tehdy, když databáze firmu opravdu změnila.
+  const ulozeno = (data as { firma_id: string | null }[] | null)?.[0];
+  return !ulozeno || (ulozeno.firma_id ?? null) !== firmaId ? { error: NIC_SE_NEZMENILO } : {};
 }
 
 // ---------------------------------------------------------------------------

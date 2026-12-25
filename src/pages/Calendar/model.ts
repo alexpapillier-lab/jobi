@@ -367,10 +367,15 @@ export function terminNaDen(item: CalendarItem, den: Date, konecDne: string): st
   return d.toISOString();
 }
 
+/** Měsíc předchozí / následující, vždy od 1. dne: 31. ledna + měsíc by přetekl do března a únor se přeskočil. */
+export function posunMesic(d: Date, smer: -1 | 1): Date {
+  return new Date(d.getFullYear(), d.getMonth() + smer, 1);
+}
+
 /** Kolik celých dní je zakázka v servisu (od přijetí do teď, dokončená do dokončení). */
 export function dniVServisu(item: CalendarItem, now: Date): number {
   const do_ = item.isFinal && item.completedAt ? item.completedAt : now;
-  return Math.max(0, Math.floor((startOfDay(do_).getTime() - startOfDay(item.createdAt).getTime()) / 86400000));
+  return Math.max(0, Math.round((startOfDay(do_).getTime() - startOfDay(item.createdAt).getTime()) / 86400000)); // round: den se změnou času má 23 h
 }
 
 /** Mřížka měsíce: celé týdny od pondělí, které měsíc pokrývají. */

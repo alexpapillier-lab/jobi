@@ -487,6 +487,7 @@ export function DetailHlavicka({
                 serviceId={activeServiceId}
                 branchId={detailedTicket.branchId ?? null}
                 stav={detailedTicket.status ?? null}
+                verze={JSON.stringify([detailedTicket.performedRepairs, detailedTicket.discountType, detailedTicket.discountValue, detailedTicket.version])}
                 nastaveni={pokladna}
               />
             )}

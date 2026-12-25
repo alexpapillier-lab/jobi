@@ -113,3 +113,9 @@ describe("popisHodnoty", () => {
     expect(popisHodnoty("estimatedTime", 60)).toBe("60 min");
   });
 });
+
+it("textová cena s tečkou jako oddělovačem tisíců", () => {
+  expect(prectiCislo("4.490 Kč")).toBe(4490);
+  expect(prectiCislo("1 490,50 Kč")).toBe(1490.5);
+  expect(prectiCislo("asi tisíc")).toBe("chyba");
+});

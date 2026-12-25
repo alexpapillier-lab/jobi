@@ -96,8 +96,6 @@ export function useNovaReklamaceKoncept({
 
   // Focení přes QR ke konceptu (stejné edge funkce jako u příjmu zakázky).
   const qrTokenRef = useRef<string | null>(null);
-  /** Odkaz posledního QR – další klik ukáže stejný, ať se fotky sčítají do jedné sady. */
-  const qrOdkazRef = useRef<string | null>(null);
   const [qrFotky, setQrFotky] = useState<string[]>([]);
   const [qrPocet, setQrPocet] = useState(0);
   const [qrPolozky, setQrPolozky] = useState<PolozkaQrFoceni[] | null>(null);
@@ -114,20 +112,30 @@ export function useNovaReklamaceKoncept({
   const duvod = useMemo(() => duvodBlokace(chyby), [chyby]);
   const ukazChybu = (pole: string) => submitAttempted && !!chyby[pole];
 
+  /** Fotky z telefonu patří k nahrazovanému konceptu – k jiné reklamaci se nesmí připojit. */
+  const zahodFoceni = useCallback(() => {
+    qrTokenRef.current = null;
+    setQrFotky([]);
+    setQrPocet(0);
+  }, []);
+
   /**
    * Výběr zdrojové zakázky: dotáhne celou a předvyplní koncept. S `odZnova`
    * se začne z prázdného konceptu (nahrazuje se rozepsaná reklamace).
    */
   const vyberZdroj = useCallback(async (t: TicketEx, odZnova = false) => {
     setNacitamZdroj(true);
-    if (odZnova) setKoncept(vychoziKoncept(vychoziPrevzeti()));
+    if (odZnova) {
+      zahodFoceni();
+      setKoncept(vychoziKoncept(vychoziPrevzeti()));
+    }
     try {
       const plna = (await nactiPlnouZakazku(t.id)) ?? t;
       setKoncept((k) => (k.prijata ? predvyplnZachovatPrijem(k, plna) : predvyplnZeZakazky(k, plna)));
     } finally {
       setNacitamZdroj(false);
     }
-  }, [nactiPlnouZakazku]);
+  }, [nactiPlnouZakazku, zahodFoceni]);
 
   /**
    * Otevře okno. Se zakázkou (nabídka „…“ v detailu) ji rovnou předvyplní;
@@ -137,14 +145,14 @@ export function useNovaReklamaceKoncept({
     setSubmitAttempted(false);
     setOtevreno(true);
     if (!zakazka || koncept.zdroj?.ticketId === zakazka.id) return;
-    if (jeKonceptRozepsany(koncept)) {
+    if (rozepsany) {
       const co = koncept.zdroj?.kod ? tr("reklamaci k zakázce {kod}", { kod: koncept.zdroj.kod }) : tr("reklamaci");
       if (!window.confirm(tr("Máte rozepsanou {co}. Nahradit ji reklamací k zakázce {code}?", { co, code: zakazka.code ?? "" }))) return;
       void vyberZdroj(zakazka, true);
       return;
     }
     void vyberZdroj(zakazka);
-  }, [koncept, vyberZdroj]);
+  }, [koncept, rozepsany, vyberZdroj]);
 
   /**
    * Otevře okno z objednávky z webu (Příchozí objednávky → Reklamace):
@@ -157,16 +165,17 @@ export function useNovaReklamaceKoncept({
     setOtevreno(true);
     setNavrhy(n.kandidati);
     if (koncept.objednavka?.id === o.id) return;
-    if (jeKonceptRozepsany(koncept)) {
+    if (rozepsany) {
       const co = koncept.objednavka ? tr("reklamaci z objednávky {cislo}", { cislo: koncept.objednavka.cislo }) : koncept.zdroj?.kod ? tr("reklamaci k zakázce {kod}", { kod: koncept.zdroj.kod }) : tr("reklamaci");
       if (!window.confirm(tr("Máte rozepsanou {co}. Nahradit ji reklamací z objednávky {externi_cislo}?", { co, externi_cislo: o.externi_cislo }))) return;
     }
     const zObjednavky = objednavkaNaKonceptReklamace(o, vychoziKoncept(vychoziPrevzeti()), branchIdDefault);
+    zahodFoceni();
     setKoncept(zObjednavky);
     if (n.jista) {
       void vyberZdroj(n.jista).then(() => setKoncept((k) => ({ ...k, branchId: zObjednavky.branchId ?? k.branchId })));
     }
-  }, [koncept, vyberZdroj]);
+  }, [koncept, rozepsany, vyberZdroj, zahodFoceni]);
 
   /**
    * Otevře okno z přijaté zakázky (zařízení přijelo jako nová zakázka, ale
@@ -178,10 +187,11 @@ export function useNovaReklamaceKoncept({
     setOtevreno(true);
     setNavrhy(n.kandidati);
     if (koncept.prijata?.ticketId === t.id) return;
-    if (jeKonceptRozepsany(koncept)) {
+    if (rozepsany) {
       const co = koncept.prijata?.kod ? tr("reklamaci ze zakázky {kod}", { kod: koncept.prijata.kod }) : koncept.zdroj?.kod ? tr("reklamaci k zakázce {kod}", { kod: koncept.zdroj.kod }) : tr("reklamaci");
       if (!window.confirm(tr("Máte rozepsanou {co}. Nahradit ji reklamací ze zakázky {code}?", { co, code: t.code ?? "" }))) return;
     }
+    zahodFoceni();
     setNacitamZdroj(true);
     try {
       const plna = (await nactiPlnouZakazku(t.id)) ?? t;
@@ -190,20 +200,17 @@ export function useNovaReklamaceKoncept({
       setNacitamZdroj(false);
     }
     if (n.jista) void vyberZdroj(n.jista);
-  }, [koncept, nactiPlnouZakazku, vyberZdroj]);
+  }, [koncept, rozepsany, nactiPlnouZakazku, vyberZdroj, zahodFoceni]);
 
   /** Zavře okno; rozepsané údaje zůstávají v konceptu. */
   const zavri = useCallback(() => setOtevreno(false), []);
 
   const vycisti = useCallback(() => {
-    qrTokenRef.current = null;
-    qrOdkazRef.current = null;
-    setQrFotky([]);
-    setQrPocet(0);
+    zahodFoceni();
     setKoncept(vychoziKoncept(vychoziPrevzeti()));
     ulozKoncept(null);
     setSubmitAttempted(false);
-  }, []);
+  }, [zahodFoceni]);
 
   // Přepnutí servisu: rozepsaná reklamace (zákazník, původní zakázka) zůstane
   // u svého servisu a vrátí se ta, kterou má rozepsanou ten nový.
@@ -365,10 +372,6 @@ export function useNovaReklamaceKoncept({
   }, []);
 
   const vyfotitZTelefonu = useCallback(async () => {
-    if (qrTokenRef.current && qrOdkazRef.current) {
-      setQrPolozky([{ deviceLabel: tr("Přijímací fotky reklamace"), url: qrOdkazRef.current }]);
-      return;
-    }
     if (!supabase || !supabaseUrl || !supabaseAnonKey || !activeServiceId) {
       showToast(tr("Chybí připojení nebo aktivní služba."), "error");
       return;
@@ -382,20 +385,19 @@ export function useNovaReklamaceKoncept({
       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/capture-create-token`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}`, apikey: supabaseAnonKey },
-        body: JSON.stringify({ draft: true, serviceId: activeServiceId, isBefore: true }),
+        // Dřívější odkaz konceptu se jen prodlouží – platí 15 minut a fotky z něj musí zůstat.
+        body: JSON.stringify({ draft: true, serviceId: activeServiceId, isBefore: true, token: qrTokenRef.current ?? undefined }),
       });
       const raw = await res.text();
       const data: { url?: string; token?: string; error?: string } = raw ? JSON.parse(raw) : {};
       if (!res.ok) throw new Error(data.error || res.statusText);
-      if (data.token) {
+      if (data.token && data.token !== qrTokenRef.current) {
         qrTokenRef.current = data.token;
         setQrFotky([]);
         setQrPocet(0);
       }
       if (data.url) {
-        const odkaz = popisDoOdkazu(data.url, { servis: serviceName });
-        qrOdkazRef.current = odkaz;
-        setQrPolozky([{ deviceLabel: tr("Přijímací fotky reklamace"), url: odkaz }]);
+        setQrPolozky([{ deviceLabel: tr("Přijímací fotky reklamace"), url: popisDoOdkazu(data.url, { servis: serviceName }) }]);
       }
     } catch (err) {
       showToast(normalizeError(err) || tr("Nepodařilo se vytvořit QR pro focení."), "error");

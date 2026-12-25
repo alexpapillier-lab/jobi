@@ -541,7 +541,9 @@ describe("pojistky ve zdrojáku portal-ticket", () => {
     // Bez tečky před jménem – metody (`JSON.stringify`, `.slice`) se neřeší,
     // hledá se holý identifikátor, který někdo volá a nikde ho nezavedl.
     const chybejici = new Set<string>();
-    for (const volani of s.matchAll(/(?<![.\w$])([a-zA-Z_$][\w$]*)\s*\(/g)) {
+    // Řetězce pryč: `invoices!inner(id)` ve výběru sloupců není volání funkce.
+    const bezTextu = s.replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
+    for (const volani of bezTextu.matchAll(/(?<![.\w$])([a-zA-Z_$][\w$]*)\s*\(/g)) {
       const jmeno = volani[1];
       if (znama.has(jmeno) || vlastni.has(jmeno) || naimportovane.has(jmeno)) continue;
       chybejici.add(jmeno);

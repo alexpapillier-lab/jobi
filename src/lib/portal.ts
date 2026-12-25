@@ -10,7 +10,7 @@
 import { primyZapis } from "./frontaZapisu";
 import { supabase, supabaseUrl, supabaseFetch } from "./supabaseClient";
 import { reportSilent } from "./reportError";
-import { novyKlicPozadavku } from "./idempotence";
+import { klicOdeslani, odeslaniPotvrzeno } from "./idempotence";
 import { tr, trD, trText } from "../i18n/preklad";
 import { datumCasText } from "../i18n/format";
 import { jazyk } from "../i18n/jazyk";
@@ -219,9 +219,17 @@ export async function loadPortalTicketFields(ticketId: string): Promise<PortalTi
   }
 }
 
+/** Nabídka na serveru není v tom stavu, který obsluha viděla (už odešla, zákazník rozhodl…). */
+export class NabidkaSeZmenila extends Error {
+  constructor() {
+    super(tr("Nabídka se mezitím změnila. Zkontrolujte, co je na ní teď."));
+    this.name = "NabidkaSeZmenila";
+  }
+}
+
 /** Uloží nabídku a přepne ji do stavu „čeká na schválení“. Verzi zakázky zvedá trigger v DB. */
-export async function sendQuote(params: { ticketId: string; amount: number; note?: string; items?: QuoteItem[] }): Promise<PortalTicketFields> {
-  const { ticketId, amount, note, items } = params;
+export async function sendQuote(params: { ticketId: string; amount: number; note?: string; items?: QuoteItem[]; videnyStav: string }): Promise<PortalTicketFields> {
+  const { ticketId, amount, note, items, videnyStav } = params;
   const nabidka = {
     quote_amount: amount,
     quote_items: items ?? [],
@@ -236,9 +244,12 @@ export async function sendQuote(params: { ticketId: string; amount: number; note
     .from("tickets")
     .update(nabidka)
     .eq("id", ticketId)
+    // Opakované odeslání po výpadku nesmí přepsat rozhodnutí, které zákazník mezitím udělal.
+    .eq("quote_status", videnyStav)
     .select(PORTAL_TICKET_COLUMNS.join(","))
-    .single();
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new NabidkaSeZmenila();
   zapsano(nabidka);
   return mapPortalTicketFields(data);
 }
@@ -324,10 +335,11 @@ export async function sendPortalSms(params: { serviceId: string; to: string; bod
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData?.session?.access_token;
   if (!token) throw new Error(tr("Nejste přihlášeni"));
+  const otisk = `${params.serviceId}|${params.to}|${params.body}`;
   const res = await supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ service_id: params.serviceId, to: params.to, body: params.body, ticket_id: params.ticketId, idempotency_key: novyKlicPozadavku() }),
+    body: JSON.stringify({ service_id: params.serviceId, to: params.to, body: params.body, ticket_id: params.ticketId, idempotency_key: klicOdeslani(otisk) }),
   });
   const raw = await res.text();
   let data: { error?: string } = {};
@@ -337,4 +349,5 @@ export async function sendPortalSms(params: { serviceId: string; to: string; bod
     // tělo není JSON – rozhoduje HTTP status
   }
   if (!res.ok || data.error) throw new Error(data.error ?? tr("SMS se nepodařilo odeslat"));
+  odeslaniPotvrzeno(otisk);
 }
