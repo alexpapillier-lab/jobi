@@ -334,7 +334,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
           pocet={sekce.rezervace.length}
           ton="info"
           nacitam={nacitam}
-          prazdno={nenacteno ?? tr("Na dnešek nikdo rezervaci nemá. Online rezervace zapnete v Nastavení → Komunikace se zákazníkem → Online rezervace.")}
+          prazdno={nenacteno ?? tr("Na dnešek nikdo rezervaci nemá.")}
         >
           {sekce.rezervace.map((r) => {
             const plna = rezervace.find((x) => x.id === r.id);

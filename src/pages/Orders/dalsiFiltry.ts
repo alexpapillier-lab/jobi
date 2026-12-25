@@ -48,7 +48,7 @@ export const POPISY_FILTRU: Record<KlicFiltru, { nazev: string; popis: string }>
   stari: { nazev: trText("Stáří zakázky"), popis: trText("Zakázky přijaté před 7, 14, 30 nebo 60 a více dny.") },
   cekaNaDil: { nazev: trText("Čeká na díl"), popis: trText("Zakázka ve stavu typu „Čeká na díl“ nebo s objednaným dílem, který ještě nepřišel (jako na stránce Dnes).") },
   technik: { nazev: trText("Technik"), popis: trText("Komu je zakázka přidělená. Ukáže se, jen když servis přiděluje zakázky technikům.") },
-  typZarizeni: { nazev: trText("Typ zařízení"), popis: trText("Typ zařízení ze zakázky (Nastavení → Zakázky → Typy zařízení).") },
+  typZarizeni: { nazev: trText("Typ zařízení"), popis: trText("Typ zařízení ze zakázky (Nastavení → Zařízení a obory → Typy zařízení a pole).") },
   zaruka: { nazev: trText("Záruka"), popis: trText("Záruční, nebo pozáruční oprava podle zaškrtnutí Záruka při příjmu.") },
   faktura: { nazev: trText("Faktura"), popis: trText("Vyfakturované zakázky (i souhrnnou fakturou), nebo bez faktury. Záloha se nepočítá. Ukáže se, jen když máte zapnuté Faktury.") },
   firma: { nazev: trText("Firma"), popis: trText("Na kterou firmu (IČO) zakázka patří. Ukáže se, jen když má servis další firmy.") },

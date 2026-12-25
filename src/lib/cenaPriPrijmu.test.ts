@@ -37,6 +37,14 @@ describe("cena při příjmu", () => {
     expect(poZmeneOprav(rucni, 1500, 2000).estimatedPrice).toBe(1200);
   });
 
+  it("ruční cena přežije přidání i odebrání opravy, i když sleva není", () => {
+    const rucni = poRucniCene({}, "999");
+    expect(poZmeneOprav(rucni, 0, 1834.55)).toEqual(rucni);
+    expect(poZmeneOprav(poRucniCene({ estimatedPrice: 1500 }, "999"), 1500, 0).estimatedPrice).toBe(999);
+    const seSlevou = poZmeneSlevy(rucni, 0, "amount", 99);
+    expect(poZmeneOprav(seSlevou, 0, 500).estimatedPrice).toBe(900);
+  });
+
   it("odebrání poslední opravy cenu vymaže", () => {
     const d = poZmeneOprav({ estimatedPrice: 900, discountType: "percentage", discountValue: 10 }, 1000, 0);
     expect(d.estimatedPrice).toBeUndefined();

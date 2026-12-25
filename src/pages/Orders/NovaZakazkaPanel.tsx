@@ -11,7 +11,8 @@
 import type { TypZarizeni } from "../../../supabase/functions/_shared/obory";
 import type { DeviceOptions } from "../../lib/deviceOptions";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useHlaskyPodHlavickou } from "../../hooks/useHlaskyPodHlavickou";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
 import type { Firma } from "../../lib/firmy";
 import { zarizeniNeurcene, type VysledekVyberu } from "../../lib/firmyPravidla";
@@ -278,6 +279,8 @@ export function NovaZakazkaPanel({
   const kZaskrtnuti = druhyKZaskrtnuti(platne, newDraft.smsSouhlasy);
   /* Nový vzhled (Nastavení → Rozhraní): pruh kroků pod hlavičkou. */
   const novyVzhled = useNovyVzhled();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useHlaskyPodHlavickou(isNewOpen, panelRef);
   const kroky = krokyPrijmu(newDraft, errors);
   const sjetNaKrok = (cil: string) => {
     if (cil === "nova-dalsi-udaje") setNewOrderMoreOpen(true);
@@ -334,6 +337,7 @@ export function NovaZakazkaPanel({
     // Zavřený panel je jen průhledný. Bez inert do něj vedl Tab a Enter uměl
     // potvrdit neviditelné tlačítko; čtečka ho četla jako součást stránky.
     inert={!isNewOpen}
+    ref={panelRef}
     className={`zk-prijem${novyVzhled ? "" : " zk-prijem--puvodni"}`}
     style={{
       position: "fixed",

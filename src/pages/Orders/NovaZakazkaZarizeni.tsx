@@ -103,7 +103,8 @@ export function NovaZakazkaZarizeni({
   return (
     <div data-tour="nova-zarizeni" style={{ ...card, ...stylSekce("zarizeni") }}>
       <SectionHeading icon={<DeviceIcon size={16} />} size="sm" barva={BARVA_SEKCE.zarizeni}>{tr("Zařízení", undefined, "jedno")}</SectionHeading>
-      <div style={{ display: "grid", gap: 8 }}>
+      {/* minmax(0, …): dlouhý popis sbaleného zařízení se zkrátí, místo aby roztáhl formulář. */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
         {newDraft.devices.map((dev, idx) => {
           const multi = newDraft.devices.length > 1;
           const expanded = !multi || idx === expandedDeviceIdx;
