@@ -24,6 +24,7 @@ const POPISEK = trText("Den");   … trD(POPISEK)          // konstanta mimo fun
 ```
 
 - Data a časy jdou přes `src/i18n/format.ts`. Anglicky se měsíc vždy píše slovem, protože 6/9 čte Brit a Američan jinak.
+- Soubory, které se jazykem člověka neřídí (exporty), sestaví `cesky(() => …)` vždy česky.
 - Slovník je `src/i18n/en.json`, načte se jen pro angličtinu, před prvním vykreslením.
 - Vlastní řešení místo knihovny: potřebujeme dosazení, množné číslo a záložní češtinu, to je asi sto řádků. Knihovna by přidala balíček do každého načtení a klíče typu `calendar.header.title`, podle kterých se v kódu špatně hledá.
 - Pro vyzkoušení: `?jazyk=en` v adrese zapne angličtinu na tomto zařízení, `?jazyk=cs` ji vypne. Přepínač v nastavení zatím není a jazyk prohlížeče se schválně nečte.
@@ -122,7 +123,7 @@ Právní texty (obchodní podmínky, GDPR, záruční podmínky) se strojově ne
 2. Příjem zakázky (okno Nová zakázka), detail zakázky, reklamace a historie, První kroky – hotovo. Dál společná okna (po menších PR).
    V detailu zůstává česky platba s automatickou fakturou (`ZaplatitZakazku`, `AutoFakturaUpozorneni`, až po náběhu EET). Česky se dál ukládají důvody storna, názvy oprav, poznámky a diagnostika při převodu reklamace a texty zpráv zákazníkům; česky zůstávají i řádky automatické faktury v historii a výchozí kontrolní seznamy podle oboru.
 3. Kódy chyb místo znění a stav s vlastností „storno“.
-4. Sklad, Zařízení, chat týmu, SMS chaty a Zásilky s přepravou DPD a PPL – hotovo. Dál Statistiky.
+4. Sklad, Zařízení, chat týmu, SMS chaty, Zásilky s přepravou DPD a PPL a Statistiky – hotovo. Soubory ze Statistik (CSV, přehled pro AI) a statistiky e-mailem zůstávají česky.
    V chatech zůstává česky to, co odejde zákazníkovi: text SMS, podpis, dovětek STOP a v rychlých odpovědích i místa k doplnění („[Celková cena]“). Česky zatím přijdou i chybové odpovědi funkce `sms-send` (krok 3).
    V Zásilkách zůstává česky předávací protokol, uložený dopravce „Vlastní svoz“ (překládá se jen na obrazovce), události ze sledování od dopravců a chybové odpovědi funkcí `zasilka-dpd` a `zasilka-ppl` (krok 3).
 5. Nastavení a průvodci; přepínač jazyka u účtu, stále jen pro majitele.

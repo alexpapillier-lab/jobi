@@ -31,9 +31,21 @@ export type RadekPostrehu = {
 /** Z klíčových čísel stačí varování o chybějících nákladech. */
 export type KpiPostrehu = { entriesWithoutCost: number; entriesMissingPurchasePrice: number };
 
-function cislo(n: number, desetinnych = 1): string {
-  return n.toLocaleString("cs-CZ", { minimumFractionDigits: desetinnych, maximumFractionDigits: desetinnych });
-}
+type Hodnoty = Record<string, string | number>;
+/** Slova a čísla podle jazyka. Stránka předá svůj překlad, e-mail píše česky. */
+export type JazykPostrehu = {
+  tr: (cs: string, hodnoty?: Hodnoty) => string;
+  trN: (n: number, jeden: string, dva: string, pet: string, hodnoty?: Hodnoty) => string;
+  cislo: (n: number, desetinnych?: number) => string;
+};
+
+const dosad = (text: string, hodnoty: Hodnoty = {}) => text.replace(/\{(\w+)\}/g, (cele, jmeno: string) => (jmeno in hodnoty ? String(hodnoty[jmeno]) : cele));
+
+export const CESKY: JazykPostrehu = {
+  tr: dosad,
+  trN: (n, jeden, dva, pet, hodnoty) => dosad(n === 1 ? jeden : n >= 2 && n <= 4 ? dva : pet, { n, ...hodnoty }),
+  cislo: (n, desetinnych = 1) => n.toLocaleString("cs-CZ", { minimumFractionDigits: desetinnych, maximumFractionDigits: desetinnych }),
+};
 
 function formatCurrencyRounded(amount: number): string {
   return new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount);
@@ -70,19 +82,13 @@ const MIN_KUSU_PRO_MARZI = 3;
 const MIN_ZMENA_POBOCKY = 0.15;
 const MIN_TRZBY_POBOCKY = 1000;
 
-function kusy(n: number): string {
-  return `${n.toLocaleString("cs-CZ")}×`;
-}
-
-function procenta(p: number): string {
-  return `${cislo(p, Math.abs(p) < 10 ? 1 : 0)} %`;
-}
-
 function znamenko(n: number, f: (x: number) => string): string {
   return `${n > 0 ? "+" : "−"}${f(Math.abs(n))}`;
 }
 
-export function sestavPostrehy(v: VstupPostrehu, limit = 4): Postreh[] {
+export function sestavPostrehy(v: VstupPostrehu, limit = 4, { tr, trN, cislo }: JazykPostrehu = CESKY): Postreh[] {
+  const kusy = (n: number) => cislo(n, 0);
+  const procenta = (p: number) => tr("{n} %", { n: cislo(p, Math.abs(p) < 10 ? 1 : 0) });
   const vysledek: Postreh[] = [];
   const kp = v.porovnani;
 
@@ -96,12 +102,15 @@ export function sestavPostrehy(v: VstupPostrehu, limit = 4): Postreh[] {
       .filter(({ p, d }) => Math.abs(d) >= MIN_ZMENA_KUSU && Math.abs(d) >= MIN_ZMENA_PODILU * Math.max(1, p?.count ?? 0));
     const rust = [...zmeny].filter((z) => z.d > 0).sort((a, b) => b.d - a.d)[0];
     const pokles = [...zmeny].filter((z) => z.d < 0).sort((a, b) => a.d - b.d)[0];
+    const pocty = (z: { r: RadekPostrehu; p?: RadekPostrehu }) => ({ ted: kusy(z.r.count), pred: kusy(z.p?.count ?? 0), porovnani: kp });
     if (rust) {
       const dt = rust.r.revenue - (rust.p?.revenue ?? 0);
       vysledek.push({
         typ: "up",
-        nadpis: `${rust.r.name} roste`,
-        text: `${kusy(rust.r.count)} místo ${kusy(rust.p?.count ?? 0)} ${kp}${Math.abs(dt) >= 1 ? `, tržby ${znamenko(dt, formatCurrencyRounded)}` : ""}.`,
+        nadpis: tr("{nazev} roste", { nazev: rust.r.name }),
+        text: Math.abs(dt) >= 1
+          ? tr("{ted}× místo {pred}× {porovnani}, tržby {zmena}.", { ...pocty(rust), zmena: znamenko(dt, formatCurrencyRounded) })
+          : tr("{ted}× místo {pred}× {porovnani}.", pocty(rust)),
         oprava: rust.r.name,
       });
     }
@@ -116,8 +125,8 @@ export function sestavPostrehy(v: VstupPostrehu, limit = 4): Postreh[] {
     if (marze) {
       vysledek.push({
         typ: "down",
-        nadpis: `${marze.r.name} ztrácí marži`,
-        text: `${procenta(marze.r.marginPct)} místo ${procenta(marze.p.marginPct)} ${kp}. Zkontrolujte cenu opravy a nákupní ceny dílů.`,
+        nadpis: tr("{nazev} ztrácí marži", { nazev: marze.r.name }),
+        text: tr("{ted} místo {pred} {porovnani}. Zkontrolujte cenu opravy a nákupní ceny dílů.", { ted: procenta(marze.r.marginPct), pred: procenta(marze.p.marginPct), porovnani: kp }),
         oprava: marze.r.name,
       });
     }
@@ -133,16 +142,16 @@ export function sestavPostrehy(v: VstupPostrehu, limit = 4): Postreh[] {
     if (pob) {
       vysledek.push({
         typ: pob.podil > 0 ? "up" : "down",
-        nadpis: `Pobočka ${pob.r.name}`,
-        text: `tržby ${znamenko(pob.podil * 100, procenta)} ${kp}, marže ${procenta(pob.r.marginPct)}.`,
+        nadpis: tr("Pobočka {nazev}", { nazev: pob.r.name }),
+        text: tr("tržby {zmena} {porovnani}, marže {marze}.", { zmena: znamenko(pob.podil * 100, procenta), porovnani: kp, marze: procenta(pob.r.marginPct) }),
       });
     }
 
     if (pokles) {
       vysledek.push({
         typ: "down",
-        nadpis: `${pokles.r.name} ubývá`,
-        text: `${kusy(pokles.r.count)} místo ${kusy(pokles.p?.count ?? 0)} ${kp}.`,
+        nadpis: tr("{nazev} ubývá", { nazev: pokles.r.name }),
+        text: tr("{ted}× místo {pred}× {porovnani}.", pocty(pokles)),
         oprava: pokles.r.count > 0 ? pokles.r.name : undefined,
       });
     }
@@ -153,8 +162,8 @@ export function sestavPostrehy(v: VstupPostrehu, limit = 4): Postreh[] {
     const n = v.kpi.entriesWithoutCost;
     vysledek.push({
       typ: "warn",
-      nadpis: `U ${n.toLocaleString("cs-CZ")} ${n === 1 ? "opravy" : "oprav"} chybí náklady`,
-      text: "zisk a marže jsou proto vyšší, než ve skutečnosti. Doplňte náklady v ceníku oprav.",
+      nadpis: trN(n, "U {n} opravy chybí náklady", "U {n} oprav chybí náklady", "U {n} oprav chybí náklady", { n: kusy(n) }),
+      text: tr("zisk a marže jsou proto vyšší, než ve skutečnosti. Doplňte náklady v ceníku oprav."),
       akce: "cenik",
     });
   }
@@ -162,8 +171,8 @@ export function sestavPostrehy(v: VstupPostrehu, limit = 4): Postreh[] {
     const n = v.kpi.entriesMissingPurchasePrice;
     vysledek.push({
       typ: "warn",
-      nadpis: `${n.toLocaleString("cs-CZ")} ${n === 1 ? "oprava má" : n < 5 ? "opravy mají" : "oprav má"} díl bez nákupní ceny`,
-      text: "díl se počítá jako 0 Kč. Doplňte nákupní cenu ve skladu.",
+      nadpis: trN(n, "{n} oprava má díl bez nákupní ceny", "{n} opravy mají díl bez nákupní ceny", "{n} oprav má díl bez nákupní ceny", { n: kusy(n) }),
+      text: tr("díl se počítá jako 0 Kč. Doplňte nákupní cenu ve skladu."),
       akce: "sklad",
     });
   }

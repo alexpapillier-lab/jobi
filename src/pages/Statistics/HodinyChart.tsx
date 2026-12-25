@@ -1,18 +1,21 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Button, Segmented } from "../../components/ui";
-import { celeCislo, zakazky } from "./format";
+import { celeCislo, procenta, zakazky } from "./format";
 import {
-  DNY_DLOUZE,
-  DNY_KRATCE,
+  denDlouze,
   NEUVEDENO,
   popisHodiny,
   rozlozeniZBunek,
   rozsahHodin,
+  rozsahHodinText,
   shrnutiHodin,
   zpusobyZBunek,
   type BunkaHodin,
   type Udalost,
 } from "./hodiny";
+import { denZkratka } from "../../i18n/format";
+import { tr } from "../../i18n/preklad";
+import { nazevPredani } from "../../lib/handoffOptions";
 
 /**
  * Heatmapa den v týdnu × hodina: kdy lidé nosí zařízení a kdy si je berou.
@@ -58,7 +61,11 @@ export function HodinyChart({
   };
   const max = Math.max(1, ...r.matice.flatMap((den) => sloupce.map((sl) => hodnota(den, sl))));
   const shrnuti = shrnutiHodin(r, udalost);
-  const slovo = udalost === "prijem" ? "příjmů" : "výdejů";
+  /** „12 % příjmů“ */
+  const podil = (n: number) => {
+    const procent = procenta(Math.round((n / r.celkem) * 100));
+    return udalost === "prijem" ? tr("{procent} příjmů", { procent }) : tr("{procent} výdejů", { procent });
+  };
 
   const ovladani = (
     <>
@@ -74,7 +81,7 @@ export function HodinyChart({
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>{ovladani}</div>
         <div style={{ color: "var(--muted)", fontSize: "var(--text-base)" }}>
-          {udalost === "prijem" ? "V období nebyla přijata žádná zakázka." : "V období nebyla vydána žádná zakázka."}
+          {udalost === "prijem" ? tr("V období nebyla přijata žádná zakázka.") : tr("V období nebyla vydána žádná zakázka.")}
         </div>
       </div>
     );
@@ -92,18 +99,18 @@ export function HodinyChart({
 
   const hoverSloupec = hover ? sloupce.find((sl) => sl.od === hover.hodina) ?? null : null;
   const hovered = hover && hoverSloupec ? hodnota(r.matice[hover.den], hoverSloupec) : 0;
-  const popisSloupce = (sl: Sloupec) => (sl.od === sl.do ? popisHodiny(sl.od) : `${sl.od}–${sl.do + 1} h`);
+  const popisSloupce = (sl: Sloupec) => (sl.od === sl.do ? popisHodiny(sl.od) : rozsahHodinText(sl.od, sl.do + 1));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
         {ovladani}
         <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
-          {zakazky(r.celkem)}{zpusobPlatny ? ` z ${celeCislo(vsech)}` : ""}{uzky ? "" : " · čas servisu (Praha)"}
+          {zpusobPlatny ? tr("{zakazky} z {celkem}", { zakazky: zakazky(r.celkem), celkem: celeCislo(vsech) }) : zakazky(r.celkem)}{uzky ? "" : ` · ${tr("čas servisu (Praha)")}`}
         </span>
         <span style={{ marginLeft: "auto" }}>
           <Button variant="ghost" size="sm" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>
-            {showTable ? "Skrýt tabulku" : "Zobrazit tabulku"}
+            {showTable ? tr("Skrýt tabulku") : tr("Zobrazit tabulku")}
           </Button>
         </span>
       </div>
@@ -113,7 +120,7 @@ export function HodinyChart({
       <div style={{ overflowX: uzky ? "visible" : "auto" }}>
         <div
           role="img"
-          aria-label={`Rozložení ${slovo} podle dne v týdnu a hodiny`}
+          aria-label={udalost === "prijem" ? tr("Rozložení příjmů podle dne v týdnu a hodiny") : tr("Rozložení výdejů podle dne v týdnu a hodiny")}
           style={{
             display: "grid",
             gridTemplateColumns: uzky ? `28px repeat(${sloupce.length}, minmax(0, 1fr))` : `36px repeat(${sloupce.length}, minmax(28px, 1fr)) 48px`,
@@ -131,10 +138,10 @@ export function HodinyChart({
               {sl.od}
             </div>
           ))}
-          {!uzky && <div style={{ textAlign: "right", color: "var(--muted)", padding: "2px 4px" }}>celkem</div>}
+          {!uzky && <div style={{ textAlign: "right", color: "var(--muted)", padding: "2px 4px" }}>{tr("celkem")}</div>}
 
           {r.matice.map((den, d) => (
-            <RadekDne key={d} d={d} den={den} sloupce={sloupce} hodnota={hodnota} popisSloupce={popisSloupce} uzky={uzky} barva={barva} inkoust={inkoust} max={max} hover={hover} setHover={setHover} celkemDne={r.podleDne[d]} celkem={r.celkem} slovo={slovo} />
+            <RadekDne key={d} d={d} den={den} sloupce={sloupce} hodnota={hodnota} popisSloupce={popisSloupce} uzky={uzky} barva={barva} inkoust={inkoust} max={max} hover={hover} setHover={setHover} celkemDne={r.podleDne[d]} podil={podil} />
           ))}
 
           <div style={{ textAlign: "right", color: "var(--muted)", padding: "4px 4px 0 0" }}>Σ</div>
@@ -152,11 +159,11 @@ export function HodinyChart({
 
       <div aria-live="polite" style={{ minHeight: "1.4em", fontSize: "var(--text-sm)", color: "var(--muted)" }}>
         {hover && hoverSloupec
-          ? `${DNY_DLOUZE[hover.den][0].toUpperCase()}${DNY_DLOUZE[hover.den].slice(1)} ${popisSloupce(hoverSloupec)}: ${zakazky(hovered)}` +
-            (hovered > 0 ? ` (${Math.round((hovered / r.celkem) * 100)} % ${slovo})` : "")
+          ? `${denDlouze(hover.den)[0].toUpperCase()}${denDlouze(hover.den).slice(1)} ${popisSloupce(hoverSloupec)}: ${zakazky(hovered)}` +
+            (hovered > 0 ? ` (${podil(hovered)})` : "")
           : uzky
-            ? "Sloupce jsou po dvou hodinách (10 = 10–12 h). Klepněte na buňku pro podrobnosti."
-            : "Najeďte nebo klepněte na buňku pro podrobnosti."}
+            ? tr("Sloupce jsou po dvou hodinách (10 = 10–12 h). Klepněte na buňku pro podrobnosti.")
+            : tr("Najeďte nebo klepněte na buňku pro podrobnosti.")}
       </div>
 
       {showTable && (
@@ -164,9 +171,9 @@ export function HodinyChart({
           <table style={{ borderCollapse: "collapse", fontSize: "var(--text-sm)", fontVariantNumeric: "tabular-nums" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                <th style={th("left")}>Hodina</th>
-                {DNY_KRATCE.map((dn) => <th key={dn} style={th("right")}>{dn}</th>)}
-                <th style={th("right")}>Celkem</th>
+                <th style={th("left")}>{tr("Hodina")}</th>
+                {r.matice.map((_, d) => <th key={d} style={th("right")}>{denZkratka(d)}</th>)}
+                <th style={th("right")}>{tr("Celkem")}</th>
               </tr>
             </thead>
             <tbody>
@@ -180,7 +187,7 @@ export function HodinyChart({
                 </tr>
               ))}
               <tr>
-                <td style={{ ...td, textAlign: "left", fontWeight: 700 }}>Celkem</td>
+                <td style={{ ...td, textAlign: "left", fontWeight: 700 }}>{tr("Celkem")}</td>
                 {r.podleDne.map((n, d) => <td key={d} style={{ ...td, textAlign: "right", fontWeight: 700 }}>{celeCislo(n)}</td>)}
                 <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{celeCislo(r.celkem)}</td>
               </tr>
@@ -195,13 +202,13 @@ export function HodinyChart({
 function Prepinac({ udalost, onChange }: { udalost: Udalost; onChange: (u: Udalost) => void }) {
   return (
     <Segmented<Udalost>
-      ariaLabel="Událost"
+      ariaLabel={tr("Událost")}
       size="sm"
       value={udalost}
       onChange={onChange}
       options={[
-        { value: "prijem", label: "Příjem", title: "Kdy lidé zakázky přinášejí (založení zakázky)" },
-        { value: "vydej", label: "Výdej", title: "Kdy si je berou (přepnutí do koncového stavu)" },
+        { value: "prijem", label: tr("Příjem", undefined, "zakázek"), title: tr("Kdy lidé zakázky přinášejí (založení zakázky)") },
+        { value: "vydej", label: tr("Výdej", undefined, "zakázek"), title: tr("Kdy si je berou (přepnutí do koncového stavu)") },
       ]}
     />
   );
@@ -222,8 +229,8 @@ function VyberZpusobu({
   vybrany: string | null;
   onChange: (z: string | null) => void;
 }) {
-  const popisek = udalost === "prijem" ? "Způsob převzetí" : "Způsob předání";
-  const nazev = (z: string) => (z === NEUVEDENO ? "Neuvedeno" : z);
+  const popisek = udalost === "prijem" ? tr("Způsob převzetí") : tr("Způsob předání");
+  const nazev = (z: string) => (z === NEUVEDENO ? tr("Neuvedeno") : nazevPredani(z));
   const VSE = "\u0000vse";
   if (zpusoby.length <= 4) {
     return (
@@ -233,7 +240,7 @@ function VyberZpusobu({
         value={vybrany ?? VSE}
         onChange={(v) => onChange(v === VSE ? null : v)}
         options={[
-          { value: VSE, label: "Vše" },
+          { value: VSE, label: tr("Vše") },
           ...zpusoby.map((z) => ({ value: z.zpusob, label: nazev(z.zpusob), title: `${nazev(z.zpusob)}: ${zakazky(z.pocet)}` })),
         ]}
       />
@@ -250,7 +257,7 @@ function VyberZpusobu({
           background: "var(--panel)", color: "var(--text)", font: "inherit",
         }}
       >
-        <option value={VSE}>Vše</option>
+        <option value={VSE}>{tr("Vše")}</option>
         {zpusoby.map((z) => (
           <option key={z.zpusob} value={z.zpusob}>{nazev(z.zpusob)} ({z.pocet})</option>
         ))}
@@ -262,7 +269,7 @@ function VyberZpusobu({
 type Sloupec = { od: number; do: number };
 
 function RadekDne({
-  d, den, sloupce, hodnota, popisSloupce, uzky, barva, inkoust, max, hover, setHover, celkemDne, celkem, slovo,
+  d, den, sloupce, hodnota, popisSloupce, uzky, barva, inkoust, max, hover, setHover, celkemDne, podil,
 }: {
   d: number;
   den: number[];
@@ -276,12 +283,11 @@ function RadekDne({
   hover: { den: number; hodina: number } | null;
   setHover: (h: { den: number; hodina: number } | null) => void;
   celkemDne: number;
-  celkem: number;
-  slovo: string;
+  podil: (n: number) => string;
 }) {
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", color: "var(--muted)", fontWeight: 600 }}>{DNY_KRATCE[d]}</div>
+      <div style={{ display: "flex", alignItems: "center", color: "var(--muted)", fontWeight: 600 }}>{denZkratka(d)}</div>
       {sloupce.map((sl) => {
         const h = sl.od;
         const n = hodnota(den, sl);
@@ -289,7 +295,7 @@ function RadekDne({
         return (
           <div
             key={h}
-            title={`${DNY_DLOUZE[d]} ${popisSloupce(sl)}: ${zakazky(n)}`}
+            title={`${denDlouze(d)} ${popisSloupce(sl)}: ${zakazky(n)}`}
             onMouseEnter={() => setHover({ den: d, hodina: h })}
             onFocus={() => setHover({ den: d, hodina: h })}
             onClick={() => setHover({ den: d, hodina: h })}
@@ -314,7 +320,7 @@ function RadekDne({
         );
       })}
       {!uzky && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 4, color: "var(--text)", fontWeight: 600 }} title={`${DNY_DLOUZE[d]}: ${zakazky(celkemDne)}${celkem > 0 ? ` (${Math.round((celkemDne / celkem) * 100)} % ${slovo})` : ""}`}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 4, color: "var(--text)", fontWeight: 600 }} title={`${denDlouze(d)}: ${zakazky(celkemDne)} (${podil(celkemDne)})`}>
           {celkemDne > 0 ? celeCislo(celkemDne) : ""}
         </div>
       )}

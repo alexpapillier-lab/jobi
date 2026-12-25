@@ -15,6 +15,7 @@
  * Pravidla čísel jsou stejná jako na stránce (a na serveru): peníze ze
  * zakázek vydaných v období, počty podle přijetí, storno do peněz nejde.
  */
+// bez-prekladu-od: soubor pro cizí nástroje, v každém jazyce rozhraní stejný
 import type { TicketEx } from "../Orders";
 import type { Kpis, JeKoncovy, Rozpracovano, ZakazkyObdobi } from "./kpi";
 import { datumVydani } from "./kpi";
@@ -605,3 +606,4 @@ export function exportDoMarkdownu(e: ExportProAi): string {
 export function nazevSouboruExportu(pripona: "md" | "json", ted = new Date()): string {
   return `statistiky-ai-${ted.toISOString().slice(0, 10)}.${pripona}`;
 }
+// bez-prekladu-do

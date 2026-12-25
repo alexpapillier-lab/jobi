@@ -28,11 +28,13 @@ import { showToast } from "../components/Toast";
 import { HodinyChart } from "./Statistics/HodinyChart";
 import type { MonthStat } from "./Statistics/typy";
 import {
+  BEZ_POBOCKY,
   EMPTY_COST_SOURCES,
   marginByBranch,
   marginByDevice,
   marginByRepair,
   marginByService,
+  nazevRadku,
   ticketMargin,
   type CostSources,
   type JeStorno,
@@ -48,7 +50,7 @@ import {
   type Kpis,
   type ZakazkyObdobi,
 } from "./Statistics/kpi";
-import { celeCislo, cislo, dny, formatCurrencyRounded, formatDoba, monthLabelLong, zakazky } from "./Statistics/format";
+import { celeCislo, dny, formatCurrencyRounded, formatDoba, monthLabelLong, procenta as procentaText, procentniBody, zakazky } from "./Statistics/format";
 import { exportDoMarkdownu, nazevSouboruExportu, sestavExportProAi } from "./Statistics/exportProAi";
 import {
   POSUNUTELNA,
@@ -71,7 +73,8 @@ import {
   upravClena,
   upravTechnika,
   upravZakazku,
-  vetaODph,
+  stitekDph,
+  vetaODphText,
   type DphServisu,
   type RezimDph,
 } from "./Statistics/dph";
@@ -94,6 +97,7 @@ import { TabulkaZakazek } from "./Statistics/TabulkaZakazek";
 import { DilyKarta, DobaKarta } from "./Statistics/Podrobnosti";
 import { Clenove } from "./Statistics/Clenove";
 import "./Statistics/statistiky.css";
+import { cesky, tr, trD, trN, trText } from "../i18n/preklad";
 
 /*
  * Jednotlivé zakázky jsou potřeba jen pro záložku „Zakázky v období“,
@@ -114,20 +118,20 @@ type DrillDown =
 type Zalozka = "prehled" | "clenove" | "zakazky";
 
 const PERIOD_OPTIONS: Array<{ value: PeriodType; label: string }> = [
-  { value: "today", label: "Dnes" },
-  { value: "week", label: "Týden" },
-  { value: "month", label: "Měsíc" },
-  { value: "quarter", label: "Kvartál" },
-  { value: "year", label: "Rok" },
-  { value: "all", label: "Vše" },
-  { value: "custom", label: "Vlastní" },
+  { value: "today", label: trText("Dnes") },
+  { value: "week", label: trText("Týden") },
+  { value: "month", label: trText("Měsíc") },
+  { value: "quarter", label: trText("Kvartál") },
+  { value: "year", label: trText("Rok") },
+  { value: "all", label: trText("Vše") },
+  { value: "custom", label: trText("Vlastní") },
 ];
 
 /** Kolik měsíců se stahuje pro graf a křivky v dlaždicích (12 + loňských 12). */
 const MESICU_RADY = 24;
 
 function procenta(n: number): string {
-  return `${cislo(n, Math.abs(n) < 10 ? 1 : 0)} %`;
+  return procentaText(n, Math.abs(n) < 10 ? 1 : 0);
 }
 
 /**
@@ -226,7 +230,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   const uzky = useIsNarrow();
   const { getByKey, statuses, isFinal } = useStatuses();
   /** Stav v databázi je anglický klíč – uživatel má vidět stejný název jako v Zakázkách. */
-  const nazevStavu = useCallback((key: string) => (key === "unknown" ? "Neznámý" : getByKey(key)?.label ?? key), [getByKey]);
+  const nazevStavu = useCallback((key: string) => (key === "unknown" ? tr("Neznámý") : getByKey(key)?.label ?? key), [getByKey]);
   const barvaStavu = useCallback((key: string) => getByKey(key)?.bg, [getByKey]);
 
   /** Stornované zakázky se do peněz nepočítají – stejně jako v `statistiky_prehled`. */
@@ -395,7 +399,8 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         setServerStats(null);
         setServerPred(null);
         setServerRada(null);
-        setTicketsLoading(true);
+        // Zakázky si načte efekt níž; ticketsLoading patří jen jemu. Když už načtené jsou,
+        // znovu by se nespustil a načítání by nikdy neskončilo.
         setServerNedostupny(true);
       } finally {
         if (!cancelled) setServerLoading(false);
@@ -496,7 +501,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       const dni = Number.isFinite(od) ? Math.max(0, (ted - od) / 86_400_000) : 0;
       s.count += 1;
       if (dni > STARE_DNY) s.stare += 1;
-      s.zakazky.push({ id: z.id, code: z.code, title: z.title || "Zakázka", dni });
+      s.zakazky.push({ id: z.id, code: z.code, title: z.title || tr("Zakázka"), dni });
       mapa.set(key, s);
     }
     // Pořadí stavů jako v nastavení (cesta zakázky servisem); v každém nejstarší nahoře.
@@ -628,7 +633,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         setAllTickets((data || []).map((row) => mapSupabaseTicketToTicketEx(row)));
       } catch (err) {
         if (cancelled) return;
-        setTicketsError(err instanceof Error ? err.message : "Zakázky se nepodařilo načíst.");
+        setTicketsError(err instanceof Error ? err.message : tr("Zakázky se nepodařilo načíst."));
         setAllTickets([]);
       } finally {
         if (!cancelled) setTicketsLoading(false);
@@ -668,7 +673,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       if (err) {
         console.warn("[Statistics] Ceník/sklad se nenačetl, marže jen z nákladů oprav:", err);
         setCostSources(EMPTY_COST_SOURCES);
-        setCostSourcesError((err as { message?: string })?.message ?? "Ceník a sklad se nepodařilo načíst.");
+        setCostSourcesError((err as { message?: string })?.message ?? tr("Ceník a sklad se nepodařilo načíst."));
         return;
       }
       const purchasePrices = new Map<string, number | null>();
@@ -691,7 +696,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         if (cancelled) return;
         console.warn("[Statistics] Ceník/sklad se nenačetl:", err);
         setCostSources(EMPTY_COST_SOURCES);
-        setCostSourcesError(err instanceof Error ? err.message : "Ceník a sklad se nepodařilo načíst.");
+        setCostSourcesError(err instanceof Error ? err.message : tr("Ceník a sklad se nepodařilo načíst."));
       })
       .finally(() => {
         if (!cancelled) setCostSourcesHotove(true);
@@ -761,7 +766,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
 
   const branchNames = useMemo(() => new Map(branches.map((b) => [b.id, b.name])), [branches]);
   const jmenaServisu = useMemo(() => new Map(mojeServisy.map((x) => [x.id, x.name])), [mojeServisy]);
-  const nazevPobocky = useCallback((id: string) => branchNames.get(id) ?? "Bez pobočky", [branchNames]);
+  const nazevPobocky = useCallback((id: string) => branchNames.get(id) ?? BEZ_POBOCKY, [branchNames]);
   const nazevServisu = useCallback((id: string) => jmenaServisu.get(id) ?? "Servis", [jmenaServisu]);
 
   const radkyOprav = useCallback(
@@ -781,7 +786,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         return sk ? marginByService(sk.vydane, costSources, nazevServisu, jeStornoZakazky) : null;
       }
       if (!hasBranches || activeBranchId) return [];
-      if (s) return s.marzePobocky.map((r) => ({ ...r, name: r.key ? nazevPobocky(r.key) : "Bez pobočky" }));
+      if (s) return s.marzePobocky.map((r) => ({ ...r, name: r.key ? nazevPobocky(r.key) : BEZ_POBOCKY }));
       return sk ? marginByBranch(sk.vydane, costSources, nazevPobocky, jeStornoZakazky) : null;
     },
     [konsolidovane, hasBranches, activeBranchId, costSources, nazevServisu, nazevPobocky, jeStornoZakazky],
@@ -841,7 +846,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         porovnani: porovnaniPopis,
         opravy,
         opravyPred: opravyPred ?? [],
-        pobocky,
+        pobocky: pobocky.map((r) => ({ ...r, name: nazevRadku(r.name) })),
         pobockyPred: pobockyPred ?? [],
         kpi: kpis,
         kpiPred: prevKpis,
@@ -874,21 +879,22 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   }, []);
   const vybratOpravu = useCallback((nazev: string) => vybratZebricek("repair", nazev), [vybratZebricek]);
 
-  const drillLabel = useMemo(() => {
+  const popisZuzeni = useCallback(() => {
     if (!drillDown) return null;
     switch (drillDown.type) {
       case "status":
-        return `Stav: ${nazevStavu(drillDown.value)}`;
+        return tr("Stav: {stav}", { stav: nazevStavu(drillDown.value) });
       case "month":
-        return `Měsíc: ${monthLabelLong(drillDown.year, drillDown.month)}`;
+        return tr("Měsíc: {mesic}", { mesic: monthLabelLong(drillDown.year, drillDown.month) });
       case "repair":
-        return `Oprava: ${drillDown.value}`;
+        return tr("Oprava: {nazev}", { nazev: drillDown.value });
       case "device":
-        return `Zařízení: ${drillDown.value}`;
+        return tr("Zařízení: {nazev}", { nazev: drillDown.value });
       default:
         return null;
     }
   }, [drillDown, nazevStavu]);
+  const drillLabel = popisZuzeni();
 
   const zmenObdobi = useCallback((next: PeriodType) => {
     setPeriodType(next);
@@ -919,37 +925,39 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   }, []);
 
   // ---------- Poznámky ----------
-  const costsFootnote = useMemo(() => {
+  const poznamkaKNakladum = useCallback(() => {
     const parts: string[] = [];
     parts.push(
-      "Tržby, náklady a zisk jsou ze zakázek vydaných v období (podle data vydání), počet zakázek podle data přijetí; rozpracované zakázky do tržeb nepatří, dokud se nevydají.",
+      tr("Tržby, náklady a zisk jsou ze zakázek vydaných v období (podle data vydání), počet zakázek podle data přijetí; rozpracované zakázky do tržeb nepatří, dokud se nevydají."),
     );
     if (costSourcesError) {
-      parts.push("Ceník a sklad se nepodařilo načíst – náklady jsou jen z nákladů uložených u oprav, bez nákupních cen dílů.");
+      parts.push(tr("Ceník a sklad se nepodařilo načíst – náklady jsou jen z nákladů uložených u oprav, bez nákupních cen dílů."));
     } else {
       parts.push(
-        "Náklady = náklady oprav + nákupní ceny dílů. Nákupní cena dílu je poslední cena z přijaté objednávky u dodavatele (Sklad → Objednávky); díl bez přijaté objednávky má ruční nákupní cenu z produktu.",
+        tr("Náklady = náklady oprav + nákupní ceny dílů. Nákupní cena dílu je poslední cena z přijaté objednávky u dodavatele (Sklad → Objednávky); díl bez přijaté objednávky má ruční nákupní cenu z produktu."),
       );
     }
     if (kpisSurove.entriesWithoutCost > 0) {
       const n = kpisSurove.entriesWithoutCost;
-      parts.push(`U ${celeCislo(n)} ${n === 1 ? "opravy" : "oprav"} chybí náklady.`);
+      parts.push(trN(n, "U {n} opravy chybí náklady.", "U {n} oprav chybí náklady.", "U {n} oprav chybí náklady.", { n: celeCislo(n) }));
     } else if (opravySurove.length > 0) {
-      parts.push("Všechny provedené opravy mají náklady.");
+      parts.push(tr("Všechny provedené opravy mají náklady."));
     }
     if (kpisSurove.entriesMissingPurchasePrice > 0) {
       const n = kpisSurove.entriesMissingPurchasePrice;
-      parts.push(`U ${celeCislo(n)} ${n === 1 ? "opravy" : "oprav"} nemá některý díl nákupní cenu (počítá se jako 0 Kč).`);
+      parts.push(trN(n, "U {n} opravy nemá některý díl nákupní cenu (počítá se jako 0 Kč).", "U {n} oprav nemá některý díl nákupní cenu (počítá se jako 0 Kč).", "U {n} oprav nemá některý díl nákupní cenu (počítá se jako 0 Kč).", { n: celeCislo(n) }));
     }
-    parts.push("Počítá se z cen na zakázkách (ne z faktur); stornované zakázky se počítají do počtu, ne do peněz.");
-    const veta = vetaODph(dphServisu, rezimDph);
+    parts.push(tr("Počítá se z cen na zakázkách (ne z faktur); stornované zakázky se počítají do počtu, ne do peněz."));
+    const veta = vetaODphText(dphServisu, rezimDph);
     if (veta) parts.push(veta);
     return parts.join(" ");
   }, [costSourcesError, kpisSurove, opravySurove, dphServisu, rezimDph]);
+  const costsFootnote = useMemo(() => poznamkaKNakladum(), [poznamkaKNakladum]);
 
   // ---------- Exporty ----------
   const exportCsv = useCallback(() => {
     const s = prepocet.stitek ? ` ${prepocet.stitek}` : "";
+    // bez-prekladu-od: soubor pro účetní, v každém jazyce rozhraní stejný
     const header = ["Kód", "Přijato", "Vydáno", "Zákazník", "Zařízení", "Stav", `Tržba (Kč${s})`, "Náklady (Kč)", `Zisk (Kč${dphServisu?.platce ? " bez DPH" : ""})`, "V tržbách období"];
     const castka = (n: number) => n.toFixed(2).replace(".", ",");
     const rows = zakazkyObdobi.map((t) => {
@@ -968,6 +976,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         vydaneIds.has(t.id) ? "ano" : "ne",
       ];
     });
+    // bez-prekladu-do
     // BOM, aby Excel poznal UTF-8.
     const csv = "﻿" + [header, ...rows].map((r) => r.map(bunkaCsv).join(";")).join("\r\n");
     stahnoutSoubor(csv, `statistiky-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
@@ -984,32 +993,36 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     const druh = exportCeka;
     setExportCeka(null);
     if (ticketsError) {
-      showToast(`Export se nepodařil: ${ticketsError}`, "error");
+      showToast(tr("Export se nepodařil: {chyba}", { chyba: ticketsError }), "error");
       return;
     }
     if (druh === "csv") {
       if (zakazkyObdobi.length === 0) {
-        showToast("V období nejsou žádné zakázky k exportu.", "info");
+        showToast(tr("V období nejsou žádné zakázky k exportu."), "info");
         return;
       }
       exportCsv();
       return;
     }
     const servisAktivni = mojeServisy.find((x) => x.id === activeServiceId)?.name ?? "Servis";
+    // bez-prekladu-od: text do souboru
+    const naklady = cesky(poznamkaKNakladum);
     const poznamka = prepocet.stitek
-      ? `${costsFootnote} Souhrnná čísla jsou ${prepocet.stitek} (zisk bez DPH); částky u jednotlivých zakázek jsou tak, jak jsou na zakázkách.`
-      : costsFootnote;
-    const e = sestavExportProAi({
+      ? `${naklady} Souhrnná čísla jsou ${prepocet.stitek} (zisk bez DPH); částky u jednotlivých zakázek jsou tak, jak jsou na zakázkách.`
+      : naklady;
+    // bez-prekladu-do
+    // Soubor pro AI je v každém jazyce rozhraní stejný, česky.
+    const e = cesky(() => sestavExportProAi({
       servis: konsolidovane ? mojeServisy.map((x) => x.name).join(", ") : servisAktivni,
       servisy: konsolidovane ? mojeServisy.map((x) => x.name) : undefined,
       obdobi: { typ: periodType, od: obdobi?.start ?? null, do: obdobi?.end ?? null },
       predchoziObdobi: srovnani ? { od: srovnani.start, do: srovnani.end } : null,
       pobocka: activeBranchId ? branchNames.get(activeBranchId) ?? null : null,
-      zuzeni: drillLabel,
+      zuzeni: popisZuzeni(),
       kpi: kpis,
       kpiPredchozi: prevKpis,
       rozpracovano,
-      stavy: rozpracovaneStavy.map((s) => ({ key: s.key, label: s.label, count: s.count })),
+      stavy: rozpracovaneStavy.map((s) => ({ key: s.key, label: nazevStavu(s.key), count: s.count })),
       topOpravy: serverStats?.topOpravy ?? [...opravy].sort((a, b) => b.count - a.count).slice(0, 5).map((r) => ({ name: r.name, count: r.count })),
       topZarizeni: serverStats?.topZarizeni ?? [...zarizeni].sort((a, b) => b.count - a.count).slice(0, 5).map((r) => ({ name: r.name, count: r.count })),
       marzeOpravy: opravy,
@@ -1025,25 +1038,25 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       nazevStavu,
       nazevPobocky,
       poznamkaKNakladum: poznamka,
-    });
+    }));
     if (druh === "json") {
       stahnoutSoubor(JSON.stringify(e, null, 2), nazevSouboruExportu("json"), "application/json;charset=utf-8");
     } else {
-      stahnoutSoubor(exportDoMarkdownu(e), nazevSouboruExportu("md"), "text/markdown;charset=utf-8");
+      stahnoutSoubor(cesky(() => exportDoMarkdownu(e)), nazevSouboruExportu("md"), "text/markdown;charset=utf-8");
     }
-    showToast(`Export pro AI je stažený (${e.zakazky.length} zakázek, anonymně).`, "success");
+    showToast(trN(e.zakazky.length, "Export pro AI je stažený ({n} zakázek, anonymně).", "Export pro AI je stažený ({n} zakázek, anonymně).", "Export pro AI je stažený ({n} zakázek, anonymně)."), "success");
   }, [
     exportCeka, zakazkyProExport, ticketsLoading, ticketsError, costSourcesHotove, serverLoading, zakazkyObdobi, exportCsv,
-    mojeServisy, activeServiceId, konsolidovane, periodType, obdobi, srovnani, activeBranchId, branchNames, drillLabel,
+    mojeServisy, activeServiceId, konsolidovane, periodType, obdobi, srovnani, activeBranchId, branchNames, popisZuzeni,
     kpis, prevKpis, rozpracovano, rozpracovaneStavy, serverStats, opravy, zarizeni, pobocky, mesice, techniciUpr,
-    filteredSkupiny, costSources, jeStornoZakazky, jeKoncovyZakazky, nazevStavu, nazevPobocky, costsFootnote, prepocet,
+    filteredSkupiny, costSources, jeStornoZakazky, jeKoncovyZakazky, nazevStavu, nazevPobocky, poznamkaKNakladum, prepocet,
   ]);
 
   if (!activeServiceId) {
     return (
       <div data-tour="statistics-main" className="st-stranka">
         <Card style={{ padding: "var(--space-8)", textAlign: "center", color: "var(--muted)" }}>
-          Vyberte servis v postranním panelu pro zobrazení statistik.
+          {tr("Vyberte servis v postranním panelu pro zobrazení statistik.")}
         </Card>
       </div>
     );
@@ -1053,26 +1066,26 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   const zmena = (vyber: (k: Kpis) => number, format: (n: number) => string, extra: Partial<Zmena> = {}): Zmena | undefined =>
     prevKpis ? { current: vyber(kpis), previous: vyber(prevKpis), formatAbsolute: format, ...extra } : undefined;
   const posledni12 = mesice.slice(-12);
-  const krivkaPopis = "Posledních 12 měsíců";
-  const stitekZisku = dphServisu?.platce ? "bez DPH" : null;
+  const stitekZisku = dphServisu?.platce ? tr("bez DPH") : null;
+  const stitekTrzeb = stitekDph(prepocet);
   const popisObd = popisObdobi(periodType, obdobi, posun);
 
   const lista = (
     <div className="st-lista">
       <div className="st-druhy">
         <Segmented<PeriodType>
-          ariaLabel="Časové období"
+          ariaLabel={tr("Časové období")}
           dataTour="statistics-period"
           size="sm"
           value={periodType}
           onChange={zmenObdobi}
-          options={PERIOD_OPTIONS}
+          options={PERIOD_OPTIONS.map((o) => ({ ...o, label: trD(o.label) }))}
         />
       </div>
 
       {lzePosouvat && (
         <div className="st-sipky" data-tour="statistics-sipky">
-          <button type="button" className="st-sipka" aria-label="Předchozí období" title="Předchozí období" onClick={() => posunout(-1)}>
+          <button type="button" className="st-sipka" aria-label={tr("Předchozí období")} title={tr("Předchozí období")} onClick={() => posunout(-1)}>
             ‹
           </button>
           <div className="st-sipky__popis" aria-live="polite">
@@ -1082,8 +1095,8 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
           <button
             type="button"
             className="st-sipka"
-            aria-label="Další období"
-            title="Další období"
+            aria-label={tr("Další období")}
+            title={tr("Další období")}
             onClick={() => posunout(1)}
             disabled={posun >= 0}
           >
@@ -1096,7 +1109,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         <span className="st-vlastni">
           <Input
             type="date"
-            aria-label="Od"
+            aria-label={tr("Od")}
             value={customStartDate}
             max={customEndDate || undefined}
             onChange={(e) => setCustomStartDate(e.target.value)}
@@ -1105,7 +1118,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
           <span style={{ color: "var(--muted)", fontSize: "var(--text-sm)" }}>–</span>
           <Input
             type="date"
-            aria-label="Do"
+            aria-label={tr("Do")}
             value={customEndDate}
             min={customStartDate || undefined}
             onChange={(e) => setCustomEndDate(e.target.value)}
@@ -1117,28 +1130,28 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       {lzePosouvat && (
         <select
           className="st-vyber"
-          aria-label="Porovnat s"
+          aria-label={tr("Porovnat s")}
           data-tour="statistics-porovnat"
           value={rezimPorovnani}
           onChange={(e) => setRezimPorovnani(e.target.value as RezimPorovnani)}
         >
-          <option value="predchozi">Porovnat s předchozím</option>
-          <option value="loni">Porovnat se stejným obdobím loni</option>
-          <option value="vypnuto">Bez porovnání</option>
+          <option value="predchozi">{tr("Porovnat s předchozím")}</option>
+          <option value="loni">{tr("Porovnat se stejným obdobím loni")}</option>
+          <option value="vypnuto">{tr("Bez porovnání")}</option>
         </select>
       )}
 
       {prepocet.prepinac && (
         <select
           className="st-vyber"
-          aria-label="Částky"
+          aria-label={tr("Částky")}
           data-tour="statistics-dph"
           value={rezimDph}
           onChange={(e) => zmenRezimDph(e.target.value as RezimDph)}
-          title="Zisk a marže jsou vždy bez DPH – daň není peníz servisu."
+          title={tr("Zisk a marže jsou vždy bez DPH – daň není peníz servisu.")}
         >
-          <option value="bez">Částky bez DPH</option>
-          <option value="s">Tržby s DPH</option>
+          <option value="bez">{tr("Částky bez DPH")}</option>
+          <option value="s">{tr("Tržby s DPH")}</option>
         </select>
       )}
 
@@ -1149,8 +1162,8 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
           value={konsolidovane ? "vse" : "servis"}
           onChange={(next) => setKonsolidovane(next === "vse")}
           options={[
-            { value: "servis", label: "Tento servis" },
-            { value: "vse", label: `Všechny servisy (${mojeServisy.length})` },
+            { value: "servis", label: tr("Tento servis") },
+            { value: "vse", label: tr("Všechny servisy ({pocet})", { pocet: mojeServisy.length }) },
           ]}
         />
       )}
@@ -1163,7 +1176,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
           <span>
             {drillLabel} · {zakazky(pocetVeVyberu)}
           </span>
-          <button type="button" onClick={() => setDrillDown(null)} aria-label="Zrušit filtr" title="Zrušit filtr">
+          <button type="button" onClick={() => setDrillDown(null)} aria-label={tr("Zrušit filtr")} title={tr("Zrušit filtr")}>
             <XIcon size={12} />
           </button>
         </span>
@@ -1174,7 +1187,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   const kostra = (
     <>
       <div role="status" aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-        Načítání statistik…
+        {tr("Načítání statistik…")}
       </div>
       <div className="st-hero">
         {[0, 1, 2, 3].map((i) => (
@@ -1203,11 +1216,11 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       }}
     >
       <div style={{ flex: 1, minWidth: 200 }}>
-        <div style={{ fontWeight: 700, color: "var(--danger-text)", marginBottom: "var(--space-1)" }}>Statistiky se nepodařilo načíst</div>
+        <div style={{ fontWeight: 700, color: "var(--danger-text)", marginBottom: "var(--space-1)" }}>{tr("Statistiky se nepodařilo načíst")}</div>
         <div style={{ fontSize: "var(--text-base)", color: "var(--text)", overflowWrap: "anywhere" }}>{chybaNacteni}</div>
       </div>
       <Button variant="primary" size="sm" onClick={() => setReloadToken((t) => t + 1)}>
-        Zkusit znovu
+        {tr("Zkusit znovu")}
       </Button>
     </Card>
   );
@@ -1225,15 +1238,14 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         lineHeight: 1.6,
       }}
     >
-      <div style={{ fontWeight: 800, color: "var(--text)", marginBottom: 4 }}>Za vybrané období tu zatím nic není.</div>
-      Čísla se naplní sama, jakmile projdou první zakázky – nic se nemusí nastavovat. Tržby a zisk se počítají ze zakázek
-      vydaných v období, počty podle přijetí; zkuste šipkou předchozí období nebo „Vše“.
+      <div style={{ fontWeight: 800, color: "var(--text)", marginBottom: 4 }}>{tr("Za vybrané období tu zatím nic není.")}</div>
+      {tr("Čísla se naplní sama, jakmile projdou první zakázky – nic se nemusí nastavovat. Tržby a zisk se počítají ze zakázek vydaných v období, počty podle přijetí; zkuste šipkou předchozí období nebo „Vše“.")}
       <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", marginTop: "var(--space-3)" }}>
         <Button variant="primary" size="sm" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }))}>
-          Založit zakázku
+          {tr("Založit zakázku")}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:pruvodce", { detail: { id: "statistiky" } }))}>
-          Ukázat, jak statistiky fungují
+          {tr("Ukázat, jak statistiky fungují")}
         </Button>
       </div>
     </div>
@@ -1245,54 +1257,54 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     <>
       <div className="st-hero" data-tour="statistics-kpi">
         <HlavniDlazdice
-          nazev="Tržby"
-          stitek={prepocet.stitek}
+          nazev={tr("Tržby")}
+          stitek={stitekTrzeb}
           hodnota={formatCurrencyRounded(kpis.totalRevenue)}
           zmena={zmena((k) => k.totalRevenue, formatCurrencyRounded)}
           popisZmeny={porovnaniPopis}
-          podtext={`z ${zakazky(kpis.issuedTickets)} vydaných`}
+          podtext={tr("z {zakazky} vydaných", { zakazky: zakazky(kpis.issuedTickets) })}
           krivka={posledni12.map((m) => m.revenue)}
-          popisKrivky={`Tržby – ${krivkaPopis.toLowerCase()}`}
+          popisKrivky={tr("Tržby – posledních 12 měsíců")}
         />
         <HlavniDlazdice
-          nazev="Zisk"
+          nazev={tr("Zisk")}
           stitek={stitekZisku}
           hodnota={formatCurrencyRounded(kpis.profit)}
           zmena={zmena((k) => k.profit, formatCurrencyRounded, { absolute: (prevKpis?.profit ?? 0) <= 0 })}
           popisZmeny={porovnaniPopis}
-          podtext="tržby − náklady − slevy"
+          podtext={tr("tržby − náklady − slevy")}
           krivka={posledni12.map((m) => m.margin)}
-          popisKrivky={`Zisk – ${krivkaPopis.toLowerCase()}`}
+          popisKrivky={tr("Zisk – posledních 12 měsíců")}
         />
         <HlavniDlazdice
-          nazev="Marže"
+          nazev={tr("Marže")}
           hodnota={procenta(kpis.marginPct)}
-          zmena={zmena((k) => k.marginPct, (n) => `${cislo(n, Math.abs(n) < 10 ? 1 : 0)} p. b.`, { absolute: true })}
+          zmena={zmena((k) => k.marginPct, (n) => procentniBody(n, Math.abs(n) < 10 ? 1 : 0), { absolute: true })}
           popisZmeny={porovnaniPopis}
-          podtext={stitekZisku ? "zisk z tržeb bez DPH" : "zisk z tržeb"}
+          podtext={stitekZisku ? tr("zisk z tržeb bez DPH") : tr("zisk z tržeb")}
           krivka={posledni12.map((m) => (m.revenue > 0 ? (m.margin / m.revenue) * 100 : 0))}
-          popisKrivky={`Marže – ${krivkaPopis.toLowerCase()}`}
+          popisKrivky={tr("Marže – posledních 12 měsíců")}
         />
         <HlavniDlazdice
-          nazev="Přijato zakázek"
+          nazev={tr("Přijato zakázek")}
           hodnota={celeCislo(kpis.totalTickets)}
           zmena={zmena((k) => k.totalTickets, celeCislo)}
           popisZmeny={porovnaniPopis}
-          podtext={`vydáno ${celeCislo(kpis.issuedTickets)}`}
+          podtext={tr("vydáno {pocet}", { pocet: celeCislo(kpis.issuedTickets) })}
           krivka={posledni12.map((m) => m.count)}
-          popisKrivky={`Přijaté zakázky – ${krivkaPopis.toLowerCase()}`}
+          popisKrivky={tr("Přijaté zakázky – posledních 12 měsíců")}
         />
       </div>
 
       <div className="st-mini">
         <MalaDlazdice
-          nazev="Průměrná zakázka"
+          nazev={tr("Průměrná zakázka")}
           hodnota={formatCurrencyRounded(kpis.averageTicketPrice)}
           zmena={zmena((k) => k.averageTicketPrice, formatCurrencyRounded)}
           popisZmeny={porovnaniPopis}
         />
         <MalaDlazdice
-          nazev="Průměrná doba"
+          nazev={tr("Průměrná doba")}
           hodnota={formatDoba(kpis.averageTicketDurationDays)}
           zmena={
             prevKpis && kpis.averageTicketDurationDays > 0 && prevKpis.averageTicketDurationDays > 0
@@ -1300,15 +1312,15 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
               : undefined
           }
           popisZmeny={porovnaniPopis}
-          podtext="od přijetí po vydání"
+          podtext={tr("od přijetí po vydání")}
         />
         <MalaDlazdice
-          nazev="Rozpracováno"
+          nazev={tr("Rozpracováno")}
           hodnota={celeCislo(rozpracovano.pocet)}
-          podtext={rozpracovano.nacenenych > 0 ? `naceněno ${formatCurrencyRounded(rozpracovano.prijem)}` : "zatím bez ceny"}
+          podtext={rozpracovano.nacenenych > 0 ? tr("naceněno {castka}", { castka: formatCurrencyRounded(rozpracovano.prijem) }) : tr("zatím bez ceny")}
         />
         <MalaDlazdice
-          nazev="Reklamace"
+          nazev={tr("Reklamace", undefined, "počet")}
           hodnota={reklamace ? celeCislo(reklamace.ted) : "—"}
           zmena={
             reklamace && reklamace.pred !== null
@@ -1316,17 +1328,17 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
               : undefined
           }
           popisZmeny={porovnaniPopis}
-          podtext="přijaté v období"
+          podtext={tr("přijaté v období")}
         />
         <MalaDlazdice
-          nazev="Náklady"
+          nazev={tr("Náklady")}
           hodnota={formatCurrencyRounded(kpis.totalCosts)}
           zmena={zmena((k) => k.totalCosts, formatCurrencyRounded, { invert: true })}
           popisZmeny={porovnaniPopis}
-          podtext="opravy a díly"
+          podtext={tr("opravy a díly")}
         />
         <MalaDlazdice
-          nazev="Slevy"
+          nazev={tr("Slevy")}
           hodnota={formatCurrencyRounded(kpis.totalDiscounts)}
           zmena={zmena((k) => k.totalDiscounts, formatCurrencyRounded, { invert: true })}
           popisZmeny={porovnaniPopis}
@@ -1334,13 +1346,16 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       </div>
 
       <details className="st-poznamka">
-        <summary>Jak se počítá ▾</summary> {costsFootnote}
+        <summary>{tr("Jak se počítá ▾")}</summary> {costsFootnote}
       </details>
       <div className="st-poznamka" style={{ marginTop: "calc(-1 * var(--space-3))" }}>
-        Peníze podle data vydání, počty podle přijetí
-        {prepocet.stitek ? (rezimDph === "s" ? " · tržby s DPH, zisk a marže bez DPH" : " · částky bez DPH") : ""}.
+        {!stitekTrzeb
+          ? tr("Peníze podle data vydání, počty podle přijetí.")
+          : rezimDph === "s"
+            ? tr("Peníze podle data vydání, počty podle přijetí · tržby s DPH, zisk a marže bez DPH.")
+            : tr("Peníze podle data vydání, počty podle přijetí · částky bez DPH.")}
         {drillDown
-          ? ` Ve výběru ${zakazky(pocetVeVyberu)} z ${celeCislo(pocetVObdobi)} přijatých a ${celeCislo(vydanoVeVyberu)} z ${celeCislo(vydanoVObdobi)} vydaných.`
+          ? ` ${tr("Ve výběru {zakazky} z {prijatych} přijatých a {vydano} z {vydanych} vydaných.", { zakazky: zakazky(pocetVeVyberu), prijatych: celeCislo(pocetVObdobi), vydano: celeCislo(vydanoVeVyberu), vydanych: celeCislo(vydanoVObdobi) })}`
           : ""}
       </div>
 
@@ -1361,9 +1376,9 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
 
       <Card className="st-karta" data-tour="statistics-trend">
         <div className="st-karta__hlava">
-          <h2>Tržby a zisk po měsících</h2>
+          <h2>{tr("Tržby a zisk po měsících")}</h2>
           <span className="st-tlumene">
-            {prepocet.stitek ? `tržby ${prepocet.stitek} · ` : ""}posledních 12 měsíců
+            {stitekTrzeb ? tr("tržby {stitek} · posledních 12 měsíců", { stitek: stitekTrzeb }) : tr("posledních 12 měsíců")}
           </span>
         </div>
         <TrendGraf
@@ -1376,7 +1391,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
 
       {ukazatPobocky ? (
         <div className="st-mrizka2 st-mrizka2--pul">
-          <Pobocky nadpis={konsolidovane ? "Servisy vedle sebe" : "Pobočky vedle sebe"} radky={pobocky} pred={pobockyPred} porovnani={porovnaniPopis} />
+          <Pobocky nadpis={konsolidovane ? tr("Servisy vedle sebe") : tr("Pobočky vedle sebe")} radky={pobocky} pred={pobockyPred} porovnani={porovnaniPopis} />
           <KdeSeZtraciMarze opravy={opravy} kpi={kpis} onPrejdi={navigovat} onOprava={vybratOpravu} />
         </div>
       ) : (
@@ -1401,19 +1416,19 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
         </div>
       ) : podrobnostiChyba ? (
         <Card className="st-karta">
-          <div className="st-tlumene">Díly a dobu opravy se nepodařilo načíst: {podrobnostiChyba}</div>
+          <div className="st-tlumene">{tr("Díly a dobu opravy se nepodařilo načíst: {chyba}", { chyba: podrobnostiChyba })}</div>
         </Card>
       ) : null}
 
       {/* Celá šířka: 24 hodin vedle sebe se do půlky nevejde. */}
       <Card className="st-karta" data-tour="statistics-hodiny">
         <div className="st-karta__hlava">
-          <h2>Kdy lidé chodí</h2>
+          <h2>{tr("Kdy lidé chodí")}</h2>
         </div>
         {podrobnostiChyba ? (
-          <div className="st-tlumene">Rozložení po hodinách se nepodařilo načíst: {podrobnostiChyba}</div>
+          <div className="st-tlumene">{tr("Rozložení po hodinách se nepodařilo načíst: {chyba}", { chyba: podrobnostiChyba })}</div>
         ) : podrobnostiNacitam && !podrobnosti ? (
-          <div className="st-tlumene">Načítám časy zakázek…</div>
+          <div className="st-tlumene">{tr("Načítám časy zakázek…")}</div>
         ) : (
           <HodinyChart bunky={podrobnosti?.hodiny ?? []} uzky={uzky} />
         )}
@@ -1425,12 +1440,12 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     <div data-tour="statistics-main" className="st-stranka">
       <div className="st-hlavicka">
         <div>
-          <h1 className="ui-page-header__title">Statistiky</h1>
-          <div className="st-podnadpis">Klepnutím na měsíc, opravu nebo zařízení zúžíte výběr.</div>
+          <h1 className="ui-page-header__title">{tr("Statistiky")}</h1>
+          <div className="st-podnadpis">{tr("Klepnutím na měsíc, opravu nebo zařízení zúžíte výběr.")}</div>
         </div>
-        <div className="st-zalozky" role="tablist" aria-label="Pohled">
+        <div className="st-zalozky" role="tablist" aria-label={tr("Pohled")}>
           <button type="button" role="tab" className="st-zalozka" data-tour="statistics-view-prehled" aria-selected={zalozka === "prehled"} onClick={() => setZalozka("prehled")}>
-            Přehled
+            {tr("Přehled")}
           </button>
           <button
             type="button"
@@ -1440,7 +1455,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
             aria-selected={zalozka === "clenove"}
             onClick={() => setZalozka("clenove")}
           >
-            Členové
+            {tr("Členové")}
           </button>
           <button
             type="button"
@@ -1448,11 +1463,11 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
             className="st-zalozka"
             data-tour="statistics-view-tabulka"
             aria-selected={zalozka === "zakazky"}
-            aria-label="Zakázky v období"
+            aria-label={tr("Zakázky v období")}
             onClick={() => setZalozka("zakazky")}
           >
-            <span className="st-jen-pc">Zakázky v období</span>
-            <span className="st-jen-mobil">Zakázky</span>
+            <span className="st-jen-pc">{tr("Zakázky v období")}</span>
+            <span className="st-jen-mobil">{tr("Zakázky")}</span>
           </button>
         </div>
       </div>
@@ -1468,7 +1483,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
           nacitam={clenoveNacitam}
           chyba={clenoveChyba}
           uzky={uzky}
-          stitek={prepocet.stitek}
+          stitek={stitekTrzeb}
           ziskStitek={stitekZisku}
           porovnani={porovnaniPopis}
           zakladKZobrazeni={prepocet.trzby > 0 ? prepocet.zaklad / prepocet.trzby : 1}
