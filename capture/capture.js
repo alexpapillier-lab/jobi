@@ -159,6 +159,7 @@
   }
 
   async function initCamera() {
+    stopStream(); // „Zkusit znovu“ by jinak otevřelo druhou kameru vedle první
     const hasCamera = navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     cameraWrap.style.aspectRatio = ''; // reset
     zoomCap = null;
@@ -172,7 +173,8 @@
         });
         videoTrack = stream.getVideoTracks()[0] || null;
         if (videoTrack) {
-          const cap = videoTrack.getCapabilities();
+          // Starší Firefox funkci nemá – bez zoomu, ale fotit jde dál.
+          const cap = typeof videoTrack.getCapabilities === 'function' ? videoTrack.getCapabilities() : {};
           if (cap.zoom && typeof cap.zoom === 'object' && cap.zoom.min != null && cap.zoom.max != null && cap.zoom.min < cap.zoom.max) {
             zoomCap = { min: cap.zoom.min, max: cap.zoom.max, step: cap.zoom.step || 0.1 };
             currentZoom = Math.max(zoomCap.min, Math.min(zoomCap.max, 1));
@@ -180,6 +182,7 @@
         }
         video.srcObject = stream;
         await video.play();
+        shutterBtn.classList.remove('hidden');
         video.addEventListener('loadedmetadata', function onMeta() {
           video.removeEventListener('loadedmetadata', onMeta);
           setCameraAspectRatio(video.videoWidth, video.videoHeight);
@@ -210,6 +213,7 @@
     capturedBlob = null;
     canvas.toBlob(
       (blob) => {
+        if (!blob) { showError('Fotku se nepodařilo připravit. Zkuste to prosím znovu.'); return; }
         capturedBlob = blob;
         cameraWrap.classList.add('preview');
         shutterBtn.classList.add('hidden');
@@ -227,7 +231,8 @@
     cameraWrap.classList.remove('preview');
     if (video.videoWidth) setCameraAspectRatio(video.videoWidth, video.videoHeight);
     else cameraWrap.style.aspectRatio = '';
-    shutterBtn.classList.remove('hidden');
+    // Bez povolené kamery by spoušť nic nedělala; zbývá výběr z galerie.
+    if (stream) shutterBtn.classList.remove('hidden');
     if (previewOverlay) previewOverlay.classList.add('hidden');
     if (galleryBtn) galleryBtn.classList.remove('hidden');
     if (zoomBar && zoomCap) zoomBar.classList.remove('hidden');
@@ -266,8 +271,10 @@
           0.9
         );
       };
+      img.onerror = () => showError('Tenhle obrázek se nepodařilo otevřít. Vyberte prosím jiný, nejlépe JPG nebo PNG.');
       img.src = e.target.result;
     };
+    reader.onerror = () => showError('Obrázek se nepodařilo načíst. Zkuste to prosím znovu.');
     reader.readAsDataURL(file);
   }
 
@@ -298,7 +305,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ticketId, token, image: base64, scope: scope }),
-        });
+        }).catch(() => { throw new Error('Fotku se nepodařilo odeslat. Zkontrolujte připojení k internetu a zkuste to znovu, fotka zůstala připravená.'); });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(data.error || data.message || `Chyba ${res.status}`);
