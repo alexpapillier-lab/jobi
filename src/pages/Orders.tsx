@@ -1440,6 +1440,7 @@ export default function Orders({
     ulozKontrolu,
     ulozDiagnostikuZakazky,
     ulozSlevu,
+    dopisCenu,
   } = useZapisyZakazky({
     activeServiceId,
     activeServiceIdRef,
@@ -2749,6 +2750,7 @@ export default function Orders({
             isNarrow={isNarrow}
             activeServiceId={activeServiceId}
             pokladna={pokladna}
+            dopisCenu={dopisCenu}
             detailedClaim={detailedClaim}
             otevrenaZeSeznamu={otevrenaZeSeznamu}
             navigace={detailId && !detailClaimId && sousedeZakazky.pozice > 0 ? { pozice: sousedeZakazky.pozice, celkem: poradiVSeznamu.length, onPredchozi: sousedeZakazky.predchozi ? () => prejdiNaZakazku(sousedeZakazky.predchozi) : undefined, onDalsi: sousedeZakazky.dalsi ? () => prejdiNaZakazku(sousedeZakazky.dalsi) : undefined } : undefined}
