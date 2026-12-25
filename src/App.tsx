@@ -1803,6 +1803,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           {canViewStatistics && visitedPages.has("statistics") && (
             <div data-tour="page-statistics" style={{ display: activePage === "statistics" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "statistics"}>
               <Statistics
+                aktivni={activePage === "statistics"}
                 activeServiceId={activeServiceId}
                 obdobiZOdkazu={obdobiZOdkazuStatistik}
                 onOpenTicket={(ticketId) => {
@@ -1834,6 +1835,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
           {provizeAvailable && visitedPages.has("provize") && (
             <div data-tour="page-provize" style={{ display: activePage === "provize" ? "block" : "none", minHeight: "100%" }} aria-hidden={activePage !== "provize"}>
               <ProvizeSdilene
+                aktivni={activePage === "provize"}
                 activeServiceId={activeServiceId}
                 onOpenTicket={(ticketId) => {
                   setOpenTicketIntent({ ticketId, mode: "detail", returnToPage: "provize" });
