@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Button, Card } from "../../components/ui";
 import { DownloadIcon } from "../../components/icons";
 import type { Postreh } from "./coSeZmenilo";
-import { celeCislo, cislo, dny, formatCurrencyRounded, zakazky } from "./format";
+import { celeCislo, dny, formatCurrencyRounded, procenta, zakazky } from "./format";
 import type { Kpis } from "./kpi";
-import type { MarginRow } from "./margin";
+import { nazevRadku, type MarginRow } from "./margin";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 // ========================
 // Co se změnilo
@@ -26,11 +28,11 @@ export function CoSeZmenilo({
   return (
     <Card className="st-karta" data-tour="statistics-zmeny">
       <div className="st-karta__hlava">
-        <h2>{porovnani ? `Co se změnilo ${porovnani}` : "Na co se podívat"}</h2>
+        <h2>{porovnani ? tr("Co se změnilo {porovnani}", { porovnani }) : tr("Na co se podívat")}</h2>
       </div>
       {postrehy.length === 0 ? (
         <div className="st-tlumene">
-          {porovnani ? "Žádná výrazná změna – opravy, marže i pobočky drží zhruba stejně." : "Zapněte porovnání a uvidíte, co roste a co klesá."}
+          {porovnani ? tr("Žádná výrazná změna – opravy, marže i pobočky drží zhruba stejně.") : tr("Zapněte porovnání a uvidíte, co roste a co klesá.")}
         </div>
       ) : (
         <div>
@@ -39,7 +41,7 @@ export function CoSeZmenilo({
               <span className="st-postreh__ikona" aria-hidden="true">{IKONA[p.typ]}</span>
               <div>
                 {p.oprava ? (
-                  <button type="button" className="st-odkaz" onClick={() => onOprava(p.oprava!)} title="Zúžit statistiky na tuto opravu">
+                  <button type="button" className="st-odkaz" onClick={() => onOprava(p.oprava!)} title={tr("Zúžit statistiky na tuto opravu")}>
                     {p.nadpis}
                   </button>
                 ) : (
@@ -50,7 +52,7 @@ export function CoSeZmenilo({
                   <>
                     {" "}
                     <button type="button" className="st-odkaz" onClick={() => onPrejdi(p.akce === "cenik" ? "devices" : "inventory")}>
-                      {p.akce === "cenik" ? "Otevřít ceník ›" : "Otevřít sklad ›"}
+                      {p.akce === "cenik" ? tr("Otevřít ceník ›") : tr("Otevřít sklad ›")}
                     </button>
                   </>
                 )}
@@ -101,18 +103,18 @@ export function Rozpracovane({
   return (
     <Card className="st-karta" data-tour="statistics-stavy">
       <div className="st-karta__hlava">
-        <h2>Rozpracované zakázky</h2>
+        <h2>{tr("Rozpracované zakázky")}</h2>
         <span className="st-tlumene">
           {celeCislo(pocet)}
-          {nacenenych > 0 && ` · naceněno ${formatCurrencyRounded(naceneno)}`}
+          {nacenenych > 0 && ` · ${tr("naceněno {castka}", { castka: formatCurrencyRounded(naceneno) })}`}
         </span>
       </div>
       {chyba ? (
-        <div className="st-tlumene">Rozpad podle stavů se nepodařilo načíst: {chyba}</div>
+        <div className="st-tlumene">{tr("Rozpad podle stavů se nepodařilo načíst: {chyba}", { chyba })}</div>
       ) : nacitam && stavy.length === 0 ? (
-        <div className="st-tlumene">Načítám rozpracované zakázky…</div>
+        <div className="st-tlumene">{tr("Načítám rozpracované zakázky…")}</div>
       ) : celkem === 0 ? (
-        <div className="st-tlumene">Žádná rozpracovaná zakázka – všechno je vydané.</div>
+        <div className="st-tlumene">{tr("Žádná rozpracovaná zakázka – všechno je vydané.")}</div>
       ) : (
         <>
           <div className="st-skladba" aria-hidden="true">
@@ -125,7 +127,7 @@ export function Rozpracovane({
               <summary>
                 <span className="st-tecka" style={{ background: s.color || "var(--accent)" }} aria-hidden="true" />
                 <span className="st-stav__nazev">{s.label}</span>
-                {s.stare > 0 && <span className="st-stitek" title={`Ve stavu ${s.label} déle než ${STARE_DNY} dní`}>{s.stare} déle než {STARE_DNY} dní</span>}
+                {s.stare > 0 && <span className="st-stitek" title={tr("Ve stavu {stav} déle než {dni} dní", { stav: s.label, dni: STARE_DNY })}>{tr("{pocet} déle než {dni} dní", { pocet: s.stare, dni: STARE_DNY })}</span>}
                 <b style={{ fontVariantNumeric: "tabular-nums" }}>{celeCislo(s.count)}</b>
               </summary>
               <div style={{ paddingBottom: 6 }}>
@@ -133,19 +135,19 @@ export function Rozpracovane({
                   <button key={z.id} type="button" className="st-zakazka" onClick={() => onOtevrit?.(z.id)} disabled={!onOtevrit}>
                     <code>{z.code ?? "—"}</code>
                     <span>{z.title}</span>
-                    <small>{z.dni < 1 ? "dnes" : `${dny(Math.floor(z.dni))} ve stavu`}</small>
+                    <small>{z.dni < 1 ? tr("dnes") : tr("{dny} ve stavu", { dny: dny(Math.floor(z.dni)) })}</small>
                   </button>
                 ))}
                 {s.count > s.zakazky.length && (
                   <div className="st-tlumene" style={{ paddingLeft: 17, fontSize: "var(--text-xs)" }}>
-                    a dalších {celeCislo(s.count - s.zakazky.length)} na stránce Zakázky
+                    {tr("a dalších {pocet} na stránce Zakázky", { pocet: celeCislo(s.count - s.zakazky.length) })}
                   </div>
                 )}
               </div>
             </details>
           ))}
           <div className="st-tlumene" style={{ marginTop: 6, fontSize: "var(--text-xs)" }}>
-            Bez ohledu na období. Rozbalte stav a klepnutím otevřete zakázku.
+            {tr("Bez ohledu na období. Rozbalte stav a klepnutím otevřete zakázku.")}
           </div>
         </>
       )}
@@ -178,7 +180,7 @@ export function Pobocky({
         {porovnani && <span className="st-tlumene">{porovnani}</span>}
       </div>
       {serazene.length === 0 ? (
-        <div className="st-tlumene">Ve vybraném období nejsou žádné vydané zakázky.</div>
+        <div className="st-tlumene">{tr("Ve vybraném období nejsou žádné vydané zakázky.")}</div>
       ) : (
         <div className="st-pobocky">
           {serazene.map((r) => {
@@ -187,17 +189,17 @@ export function Pobocky({
             return (
               <div key={r.key} className="st-pobocka">
                 <div className="st-pobocka__1">
-                  <b>{r.name}</b>
+                  <b>{nazevRadku(r.name)}</b>
                   {zmena !== null && Math.abs(zmena) >= 0.5 && (
                     <span className={`st-zmena ${zmena > 0 ? "st-zmena--dobra" : "st-zmena--spatna"}`}>
                       {zmena > 0 ? "▲ +" : "▼ −"}
-                      {cislo(Math.abs(zmena), Math.abs(zmena) < 10 ? 1 : 0)} %
+                      {procenta(Math.abs(zmena), Math.abs(zmena) < 10 ? 1 : 0)}
                     </span>
                   )}
                 </div>
                 <div className="st-pobocka__v">{formatCurrencyRounded(r.revenue)}</div>
                 <div className="st-pobocka__s">
-                  zisk {formatCurrencyRounded(r.margin)} · {r.noCostData ? "bez nákladů" : `marže ${cislo(r.marginPct, 0)} %`} · {zakazky(r.count)}
+                  {[tr("zisk {castka}", { castka: formatCurrencyRounded(r.margin) }), r.noCostData ? tr("bez nákladů") : tr("marže {procent}", { procent: procenta(r.marginPct) }), zakazky(r.count)].join(" · ")}
                 </div>
                 <span className="st-pruh st-pruh--modry" aria-hidden="true"><i style={{ width: `${(r.revenue / max) * 100}%` }} /></span>
               </div>
@@ -233,43 +235,43 @@ export function KdeSeZtraciMarze({
   return (
     <Card className="st-karta" data-tour="statistics-ztraty">
       <div className="st-karta__hlava">
-        <h2>Kde se ztrácí marže</h2>
+        <h2>{tr("Kde se ztrácí marže")}</h2>
       </div>
       <div>
         <div className="st-ztrata">
-          <span className="st-tlumene">Opravy s marží pod {NIZKA_MARZE} %</span>
+          <span className="st-tlumene">{tr("Opravy s marží pod {hranice} %", { hranice: NIZKA_MARZE })}</span>
           <b>
-            {nizke.length === 0 ? "žádné" : (
+            {nizke.length === 0 ? tr("žádné") : (
               <>
                 {nizke.slice(0, 2).map((r, i) => (
                   <span key={r.key}>
                     {i > 0 && ", "}
-                    <button type="button" className="st-odkaz" onClick={() => onOprava(r.name)}>{r.name}</button> {cislo(r.marginPct, 0)} %
+                    <button type="button" className="st-odkaz" onClick={() => onOprava(r.name)}>{r.name}</button> {procenta(r.marginPct)}
                   </span>
                 ))}
-                {nizke.length > 2 && ` a ${nizke.length - 2} další`}
+                {nizke.length > 2 && tr(" a {pocet} další", { pocet: nizke.length - 2 })}
               </>
             )}
           </b>
         </div>
         <div className="st-ztrata">
-          <span className="st-tlumene">Slevy</span>
-          <b>{formatCurrencyRounded(kpi.totalDiscounts)}{podilSlev >= 0.5 && <span className="st-tlumene" style={{ fontWeight: 500 }}> · {cislo(podilSlev, podilSlev < 10 ? 1 : 0)} % z ceny</span>}</b>
+          <span className="st-tlumene">{tr("Slevy")}</span>
+          <b>{formatCurrencyRounded(kpi.totalDiscounts)}{podilSlev >= 0.5 && <span className="st-tlumene" style={{ fontWeight: 500 }}> · {tr("{procent} z ceny", { procent: procenta(podilSlev, podilSlev < 10 ? 1 : 0) })}</span>}</b>
         </div>
         <div className="st-ztrata">
-          <span className="st-tlumene">Opravy bez nákladů</span>
+          <span className="st-tlumene">{tr("Opravy bez nákladů")}</span>
           {kpi.entriesWithoutCost > 0 ? (
-            <button type="button" className="st-odkaz st-cervena" onClick={() => onPrejdi("devices")}>{celeCislo(kpi.entriesWithoutCost)} – doplnit v ceníku ›</button>
+            <button type="button" className="st-odkaz st-cervena" onClick={() => onPrejdi("devices")}>{tr("{pocet} – doplnit v ceníku ›", { pocet: celeCislo(kpi.entriesWithoutCost) })}</button>
           ) : (
-            <b>žádné</b>
+            <b>{tr("žádné")}</b>
           )}
         </div>
         <div className="st-ztrata">
-          <span className="st-tlumene">Díly bez nákupní ceny</span>
+          <span className="st-tlumene">{tr("Díly bez nákupní ceny")}</span>
           {kpi.entriesMissingPurchasePrice > 0 ? (
-            <button type="button" className="st-odkaz" onClick={() => onPrejdi("inventory")}>{celeCislo(kpi.entriesMissingPurchasePrice)} – doplnit ve skladu ›</button>
+            <button type="button" className="st-odkaz" onClick={() => onPrejdi("inventory")}>{tr("{pocet} – doplnit ve skladu ›", { pocet: celeCislo(kpi.entriesMissingPurchasePrice) })}</button>
           ) : (
-            <b>žádné</b>
+            <b>{tr("žádné")}</b>
           )}
         </div>
       </div>
@@ -300,23 +302,20 @@ export function ExportMenu({ onExport, bezi, zakazano }: { onExport: (d: DruhExp
         aria-haspopup="menu"
         aria-expanded={otevreno}
       >
-        {bezi ? "Připravuji…" : "Export"}
+        {bezi ? tr("Připravuji…") : tr("Export")}
       </Button>
       {otevreno && (
         <>
           <div className="st-zavoj" onClick={() => setOtevreno(false)} aria-hidden="true" />
-          <div className="st-menu" role="menu" aria-label="Export statistik" onKeyDown={(e) => { if (e.key === "Escape") setOtevreno(false); }}>
+          <div className="st-menu" role="menu" aria-label={tr("Export statistik")} onKeyDown={(e) => { if (e.key === "Escape") setOtevreno(false); }}>
             <button type="button" role="menuitem" onClick={() => zvol("csv")} autoFocus>
-              Zakázky období (CSV pro Excel)
-              <small>jednotlivé zakázky s tržbou, náklady a ziskem – pro účetní</small>
+              <Tr t="Zakázky období (CSV pro Excel)<small>jednotlivé zakázky s tržbou, náklady a ziskem – pro účetní</small>" small={(o) => <small>{o}</small>} />
             </button>
             <button type="button" role="menuitem" onClick={() => zvol("md")}>
-              Přehled pro AI (text)
-              <small>všechna čísla období anonymně, k vložení do ChatGPT či Claude</small>
+              <Tr t="Přehled pro AI (text)<small>všechna čísla období anonymně, k vložení do ChatGPT či Claude</small>" small={(o) => <small>{o}</small>} />
             </button>
             <button type="button" role="menuitem" onClick={() => zvol("json")}>
-              Přehled pro AI (JSON)
-              <small>totéž pro nástroje, které si data načtou samy</small>
+              <Tr t="Přehled pro AI (JSON)<small>totéž pro nástroje, které si data načtou samy</small>" small={(o) => <small>{o}</small>} />
             </button>
           </div>
         </>

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Segmented } from "../../components/ui";
-import { cislo, formatCurrencyRounded } from "./format";
+import { formatCurrencyRounded, procentniBody, procenta } from "./format";
 import type { MarginRow } from "./margin";
+import { tr, trD, trText } from "../../i18n/preklad";
 
 /**
  * Žebříček oprav a zařízení: kolik kusů, tržby, náklady, zisk a marže –
@@ -13,10 +14,10 @@ export type DruhZebricku = "repair" | "device";
 type Razeni = "margin" | "revenue" | "count" | "pct";
 
 const RAZENI: Array<{ value: Razeni; label: string }> = [
-  { value: "margin", label: "Zisk" },
-  { value: "revenue", label: "Tržby" },
-  { value: "count", label: "Počet" },
-  { value: "pct", label: "Marže" },
+  { value: "margin", label: trText("Zisk") },
+  { value: "revenue", label: trText("Tržby") },
+  { value: "count", label: trText("Počet") },
+  { value: "pct", label: trText("Marže") },
 ];
 
 const NA_ZACATKU = 6;
@@ -48,8 +49,8 @@ function zmenaPocetText(d: number): string {
 }
 
 function zmenaMarzeText(d: number): string {
-  if (Math.abs(d) < 0.5) return "±0 p. b.";
-  return `${d > 0 ? "+" : "−"}${cislo(Math.abs(d), 0)} p. b.`;
+  if (Math.abs(d) < 0.5) return `±${procentniBody(0)}`;
+  return `${d > 0 ? "+" : "−"}${procentniBody(Math.abs(d))}`;
 }
 
 export function Zebricek({
@@ -83,26 +84,25 @@ export function Zebricek({
   const zobrazene = vse ? serazene : serazene.slice(0, NA_ZACATKU);
   const maxZisk = Math.max(1, ...radky.map((r) => Math.abs(r.margin)));
   const vybranyNazev = vybrano?.type === druh ? vybrano.value : null;
-  const slovo = druh === "repair" ? "oprav" : "zařízení";
 
   const hlavicka = (
     <div className="st-karta__hlava">
       <Segmented<DruhZebricku>
-        ariaLabel="Žebříček"
+        ariaLabel={tr("Žebříček")}
         size="sm"
         value={druh}
         onChange={(d) => { setDruh(d); setVse(false); }}
         options={[
-          { value: "repair", label: "Opravy" },
-          { value: "device", label: "Zařízení" },
+          { value: "repair", label: tr("Opravy") },
+          { value: "device", label: tr("Zařízení") },
         ]}
       />
-      {!uzky && <span className="st-tlumene">klik zúží celé statistiky</span>}
+      {!uzky && <span className="st-tlumene">{tr("klik zúží celé statistiky")}</span>}
       <span className="st-mezera" />
       <label className="st-tlumene" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-        Řadit
-        <select className="st-vyber" value={razeni} onChange={(e) => setRazeni(e.target.value as Razeni)} aria-label="Řadit žebříček podle">
-          {RAZENI.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        {tr("Řadit")}
+        <select className="st-vyber" value={razeni} onChange={(e) => setRazeni(e.target.value as Razeni)} aria-label={tr("Řadit žebříček podle")}>
+          {RAZENI.map((r) => <option key={r.value} value={r.value}>{trD(r.label)}</option>)}
         </select>
       </label>
     </div>
@@ -113,7 +113,7 @@ export function Zebricek({
       <Card className="st-karta" data-tour="statistics-zebricek">
         {hlavicka}
         <div className="st-tlumene">
-          {druh === "repair" ? "Ve vybraném období nejsou žádné provedené opravy vydaných zakázek." : "Ve vybraném období nejsou žádná vydaná zařízení."}
+          {druh === "repair" ? tr("Ve vybraném období nejsou žádné provedené opravy vydaných zakázek.") : tr("Ve vybraném období nejsou žádná vydaná zařízení.")}
         </div>
       </Card>
     );
@@ -123,7 +123,7 @@ export function Zebricek({
     <Card className="st-karta" data-tour="statistics-zebricek">
       {hlavicka}
       {uzky ? (
-        <div aria-label={`Žebříček ${slovo}`} role="group">
+        <div aria-label={druh === "repair" ? tr("Žebříček oprav") : tr("Žebříček zařízení")} role="group">
           {zobrazene.map((r) => {
             const idx = serazene.indexOf(r) + 1;
             const p = predMapa?.get(r.key);
@@ -142,9 +142,9 @@ export function Zebricek({
                   <span className="st-radek__castka">{formatCurrencyRounded(r.margin)}</span>
                 </div>
                 <div className="st-radek__2">
-                  <span>{r.count}×{p ? ` (${zmenaPocetText(r.count - p.count)})` : ""} · tržby {formatCurrencyRounded(r.revenue)}</span>
+                  <span>{`${r.count}×${p ? ` (${zmenaPocetText(r.count - p.count)})` : ""} · ${tr("tržby {castka}", { castka: formatCurrencyRounded(r.revenue) })}`}</span>
                   <span className={dm !== null && dm <= -5 ? "st-cervena" : undefined}>
-                    {r.noCostData ? "bez nákladů" : `${cislo(r.marginPct, 0)} %`}
+                    {r.noCostData ? tr("bez nákladů") : procenta(r.marginPct)}
                     {dm !== null && ` (${zmenaMarzeText(dm)})`}
                   </span>
                 </div>
@@ -158,13 +158,13 @@ export function Zebricek({
           <table className="st-tabulka">
             <thead>
               <tr>
-                <th>{druh === "repair" ? "Oprava" : "Zařízení"}</th>
-                <th className="c">{predMapa ? "Počet (změna)" : "Počet"}</th>
-                <th className="c">Tržby</th>
-                <th className="c">Náklady</th>
-                <th className="c">Zisk</th>
-                <th className="c">Marže</th>
-                {predMapa && <th className="c" title={porovnani ?? undefined}>Změna marže</th>}
+                <th>{druh === "repair" ? tr("Oprava") : tr("Zařízení", undefined, "jedno")}</th>
+                <th className="c">{predMapa ? tr("Počet (změna)") : tr("Počet")}</th>
+                <th className="c">{tr("Tržby")}</th>
+                <th className="c">{tr("Náklady")}</th>
+                <th className="c">{tr("Zisk")}</th>
+                <th className="c">{tr("Marže")}</th>
+                {predMapa && <th className="c" title={porovnani ?? undefined}>{tr("Změna marže")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -187,20 +187,20 @@ export function Zebricek({
                         onVyber(druh, r.name);
                       }
                     }}
-                    title={`Zúžit statistiky: ${r.name}`}
+                    title={tr("Zúžit statistiky: {name}", { name: r.name })}
                   >
                     <td className="n"><span className="st-poradi">{idx}</span><b>{r.name}</b></td>
                     <td className="c">
                       {r.count}×
                       {p !== undefined && <span className="st-tlumene"> {zmenaPocetText(r.count - p.count)}</span>}
-                      {predMapa && p === undefined && <span className="st-tlumene"> nové</span>}
+                      {predMapa && p === undefined && <span className="st-tlumene"> {tr("nové")}</span>}
                     </td>
                     <td className="c">{formatCurrencyRounded(r.revenue)}</td>
                     <td className="c st-tlumene">{r.noCostData ? "—" : formatCurrencyRounded(r.cost)}</td>
                     <td className="c"><b className={r.margin < 0 ? "st-cervena" : undefined}>{formatCurrencyRounded(r.margin)}</b></td>
                     <td className="c">
                       <Pruh pct={r.marginPct} bezNakladu={r.noCostData} />
-                      {r.noCostData ? <span className="st-tlumene">bez nákladů</span> : `${cislo(r.marginPct, 0)} %`}
+                      {r.noCostData ? <span className="st-tlumene">{tr("bez nákladů")}</span> : procenta(r.marginPct)}
                     </td>
                     {predMapa && (
                       <td className={`c ${dm === null ? "st-tlumene" : dm <= -5 ? "st-cervena" : dm > 0.5 ? "st-zelena" : "st-tlumene"}`}>
@@ -217,7 +217,7 @@ export function Zebricek({
       {serazene.length > NA_ZACATKU && (
         <div className="st-vic">
           <Button variant="ghost" size="sm" onClick={() => setVse((v) => !v)} aria-expanded={vse}>
-            {vse ? "Zobrazit méně" : `Zobrazit všech ${serazene.length} ${slovo}`}
+            {vse ? tr("Zobrazit méně") : druh === "repair" ? tr("Zobrazit všech {pocet} oprav", { pocet: serazene.length }) : tr("Zobrazit všech {pocet} zařízení", { pocet: serazene.length })}
           </Button>
         </div>
       )}

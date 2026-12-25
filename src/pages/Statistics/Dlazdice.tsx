@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card } from "../../components/ui";
-import { cislo } from "./format";
+import { procenta } from "./format";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Změna oproti srovnávacímu období.
@@ -25,12 +26,12 @@ export function ZmenaStitek({ zmena, popis }: { zmena: Zmena; popis?: string | n
   // Zaokrouhlovací šum (0,000001 Kč po přepočtu DPH) není změna.
   const smer: "up" | "down" | "flat" = Math.abs(diff) < 1e-6 ? "flat" : diff > 0 ? "up" : "down";
   let text: string;
-  if (smer === "flat") text = "beze změny";
+  if (smer === "flat") text = tr("beze změny");
   else {
     const z = diff > 0 ? "+" : "−";
     if (!zmena.absolute && zmena.previous > 0) {
       const pct = (Math.abs(diff) / zmena.previous) * 100;
-      text = `${z}${cislo(pct, pct < 10 ? 1 : 0)} %`;
+      text = `${z}${procenta(pct, pct < 10 ? 1 : 0)}`;
     } else {
       text = `${z}${zmena.formatAbsolute(Math.abs(diff))}`;
     }
@@ -38,7 +39,7 @@ export function ZmenaStitek({ zmena, popis }: { zmena: Zmena; popis?: string | n
   const dobra = smer === "flat" ? null : zmena.invert ? smer === "down" : smer === "up";
   const trida = dobra === null ? "st-zmena" : dobra ? "st-zmena st-zmena--dobra" : "st-zmena st-zmena--spatna";
   return (
-    <span className={trida} title={popis ? `Změna ${popis}` : "Změna oproti srovnávacímu období"}>
+    <span className={trida} title={popis ? tr("Změna {popis}", { popis }) : tr("Změna oproti srovnávacímu období")}>
       {smer !== "flat" && <span aria-hidden="true">{smer === "up" ? "▲" : "▼"}</span>}
       {text}
     </span>
@@ -99,7 +100,7 @@ export function HlavniDlazdice({
         {zmena && <ZmenaStitek zmena={zmena} popis={popisZmeny} />}
         {podtext && <span className="st-dlazdice__s">{podtext}</span>}
       </div>
-      {krivka && <Krivka hodnoty={krivka} popis={popisKrivky ?? `${nazev} za posledních ${krivka.length} měsíců`} />}
+      {krivka && <Krivka hodnoty={krivka} popis={popisKrivky ?? tr("{nazev} za posledních {pocet} měsíců", { nazev, pocet: krivka.length })} />}
     </Card>
   );
 }

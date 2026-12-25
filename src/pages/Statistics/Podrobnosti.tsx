@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Card, Segmented } from "../../components/ui";
 import type { ServerDil, ServerDoba, StatistikyPodrobnosti } from "../../lib/statistikyServer";
-import { upravDil, type Prepocet } from "./dph";
-import { celeCislo, cislo, formatCurrencyRounded, formatDoba, zakazky } from "./format";
+import { stitekDph, upravDil, type Prepocet } from "./dph";
+import { celeCislo, formatCurrencyRounded, formatDoba, procenta, zakazky } from "./format";
 import { marginPercent } from "./margin";
+import { tr, trN } from "../../i18n/preklad";
 
 /**
  * Karty z `statistiky_podrobnosti`: díly na vydaných zakázkách a doba
@@ -14,6 +15,9 @@ import { marginPercent } from "./margin";
 /** Kolik řádků ukázat před „Zobrazit všech“: na telefonu méně, ať stránka není nekonečná. */
 const KOLIK = 8;
 const KOLIK_MOBIL = 5;
+
+const kusy = (n: number): string => trN(n, "{ks} ks", "{ks} ks", "{ks} ks", { ks: celeCislo(n) });
+const kusyBezCeny = (n: number): string => trN(n, "{ks} ks bez nákupní ceny", "{ks} ks bez nákupní ceny", "{ks} ks bez nákupní ceny", { ks: celeCislo(n) });
 
 // ========================
 // Díly
@@ -37,39 +41,38 @@ export function DilyKarta({
   const kolik = uzky ? KOLIK_MOBIL : KOLIK;
   const zobrazene = vse ? radky : radky.slice(0, kolik);
   const maxKusu = Math.max(1, ...radky.map((d) => d.kusu));
-  const stitek = prepocet.stitek;
+  const stitek = stitekDph(prepocet);
   const marzePct = (d: { prodej: number; marze: number }) =>
     d.prodej > 0 ? marginPercent(d.marze, d.prodej * (prepocet.zaklad / (prepocet.trzby || 1))) : null;
 
   return (
     <Card className="st-karta" data-tour="statistics-dily">
       <div className="st-karta__hlava">
-        <h2>Díly</h2>
-        <span className="st-tlumene">na vydaných zakázkách</span>
+        <h2>{tr("Díly")}</h2>
+        <span className="st-tlumene">{tr("na vydaných zakázkách")}</span>
       </div>
       {s.kusu === 0 ? (
         <div className="st-tlumene">
-          V období se na vydaných zakázkách nepoužil žádný díl ze skladu. Díly se počítají, když je oprava v ceníku má
-          přiřazené nebo je na zakázce vyberete.
+          {tr("V období se na vydaných zakázkách nepoužil žádný díl ze skladu. Díly se počítají, když je oprava v ceníku má přiřazené nebo je na zakázce vyberete.")}
         </div>
       ) : (
         <>
           <div className="st-souhrn">
             <div>
-              <span className="st-tlumene">Použito</span>
-              <b>{celeCislo(s.kusu)} ks</b>
-              <small>{celeCislo(s.druhu)} {s.druhu === 1 ? "druh" : s.druhu < 5 ? "druhy" : "druhů"}</small>
+              <span className="st-tlumene">{tr("Použito")}</span>
+              <b>{kusy(s.kusu)}</b>
+              <small>{trN(s.druhu, "{n} druh", "{n} druhy", "{n} druhů", { n: celeCislo(s.druhu) })}</small>
             </div>
             <div>
-              <span className="st-tlumene">Nákup dílů</span>
+              <span className="st-tlumene">{tr("Nákup dílů")}</span>
               <b>{formatCurrencyRounded(s.naklad)}</b>
-              <small>{s.bezCeny > 0 ? `${celeCislo(s.bezCeny)} ks bez nákupní ceny` : "všechny s cenou"}</small>
+              <small>{s.bezCeny > 0 ? kusyBezCeny(s.bezCeny) : tr("všechny s cenou")}</small>
             </div>
             <div>
-              <span className="st-tlumene">Marže na dílech</span>
+              <span className="st-tlumene">{tr("Marže na dílech")}</span>
               <b>{souhrn.prodej > 0 ? formatCurrencyRounded(souhrn.marze) : "—"}</b>
               <small>
-                {souhrn.prodej > 0 ? `${cislo(marzePct(souhrn) ?? 0, 0)} % z ceníkové ceny` : "díly bez prodejní ceny"}
+                {souhrn.prodej > 0 ? tr("{procent} z ceníkové ceny", { procent: procenta(marzePct(souhrn) ?? 0) }) : tr("díly bez prodejní ceny")}
               </small>
             </div>
           </div>
@@ -85,11 +88,11 @@ export function DilyKarta({
               <table className="st-tabulka">
                 <thead>
                   <tr>
-                    <th>Díl</th>
-                    <th className="c">Kusů</th>
-                    <th className="c">Nákup</th>
-                    <th className="c" title={stitek ? `Ceníková cena ${stitek}` : "Ceníková cena"}>Ceník</th>
-                    <th className="c">Marže</th>
+                    <th>{tr("Díl")}</th>
+                    <th className="c">{tr("Kusů")}</th>
+                    <th className="c">{tr("Nákup")}</th>
+                    <th className="c" title={stitek ? tr("Ceníková cena {stitek}", { stitek }) : tr("Ceníková cena")}>{tr("Ceník", undefined, "cena dílu")}</th>
+                    <th className="c">{tr("Marže")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -99,14 +102,14 @@ export function DilyKarta({
                       <tr key={d.productId ?? d.name} data-dil={d.productId ?? ""} data-kusu={d.kusu} data-marze={Math.round(d.marze)}>
                         <td className="n">
                           <b>{d.name}</b>
-                          {d.bezCeny > 0 && <div className="st-tlumene">{celeCislo(d.bezCeny)} ks bez nákupní ceny</div>}
+                          {d.bezCeny > 0 && <div className="st-tlumene">{kusyBezCeny(d.bezCeny)}</div>}
                         </td>
-                        <td className="c" title={`na ${zakazky(d.zakazek)}`}><b>{celeCislo(d.kusu)}</b></td>
+                        <td className="c" title={tr("na {zakazky}", { zakazky: zakazky(d.zakazek) })}><b>{celeCislo(d.kusu)}</b></td>
                         <td className="c">{d.naklad > 0 ? formatCurrencyRounded(d.naklad) : "—"}</td>
                         <td className="c">{d.prodej > 0 ? formatCurrencyRounded(d.prodej) : "—"}</td>
                         <td className="c">
                           {pct === null ? "—" : formatCurrencyRounded(d.marze)}
-                          {pct !== null && <div className="st-tlumene">{cislo(pct, 0)} %</div>}
+                          {pct !== null && <div className="st-tlumene">{procenta(pct)}</div>}
                         </td>
                       </tr>
                     );
@@ -119,20 +122,24 @@ export function DilyKarta({
           <div className="st-paticka">
             {radky.length > kolik && (
               <button type="button" className="st-odkaz" onClick={() => setVse((v) => !v)}>
-                {vse ? "Méně" : `Zobrazit všech ${celeCislo(radky.length)}`}
+                {vse ? tr("Méně") : tr("Zobrazit všech {pocet}", { pocet: celeCislo(radky.length) })}
               </button>
             )}
             {s.bezCeny > 0 && (
-              <button type="button" className="st-odkaz" onClick={() => onPrejdi("inventory")}>Doplnit nákupní ceny ve skladu ›</button>
+              <button type="button" className="st-odkaz" onClick={() => onPrejdi("inventory")}>{tr("Doplnit nákupní ceny ve skladu ›")}</button>
             )}
           </div>
           <details className="st-poznamka">
-            <summary>Jak se počítá ▾</summary>
+            <summary>{tr("Jak se počítá ▾")}</summary>
             <div>
-              Díly z oprav na zakázkách vydaných v období (storno ne): díly vybrané na zakázce, jinak díly přiřazené opravě v ceníku.
-              Nákup = cena z poslední přijaté objednávky u dodavatele, jinak nákupní cena u dílu ve skladu – stejně jako v nákladech.
-              Marže dílu = ceníková prodejní cena dílu ve skladu minus nákup{prepocet.prepinac ? ", ze základu bez DPH" : ""}; počítá se jen
-              u kusů, které mají obě ceny. Kolik zákazník za díl skutečně zaplatil, zakázka neeviduje – je v ceně opravy.
+              {[
+                tr("Díly z oprav na zakázkách vydaných v období (storno ne): díly vybrané na zakázce, jinak díly přiřazené opravě v ceníku."),
+                tr("Nákup = cena z poslední přijaté objednávky u dodavatele, jinak nákupní cena u dílu ve skladu – stejně jako v nákladech."),
+                prepocet.prepinac
+                  ? tr("Marže dílu = ceníková prodejní cena dílu ve skladu minus nákup, ze základu bez DPH; počítá se jen u kusů, které mají obě ceny.")
+                  : tr("Marže dílu = ceníková prodejní cena dílu ve skladu minus nákup; počítá se jen u kusů, které mají obě ceny."),
+                tr("Kolik zákazník za díl skutečně zaplatil, zakázka neeviduje – je v ceně opravy."),
+              ].join(" ")}
             </div>
           </details>
         </>
@@ -146,11 +153,11 @@ function DilRadek({ d, maxKusu, marzePct }: { d: ServerDil & { marze: number }; 
     <div className="st-radek st-radek--bez" style={{ cursor: "default" }} data-dil={d.productId ?? ""} data-kusu={d.kusu} data-marze={Math.round(d.marze)}>
       <div className="st-radek__1">
         <span className="st-radek__nazev">{d.name}</span>
-        <span className="st-radek__castka">{celeCislo(d.kusu)} ks</span>
+        <span className="st-radek__castka">{kusy(d.kusu)}</span>
       </div>
       <div className="st-radek__2">
-        <span>nákup {d.naklad > 0 ? formatCurrencyRounded(d.naklad) : "—"}{d.bezCeny > 0 ? ` · ${celeCislo(d.bezCeny)} bez ceny` : ""}</span>
-        <span>{marzePct === null ? "" : `marže ${cislo(marzePct, 0)} %`}</span>
+        <span>{tr("nákup {castka}", { castka: d.naklad > 0 ? formatCurrencyRounded(d.naklad) : "—" })}{d.bezCeny > 0 ? ` · ${tr("{pocet} bez ceny", { pocet: celeCislo(d.bezCeny) })}` : ""}</span>
+        <span>{marzePct === null ? "" : tr("marže {procent}", { procent: procenta(marzePct) })}</span>
       </div>
       <span className="st-pruh st-pruh--modry" aria-hidden="true"><i style={{ width: `${(d.kusu / maxKusu) * 100}%` }} /></span>
     </div>
@@ -173,23 +180,23 @@ export function DobaKarta({ data, uzky }: { data: StatistikyPodrobnosti; uzky: b
   return (
     <Card className="st-karta" data-tour="statistics-doba">
       <div className="st-karta__hlava">
-        <h2>Doba opravy</h2>
-        <span className="st-tlumene">od přijetí po vydání</span>
+        <h2>{tr("Doba opravy")}</h2>
+        <span className="st-tlumene">{tr("od přijetí po vydání")}</span>
       </div>
       {data.doba.pocet === 0 ? (
-        <div className="st-tlumene">V období se neuzavřela žádná zakázka.</div>
+        <div className="st-tlumene">{tr("V období se neuzavřela žádná zakázka.")}</div>
       ) : (
         <>
           <div className="st-souhrn">
             <div>
-              <span className="st-tlumene">Medián</span>
+              <span className="st-tlumene">{tr("Medián")}</span>
               <b>{formatDoba(data.doba.median)}</b>
-              <small>polovina zakázek byla hotová dřív</small>
+              <small>{tr("polovina zakázek byla hotová dřív")}</small>
             </div>
             <div>
-              <span className="st-tlumene">Průměr</span>
+              <span className="st-tlumene">{tr("Průměr")}</span>
               <b>{formatDoba(data.doba.prumer)}</b>
-              <small>z {celeCislo(data.doba.pocet)} uzavřených</small>
+              <small>{tr("z {pocet} uzavřených", { pocet: celeCislo(data.doba.pocet) })}</small>
             </div>
           </div>
           <Segmented<PodleCeho>
@@ -198,8 +205,8 @@ export function DobaKarta({ data, uzky }: { data: StatistikyPodrobnosti; uzky: b
             value={podle}
             onChange={setPodle}
             options={[
-              { value: "opravy", label: "Podle opravy" },
-              { value: "zarizeni", label: "Podle zařízení" },
+              { value: "opravy", label: tr("Podle opravy") },
+              { value: "zarizeni", label: tr("Podle zařízení") },
             ]}
           />
           <div style={{ marginTop: "var(--space-2)" }}>
@@ -211,7 +218,7 @@ export function DobaKarta({ data, uzky }: { data: StatistikyPodrobnosti; uzky: b
                 </div>
                 <div className="st-radek__2">
                   <span>{zakazky(r.pocet)}</span>
-                  <span>průměr {formatDoba(r.prumer)}</span>
+                  <span>{tr("průměr {prumer}", { prumer: formatDoba(r.prumer) })}</span>
                 </div>
                 <span className="st-pruh st-pruh--modry" aria-hidden="true"><i style={{ width: `${(r.median / maxMedian) * 100}%` }} /></span>
               </div>
@@ -220,15 +227,14 @@ export function DobaKarta({ data, uzky }: { data: StatistikyPodrobnosti; uzky: b
           {vsechny.length > kolik && (
             <div className="st-paticka">
               <button type="button" className="st-odkaz" onClick={() => setVse((v) => !v)}>
-                {vse ? "Méně" : `Zobrazit všech ${celeCislo(vsechny.length)}`}
+                {vse ? tr("Méně") : tr("Zobrazit všech {pocet}", { pocet: celeCislo(vsechny.length) })}
               </button>
             </div>
           )}
           <details className="st-poznamka">
-            <summary>Jak se počítá ▾</summary>
+            <summary>{tr("Jak se počítá ▾")}</summary>
             <div>
-              Číslo vpravo je medián. Zakázky uzavřené v období (i storno – ta zakázka tu také ležela), od přijetí po přepnutí do koncového stavu. Průměr je
-              stejný jako v dlaždici „Průměrná doba“. Zakázka se dvěma opravami se počítá u každé z nich.
+              {tr("Číslo vpravo je medián. Zakázky uzavřené v období (i storno – ta zakázka tu také ležela), od přijetí po přepnutí do koncového stavu. Průměr je stejný jako v dlaždici „Průměrná doba“. Zakázka se dvěma opravami se počítá u každé z nich.")}
             </div>
           </details>
         </>

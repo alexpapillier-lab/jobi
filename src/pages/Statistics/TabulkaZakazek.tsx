@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Button, Card } from "../../components/ui";
 import { DownloadIcon } from "../../components/icons";
 import type { TicketEx } from "../Orders";
-import { upravZakazku, type Prepocet } from "./dph";
+import { stitekDph, upravZakazku, type Prepocet } from "./dph";
 import { formatCurrencyRounded, zakazky } from "./format";
 import { datumVydani, type JeKoncovy } from "./kpi";
 import { ticketMargin, type CostSources, type JeStorno } from "./margin";
+import { datumText } from "../../i18n/format";
+import { tr } from "../../i18n/preklad";
 
 /**
  * Záložka „Zakázky v období“: jednotlivé zakázky přijaté nebo vydané
@@ -13,8 +15,9 @@ import { ticketMargin, type CostSources, type JeStorno } from "./margin";
  * Na počítači tabulka, na telefonu řádky jako karty.
  */
 const STRANKA = 100;
+const BEZ_DPH = "bez DPH"; // bez-prekladu: hodnota `Prepocet.stitek`
 
-const datum = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("cs-CZ") : "—");
+const datum = (iso: string | null | undefined) => (iso ? datumText(new Date(iso), { day: "numeric", month: "numeric", year: "numeric" }) : "—");
 
 export function TabulkaZakazek({
   zakazkyObdobi,
@@ -53,11 +56,14 @@ export function TabulkaZakazek({
     <Card className="st-karta">
       <div className="st-karta__hlava">
         <div style={{ flex: 1, minWidth: 200 }}>
-          <h2>Zakázky v období</h2>
+          <h2>{tr("Zakázky v období")}</h2>
           <div className="st-tlumene">
-            {zakazky(zakazkyObdobi.length)} přijatých nebo vydaných · do tržeb se počítají jen vydané
-            {prepocet.stitek && (prepocet.stitek === "bez DPH" ? " · částky bez DPH" : ` · tržby ${prepocet.stitek}, zisk bez DPH`)}
-            {onOpenTicket && (uzky ? " · klepnutím otevřete zakázku" : " · kliknutím na řádek otevřete zakázku")}
+            {[
+              tr("{zakazky} přijatých nebo vydaných", { zakazky: zakazky(zakazkyObdobi.length) }),
+              tr("do tržeb se počítají jen vydané"),
+              prepocet.stitek && (prepocet.stitek === BEZ_DPH ? tr("částky bez DPH") : tr("tržby {stitek}, zisk bez DPH", { stitek: stitekDph(prepocet) ?? "" })),
+              onOpenTicket && (uzky ? tr("klepnutím otevřete zakázku") : tr("kliknutím na řádek otevřete zakázku")),
+            ].filter(Boolean).join(" · ")}
           </div>
         </div>
         <Button
@@ -67,14 +73,14 @@ export function TabulkaZakazek({
           icon={<DownloadIcon size={14} />}
           onClick={onCsv}
           disabled={zakazkyObdobi.length === 0}
-          title="Uloží zakázky období jako CSV (oddělovač středník)"
+          title={tr("Uloží zakázky období jako CSV (oddělovač středník)")}
         >
-          Export CSV
+          {tr("Export CSV")}
         </Button>
       </div>
 
       {zakazkyObdobi.length === 0 ? (
-        <div className="st-tlumene" style={{ padding: "var(--space-4) 0" }}>Ve vybraném období nejsou žádné zakázky.</div>
+        <div className="st-tlumene" style={{ padding: "var(--space-4) 0" }}>{tr("Ve vybraném období nejsou žádné zakázky.")}</div>
       ) : uzky ? (
         <div>
           {radky.map(({ t, revenue, margin, vydano, vObratu }) => (
@@ -86,7 +92,7 @@ export function TabulkaZakazek({
               </div>
               <div className="st-radek__2">
                 <span>{t.code ?? "—"} · {t.customerName || "—"} · {t.status ? nazevStavu(t.status) : "—"}</span>
-                <span style={{ opacity: vObratu ? 1 : 0.5 }}>{vydano ? `vydáno ${datum(vydano)}` : `přijato ${datum(t.createdAt)}`}{revenue > 0 ? ` · zisk ${formatCurrencyRounded(margin)}` : ""}</span>
+                <span style={{ opacity: vObratu ? 1 : 0.5 }}>{vydano ? tr("vydáno {den}", { den: datum(vydano) }) : tr("přijato {den}", { den: datum(t.createdAt) }, "zakázka")}{revenue > 0 ? ` · ${tr("zisk {castka}", { castka: formatCurrencyRounded(margin) })}` : ""}</span>
               </div>
             </button>
           ))}
@@ -96,7 +102,7 @@ export function TabulkaZakazek({
           <table className="st-tabulka">
             <thead>
               <tr>
-                {["Kód", "Přijato", "Vydáno", "Zákazník", "Zařízení", "Stav", "Tržba", "Náklady", "Zisk"].map((h, i) => (
+                {[tr("Kód"), tr("Přijato"), tr("Vydáno"), tr("Zákazník"), tr("Zařízení", undefined, "jedno"), tr("Stav"), tr("Tržba"), tr("Náklady"), tr("Zisk")].map((h, i) => (
                   <th key={h} scope="col" className={i >= 6 ? "c" : undefined}>{h}</th>
                 ))}
               </tr>
@@ -104,7 +110,7 @@ export function TabulkaZakazek({
             <tbody>
               {radky.map(({ t, revenue, cost, margin, vydano, vObratu }) => {
                 const tlumene = vObratu ? undefined : { opacity: 0.55 };
-                const titulek = vObratu ? undefined : "Zakázka není vydaná v období – do tržeb se nepočítá.";
+                const titulek = vObratu ? undefined : tr("Zakázka není vydaná v období – do tržeb se nepočítá.");
                 return (
                   <tr
                     key={t.id}
@@ -117,7 +123,7 @@ export function TabulkaZakazek({
                         onOpenTicket?.(t.id);
                       }
                     }}
-                    title={onOpenTicket ? "Otevřít zakázku" : undefined}
+                    title={onOpenTicket ? tr("Otevřít zakázku") : undefined}
                   >
                     <td style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>{t.code ?? "—"}</td>
                     <td>{datum(t.createdAt)}</td>
@@ -145,7 +151,7 @@ export function TabulkaZakazek({
       {zakazkyObdobi.length > limit && (
         <div className="st-vic">
           <Button variant="ghost" size="sm" onClick={() => setLimit((l) => l + STRANKA)}>
-            Zobrazit dalších {Math.min(STRANKA, zakazkyObdobi.length - limit)} (z {zakazkyObdobi.length})
+            {tr("Zobrazit dalších {dalsich} (z {pocet})", { dalsich: Math.min(STRANKA, zakazkyObdobi.length - limit), pocet: zakazkyObdobi.length })}
           </Button>
         </div>
       )}

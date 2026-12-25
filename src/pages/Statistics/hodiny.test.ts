@@ -74,6 +74,14 @@ describe("shrnutiHodin", () => {
     const s = shrnutiHodin(rozlozeniHodin(zakazky, "prijem"), "prijem");
     expect(s).toBe("Nejvíc příjmů je v úterý (90 %). Nejsilnější hodiny jsou 9–12 h, připadá na ně 90 % příjmů.");
   });
+
+  it("den ve větě skloňuje", () => {
+    const vety = Array.from({ length: 7 }, (_, i) => {
+      const den = Array.from({ length: 5 }, () => z(`2026-07-${String(6 + i).padStart(2, "0")}T08:10:00.000Z`));
+      return shrnutiHodin(rozlozeniHodin(den, "prijem"), "prijem")?.split(" (")[0];
+    });
+    expect(vety).toEqual(["v pondělí", "v úterý", "ve středu", "ve čtvrtek", "v pátek", "v sobotu", "v neděli"].map((d) => `Nejvíc příjmů je ${d}`));
+  });
 });
 
 describe("způsob předání", () => {

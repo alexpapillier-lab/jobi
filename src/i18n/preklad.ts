@@ -14,7 +14,7 @@
  * Konstanty na úrovni souboru vznikají dřív, než se slovník načte. Proto se
  * jen označí `trText("…")` a přeloží až při zobrazení přes `trD(konstanta)`.
  */
-import { jazyk, type Jazyk } from "./jazyk";
+import { jazyk, sCestinou, type Jazyk } from "./jazyk";
 
 export type Hodnoty = Record<string, string | number>;
 export type Slovnik = Record<string, string>;
@@ -38,6 +38,16 @@ export async function nactiSlovnik(j: Jazyk = jazyk()): Promise<void> {
 /** Jen pro testy. */
 export function nastavSlovnikProTest(s: Slovnik | null): void {
   slovnik = s;
+}
+
+/**
+ * Sestaví text česky bez ohledu na jazyk rozhraní – pro soubory a záznamy,
+ * které se jazykem člověka neřídí (exporty). `fn` musí být synchronní.
+ */
+export function cesky<T>(fn: () => T): T {
+  const pred = slovnik;
+  slovnik = null;
+  try { return sCestinou(fn); } finally { slovnik = pred; }
 }
 
 export function dosad(text: string, hodnoty?: Hodnoty): string {
