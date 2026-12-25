@@ -22,6 +22,8 @@ declare
   n integer;
 begin
   insert into public.services (id, name) values (c_servis, 'Test fotek'), (c_cizi, 'Cizí servis');
+  insert into public.service_statuses (service_id, key, label, is_final, order_index) values
+    (c_servis, 'received', 'Přijato', false, 0), (c_cizi, 'received', 'Přijato', false, 0) on conflict do nothing;
   insert into public.tickets (id, service_id, title, status) values
     (c_zak, c_servis, 'Telefon', 'received'), (c_zak2, c_servis, 'Jiný', 'received'), (c_zak_cizi, c_cizi, 'Cizí', 'received');
   insert into public.capture_tokens (id, token, ticket_id, service_id, expires_at)
