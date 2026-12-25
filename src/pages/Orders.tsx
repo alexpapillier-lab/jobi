@@ -62,7 +62,6 @@ import {
   type ReserveShortage,
 } from "../lib/purchaseOrders";
 import { useActiveRole } from "../hooks/useActiveRole";
-import { smsDoNotNotifyRef } from "../hooks/useSmsNotifications";
 import { registerShortcut } from "../lib/keyboardShortcuts";
 import { safeLoadCompanyData } from "../lib/companyData";
 import { zarukaZNastaveniProTisk } from "../lib/zarukaProTisk";
@@ -1341,21 +1340,6 @@ export default function Orders({
       zruseno = true;
     };
   }, [detailId, isNewOpen, activeServiceId, nahradniZarizeni.length]);
-
-  // After detailedTicket exists: sync ref so SMS OS notifications skip this thread when panel is open
-  useEffect(() => {
-    if (smsPanelOpen && detailId && detailedTicket?.customerPhone?.trim()) {
-      smsDoNotNotifyRef.panelTicketId = detailId;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = normalizePhone(detailedTicket.customerPhone) ?? null;
-    } else {
-      smsDoNotNotifyRef.panelTicketId = null;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = null;
-    }
-    return () => {
-      smsDoNotNotifyRef.panelTicketId = null;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = null;
-    };
-  }, [smsPanelOpen, detailId, detailedTicket?.customerPhone]);
 
   const detailedClaim: WarrantyClaimRow | undefined = useMemo(
     () => (detailClaimId ? cloudClaims.find((c) => c.id === detailClaimId) : undefined),

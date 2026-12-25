@@ -86,3 +86,23 @@ export function chatJeVidet(doc: { visibilityState?: string } | undefined = type
 export function maNeprectenePrichozi(zpravy: ReadonlyArray<{ direction: string; read_at: string | null; pending?: boolean }>): boolean {
   return zpravy.some((m) => m.direction === "inbound" && !m.read_at && !m.pending);
 }
+
+/**
+ * Otevřené SMS chaty (stránka SMS, panel v zakázce, týmový chat).
+ *
+ * Navštívené stránky zůstávají namontované a jen se schovají. Dřív se chat
+ * na schované stránce choval jako otevřený: nová zpráva od zákazníka se tiše
+ * označila za přečtenou a neukázalo se upozornění ani odznak.
+ */
+type OtevrenyChat = { conversationId: string | null; telefon: string; videt: () => boolean };
+const otevreneChaty = new Set<OtevrenyChat>();
+
+export function registrujOtevrenyChat(chat: OtevrenyChat): () => void {
+  otevreneChaty.add(chat);
+  return () => { otevreneChaty.delete(chat); };
+}
+
+/** Má obsluha tuhle konverzaci právě před očima? Pak upozornění neskáče. */
+export function jeKonverzaceVidet(conversationId: string, telefon: string | null): boolean {
+  return [...otevreneChaty].some((c) => (c.conversationId === conversationId || (!!telefon && c.telefon === telefon)) && c.videt());
+}

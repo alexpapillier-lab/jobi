@@ -1,6 +1,4 @@
-import { useEffect } from "react";
 import { SmsChat } from "../SmsChat";
-import { smsDoNotNotifyRef } from "../../hooks/useSmsNotifications";
 import { otevriZakazkuZeSms, popisZakazkySms } from "../../lib/chatSms";
 import { jmenoRadku, telefonCitelne, type SmsPrehledRadek } from "../../lib/smsPrehled";
 import { useStatuses } from "../../state/StatusesStore";
@@ -26,14 +24,6 @@ export function ChatSmsVlakno({ radek, serviceId, kompaktni }: ChatSmsVlaknoProp
   const { getByKey } = useStatuses();
   const stav = radek.ticket_status ? getByKey(radek.ticket_status) : null;
   const telefon = telefonCitelne(radek.customer_phone);
-
-  // Otevřená konverzace: příchozí SMS z ní nevyskočí jako upozornění.
-  useEffect(() => {
-    smsDoNotNotifyRef.conversationId = radek.id;
-    return () => {
-      if (smsDoNotNotifyRef.conversationId === radek.id) smsDoNotNotifyRef.conversationId = null;
-    };
-  }, [radek.id]);
 
   return (
     <div data-chat-sms-vlakno style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>

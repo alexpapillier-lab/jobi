@@ -8,7 +8,6 @@ import { SmsChat } from "../components/SmsChat";
 import { SmsSouhlasy } from "../components/SmsSouhlasy";
 import { Button, Input, Segmented } from "../components/ui";
 import { normalizePhone } from "../lib/phone";
-import { smsDoNotNotifyRef } from "../hooks/useSmsNotifications";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { naSmsPrecteno } from "../lib/smsPrecteni";
 import { useStatuses } from "../state/StatusesStore";
@@ -165,13 +164,6 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
     () => (vybranyId ? aktivni.find((r) => r.id === vybranyId) ?? archiv?.find((r) => r.id === vybranyId) ?? (vybranyZaloha?.id === vybranyId ? vybranyZaloha : null) : null),
     [vybranyId, aktivni, archiv, vybranyZaloha],
   );
-
-  useEffect(() => {
-    smsDoNotNotifyRef.conversationId = vybranyId;
-    return () => {
-      smsDoNotNotifyRef.conversationId = null;
-    };
-  }, [vybranyId]);
 
   const vybrat = (r: SmsPrehledRadek) => {
     setSynthetic(null);
