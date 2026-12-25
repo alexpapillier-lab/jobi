@@ -52,18 +52,27 @@ function nactiOtevrene(): Partial<Record<Oddil, boolean>> {
   }
 }
 
-export function Odmeny({ activeServiceId, onOpenTicket, onOtevritNastaveni, pokladnaDostupna = false }: {
+export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevritNastaveni, pokladnaDostupna = false }: {
   activeServiceId: string | null;
   onOpenTicket?: (ticketId: string) => void;
   onOtevritNastaveni?: () => void;
   /** Modul Pokladna je zapnutý a uživatel do ní smí. */
   pokladnaDostupna?: boolean;
+  /** Stránka je právě vidět (navštívené zůstávají na pozadí). */
+  aktivni?: boolean;
 }) {
   const tentoMesic = klicMesice(new Date());
   const [mesic, setMesic] = useState(tentoMesic);
   /** Pobočka z horní lišty (null = všechny) – stejný filtr jako Zakázky a Statistiky. */
   const { activeBranchId, isMulti: vicePobocek, branchById } = useBranches();
   const { stav, chyba, nacitam, nacti } = useOdmenyData(activeServiceId, mesic, activeBranchId);
+  /* Mezitím mohl někdo vydat zakázku nebo změnit pravidlo v Nastavení –
+     při návratu na stránku se částky načtou znovu. */
+  const bylaAktivni = useRef(aktivni);
+  useEffect(() => {
+    if (aktivni && !bylaAktivni.current) void nacti();
+    bylaAktivni.current = aktivni;
+  }, [aktivni, nacti]);
   const data = stav?.data ?? null;
   const admin = !!data?.admin;
   const { clenove } = useClenoveServisu(activeServiceId, admin);

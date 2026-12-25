@@ -151,7 +151,7 @@ test("reklamace, která není reklamací, se převede na zakázku – jednou a s
 
   // Komentář napsaný v reklamaci (jde na zdrojovou zakázku) se má při převodu přenést.
   const komentar = `Volat paní Novákové ${Date.now().toString(36)}`;
-  await page.getByPlaceholder("Napiš interní komentář k zakázce…").fill(komentar);
+  await page.getByPlaceholder("Napište interní komentář k zakázce…").fill(komentar);
   await page.getByRole("button", { name: "Přidat komentář" }).click();
   await expect(page.getByText(komentar).first()).toBeVisible({ timeout: 20_000 });
 

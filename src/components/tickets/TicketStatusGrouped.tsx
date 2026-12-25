@@ -204,9 +204,9 @@ export function TicketStatusGrouped({ tickets, statuses, normalizeStatus, onClic
               <div style={{ width: 10, height: 10, borderRadius: 5, background: color, boxShadow: `0 0 6px ${color}50` }} />
               <span style={{ fontWeight: 800, fontSize: 14, color: "var(--text)" }}>{status.label}</span>
               <span style={{
-                fontSize: 11, fontWeight: 700, color: color,
+                fontSize: 11, fontWeight: 700, color: "var(--text)",
                 padding: "2px 8px", borderRadius: 6,
-                background: `${color}12`,
+                background: `${color}38`,
               }}>
                 {groupTickets.length}
               </span>

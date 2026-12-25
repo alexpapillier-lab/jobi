@@ -1241,6 +1241,9 @@ button:active:not(:disabled), a:active, [role="button"]:active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.app-paleta__detail {
+  color: var(--muted);
+}
 .app-paleta__druh {
   flex: 0 0 auto;
   font-size: 12px;
