@@ -2614,6 +2614,7 @@
   "Zákazník je označený jako B2B": "The customer is marked as B2B",
   "Zákazník je uvidí na dokumentech i v odkazu na stav zakázky.": "Customers see them on documents and on the job status page.",
   "Zákazník ještě není založený. Když okno zavřete, přijdete o vyplněné údaje.": "The customer hasn’t been created yet. If you close this window, you’ll lose what you’ve entered.",
+  "Zákazník ještě nevrátil náhradní zařízení: {nazev}. Vrácení zapíšete v detailu zakázky.": "The customer has not returned the loan device yet: {nazev}. Record the return in the job detail.",
   "Zákazník mezitím o nabídce rozhodl – nabídka zůstává, jak ji odsouhlasil.": "The customer has just decided on the quote – it stays as they approved it.",
   "Zákazník mezitím o nabídce rozhodl.": "The customer has just decided on the quote.",
   "Zákazník má od {den} doklad na firmu {firmaId}. Úprava zařízení, zákazníka, pobočky ani způsobu předání už firmu sama nezmění; ručně ji změnit jde.": "Since {den} the customer has had a document from {firmaId}. Editing the device, customer, branch or return method no longer changes the company automatically; you can still change it by hand.",

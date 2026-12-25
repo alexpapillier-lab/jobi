@@ -1767,6 +1767,9 @@ export default function Orders({
             zarukaDo = typeof zaruka.warranty_until === "string" ? zaruka.warranty_until : null;
             const loaner = zaruka.loaner && typeof zaruka.loaner === "object" ? zaruka.loaner : undefined;
             setCloudTickets((prev) => prev.map((t) => (t.id === ticketId ? ({ ...t, warrantyUntil: zarukaDo, loaner } as TicketEx) : t)));
+            // Štítek „vrátit“ svítí jen u připravených zakázek – po dokončení by na půjčené zařízení nikdo neupozornil.
+            const nevraceno = !(prevStatus && isFinal(String(prevStatus))) ? nevracenaZapujcka(loaner) : null;
+            if (nevraceno) showToast(tr("Zákazník ještě nevrátil náhradní zařízení: {nazev}. Vrácení zapíšete v detailu zakázky.", { nazev: nevraceno.nazev }), "info");
           }
         }
         const ticketUpdated = zaklad
