@@ -1,3 +1,4 @@
+import { formatPhone } from "../../components/tickets/types";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui";
 import {
@@ -165,7 +166,7 @@ export function CustomerList({
             const s = souhrn(c.id);
             const firma = c.company?.trim();
             const tagy = stitky.length > 0 ? stitkyZakaznika(c.id) : [];
-            const radka = duvod ?? [c.phone, !firma ? c.email : c.ico ? tr("IČO {ico}", { ico: c.ico }) : null, c.addressCity].filter(Boolean).join(" · ");
+            const radka = duvod ?? [c.phone ? formatPhone(c.phone) : null, !firma ? c.email : c.ico ? tr("IČO {ico}", { ico: c.ico }) : null, c.addressCity].filter(Boolean).join(" · ");
             return (
               <button
                 key={c.id}

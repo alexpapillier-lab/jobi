@@ -52,7 +52,7 @@ test("na telefonu je název opravy čitelný a stránka nepřetéká", async ({ 
   await page.locator('input[type="password"]').first().fill("x");
   await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
   await page.getByRole("button", { name: "Více" }).click();
-  await page.getByRole("button", { name: "Zařízení" }).last().click();
+  await page.getByRole("button", { name: "Zařízení", exact: true }).first().click();
   const nazev = page.getByText("Výměna displeje 1", { exact: true });
   await expect(nazev).toBeVisible();
   expect(await nazev.evaluate((e) => e.getClientRects().length === 1 && e.scrollWidth <= e.clientWidth + 1)).toBe(true);

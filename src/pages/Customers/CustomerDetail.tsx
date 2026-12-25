@@ -1,3 +1,4 @@
+import { formatPhone } from "../../components/tickets/types";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
@@ -294,10 +295,10 @@ export function CustomerDetail({
             <h2 className="zk-karta-jmeno">{customer.name}</h2>
             <div className="zk-karta-pod">
               {[customer.company, customer.ico && tr("IČO {ico}", { ico: customer.ico }), customer.dic && tr("DIČ {dic}", { dic: customer.dic })].filter(Boolean).join(" · ") ||
-                tr("Zákazník od {kdy}", { kdy: datumText(new Date(customer.createdAt), { month: "long", year: "numeric" }) })}
+                tr("Zákazník od {kdy}", { kdy: datumText(new Date(customer.createdAt), { day: "numeric", month: "numeric", year: "numeric" }) })}
             </div>
             <div className="zk-kontakty">
-              {telefon && <a href={telOdkaz(telefon)}>{telefon}</a>}
+              {telefon && <a href={telOdkaz(telefon)}>{formatPhone(telefon)}</a>}
               {email && <a href={`mailto:${email}`}>{email}</a>}
               {adresa && <span style={{ color: "var(--muted)" }}>{adresa}</span>}
               {!telefon && !email && <span style={{ color: "var(--muted)" }}>{tr("Bez kontaktu")}</span>}
@@ -374,7 +375,7 @@ export function CustomerDetail({
               {zarizeni.map((z) => (
                 <div key={`${z.nazev}|${z.serial}`} className="zk-zarizeni__kus">
                   <b>{z.nazev}</b>
-                  {[z.serial, trN(z.pocet, "{n} oprava", "{n} opravy", "{n} oprav")].filter(Boolean).join(" · ")}
+                  {[z.serial, pocetZakazek(z.pocet)].filter(Boolean).join(" · ")}
                 </div>
               ))}
             </div>
