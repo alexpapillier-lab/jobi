@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { logError } from "./errorLog";
+import { sloucSeznam } from "./sloucitSnimky";
 
 /**
  * Fronta neuložených zápisů do databáze.
@@ -55,7 +56,38 @@ export type PolozkaFronty = {
   zaseknuto?: boolean;
   /** Dřív se nezkouší. Roste s počtem marných pokusů, ať fronta nemlátí do sítě a baterie. */
   dalsiPokusOd?: number;
+  /** Kdo změnu udělal. Pod jiným účtem se neodesílá – čeká, až se přihlásí. */
+  userId?: string | null;
+  /** Sloupce se seznamem: co v nich bylo, než jsem je začal měnit. Podle toho se spojí s databází. */
+  zaklad?: Record<string, unknown>;
 };
+
+/** Poslední přihlášený. Drží se i chvíli po odhlášení, kdy ještě dobíhají zápisy odcházejícího. */
+let prihlaseny: string | null = null;
+
+/** Je to změna někoho jiného, než kdo je teď přihlášený? */
+export function ciziZmena(p: PolozkaFronty): boolean {
+  return !!p.userId && !!prihlaseny && p.userId !== prihlaseny;
+}
+
+const stejnyZaznam = (a: PolozkaFronty, b: PolozkaFronty) => a.klic === b.klic && (a.userId ?? null) === (b.userId ?? null);
+
+/**
+ * Základy sloupců, které drží celý seznam (provedené opravy). Fronta je může
+ * odeslat o hodinu později; bez základu by přepsala i opravu, kterou mezitím
+ * přidal kolega.
+ */
+const zaklady = new Map<string, unknown>();
+const klicZakladu = (tabulka: string, id: string, sloupec: string) => `${tabulka}|${id}|${sloupec}`;
+
+/** Zapamatuje stav z databáze před první neuloženou změnou; `prepsat` jen když žádná nečeká. */
+export function zapamatujZaklad(tabulka: string, id: string, sloupec: string, hodnota: unknown, prepsat: boolean): void {
+  const k = klicZakladu(tabulka, id, sloupec);
+  if (prepsat || !zaklady.has(k)) zaklady.set(k, hodnota);
+}
+
+type Radek = { id: string };
+const jeSeznam = (x: unknown): x is Radek[] => Array.isArray(x) && x.every((r) => !!r && typeof r === "object" && typeof (r as { id?: unknown }).id === "string");
 
 type Posluchac = (polozky: PolozkaFronty[]) => void;
 
@@ -141,8 +173,15 @@ export function ulozNaPozdeji(vstup: {
   chyba?: unknown;
 }): void {
   const vse = proberStare(nacti());
-  const drivejsi = vse.find((p) => p.klic === vstup.klic && p.tabulka === vstup.tabulka && p.id === vstup.id);
-  const polozky = vse.filter((p) => p.klic !== vstup.klic);
+  const mojeKlic = { klic: vstup.klic, userId: prihlaseny } as PolozkaFronty;
+  const drivejsi = vse.find((p) => stejnyZaznam(p, mojeKlic) && p.tabulka === vstup.tabulka && p.id === vstup.id);
+  const polozky = vse.filter((p) => !stejnyZaznam(p, mojeKlic));
+  const zaklad: Record<string, unknown> = {};
+  for (const sloupec of Object.keys(vstup.data)) {
+    const k = klicZakladu(vstup.tabulka, vstup.id, sloupec);
+    if (zaklady.has(k)) zaklad[sloupec] = zaklady.get(k);
+  }
+  Object.assign(zaklad, drivejsi?.zaklad);
   polozky.push({
     klic: vstup.klic,
     tabulka: vstup.tabulka,
@@ -154,6 +193,8 @@ export function ulozNaPozdeji(vstup: {
     poradi: novePoradi(),
     pokusy: 0,
     posledniChyba: vstup.chyba ? textChyby(vstup.chyba) : undefined,
+    userId: prihlaseny,
+    ...(Object.keys(zaklad).length > 0 ? { zaklad } : {}),
   });
   zapis(polozky);
   naplanujOdeslani();
@@ -171,6 +212,11 @@ export function ulozNaPozdeji(vstup: {
 export function primyZapis(tabulka: string, id: string): (data: Record<string, unknown>) => void {
   const cekalo = new Set(nacti().filter((p) => p.tabulka === tabulka && p.id === id).map((p) => p.poradi));
   return (data) => {
+    // Zapsaná hodnota je nový stav v databázi, ze kterého vychází další změna.
+    for (const [sloupec, hodnota] of Object.entries(data)) {
+      const k = klicZakladu(tabulka, id, sloupec);
+      if (zaklady.has(k)) zaklady.set(k, hodnota);
+    }
     if (cekalo.size === 0) return;
     const pred = nacti();
     const po = pred.flatMap((p) => {
@@ -201,6 +247,17 @@ export function jeTrvalaChyba(err: unknown): boolean {
   if (["42501", "PGRST116", "23503", "23514", "23505", "22P02"].includes(kod)) return true;
   const t = textChyby(err).toLowerCase();
   return t.includes("row-level security") || t.includes("not authorized") || t.includes("violates");
+}
+
+/** Výpadek spojení (ne odpověď databáze). Zkouší se dál, i kdyby trval celou noc. */
+function jeVypadekSite(err: unknown): boolean {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  return /failed to fetch|load failed|networkerror|network request|fetch failed|timed? ?out|connection/i.test(textChyby(err));
+}
+
+/** Zahodí změnu, kterou nejde uložit. Jen na výslovné kliknutí. */
+export function zahodZmenu(polozka: PolozkaFronty): void {
+  zapis(nacti().filter((p) => !(stejnyZaznam(p, polozka) && p.poradi === polozka.poradi)));
 }
 
 /** Kolik změn čeká na uložení (včetně čekání mimo frontu). */
@@ -249,10 +306,15 @@ export function naFrontu(cb: Posluchac): () => void {
  * Pošle, co ve frontě je. Položky jdou po jedné a v pořadí vložení, ať se
  * dva zápisy do stejného řádku nepřetlačí.
  */
-export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslano: number; zbyva: number }> {
-  if (odesilaSe) return { odeslano: 0, zbyva: nacti().length };
+export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslano: number; zbyva: number; cekaNaSpojeni: number }> {
+  /** `cekaNaSpojeni` = moje změny, které ještě projít můžou (ne zaseknuté ani cizí). */
+  const vysledek = (odeslano: number) => {
+    const vse = nacti();
+    return { odeslano, zbyva: vse.length, cekaNaSpojeni: vse.filter((p) => !p.zaseknuto && !ciziZmena(p)).length };
+  };
+  if (odesilaSe) return vysledek(0);
   const klient = supabase;
-  if (!klient) return { odeslano: 0, zbyva: nacti().length };
+  if (!klient) return vysledek(0);
   /*
    * Bez přihlášení se neodesílá. Odhlášený klient posílá zápis jen s anonym
    * klíčem, RLS ho zahodí a čekající změny by se spálily proti cizímu (nebo
@@ -260,20 +322,23 @@ export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslan
    */
   try {
     const { data } = await klient.auth.getSession();
-    if (!data?.session) return { odeslano: 0, zbyva: nacti().length };
+    if (!data?.session) return vysledek(0);
+    prihlaseny = data.session.user?.id ?? null;
   } catch {
-    return { odeslano: 0, zbyva: nacti().length };
+    return vysledek(0);
   }
   odesilaSe = true;
   let odeslano = 0;
   try {
-    let fronta = proberStare(nacti());
+    const fronta = proberStare(nacti());
     if (fronta.length === 0) {
       zapis(fronta);
-      return { odeslano: 0, zbyva: 0 };
+      return vysledek(0);
     }
     const ted = Date.now();
     for (const polozka of [...fronta]) {
+      // Změnu odešle jen ten, kdo ji udělal – jinak by v historii stála pod cizím jménem.
+      if (ciziZmena(polozka)) continue;
       // Zaseknutou položku sama od sebe nezkoušíme – opakování jí nepomůže
       // a uživatel ji vidí v ukazateli. Pustí ji tlačítkem „Zkusit hned“.
       if (polozka.zaseknuto && !vcetneZaseknutych) continue;
@@ -292,7 +357,7 @@ export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslan
          * nevrátí, zápis se nekonal a položka zůstává (a je vidět).
          */
         const { data, error } = await (klient.from(polozka.tabulka) as any)
-          .update(polozka.data)
+          .update(await spojSDatabazi(klient, polozka))
           .eq("id", polozka.id)
           .select("id");
         chyba = error ?? null;
@@ -305,7 +370,7 @@ export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslan
 
       // Mezitím mohl přibýt novější stav téhož řádku – ten se zahodit nesmí.
       const aktualni = nacti();
-      const idx = aktualni.findIndex((p) => p.klic === polozka.klic);
+      const idx = aktualni.findIndex((p) => stejnyZaznam(p, polozka));
       if (idx < 0) continue;
       // Mezitím mohl přibýt novější stav téhož řádku – ten se zahodit nesmí.
       const stejnaPolozka = polozka.poradi
@@ -325,7 +390,7 @@ export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslan
         ...aktualni[idx],
         pokusy,
         posledniChyba: textChyby(chyba),
-        zaseknuto: jeTrvalaChyba(chyba) || pokusy >= POKUSU_DO_ZASEKNUTI,
+        zaseknuto: jeTrvalaChyba(chyba) || (pokusy >= POKUSU_DO_ZASEKNUTI && !jeVypadekSite(chyba)),
         dalsiPokusOd: Date.now() + dalsiOdstup(pokusy),
       };
       zapis(aktualni);
@@ -342,11 +407,25 @@ export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslan
       // Síť je zjevně pořád pryč; zbytek fronty čeká na další kolo.
       break;
     }
-    fronta = nacti();
-    return { odeslano, zbyva: fronta.length };
+    return vysledek(odeslano);
   } finally {
     odesilaSe = false;
   }
+}
+
+/** Seznamové sloupce se známým základem spojí s tím, co je v databázi teď. */
+async function spojSDatabazi(klient: NonNullable<typeof supabase>, polozka: PolozkaFronty): Promise<Record<string, unknown>> {
+  const sloupce = Object.keys(polozka.zaklad ?? {}).filter((s) => s in polozka.data);
+  if (sloupce.length === 0) return polozka.data;
+  const { data, error } = await (klient.from(polozka.tabulka) as any).select(sloupce.join(",")).eq("id", polozka.id).maybeSingle();
+  if (error) throw error;
+  if (!data) return polozka.data; // řádek zmizel nebo na něj není právo – rozhodne zápis
+  const spojeno = { ...polozka.data };
+  for (const s of sloupce) {
+    const [zaklad, moje, ted] = [polozka.zaklad?.[s] ?? [], polozka.data[s] ?? [], (data as Record<string, unknown>)[s] ?? []];
+    if (jeSeznam(zaklad) && jeSeznam(moje) && jeSeznam(ted)) spojeno[s] = sloucSeznam(zaklad, moje, ted);
+  }
+  return spojeno;
 }
 
 let naplanovano: ReturnType<typeof setTimeout> | null = null;
@@ -369,9 +448,24 @@ export function spustHlidacFronty(): void {
   if (hlidacSpusten || typeof window === "undefined") return;
   hlidacSpusten = true;
 
+  try {
+    supabase?.auth.onAuthStateChange((_udalost, session) => {
+      if (!session?.user?.id || session.user.id === prihlaseny) return;
+      prihlaseny = session.user.id;
+      zapis(nacti()); // ukazatel přepočítá, které změny jsou cizí
+      naplanujOdeslani(1500);
+    });
+  } catch {
+    /* bez odběru se přihlášený zjistí při prvním odeslání */
+  }
   naplanujOdeslani(1500);
 
-  window.addEventListener("online", () => naplanujOdeslani(500));
+  window.addEventListener("online", () => {
+    // Spojení je zpátky: nečekat na odstup, který narostl během výpadku.
+    const vse = nacti();
+    if (vse.some((p) => p.dalsiPokusOd && !p.zaseknuto)) zapis(vse.map((p) => (p.zaseknuto ? p : { ...p, dalsiPokusOd: undefined })));
+    naplanujOdeslani(500);
+  });
   /*
    * Zavírané okno: odeslat, co ve frontě je, hned – naplánovaný `setTimeout`
    * by se už nespustil. Dokončit se to nemusí (odcházející stránka požadavek
@@ -398,5 +492,7 @@ export function vycistiFrontu(): void {
   }
   hlidacSpusten = false;
   mimoFrontu.clear();
+  zaklady.clear();
+  prihlaseny = null;
   zapis([]);
 }

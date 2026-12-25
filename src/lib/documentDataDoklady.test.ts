@@ -130,6 +130,14 @@ describe("konec záruky", () => {
   it("bez sjednané záruky se blok záruky na doklad nedostane vůbec", () => {
     expect(ticketDocumentData(zakazka(), {}, { completedAt: "2026-09-03T12:00:00.000Z" }).warranty).toBeUndefined();
   });
+
+  it("bez délky v nastavení dokumentů platí záruka zapsaná u zakázky", () => {
+    const z = (warrantyUntil: string) => ticketDocumentData({ ...zakazka(), warrantyUntil }, {}, { completedAt: "2026-09-03T12:00:00.000Z" }).warranty;
+    expect(z("2028-09-03")).toEqual({ months: 24, until: "2028-09-03" });
+    expect(z("2026-10-18")).toEqual({ days: 45, until: "2026-10-18" });
+    // Délka nastavená v dokumentech má přednost.
+    expect(ticketDocumentData({ ...zakazka(), warrantyUntil: "2028-09-03" }, {}, { completedAt: "2026-09-03T12:00:00.000Z", warrantyMonths: 12 }).warranty?.months).toBe(12);
+  });
 });
 
 // Bez značky i modelu nemá na příjemce reklamace zůstat prázdná kolonka

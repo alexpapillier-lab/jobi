@@ -178,6 +178,8 @@ export type MujPristupKPobockam = {
   branchOnly: boolean;
   /** Pobočky, na které člen vidí; null = všechny (majitel, správce, neomezený člen). */
   allowedBranchIds: string[] | null;
+  /** Přístup se nepodařilo zjistit – nebrat jako „vidí všechno“. */
+  chyba?: boolean;
 };
 
 /**
@@ -193,7 +195,8 @@ export async function loadMyBranchAccess(serviceId: string, userId: string): Pro
     .eq("service_id", serviceId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (error || !data) return nic;
+  if (error) return { ...nic, chyba: true };
+  if (!data) return nic;
   const role = typeof data.role === "string" ? data.role : "";
   const spravce = role === "owner" || role === "admin";
   const home = typeof data.home_branch_id === "string" ? data.home_branch_id : null;

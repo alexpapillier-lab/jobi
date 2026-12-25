@@ -132,7 +132,7 @@ vi.mock("./supabaseClient", () => ({
   }),
 }));
 
-vi.mock("./frontaZapisu", () => ({ odesliFrontu: async () => ({ odeslano: 0, zbyva: 0 }) }));
+vi.mock("./frontaZapisu", () => ({ odesliFrontu: async () => ({ odeslano: 0, zbyva: 0, cekaNaSpojeni: 0 }) }));
 const vycisteno = vi.fn();
 vi.mock("./storageInvalidation", () => ({ clearOnSignOut: () => vycisteno() }));
 
@@ -500,5 +500,15 @@ describe("PIN po spánku počítače (prošlý token přihlášeného)", () => {
     expect(P.jeChybaTokenu({ message: "JWT expired" })).toBe(true);
     expect(P.jeChybaTokenu({ message: "x", code: "PGRST301" })).toBe(true);
     expect(P.jeChybaTokenu({ message: "Nesprávný PIN" })).toBe(false);
+  });
+});
+
+describe("zámek po nečinnosti počítá i uspání a ostatní karty", () => {
+  it("zbyvaDoZamku", () => {
+    const ted = 1_000_000_000;
+    expect(P.zbyvaDoZamku(5, ted, 0)).toBe(300_000);
+    expect(P.zbyvaDoZamku(5, ted, ted - 60_000)).toBe(240_000);
+    expect(P.zbyvaDoZamku(5, ted, ted - 3_600_000)).toBe(0);
+    expect(P.zbyvaDoZamku(5, ted, ted + 10_000)).toBe(300_000);
   });
 });

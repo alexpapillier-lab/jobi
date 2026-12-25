@@ -251,9 +251,6 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
   // Service settings operations
   const saveServiceSettings = useCallback(
     async (companyData: CompanyData) => {
-      // Save to localStorage (for backward compatibility)
-      ulozKopiiFirmy(activeServiceId, companyData);
-
       // Uloží se do service_settings v DB – abbreviation zůstává i na
       // vrcholu configu (čte ho useOrderActions.ts přímo odtud kvůli
       // generování kódů zakázek), companyData je celý objekt navíc, ať
@@ -274,6 +271,8 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
             throw error;
           }
 
+          // Kopie pro tisk až po databázi: neuložený údaj se nesmí dostat na doklad.
+          ulozKopiiFirmy(activeServiceId, companyData);
           showToast("Uloženo", "success");
         } catch (err) {
           console.error("[Settings] Error saving service settings:", err);
@@ -281,6 +280,7 @@ export function useSettingsActions({ activeServiceId }: UseSettingsActionsParams
           throw err;
         }
       } else {
+        ulozKopiiFirmy(activeServiceId, companyData);
         showToast("Uloženo", "success");
       }
     },

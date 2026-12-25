@@ -5,6 +5,7 @@
  * renderer v JobiDocs, takže vypadá stejně v náhledu, na tiskárně
  * i ve webové verzi.
  */
+import { zarukaDo } from "./zarukaOpravy";
 import { radkyPoli, textPoli, type TypZarizeni } from "../../supabase/functions/_shared/obory";
 import type { DocumentData, LineItem, Party } from "../../jobidocs/core/types";
 import { hrubaCena, konecnaCena } from "./slevaZakazky";
@@ -79,6 +80,19 @@ export function pridejDny(d: Date, dnu: number): Date {
   return new Date(d.getTime() + dnu * 24 * 60 * 60 * 1000);
 }
 
+/** Délka záruky zpětně z data u zakázky: celé měsíce, když sedí na den, jinak dny. */
+function zarukaZeZakazky(until: string | undefined, vydano: string | undefined): DocumentData["warranty"] {
+  if (!until) return undefined;
+  const od = vydano ? new Date(vydano) : null;
+  if (!od || Number.isNaN(od.getTime())) return { until };
+  const den = until.slice(0, 10);
+  const [rok, mesic, d] = den.split("-").map(Number);
+  const mesicu = (rok - od.getFullYear()) * 12 + (mesic - 1 - od.getMonth());
+  if (zarukaDo(od, mesicu) === den) return { months: mesicu, until };
+  const dnu = Math.round((Date.UTC(rok, mesic - 1, d) - Date.UTC(od.getFullYear(), od.getMonth(), od.getDate())) / 86_400_000);
+  return dnu > 0 ? { days: dnu, until } : { until };
+}
+
 /** Zakázkový list, záruční list, diagnostika. */
 export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<string, unknown>, opts?: {
   completedAt?: string;
@@ -106,6 +120,9 @@ export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<st
     if (warrantyMonths) warrantyUntil = pridejMesice(new Date(completed), warrantyMonths).toISOString();
     else if (warrantyDays) warrantyUntil = pridejDny(new Date(completed), warrantyDays).toISOString();
   }
+  // Servis bez délky v nastavení dokumentů: platí záruka zapsaná u zakázky
+  // (Nastavení → záruka, nebo ruční datum) – jinak list tiskl větu bez délky.
+  const zeZakazky = !warrantyMonths && !warrantyDays ? zarukaZeZakazky(s(ticket.warrantyUntil), completed) : undefined;
   const portalToken = (ticket as TicketEx & { portalToken?: string | null }).portalToken;
   // Podpis převzetí a elektronické odsouhlasení z webu (lib/souhlasPrevzeti):
   // dotahuje je tisk zvlášť, tady se jen převedou do dat dokumentu.
@@ -172,7 +189,7 @@ export function ticketDocumentData(ticket: TicketEx, cd: CompanyData | Record<st
       : undefined,
     note: s(t.notes),
     photos: (ticket.diagnosticPhotos ?? []).filter((u) => typeof u === "string" && u.trim()),
-    warranty: warrantyMonths ? { months: warrantyMonths, until: warrantyUntil } : warrantyDays ? { days: warrantyDays, until: warrantyUntil } : undefined,
+    warranty: warrantyMonths ? { months: warrantyMonths, until: warrantyUntil } : warrantyDays ? { days: warrantyDays, until: warrantyUntil } : zeZakazky,
     // Záruka na provedenou opravu, jak ji databáze zapsala při vydání ({{ticket.warrantyUntil}}).
     ticket: { warrantyUntil: s(ticket.warrantyUntil) },
     extra: { external_id: ticket.externalId ?? "" },

@@ -14,16 +14,20 @@ let dalsiChyba: unknown = null;
 let dotcenychRadku = 1;
 /** Je někdo přihlášený? Odhlášený klient nesmí frontu spálit proti anonymovi. */
 let prihlasen = true;
+let kdo = "u1";
+/** Řádek, jak je teď v databázi (pro spojení seznamů). */
+let radekVDb: Record<string, unknown> | null = null;
 
 vi.mock("./supabaseClient", () => ({
   supabase: {
     auth: {
       async getSession() {
-        return { data: { session: prihlasen ? { user: { id: "u1" } } : null } };
+        return { data: { session: prihlasen ? { user: { id: kdo } } : null } };
       },
     },
     from(tabulka: string) {
       return {
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: radekVDb, error: null }) }) }),
         update(data: unknown) {
           return {
             eq(_sloupec: string, id: string) {
@@ -47,7 +51,7 @@ vi.mock("./supabaseClient", () => ({
 
 vi.mock("./errorLog", () => ({ logError: async () => {} }));
 
-const { ulozNaPozdeji, primyZapis, odesliFrontu, neulozeneZmeny, vycistiFrontu, naFrontu, jeTrvalaChyba, nahlasCekani } = await import("./frontaZapisu");
+const { ulozNaPozdeji, primyZapis, odesliFrontu, neulozeneZmeny, vycistiFrontu, naFrontu, jeTrvalaChyba, nahlasCekani, zahodZmenu, ciziZmena, zapamatujZaklad } = await import("./frontaZapisu");
 
 function pametovyStorage() {
   const m = new Map<string, string>();
@@ -67,6 +71,8 @@ beforeEach(() => {
   dalsiChyba = null;
   dotcenychRadku = 1;
   prihlasen = true;
+  kdo = "u1";
+  radekVDb = null;
   vycistiFrontu();
 });
 
@@ -262,5 +268,43 @@ describe("fronta neuložených změn", () => {
     expect(neulozeneZmeny()).toEqual([]);
     ulozNaPozdeji(polozka("tickets:t1:detail", { title: "Nová" }));
     expect(neulozeneZmeny()).toHaveLength(1);
+  });
+
+  it("změnu odcházejícího neodešle ten, kdo se přihlásil po něm", async () => {
+    await odesliFrontu(); // zjistí přihlášeného
+    ulozNaPozdeji(polozka("tickets:t1:detail", { title: "Od Adama" }));
+    kdo = "u2";
+    const r = await odesliFrontu(true);
+    expect(zapsano).toHaveLength(0);
+    expect(r).toMatchObject({ odeslano: 0, zbyva: 1, cekaNaSpojeni: 0 });
+    expect(ciziZmena(neulozeneZmeny()[0])).toBe(true);
+    // Jeho vlastní změna téhož řádku se s cizí nesmí spojit.
+    ulozNaPozdeji(polozka("tickets:t1:detail", { notes: "Od Báry" }));
+    expect((await odesliFrontu()).odeslano).toBe(1);
+    expect(zapsano[0].data).toEqual({ notes: "Od Báry" });
+    kdo = "u1";
+    expect((await odesliFrontu()).odeslano).toBe(1);
+    expect(zapsano[1].data).toEqual({ title: "Od Adama" });
+  });
+
+  it("opravu, kterou kolega přidal během výpadku, fronta nesmaže", async () => {
+    const [a, b, c] = [{ id: "a", name: "Displej" }, { id: "b", name: "Kolegova baterie" }, { id: "c", name: "Můj konektor" }];
+    zapamatujZaklad("tickets", "t1", "performed_repairs", [a], true);
+    ulozNaPozdeji(polozka("tickets:t1:performed_repairs", { performed_repairs: [a, c] }));
+    radekVDb = { performed_repairs: [a, b] };
+    await odesliFrontu();
+    expect((zapsano[0].data as { performed_repairs: { id: string }[] }).performed_repairs.map((x) => x.id).sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("dlouhý výpadek sítě změnu nezasekne; zaseknutou jde zahodit a přepnutí účtu neblokuje", async () => {
+    ulozNaPozdeji(polozka("tickets:t1:detail", { title: "X" }));
+    dalsiChyba = new Error("Failed to fetch");
+    for (let i = 0; i < 20; i++) await odesliFrontu(true);
+    expect(neulozeneZmeny()[0].zaseknuto).toBe(false);
+    expect((await odesliFrontu(true)).cekaNaSpojeni).toBe(1);
+    dalsiChyba = { code: "42501", message: "x" };
+    expect((await odesliFrontu(true)).cekaNaSpojeni).toBe(0);
+    zahodZmenu(neulozeneZmeny()[0]);
+    expect(neulozeneZmeny()).toEqual([]);
   });
 });

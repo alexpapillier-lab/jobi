@@ -104,6 +104,28 @@ export function zamekPoMinutach(storage: Uloziste | null = uloziste()): number {
   }
 }
 
+const KLIC_AKTIVITA = "jobi_posledni_aktivita";
+
+/** Kdy se naposledy v kterékoli kartě pracovalo; 0 = neví se. */
+export function posledniAktivita(storage: Uloziste | null = uloziste()): number {
+  try { return Number(storage?.getItem(KLIC_AKTIVITA) ?? 0) || 0; } catch { return 0; }
+}
+
+/** `null` záznam smaže (přihlašovací obrazovka – po přihlášení se počítá od nuly). */
+export function zapisAktivitu(kdy: number | null, storage: Uloziste | null = uloziste()): void {
+  try {
+    if (kdy === null) storage?.removeItem(KLIC_AKTIVITA);
+    else storage?.setItem(KLIC_AKTIVITA, String(kdy));
+  } catch { /* bez úložiště hlídá jen časovač v kartě */ }
+}
+
+/** Kolik ms zbývá do zámku; 0 = zamknout hned. Bez záznamu (nebo se záznamem z budoucnosti) celý limit. */
+export function zbyvaDoZamku(minut: number, ted: number, naposledy: number): number {
+  const limit = minut * 60_000;
+  if (naposledy <= 0 || naposledy > ted) return limit;
+  return Math.max(0, limit - (ted - naposledy));
+}
+
 export function nastavZamekPoMinutach(minut: number, storage: Uloziste | null = uloziste()): void {
   try {
     if (minut <= 0) storage?.removeItem(KLIC_ZAMEK);
@@ -259,6 +281,7 @@ export function zamkniObrazovku(userId: string, storage: Uloziste | null = ulozi
 
 /** Zruší zámek těm, kdo se právě ověřili (PIN, heslo). Poškozený záznam se zahodí celý. */
 export function odemkniObrazovku(userIds: Array<string | null | undefined>, storage: Uloziste | null = uloziste(), zaloha: Uloziste | null = sezeni()): void {
+  zapisAktivitu(Date.now(), storage);
   const zamky = nactiZamky(storage, zaloha);
   if (zamky === null) { zapisZamky({}, storage, zaloha); return; }
   const zbyva = { ...zamky };
@@ -288,8 +311,9 @@ function nastavCekaNaPin(userId: string | null, storage: Uloziste | null = ulozi
  * pod tím dalším.
  */
 async function odesliFrontuNeboSelz(): Promise<void> {
-  const { zbyva } = await odesliFrontu(true);
-  if (zbyva > 0) {
+  // Zaseknutá změna přepnutí neblokuje: drží si autora a počká na něj.
+  const { cekaNaSpojeni } = await odesliFrontu(true);
+  if (cekaNaSpojeni > 0) {
     throw new Error("Nejdřív se musí odeslat neuložené změny (chybí spojení). Zkuste to za chvíli.");
   }
 }

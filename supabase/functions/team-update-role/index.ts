@@ -8,7 +8,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-/** Default capabilities when changing role to member (all allowed). Must match invite-accept and set_member_capabilities whitelist. */
+/** Default capabilities when changing role to member with none stored (all allowed). Must match invite-accept and set_member_capabilities whitelist. */
 const DEFAULT_MEMBER_CAPABILITIES: Record<string, boolean> = {
   can_manage_tickets_basic: true,
   can_change_ticket_status: true,
@@ -144,7 +144,7 @@ serve(async (req) => {
     // Check target user's current role
     const { data: targetMembership, error: targetError } = await svc
       .from("service_memberships")
-      .select("role")
+      .select("role, capabilities")
       .eq("service_id", serviceId)
       .eq("user_id", targetUserId)
       .single();
@@ -183,10 +183,12 @@ serve(async (req) => {
       }
     }
 
-    // Update role (when switching to member, set default capabilities so they have all allowed)
+    // Zpět na člena: vrátí se práva, která měl před povýšením. Výchozí (vše povoleno)
+    // dostane jen ten, kdo žádná uložená nemá – jinak by degradace práva rozšířila.
     const updatePayload: { role: string; capabilities?: Record<string, boolean> } = { role: roleNorm };
     if (roleNorm === "member") {
-      updatePayload.capabilities = DEFAULT_MEMBER_CAPABILITIES;
+      const ulozena = (targetMembership as { capabilities?: Record<string, boolean> | null }).capabilities;
+      if (!ulozena || Object.keys(ulozena).length === 0) updatePayload.capabilities = DEFAULT_MEMBER_CAPABILITIES;
     }
     const zmenaRole = svc
       .from("service_memberships")
