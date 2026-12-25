@@ -141,6 +141,7 @@ button.kl-skupina:hover { background: var(--panel); transform: none; box-shadow:
 .kl-cas__hod { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kl--uzky .kl-cas__hod { font-size: 16px; }
 .kl-cas__den { font-size: 11px; color: var(--muted); font-weight: 650; white-space: nowrap; }
+.kl--uzky .kl-cas__den { white-space: normal; }
 .kl-cas__po { display: inline-block; margin-top: 3px; font-size: 10.5px; font-weight: 800; color: var(--danger-text); background: var(--danger-soft); border-radius: 6px; padding: 1px 5px; white-space: nowrap; }
 .kl-kod { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 13px; white-space: nowrap; }
 .kl-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -272,10 +273,14 @@ button.kl-skupina:hover { background: var(--panel); transform: none; box-shadow:
 .kl-strana:empty { display: none; }
 .kl-telo--se-stranou:has(> .kl-strana:empty) { grid-template-columns: minmax(0, 1fr); }
 
-/* Užší agenda na počítači: zákazník pod zařízením, jinak z obou zbyla jen první písmena. */
+/* Užší agenda na počítači: nahoře zařízení přes celou šířku, pod ním číslo, zákazník a štítky.
+   Vedle sebe zbylo na název zařízení jen 120 px. */
 .kl:not(.kl--uzky) .kl-hlavni { container: agenda / inline-size; }
 @container agenda (max-width: 900px) {
-  .kl:not(.kl--uzky) .kl-radek > .kl-zarizeni { grid-column: 3 / 5; grid-row: 1; }
-  .kl:not(.kl--uzky) .kl-radek > .kl-zakaznik { grid-column: 3 / 5; grid-row: 2; }
-  .kl:not(.kl--uzky) .kl-radek > :not(.kl-zarizeni, .kl-zakaznik) { grid-row: 1 / 3; }
+  .kl:not(.kl--uzky) .kl-radek { grid-template-columns: 108px max-content minmax(0, 1fr) auto 24px 184px; row-gap: 2px; }
+  .kl:not(.kl--uzky) .kl-radek > * { grid-row: 1 / 3; }
+  .kl:not(.kl--uzky) .kl-radek > .kl-zarizeni { grid-column: 2 / 5; grid-row: 1; }
+  .kl:not(.kl--uzky) .kl-radek > .kl-bunka-kod { grid-column: 2; grid-row: 2; }
+  .kl:not(.kl--uzky) .kl-radek > .kl-zakaznik { grid-column: 3; grid-row: 2; }
+  .kl:not(.kl--uzky) .kl-radek > .kl-bunka-stitky { grid-column: 4; grid-row: 2; }
 }

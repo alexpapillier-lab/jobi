@@ -775,6 +775,7 @@ export function Sidebar({
         else if (klic === "akce:nova-zakazka") window.dispatchEvent(new CustomEvent("jobsheet:request-new-order", { detail: {} }));
         else if (klic.startsWith("zakazka:")) window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders", openTicketId: klic.slice(8) } }));
         else if (klic.startsWith("zakaznik:")) window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "customers", openCustomerId: klic.slice(9) } }));
+        else if (klic.startsWith("reklamace:")) window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders", openClaimId: klic.slice(10) } }));
         else if (klic.startsWith("nav:")) onNavigate(klic.slice(4) as NavKey);
       }}
     />

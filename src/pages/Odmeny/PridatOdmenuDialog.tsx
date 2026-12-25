@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "../../lib/supabaseClient";
 import { formatCurrency } from "../../lib/invoiceMath";
 import { Button, Input } from "../../components/ui";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { ClenServisu } from "../../hooks/useClenoveServisu";
 import { castkaRucniOdmeny, chybaRucniOdmeny, sPobockou, serverNeznaPobocku, oznaceneOpravySPravidlem, popisPravidla, prectiCenu, type PravidloRucni, type UpravaOdmeny } from "../../lib/odmeny";
 import { jeStornoStav } from "../../lib/stornoStav";
@@ -75,6 +76,9 @@ export function PridatOdmenuDialog({
   const [opravyZakazky, setOpravyZakazky] = useState<OpravyZakazky | null>(null);
   const [ukladam, setUkladam] = useState(false);
   const [chyba, setChyba] = useState<string | null>(null);
+  const [zahodit, setZahodit] = useState(false);
+  /* Vyplněný formulář se Escapem ani klepnutím vedle nezahodí bez zeptání. */
+  const rozepsano = !!poznamka.trim() || !!zakladText.trim() || !!zakazka;
   const poznamkaRef = useRef<HTMLTextAreaElement>(null);
 
   // Napovídání zakázky podle čísla (nebo jména zákazníka). RLS pustí jen
@@ -134,10 +138,10 @@ export function PridatOdmenuDialog({
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !ukladam) { e.preventDefault(); onClose(); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !ukladam && !zahodit) { e.preventDefault(); if (rozepsano) setZahodit(true); else onClose(); } };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [open, ukladam, onClose]);
+  }, [open, ukladam, onClose, rozepsano, zahodit]);
 
   // Nevybráno (nebo pravidlo mezitím zmizelo) = první v pořadí.
   const pravidlo = useMemo(() => pravidla.find((p) => p.id === pravidloId) ?? pravidla[0] ?? null, [pravidla, pravidloId]);
@@ -181,7 +185,7 @@ export function PridatOdmenuDialog({
   const dialog = (
     <div
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: 16 }}
-      onClick={() => { if (!ukladam) onClose(); }}
+      onClick={() => { if (ukladam) return; if (rozepsano) setZahodit(true); else onClose(); }}
     >
       <div
         role="dialog"
@@ -300,5 +304,19 @@ export function PridatOdmenuDialog({
     </div>
   );
 
-  return createPortal(dialog, document.body);
+  return (
+    <>
+      {createPortal(dialog, document.body)}
+      <ConfirmDialog
+        open={zahodit}
+        title="Zahodit rozepsanou odměnu?"
+        message="Odměna není uložená. Když okno zavřete, přijdete o vyplněné údaje."
+        confirmLabel="Zahodit"
+        cancelLabel="Zpět k úpravám"
+        variant="danger"
+        onConfirm={() => { setZahodit(false); onClose(); }}
+        onCancel={() => setZahodit(false)}
+      />
+    </>
+  );
 }

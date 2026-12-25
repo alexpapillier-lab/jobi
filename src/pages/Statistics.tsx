@@ -1,6 +1,7 @@
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { bunkaCsv } from "../lib/csv";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavratNaStranku } from "../hooks/useNavratNaStranku";
 import { Button, Card, Input, Segmented } from "../components/ui";
 import { XIcon } from "../components/icons";
 import { supabase } from "../lib/supabaseClient";
@@ -224,9 +225,11 @@ type StatisticsProps = {
   onOpenTicket?: (ticketId: string) => void;
   /** Období z odkazu „Otevřít Statistiky“ v e-mailovém reportu (nový objekt = nové nastavení). */
   obdobiZOdkazu?: ObdobiZOdkazu | null;
+  /** Stránka je právě vidět (navštívené zůstávají na pozadí). */
+  aktivni?: boolean;
 };
 
-export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkazu }: StatisticsProps) {
+export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkazu, aktivni = true }: StatisticsProps) {
   const uzky = useIsNarrow();
   const { getByKey, statuses, isFinal } = useStatuses();
   /** Stav v databázi je anglický klíč – uživatel má vidět stejný název jako v Zakázkách. */
@@ -252,6 +255,15 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   const [mesicZGrafu, setMesicZGrafu] = useState<{ year: number; month: number; pred: { periodType: PeriodType; posun: number } } | null>(null);
   const [rezimDph, setRezimDph] = useState<RezimDph>(() => nactiRezimDph());
   const [reloadToken, setReloadToken] = useState(0);
+  /** Den, ke kterému se počítá „tento měsíc“ – aplikace bývá otevřená i přes přelom měsíce. */
+  const [den, setDen] = useState(() => new Date().toDateString());
+  /** Obnovení po návratu: čísla se vymění bez kostry, ať zůstane posunutí stránky. */
+  const tiseRef = useRef(false);
+  useNavratNaStranku(aktivni, () => {
+    tiseRef.current = true;
+    setDen(new Date().toDateString());
+    setReloadToken((t) => t + 1);
+  }, 60_000);
 
   const zmenRezimDph = useCallback((r: RezimDph) => {
     setRezimDph(r);
@@ -320,10 +332,16 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
   // ---------- Období ----------
   const lzePosouvat = POSUNUTELNA.includes(periodType);
   const obdobi = useMemo(
-    () => rozsahObdobi(periodType, posun, customStartDate, customEndDate, new Date()),
-    [periodType, posun, customStartDate, customEndDate],
+    () => {
+      void den;
+      return rozsahObdobi(periodType, posun, customStartDate, customEndDate, new Date());
+    },
+    [periodType, posun, customStartDate, customEndDate, den],
   );
-  const srovnani = useMemo(() => rozsahPorovnani(periodType, posun, rezimPorovnani, new Date()), [periodType, posun, rezimPorovnani]);
+  const srovnani = useMemo(() => {
+    void den;
+    return rozsahPorovnani(periodType, posun, rezimPorovnani, new Date());
+  }, [periodType, posun, rezimPorovnani, den]);
   const porovnaniPopis = popisPorovnani(periodType, srovnani, rezimPorovnani);
   const porovnaniAktivni = srovnani !== null;
   /** Řada pro graf a křivky: 24 měsíců končících měsícem konce období. */
@@ -351,7 +369,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     }
     const client = supabase;
     let cancelled = false;
-    setServerLoading(true);
+    if (!tiseRef.current) setServerLoading(true);
     (async () => {
       try {
         // Měsíc v grafu se nezužuje sám sebou – jinak by po kliknutí zůstal jediný sloupec.
@@ -613,7 +631,7 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
     }
     const client = supabase;
     let cancelled = false;
-    setTicketsLoading(true);
+    if (!tiseRef.current) setTicketsLoading(true);
     setTicketsError(null);
     (async () => {
       try {
@@ -643,6 +661,9 @@ export default function Statistics({ activeServiceId, onOpenTicket, obdobiZOdkaz
       cancelled = true;
     };
   }, [activeServiceId, reloadToken, idsServisu, potrebujeZakazky]);
+
+  // Musí být až za načítacími efekty: tiché je jen to načtení, které spustil návrat.
+  useEffect(() => { tiseRef.current = false; }, [reloadToken]);
 
   // Ceník oprav a nákupní ceny dílů – jen pro výpočet v prohlížeči (server si je načte sám).
   useEffect(() => {

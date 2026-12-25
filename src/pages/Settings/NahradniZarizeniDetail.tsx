@@ -100,7 +100,12 @@ export function NahradniZarizeniDetail({
   }, [serviceId, zarizeni.id]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Pole se ukládají při opuštění; zavřením okna by se poslední úprava ztratila.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);

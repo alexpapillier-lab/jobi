@@ -62,7 +62,6 @@ import {
   type ReserveShortage,
 } from "../lib/purchaseOrders";
 import { useActiveRole } from "../hooks/useActiveRole";
-import { smsDoNotNotifyRef } from "../hooks/useSmsNotifications";
 import { registerShortcut } from "../lib/keyboardShortcuts";
 import { safeLoadCompanyData } from "../lib/companyData";
 import { zarukaZNastaveniProTisk } from "../lib/zarukaProTisk";
@@ -768,14 +767,19 @@ export default function Orders({
 
   useEffect(() => {
     if (!openClaimIntent || !onOpenClaimIntentConsumed) return;
-    const { claimId } = openClaimIntent;
+    const { claimId, returnToPage: returnPage } = openClaimIntent;
     const exists = cloudClaims.some((c) => c.id === claimId);
+    // Zakázky otevřené poprvé reklamace teprve načítají – bez čekání se odkaz potichu ztratil.
+    if (!exists && claimsLoading) return;
     if (exists) {
       setDetailClaimId(claimId);
       setDetailId(null);
+      setReturnToPage(returnPage ?? null);
+    } else {
+      showToast(tr("Reklamaci se nepodařilo otevřít. Obnovte stránku a zkuste to znovu."), "error");
     }
     onOpenClaimIntentConsumed();
-  }, [openClaimIntent, cloudClaims, onOpenClaimIntentConsumed]);
+  }, [openClaimIntent, cloudClaims, claimsLoading, onOpenClaimIntentConsumed]);
 
   /* Zakázka → faktura pro „Přejít na fakturu“ a štítek v seznamu. Čte se
      z invoice_tickets, takže platí i pro souhrnnou fakturu za víc zakázek;
@@ -1336,21 +1340,6 @@ export default function Orders({
       zruseno = true;
     };
   }, [detailId, isNewOpen, activeServiceId, nahradniZarizeni.length]);
-
-  // After detailedTicket exists: sync ref so SMS OS notifications skip this thread when panel is open
-  useEffect(() => {
-    if (smsPanelOpen && detailId && detailedTicket?.customerPhone?.trim()) {
-      smsDoNotNotifyRef.panelTicketId = detailId;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = normalizePhone(detailedTicket.customerPhone) ?? null;
-    } else {
-      smsDoNotNotifyRef.panelTicketId = null;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = null;
-    }
-    return () => {
-      smsDoNotNotifyRef.panelTicketId = null;
-      smsDoNotNotifyRef.panelCustomerPhoneNorm = null;
-    };
-  }, [smsPanelOpen, detailId, detailedTicket?.customerPhone]);
 
   const detailedClaim: WarrantyClaimRow | undefined = useMemo(
     () => (detailClaimId ? cloudClaims.find((c) => c.id === detailClaimId) : undefined),

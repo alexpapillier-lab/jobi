@@ -35,8 +35,9 @@ describe("paleta příkazů", () => {
     expect(prikazyZeZaznamu([
       { typ: "zakazka", id: "1", popis: "ZK1", detail: "Novák · iPhone" },
       { typ: "zakaznik", id: "2", popis: "Novák", detail: "" },
+      { typ: "reklamace", id: "4", popis: "R26000004", detail: "" },
       { typ: "clen", id: "3", popis: "Technik", detail: "" },
-    ]).map((p) => p.klic)).toEqual(["zakazka:1", "zakaznik:2"]);
+    ]).map((p) => p.klic)).toEqual(["zakazka:1", "zakaznik:2", "reklamace:4"]);
   });
 
   it("hledaný text se seznamu zakázek vydá právě jednou", () => {
