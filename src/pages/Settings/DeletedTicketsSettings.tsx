@@ -8,6 +8,7 @@ import { Card } from "../../lib/settingsUi";
 import { JMENO_SYSTEM, skrytyRootOwner } from "../../lib/rootOwner";
 import { datumCasText } from "../../i18n/format";
 import { tr } from "../../i18n/preklad";
+import { fetchAllPages, nactiPodleId } from "../../lib/fetchAllPages";
 
 type DeletedTicketsSettingsProps = {
   activeServiceId: string | null;
@@ -39,12 +40,15 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
       setError(null);
 
       try {
-        const { data, error: fetchError } = await supabase
-          .from("tickets")
+        const klient = supabase;
+        const { data, error: chybaNacteni } = await fetchAllPages<any>((from, to) => (klient.from("tickets") as any)
           .select("id, code, title, status, customer_name, customer_phone, created_at, deleted_at")
           .eq("service_id", activeServiceId)
           .not("deleted_at", "is", null)
-          .order("deleted_at", { ascending: false });
+          .order("deleted_at", { ascending: false })
+          .order("id")
+          .range(from, to));
+        const fetchError = chybaNacteni as { message: string } | null;
 
         if (fetchError) {
           setError(tr("Chyba při načítání smazaných zakázek: {message}", { message: srozumitelnaChyba(fetchError.message) }));
@@ -64,11 +68,11 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
         }
 
         const ticketIds = tickets.map((t: any) => t.id);
-        const { data: historyRows } = await (supabase as any)
+        const { data: historyRows } = await nactiPodleId<any>(ticketIds, (davka) => (klient as any)
           .from("ticket_history")
           .select("ticket_id, changed_by")
-          .in("ticket_id", ticketIds)
-          .eq("action", "deleted");
+          .in("ticket_id", davka)
+          .eq("action", "deleted"));
 
         const userIds = [...new Set((historyRows || []).map((r: any) => r.changed_by).filter(Boolean))];
         const nicknames: Record<string, string> = {};

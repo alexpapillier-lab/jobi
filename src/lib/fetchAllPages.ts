@@ -55,3 +55,26 @@ export async function fetchAllPages<T>(
     from += davka * pageSize;
   }
 }
+
+/** Kolik id se vejde do jednoho dotazu `in (…)` – delší adresu server odmítne. */
+const DAVKA_ID = 150;
+
+/**
+ * Dotaz podle seznamu id po dávkách. Při chybě kterékoli dávky vrátí `error`
+ * a to, co se načetlo.
+ */
+export async function nactiPodleId<T>(
+  ids: string[],
+  dotaz: (davka: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const jedinecna = [...new Set(ids)];
+  const davky = Array.from({ length: Math.ceil(jedinecna.length / DAVKA_ID) }, (_, i) => jedinecna.slice(i * DAVKA_ID, (i + 1) * DAVKA_ID));
+  const data: T[] = [];
+  let error: unknown = null;
+  for (const davka of davky) {
+    const r = await dotaz(davka);
+    if (r.error) error = r.error;
+    else data.push(...(r.data ?? []));
+  }
+  return { data, error };
+}
