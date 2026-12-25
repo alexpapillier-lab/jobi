@@ -10,11 +10,14 @@ V `index.html` uprav `window.CAPTURE_CONFIG`:
 window.CAPTURE_CONFIG = { supabaseUrl: 'https://TVUJ_PROJEKT.supabase.co' };
 ```
 
-## Nasazení na Cloudflare Pages
+## Nasazení
 
-1. Cloudflare Dashboard → Workers & Pages → **Upload your static files**
-2. Vyber složku `capture/` (nebo nahraj zip obsahující `index.html`, `capture.js` a `_headers` – hlavička noindex, stránka nemá být ve vyhledávači)
-3. Deploy
+Stránka je Cloudflare Worker `capture` se statickými soubory (doména `capture.appjobi.com`). **Sloučení do `main` ji nenasadí**, nahrává se ručně:
+
+1. Do prázdné složky `soubory/` zkopírovat z `main` jen `index.html`, `capture.js` a `_headers`.
+2. `npx wrangler versions upload --name capture --assets ./soubory --compatibility-date 2026-02-23`
+3. `npx wrangler versions deploy <id verze>@100% --name capture`
+4. Ověřit, že `https://capture.appjobi.com/capture.js` odpovídá souboru v repu.
 
 ## Edge Functions
 

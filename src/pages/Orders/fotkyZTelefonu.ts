@@ -3,14 +3,14 @@ import { supabase, supabaseFetch, supabaseUrl } from "../../lib/supabaseClient";
 /**
  * Připojí k založené zakázce fotky nafocené telefonem při příjmu.
  *
- * Při výpadku to zkusí ještě jednou. Když se ztratila jen odpověď, server už
- * odkaz zná jako použitý (404) – fotky na zakázce jsou, není to chyba.
+ * Při výpadku to po chvíli zkusí ještě jednou. Opakování po ztracené odpovědi
+ * projde normálně (server stejnou zakázku přijme znovu), takže 404 je vždycky chyba.
  * Vrací false, když se připojit nepodařilo; volající to musí říct uživateli.
  */
 export async function pripojFotkyZTelefonu(token: string, ticketId: string): Promise<boolean> {
   if (!supabase || !supabaseUrl) return false;
-  let vypadek = false;
   for (let pokus = 0; pokus < 2; pokus++) {
+    if (pokus > 0) await new Promise((r) => setTimeout(r, 1500));
     try {
       const authToken = (await supabase.auth.getSession()).data?.session?.access_token;
       if (!authToken) return false;
@@ -19,12 +19,11 @@ export async function pripojFotkyZTelefonu(token: string, ticketId: string): Pro
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ token, ticketId }),
       });
-      if (res.ok || (vypadek && res.status === 404)) return true;
+      if (res.ok) return true;
       console.warn("[createTicket] capture-claim-draft:", res.status);
       if (res.status < 500) return false;
     } catch (e) {
       console.warn("[createTicket] capture-claim-draft:", e);
-      vypadek = true;
     }
   }
   return false;
