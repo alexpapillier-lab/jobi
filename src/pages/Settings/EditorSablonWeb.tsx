@@ -32,6 +32,7 @@ import { vytvorWeboveUloziste, type KlientSablon } from "../../lib/sablonyDokume
 import { stahnoutSoubor } from "../../lib/stahnoutSoubor";
 import { supabase } from "../../lib/supabaseClient";
 import { printHtmlInBrowser, zapomenSablonyProWeb } from "../../lib/webPrint";
+import { tr } from "../../i18n/preklad";
 
 export type EditorSablonWebProps = {
   serviceId: string;
@@ -70,7 +71,7 @@ export default function EditorSablonWeb(p: EditorSablonWebProps) {
       </DocumentsStorageContext.Provider>
     ) : (
       <Ram nazev={serviceName} onClose={p.onClose}>
-        <div className="jd-web-zprava">Webová verze nemá spojení s databází. Obnovte stránku a přihlaste se znovu.</div>
+        <div className="jd-web-zprava">{tr("Webová verze nemá spojení s databází. Obnovte stránku a přihlaste se znovu.")}</div>
       </Ram>
     ),
     document.body,
@@ -79,17 +80,17 @@ export default function EditorSablonWeb(p: EditorSablonWebProps) {
 
 function Ram({ nazev, onClose, children, zalozky }: { nazev: string; onClose: () => void; children: ReactNode; zalozky?: ReactNode }) {
   return (
-    <div className="jd-web" role="dialog" aria-modal="true" aria-label="Šablony dokumentů" data-tour="sablony-editor">
+    <div className="jd-web" role="dialog" aria-modal="true" aria-label={tr("Šablony dokumentů")} data-tour="sablony-editor">
       <header className="jd-web-hlavicka">
         <div className="jd-web-nazev">
-          <b>Šablony dokumentů</b>
+          <b>{tr("Šablony dokumentů")}</b>
           <span>{nazev}</span>
         </div>
         {zalozky}
         <span className="spacer" />
-        <span className="jd-web-pozn">Tisk bez dialogu rovnou na tiskárnu umí jen JobiDocs na počítači; tady se tiskne přes dialog prohlížeče.</span>
+        <span className="jd-web-pozn">{tr("Tisk bez dialogu rovnou na tiskárnu umí jen JobiDocs na počítači; tady se tiskne přes dialog prohlížeče.")}</span>
         <button type="button" className="ui-btn ui-btn-sm" onClick={onClose} data-tour="sablony-zavrit">
-          Zavřít
+          {tr("Zavřít")}
         </button>
       </header>
       <main className="jd-web-obsah">{children}</main>
@@ -144,12 +145,12 @@ export function ObsahEditoru({ serviceId, serviceName, canManage, onClose }: Edi
   const toast = useCallback((msg: string, kind: "ok" | "error" = "ok") => showToast(msg, kind === "error" ? "error" : "success"), []);
 
   const zalozky = (
-    <div className="jd-web-zalozky" role="tablist" aria-label="Části editoru">
+    <div className="jd-web-zalozky" role="tablist" aria-label={tr("Části editoru")}>
       <button type="button" role="tab" aria-selected={zalozka === "dokumenty"} onClick={() => setZalozka("dokumenty")} data-tour="sablony-zalozka-dokumenty">
-        Dokumenty
+        {tr("Dokumenty")}
       </button>
       <button type="button" role="tab" aria-selected={zalozka === "znacka"} onClick={() => setZalozka("znacka")} data-tour="sablony-zalozka-znacka">
-        Značka
+        {tr("Značka", undefined, "vzhled dokumentů")}
       </button>
     </div>
   );
@@ -158,8 +159,8 @@ export function ObsahEditoru({ serviceId, serviceName, canManage, onClose }: Edi
   if (uzky) {
     obsah = (
       <div className="jd-web-zprava">
-        <b>Šablony upravujte na počítači nebo tabletu.</b>
-        <p>Editor potřebuje vedle sebe osnovu, dokument a vlastnosti – na telefonu se nevejdou. Tisknout z telefonu jde dál normálně.</p>
+        <b>{tr("Šablony upravujte na počítači nebo tabletu.")}</b>
+        <p>{tr("Editor potřebuje vedle sebe osnovu, dokument a vlastnosti – na telefonu se nevejdou. Tisknout z telefonu jde dál normálně.")}</p>
       </div>
     );
   } else if (!docsState.docs) {
@@ -167,14 +168,14 @@ export function ObsahEditoru({ serviceId, serviceName, canManage, onClose }: Edi
       <div className="jd-web-zprava">
         {docsState.loadError ? (
           <>
-            <b>Šablony se nepodařilo načíst.</b>
+            <b>{tr("Šablony se nepodařilo načíst.")}</b>
             <p>{docsState.loadError}</p>
             <button type="button" className="ui-btn ui-btn-primary" onClick={() => void docsState.reload()}>
-              Zkusit znovu
+              {tr("Zkusit znovu")}
             </button>
           </>
         ) : (
-          "Načítám šablony…"
+          tr("Načítám šablony…")
         )}
       </div>
     );
@@ -215,14 +216,14 @@ export function ObsahEditoru({ serviceId, serviceName, canManage, onClose }: Edi
       {ptatSe && (
         <div className="dlg-backdrop" onClick={() => setPtatSe(false)}>
           <div className="dlg" role="alertdialog" aria-labelledby="jd-web-neulozeno" onClick={(e) => e.stopPropagation()}>
-            <h3 id="jd-web-neulozeno">Neuložené změny</h3>
-            <p>V šablonách máte neuložené změny. Chcete je před zavřením uložit?</p>
+            <h3 id="jd-web-neulozeno">{tr("Neuložené změny")}</h3>
+            <p>{tr("V šablonách máte neuložené změny. Chcete je před zavřením uložit?")}</p>
             <div className="actions">
               <button type="button" className="ui-btn" onClick={() => setPtatSe(false)}>
-                Zůstat
+                {tr("Zůstat")}
               </button>
               <button type="button" className="ui-btn ui-btn-ghost" onClick={onClose}>
-                Zavřít bez uložení
+                {tr("Zavřít bez uložení")}
               </button>
               <button
                 type="button"
@@ -233,7 +234,7 @@ export function ObsahEditoru({ serviceId, serviceName, canManage, onClose }: Edi
                   if (await docsState.persist()) onClose();
                 }}
               >
-                Uložit a zavřít
+                {tr("Uložit a zavřít")}
               </button>
             </div>
           </div>

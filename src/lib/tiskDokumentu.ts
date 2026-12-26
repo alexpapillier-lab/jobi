@@ -19,6 +19,7 @@ import type { DocumentData } from "./documentData";
 import { formatJobiDocsErrorForUser, type DocTypeForPrint } from "./jobidocs";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { tr } from "../i18n/preklad";
 export type RezimDokumentu = "print" | "export";
 
 export type VysledekJobiDocs = { ok: boolean; error?: string; job?: string; printer?: string };
@@ -81,16 +82,6 @@ export type ZavislostiDokumentu = {
   ted: () => number;
 };
 
-/** „Tisk“ / „Export“ pro hlášku uživateli (1. pád). */
-function nazevAkce(rezim: RezimDokumentu): string {
-  return rezim === "print" ? "Tisk" : "Export";
-}
-
-/** „tisku“ / „exportu“ pro hlášku uživateli (2. pád). */
-function nazevAkce2Pad(rezim: RezimDokumentu): string {
-  return rezim === "print" ? "tisku" : "exportu";
-}
-
 /**
  * Desktopová větev: tisk nebo export přes JobiDocs.
  *
@@ -117,7 +108,7 @@ export async function spustDesktopovyDokument(
       if (res.ok) {
         z.telemetrie({ action: "print", docType, result: "success", durationMs: trvani() });
         if (res.job && z.stavTisku) void sledujTisk(res.job, res.printer, z);
-        else z.hlaska("Úloha odeslána do fronty", "success");
+        else z.hlaska(tr("Úloha odeslána do fronty"), "success");
       } else {
         z.telemetrie({ action: "print", docType, result: "error", durationMs: trvani(), errorMessage: res.error });
         z.hlaska(`JobiDocs: ${formatJobiDocsErrorForUser(res.error)}`, "error");
@@ -142,7 +133,7 @@ export async function spustDesktopovyDokument(
     // nenačetl). Dřív se to nedalo odlišit od zavřeného dialogu.
     const msg = textChyby(e);
     z.telemetrie({ action: rezim, docType, result: "error", durationMs: trvani(), errorMessage: msg });
-    z.hlaska(`Chyba ${nazevAkce2Pad(rezim)}: ${msg}`, "error");
+    z.hlaska(rezim === "print" ? tr("Chyba tisku: {msg}", { msg }) : tr("Chyba exportu: {msg}", { msg }), "error");
   }
 }
 
@@ -153,7 +144,7 @@ const KROK_SLEDOVANI_MS = 1_500;
 /** Název fronty tak, jak ho člověk pozná: „EPSON_XP_6000_Series“ → „EPSON XP 6000 Series“. */
 export function nazevTiskarny(fronta: string | undefined): string {
   const n = (fronta ?? "").replace(/_/g, " ").trim();
-  return !n || n === "default" ? "výchozí tiskárně" : `tiskárně ${n}`;
+  return !n || n === "default" ? tr("výchozí tiskárně") : tr("tiskárně {n}", { n });
 }
 
 /**
@@ -174,13 +165,13 @@ export async function sledujTisk(job: string, tiskarna: string | undefined, z: P
     } catch {
       posledni = { stav: "neznamy" };
     }
-    if (posledni.stav === "hotovo") return z.hlaska(`Vytištěno na ${kde(posledni)}`, "success");
-    if (posledni.stav === "chyba") return z.hlaska(`Nevytištěno: ${posledni.duvod ?? "tiskárna neodpovídá"} (na ${kde(posledni)}). Doklad čeká ve frontě a vytiskne se, až bude tiskárna v pořádku.`, "error");
+    if (posledni.stav === "hotovo") return z.hlaska(tr("Vytištěno na {tiskarna}", { tiskarna: kde(posledni) }), "success");
+    if (posledni.stav === "chyba") return z.hlaska(tr("Nevytištěno: {duvod} (na {tiskarna}). Doklad čeká ve frontě a vytiskne se, až bude tiskárna v pořádku.", { duvod: posledni.duvod ?? tr("tiskárna neodpovídá"), tiskarna: kde(posledni) }), "error");
     // Starší JobiDocs nebo systém, kde se stav zjistit nedá.
-    if (posledni.stav === "neznamy") return z.hlaska("Úloha odeslána do fronty", "success");
+    if (posledni.stav === "neznamy") return z.hlaska(tr("Úloha odeslána do fronty"), "success");
     await pockej(KROK_SLEDOVANI_MS);
   }
-  z.hlaska(`Doklad pořád čeká ve frontě na ${kde(posledni)}. Zkontrolujte, že je tiskárna zapnutá a má papír.`, "info");
+  z.hlaska(tr("Doklad pořád čeká ve frontě na {tiskarna}. Zkontrolujte, že je tiskárna zapnutá a má papír.", { tiskarna: kde(posledni) }), "info");
 }
 
 /**
@@ -216,7 +207,7 @@ export async function vychoziSlozkaProExport(cesty: {
   try {
     return await cesty.desktopDir();
   } catch (e) {
-    throw new Error(`Nepodařilo se najít složku pro uložení (Stažené ani Plocha): ${textChyby(e)}`);
+    throw new Error(tr("Nepodařilo se najít složku pro uložení (Stažené ani Plocha): {e}", { e: textChyby(e) }));
   }
 }
 
@@ -237,7 +228,7 @@ export const CEKANI_NA_KONTEXT_MS = 6_000;
 export async function nastartujJobiDocs(z: Pick<ZavislostiDokumentu, "jobiDocsBezi" | "spustJobiDocs" | "pockej" | "hlaska">): Promise<boolean> {
   if (await z.jobiDocsBezi()) return true;
   if (!z.spustJobiDocs) return false;
-  z.hlaska("JobiDocs neběží, spouštím ho…", "info");
+  z.hlaska(tr("JobiDocs neběží, spouštím ho…"), "info");
   const pockej = z.pockej ?? ((ms: number) => new Promise<void>((hotovo) => setTimeout(hotovo, ms)));
   let spusteno = false;
   try {
@@ -259,8 +250,11 @@ export async function nastartujJobiDocs(z: Pick<ZavislostiDokumentu, "jobiDocsBe
 /** Kontrola dostupnosti JobiDocs i s hláškou, co má uživatel udělat. */
 async function jeJobiDocsSpusteny(z: ZavislostiDokumentu, rezim: RezimDokumentu): Promise<boolean> {
   if (await nastartujJobiDocs(z)) return true;
-  const kCemu = rezim === "print" ? "tisk" : "export do PDF";
-  z.hlaska(z.spustJobiDocs ? `JobiDocs se nepodařilo spustit. Zkontrolujte, že je nainstalovaný, otevřete ho a zkuste ${kCemu} znovu.` : `Spusťte JobiDocs pro ${kCemu}.`, "error");
+  const nejde = rezim === "print"
+    ? tr("JobiDocs se nepodařilo spustit. Zkontrolujte, že je nainstalovaný, otevřete ho a zkuste tisk znovu.")
+    : tr("JobiDocs se nepodařilo spustit. Zkontrolujte, že je nainstalovaný, otevřete ho a zkuste export do PDF znovu.");
+  const spustte = rezim === "print" ? tr("Spusťte JobiDocs pro tisk.") : tr("Spusťte JobiDocs pro export do PDF.");
+  z.hlaska(z.spustJobiDocs ? nejde : spustte, "error");
   return false;
 }
 
@@ -289,14 +283,14 @@ export async function spustWebovyDokument(
         z.hotovyExport(v.nazev);
         return;
       }
-      if (v.duvod) z.hlaska(`PDF ze serveru se nepovedlo (${v.duvod}), otevírám tiskový dialog.`, "info");
+      if (v.duvod) z.hlaska(tr("PDF ze serveru se nepovedlo ({duvod}), otevírám tiskový dialog.", { duvod: v.duvod }), "info");
     }
-    if (rezim === "export") z.hlaska("V tiskovém dialogu zvolte cíl „Uložit jako PDF“.", "info");
+    if (rezim === "export") z.hlaska(tr("V tiskovém dialogu zvolte cíl „Uložit jako PDF“."), "info");
     await z.tiskVProhlizeci(docType, serviceId, sFotkami);
     z.telemetrie({ action: rezim, docType, result: "success", durationMs: Math.round(z.ted() - zacatek) });
   } catch (e) {
     const msg = textChyby(e);
     z.telemetrie({ action: rezim, docType, result: "error", durationMs: Math.round(z.ted() - zacatek), errorMessage: msg });
-    z.hlaska(`${nazevAkce(rezim)} se nezdařil: ${msg}`, "error");
+    z.hlaska(rezim === "print" ? tr("Tisk se nezdařil: {msg}", { msg }) : tr("Export se nezdařil: {msg}", { msg }), "error");
   }
 }

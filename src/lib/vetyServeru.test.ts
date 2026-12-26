@@ -13,7 +13,7 @@ afterEach(() => { nastavSlovnikProTest(null); vi.restoreAllMocks(); });
 describe("věty ze serveru", () => {
   it("všechny server opravdu píše", () => {
     const server = [
-      ...["api-tokens-manage/index", "api-webhooks/index", "statistics-report-send/index", "_shared/pristup", "_shared/tokeny", "_shared/webServisu/nastaveni", "password-reset-request/index", "password-reset-confirm/index", "invite-info/index", "invite-accept/index", "service-create/index", "ares-firma/index", "jobi-faktury/index"].map((s) => `supabase/functions/${s}.ts`),
+      ...["api-tokens-manage/index", "api-webhooks/index", "statistics-report-send/index", "_shared/pristup", "_shared/tokeny", "_shared/webServisu/nastaveni", "password-reset-request/index", "password-reset-confirm/index", "invite-info/index", "invite-accept/index", "service-create/index", "ares-firma/index", "jobi-faktury/index", "invoice-export/index"].map((s) => `supabase/functions/${s}.ts`),
       ...readdirSync("supabase/migrations").filter((s) => /api_objednavky|webhooky_jedna_adresa|fakturace_automat|vynucovani_tarifu|platba_servisu_nahlaseni/.test(s)).map((s) => `supabase/migrations/${s}`),
     ].map((s) => readFileSync(s, "utf8")).join("\n").replace(/\$\{typeof r\.expires_at .*?: ""\}/, ""); // datum ve větě být nemusí
     for (const v of [...VETY_SERVERU, ...MODULY_API]) expect(server, v).toContain(v);
@@ -44,6 +44,13 @@ describe("věty ze serveru", () => {
     expect(vetaServeru("Účetní Integrace nelze k tarifu Enterprise dokoupit.")).toBe("Accounting integrations can’t be added to the Enterprise plan.");
     expect(vetaServeru("Tarif umožňuje nejvýš 1 aktivních členů, vybráno je 3.")).toBe("The plan’s active member limit is 1; you’ve selected 3.");
     expect(vetaServeru("Tarif umožňuje nejvýš 2 aktivních poboček, vybráno je 3.")).toBe("The plan’s active branch limit is 2; you’ve selected 3.");
+  });
+  it("anglicky přeloží ověření propojení s účetnictvím", () => {
+    anglicky();
+    expect(vetaServeru("Napojení na účetnictví není pro tento servis aktivní.")).toBe("Accounting integration isn’t active for this shop.");
+    expect(vetaServeru("iDoklad odmítl přihlášení (400): invalid_client")).toBe("iDoklad rejected the sign-in (400): invalid_client");
+    expect(vetaServeru("Fakturoid nezná účet „ukazka“ nebo cestu /subjects.json?page=1 (404). Zkontrolujte název účtu z adresy app.fakturoid.cz/<účet>.")).toBe("Fakturoid doesn’t recognise the account “ukazka” or the path /subjects.json?page=1 (404). Check the account name in the address app.fakturoid.cz/your-account.");
+    expect(vetaServeru("iDoklad GET /IssuedInvoices/Default → 500: chyba")).toBe("iDoklad GET /IssuedInvoices/Default → 500: chyba");
   });
   it("přeloží každé období, které server k reportu uloží", () => {
     anglicky();

@@ -10,6 +10,7 @@
 import { supabase, getSupabaseClient, supabaseFetch } from "./supabaseClient";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { tr, trText } from "../i18n/preklad";
 export type IntegrationProvider = "idoklad" | "fakturoid";
 
 export const PROVIDER_LABELS: Record<IntegrationProvider, string> = {
@@ -22,20 +23,20 @@ export type ProviderField = { key: string; label: string; placeholder?: string; 
 
 export const PROVIDER_FIELDS: Record<IntegrationProvider, ProviderField[]> = {
   idoklad: [
-    { key: "client_id", label: "Client ID", placeholder: "např. 1a2b3c4d-…", required: true },
-    { key: "client_secret", label: "Client Secret", secret: true, required: true },
+    { key: "client_id", label: trText("Client ID"), placeholder: trText("např. 1a2b3c4d-…"), required: true },
+    { key: "client_secret", label: trText("Client Secret"), secret: true, required: true },
   ],
   fakturoid: [
-    { key: "slug", label: "Název účtu", placeholder: "z adresy app.fakturoid.cz/<účet>", required: true },
-    { key: "client_id", label: "Client ID", required: true },
-    { key: "client_secret", label: "Client Secret", secret: true, required: true },
-    { key: "contact_email", label: "Kontaktní e-mail", placeholder: "servis@vasedomena.cz", hint: "Fakturoid ho vyžaduje u každého požadavku." },
+    { key: "slug", label: trText("Název účtu"), placeholder: trText("z adresy app.fakturoid.cz/<účet>"), required: true },
+    { key: "client_id", label: trText("Client ID"), required: true },
+    { key: "client_secret", label: trText("Client Secret"), secret: true, required: true },
+    { key: "contact_email", label: trText("Kontaktní e-mail"), placeholder: "servis@vasedomena.cz", hint: trText("Fakturoid ho vyžaduje u každého požadavku.") },
   ],
 };
 
 export const PROVIDER_HELP: Record<IntegrationProvider, string> = {
-  idoklad: "V iDokladu jsou klíče v Nastavení → Aplikace → API, sekce Klíče pro použití v API, tlačítko Vygenerovat. Ukáže se až od tarifu Oblíbený – tarify Zdarma a Základní mají API vypnuté a sekce v nich chybí.",
-  fakturoid: "Ve Fakturoidu otevřete Nastavení → Uživatelský účet a v části pro API si vytvořte přístup typu Client Credentials. Název účtu je v adrese app.fakturoid.cz/<účet>. API má i tarif zdarma.",
+  idoklad: trText("V iDokladu jsou klíče v Nastavení → Aplikace → API, sekce Klíče pro použití v API, tlačítko Vygenerovat. Ukáže se až od tarifu Oblíbený – tarify Zdarma a Základní mají API vypnuté a sekce v nich chybí."),
+  fakturoid: trText("Ve Fakturoidu otevřete Nastavení → Uživatelský účet a v části pro API si vytvořte přístup typu Client Credentials. Název účtu je v adrese app.fakturoid.cz/<účet>. API má i tarif zdarma."),
 };
 
 export type IntegrationRow = {
@@ -60,14 +61,14 @@ export async function loadIntegration(serviceId: string, provider: IntegrationPr
 }
 
 export async function saveIntegration(serviceId: string, provider: IntegrationProvider, config: Record<string, unknown>, active = true): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { error } = await (supabase.from("service_integrations") as any)
     .upsert({ service_id: serviceId, provider, config, active, last_error: null }, { onConflict: "service_id,provider" });
   return error ? { error: error.message } : {};
 }
 
 export async function deleteIntegration(serviceId: string, provider: IntegrationProvider): Promise<{ error?: string }> {
-  if (!supabase) return { error: "Supabase není k dispozici" };
+  if (!supabase) return { error: tr("Supabase není k dispozici") };
   const { error } = await (supabase.from("service_integrations") as any)
     .delete()
     .eq("service_id", serviceId)
@@ -95,10 +96,10 @@ export type ExportResult = {
 
 async function callExport(body: Record<string, unknown>): Promise<ExportResult> {
   const client = getSupabaseClient();
-  if (!client) return { ok: false, error: "Supabase není k dispozici" };
+  if (!client) return { ok: false, error: tr("Supabase není k dispozici") };
   const { data: sessionData } = await client.auth.getSession();
   const token = sessionData?.session?.access_token;
-  if (!token) return { ok: false, error: "Nepřihlášeno" };
+  if (!token) return { ok: false, error: tr("Nepřihlášeno") };
   const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "";
   try {
     const res = await supabaseFetch(`${url}/functions/v1/invoice-export`, {

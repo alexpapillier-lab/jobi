@@ -1,5 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { zkopirovat } from "../lib/schranka";
+import { tr } from "../i18n/preklad";
 
 interface Props {
   children: ReactNode;
@@ -54,7 +55,7 @@ export class ErrorBoundary extends Component<Props, State> {
     const details = `Error: ${error.toString()}\n\nStack: ${error.stack || "N/A"}\n\nComponent Stack: ${errorInfo?.componentStack || "N/A"}`;
     
     void zkopirovat(details).then((ok) => {
-      alert(ok ? "Detaily chyby byly zkopírovány do schránky" : "Nepodařilo se zkopírovat detaily do schránky");
+      alert(ok ? tr("Detaily chyby byly zkopírovány do schránky") : tr("Nepodařilo se zkopírovat detaily do schránky"));
     });
   };
 
@@ -94,7 +95,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 color: "var(--text, #000000)",
               }}
             >
-              Došlo k chybě aplikace
+              {tr("Došlo k chybě aplikace")}
             </h1>
             <p
               style={{
@@ -104,7 +105,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 color: "var(--muted, #666666)",
               }}
             >
-              Omlouváme se, aplikace narazila na neočekávanou chybu. Zkuste stránku obnovit. Pokud problém přetrvá, kontaktujte podporu.
+              {tr("Omlouváme se, aplikace narazila na neočekávanou chybu. Zkuste stránku obnovit. Pokud problém přetrvá, kontaktujte podporu.")}
             </p>
             <div
               style={{
@@ -133,7 +134,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   e.currentTarget.style.opacity = "1";
                 }}
               >
-                Obnovit
+                {tr("Obnovit")}
               </button>
               <button
                 onClick={this.handleCopyDetails}
@@ -155,7 +156,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   e.currentTarget.style.background = "var(--panel, #ffffff)";
                 }}
               >
-                Kopírovat detaily
+                {tr("Kopírovat detaily")}
               </button>
             </div>
             {process.env.NODE_ENV === "development" && this.state.error && (
@@ -180,19 +181,19 @@ export class ErrorBoundary extends Component<Props, State> {
                     marginBottom: 8,
                   }}
                 >
-                  Technické detaily (pouze v development módu)
+                  {tr("Technické detaily (pouze v development módu)")}
                 </summary>
                 <div style={{ color: "var(--text, #000000)" }}>
                   {this.state.error.toString()}
                   {this.state.error.stack && (
                     <>
-                      {"\n\nStack:\n"}
+                      {"\n\nStack:\n" /* bez-prekladu: technický výpis */}
                       {this.state.error.stack}
                     </>
                   )}
                   {this.state.errorInfo?.componentStack && (
                     <>
-                      {"\n\nComponent Stack:\n"}
+                      {"\n\nComponent Stack:\n" /* bez-prekladu: technický výpis */}
                       {this.state.errorInfo.componentStack}
                     </>
                   )}

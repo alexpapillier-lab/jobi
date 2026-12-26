@@ -1,5 +1,6 @@
 import { createElement, useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
 import { stahniNaPozadi, zacniCekatNaKod } from "./zajemOKod";
+import { tr } from "../i18n/preklad";
 
 /**
  * Stránka, jejíž kód se stahuje zvlášť (vlastní soubor JS), ne s prvním
@@ -72,11 +73,11 @@ export function linaStranka<P extends object>(zavadec: () => Promise<ComponentTy
     if (selhalo) {
       return (
         <div data-stranka-nacita="chyba" role="alert" style={{ padding: 32, display: "flex", flexDirection: "column", alignItems: "center", gap: 12, color: "var(--muted)", textAlign: "center" }}>
-          <div>Stránku se nepodařilo načíst. Zkontrolujte připojení.</div>
+          <div>{tr("Stránku se nepodařilo načíst. Zkontrolujte připojení.")}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-            <button type="button" className="ui-btn ui-btn--soft" onClick={() => setSelhalo(false)}>Zkusit znovu</button>
+            <button type="button" className="ui-btn ui-btn--soft" onClick={() => setSelhalo(false)}>{tr("Zkusit znovu")}</button>
             {pokusu > 1 && (
-              <button type="button" className="ui-btn ui-btn--soft" onClick={() => window.location.reload()}>Obnovit aplikaci</button>
+              <button type="button" className="ui-btn ui-btn--soft" onClick={() => window.location.reload()}>{tr("Obnovit aplikaci")}</button>
             )}
           </div>
         </div>
@@ -96,7 +97,7 @@ export function linaStranka<P extends object>(zavadec: () => Promise<ComponentTy
  */
 function KostraStranky() {
   return (
-    <div data-stranka-nacita="" className="stranka-nacita" aria-busy="true" aria-label="Načítám stránku">
+    <div data-stranka-nacita="" className="stranka-nacita" aria-busy="true" aria-label={tr("Načítám stránku")}>
       <div className="stranka-nacita__radek" style={{ width: 220, height: 28 }} />
       <div className="stranka-nacita__radek" style={{ width: "100%", height: 44 }} />
       <div className="stranka-nacita__radek" style={{ width: "100%", height: 56 }} />

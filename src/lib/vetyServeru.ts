@@ -31,7 +31,7 @@ export function prekladacVet(vety: TextKPrekladu[], sablony: TextKPrekladu[], ho
   };
 }
 
-/** Jobi Web a API, webhooky, web servisu, report statistik, obnova hesla, pozvánky, založení servisu, předplatné a limity tarifu. */
+/** Jobi Web a API, webhooky, web servisu, report statistik, obnova hesla, pozvánky, založení servisu, předplatné, limity tarifu a propojení s účetnictvím. */
 export const VETY_SERVERU: TextKPrekladu[] = [
   // api-tokens-manage
   trText("Tokeny smí spravovat jen majitel nebo admin servisu"),
@@ -125,6 +125,12 @@ export const VETY_SERVERU: TextKPrekladu[] = [
   trText("Sami sebe pozastavit nemůžete – vyberte se mezi aktivní."),
   trText("Vybraná pobočka do servisu nepatří."),
   trText("Výchozí pobočka musí zůstat aktivní."),
+  // invoice-export (ověření propojení)
+  trText("Napojení na účetnictví není pro tento servis aktivní."),
+  trText("Chybí Client ID nebo Client Secret."),
+  trText("iDoklad nevrátil přístupový token."),
+  trText("Fakturoid nevrátil přístupový token."),
+  trText("Chybí název účtu (slug) z adresy ve Fakturoidu."),
 ];
 export const SABLONY_SERVERU: TextKPrekladu[] = [
   trText("Adresa „{slug}“ je vyhrazená pro jobi. Pro web si v záložce Přehled zvolte jinou."),
@@ -135,6 +141,10 @@ export const SABLONY_SERVERU: TextKPrekladu[] = [
   trText("{doplnek} nelze k tarifu {tarif} dokoupit."),
   trText("Tarif umožňuje nejvýš {limit} aktivních členů, vybráno je {pocet}."),
   trText("Tarif umožňuje nejvýš {limit} aktivních poboček, vybráno je {pocet}."),
+  trText("{sluzba} není pro tento servis propojený. Nastavení → Fakturace a DPH."),
+  trText("iDoklad odmítl přihlášení ({stav}): {detail}"),
+  trText("Fakturoid odmítl přihlášení ({stav}): {detail}"),
+  trText("Fakturoid nezná účet „{slug}“ nebo cestu {cesta} (404). Zkontrolujte název účtu z adresy app.fakturoid.cz/<účet>."),
 ];
 /** Názvy modulů tak, jak je do věty píše api-tokens-manage. */
 export const MODULY_API: TextKPrekladu[] = [trText("Veřejné API – ceník"), trText("Veřejné API – sklad"), trText("Fakturace")];

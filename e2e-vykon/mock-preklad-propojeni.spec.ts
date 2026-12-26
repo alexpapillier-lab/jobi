@@ -5,6 +5,8 @@ import { den, klik, krokBezHlasek, potvrd, prohlidka, zakladniData } from "./moc
 /** Překlad: propojení s fakturační aplikací, pád aplikace, nenačtená stránka, rám editoru šablon a hlášky tisku (docs/PREKLAD.md). */
 const hlavicky = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const PROPOJENI = "[data-zkouska=propojeni]";
+/** Názvy nabídek a tarifů v iDokladu a Fakturoidu zůstávají tak, jak je člověk uvidí tam. */
+const CIZI_NAZVY = ["Nastavení → Aplikace", "Klíče pro použití v API", "Vygenerovat", "Oblíbený", "Základní", "Zdarma", "Nastavení → Uživatelský účet"];
 /** Odpověď funkce invoice-export (ověření údajů). */
 const overeni = new WeakMap<Page, { status: number; telo: unknown }>();
 
@@ -19,7 +21,7 @@ function sUcetnictvim(): Tabulky {
 }
 
 prohlidka("propojeni", {
-  data: sUcetnictvim, nejmene: 13, prevedeno: `${PROPOJENI}, [role=dialog], [role=alertdialog], [data-hlasky]`,
+  data: sUcetnictvim, vlastni: CIZI_NAZVY, nejmene: 13, prevedeno: `${PROPOJENI}, [role=dialog], [role=alertdialog], [data-hlasky]`,
   server: async (page) => {
     overeni.set(page, { status: 200, telo: { ok: true } });
     await page.route("**/functions/v1/invoice-export", (r) => {

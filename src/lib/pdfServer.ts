@@ -15,6 +15,7 @@ import { buildDocumentHtmlForWeb, type WebPrintDocType } from "./webPrint";
 import { nazevPdfProTisk } from "./nazevPdf";
 import { stahnoutSoubor } from "./stahnoutSoubor";
 import type { DocumentData } from "./documentData";
+import { tr } from "../i18n/preklad";
 
 export type VysledekPdfZeServeru =
   | { stav: "hotovo"; nazev: string }
@@ -104,9 +105,9 @@ export async function zmensiObrazkyVHtml(html: string): Promise<string> {
 
 /** Zavolá document-pdf. `nedostupne` bez důvodu = funkce není nastavená. */
 export async function vytvorPdfNaServeru(serviceId: string, html: string, nazev: string): Promise<{ ok: true; pdf: Blob } | { ok: false; duvod?: string }> {
-  if (!supabase || !supabaseAnonKey) return { ok: false, duvod: "Chybí konfigurace Supabase" };
+  if (!supabase || !supabaseAnonKey) return { ok: false, duvod: tr("Chybí konfigurace Supabase") };
   const token = await jwt();
-  if (!token) return { ok: false, duvod: "Nejste přihlášeni" };
+  if (!token) return { ok: false, duvod: tr("Nejste přihlášeni") };
 
   const lehci = await zmensiObrazkyVHtml(html);
   const r = await supabaseFetch(`${supabaseUrl}/functions/v1/document-pdf`, {
@@ -121,7 +122,7 @@ export async function vytvorPdfNaServeru(serviceId: string, html: string, nazev:
   }
   if (!r.ok) {
     const d = await r.json().catch(() => ({})) as { error?: string };
-    return { ok: false, duvod: d.error ?? `Server odpověděl ${r.status}` };
+    return { ok: false, duvod: d.error ?? tr("Server odpověděl {status}", { status: r.status }) };
   }
   return { ok: true, pdf: await r.blob() };
 }
@@ -156,7 +157,7 @@ export function blobNaBase64(b: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
-    r.onerror = () => reject(r.error ?? new Error("Čtení PDF selhalo"));
+    r.onerror = () => reject(r.error ?? new Error(tr("Čtení PDF selhalo")));
     r.readAsDataURL(b);
   });
 }

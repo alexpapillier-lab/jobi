@@ -15,6 +15,7 @@
 import { STORAGE_KEYS } from "../constants/storageKeys";
 import { showPersistentToast } from "../components/Toast";
 import { volbaVzhledu } from "./novyVzhled";
+import { tr } from "../i18n/preklad";
 
 /** Od kdy je nový vzhled výchozí. Účty založené později oznámení nedostanou. */
 export const NOVY_VZHLED_VSEM_OD = "2026-12-24T00:00:00Z";
@@ -60,9 +61,9 @@ export function oznamNovyVzhled(ucetZalozen: string | null | undefined): void {
   if (!maSeOznamitNovyVzhled(nactiVolby().app, ucetZalozen)) return;
   ukazanoVTetoRelaci = true;
   zapisOznameno();
-  showPersistentToast("Jobi má nový vzhled", "info", {
-    subtitle: "Ke starému se kdykoli vrátíte v Nastavení → Rozhraní.",
-    actionLabel: "Otevřít nastavení",
+  showPersistentToast(tr("Jobi má nový vzhled"), "info", {
+    subtitle: tr("Ke starému se kdykoli vrátíte v Nastavení → Rozhraní."),
+    actionLabel: tr("Otevřít nastavení"),
     onAction: () => {
       window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "appearance_ui" } }));
     },

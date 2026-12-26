@@ -12,6 +12,7 @@ import type { DocumentData } from "./documentData";
 import { isWeb, otevriVProhlizeci } from "./platform";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { tr } from "../i18n/preklad";
 const JOBIDOCS_API = "http://127.0.0.1:3847";
 
 /** URL pro stažení JobiDocs – stránka appjobi s sekcí Stáhnout (Jobi + JobiDocs zvlášť). */
@@ -79,13 +80,13 @@ export async function jobiDocsApiVersion(): Promise<number | null> {
 
 /** Pro zobrazení uživateli: u „not found“ a podobných chyb přidá návod. */
 export function formatJobiDocsErrorForUser(error: string | undefined): string {
-  if (!error || !error.trim()) return "Neznámá chyba JobiDocs.";
+  if (!error || !error.trim()) return tr("Neznámá chyba JobiDocs.");
   const lower = error.toLowerCase();
   if (lower.includes("not found") || lower.includes("nenalezen") || lower.includes("not_found")) {
-    return `${error} — V aplikaci JobiDocs zkontrolujte, že je vybraný správný servis a že je šablona dokumentu uložená. Případně restartujte JobiDocs a zkuste znovu.`;
+    return tr("{error} — V aplikaci JobiDocs zkontrolujte, že je vybraný správný servis a že je šablona dokumentu uložená. Případně restartujte JobiDocs a zkuste znovu.", { error });
   }
   if (lower.includes("requires jobidocs") || lower.includes("503")) {
-    return "JobiDocs neběží v plné verzi (chybí Electron). Spusťte nainstalovanou aplikaci JobiDocs.";
+    return tr("JobiDocs neběží v plné verzi (chybí Electron). Spusťte nainstalovanou aplikaci JobiDocs.");
   }
   return error;
 }

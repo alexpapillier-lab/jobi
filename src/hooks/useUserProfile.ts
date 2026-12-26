@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { supabase } from "../lib/supabaseClient";
 import type { Database } from "../types/supabase";
+import { tr } from "../i18n/preklad";
 
 const PROFILE_STORAGE_PREFIX = "jobsheet_user_profile_v1_";
 
@@ -69,7 +70,7 @@ export function useUserProfile() {
         setProfileState(loadLocalProfile(userId));
       }
     } catch (err) {
-      setError(err instanceof Error ? srozumitelnaChyba(err.message) : "Nepodařilo se načíst profil");
+      setError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Nepodařilo se načíst profil"));
       setProfileState(supabase ? null : loadLocalProfile(userId));
     } finally {
       setLoading(false);
@@ -104,7 +105,7 @@ export function useUserProfile() {
           setProfileState(next);
           setError(null);
         } catch (err) {
-          setError(err instanceof Error ? srozumitelnaChyba(err.message) : "Nepodařilo se uložit profil");
+          setError(err instanceof Error ? srozumitelnaChyba(err.message) : tr("Nepodařilo se uložit profil"));
           throw err;
         }
       } else {

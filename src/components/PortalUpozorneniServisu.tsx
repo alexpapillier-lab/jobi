@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { showPersistentToast } from "./Toast";
 import { systemoveOznameni, oknoMaFokus } from "../lib/chatUpozorneni";
 import { kodZakazky, sledujPortalUpozorneni, textProUpozorneni, typBubliny } from "../lib/portalUpozorneni";
+import { tr } from "../i18n/preklad";
 
 /**
  * Upozornění v aplikaci na rozhodnutí zákazníka v portálu (schválení /
@@ -19,8 +20,8 @@ export function PortalUpozorneniServisu({ serviceId }: { serviceId: string | nul
       const text = textProUpozorneni(u, z.kod);
       const otevrit = () =>
         window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "orders", openTicketId: u.ticketId } }));
-      showPersistentToast(text, typBubliny(u.udalost), { actionLabel: "Otevřít zakázku", onAction: otevrit });
-      if (!oknoMaFokus()) void systemoveOznameni({ titulek: "Zákaznický portál", text, tag: `jobi-portal-${u.eventId}`, onClick: otevrit });
+      showPersistentToast(text, typBubliny(u.udalost), { actionLabel: tr("Otevřít zakázku"), onAction: otevrit });
+      if (!oknoMaFokus()) void systemoveOznameni({ titulek: tr("Zákaznický portál"), text, tag: `jobi-portal-${u.eventId}`, onClick: otevrit });
     });
     return () => {
       zije = false;
