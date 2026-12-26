@@ -22,6 +22,8 @@ import {
 import type { StatusMeta } from "../../../state/StatusesStore";
 
 import { textChyby } from "../../../utils/errorNormalizer";
+import { datumCasText } from "../../../i18n/format";
+import { tr, trText } from "../../../i18n/preklad";
 export type HourUnit = "hours" | "days";
 
 /** Rozpracované pravidlo v editoru – ploché, aby se dalo vázat na pole. */
@@ -111,7 +113,7 @@ export function emptyDraft(firstStatusKey: string): RuleDraft {
     emailSubject: "",
     emailBody: "",
     actionStatusKey: firstStatusKey,
-    feeName: "Skladné",
+    feeName: "Skladné", // bez-prekladu: název položky na zakázku a doklad
     feeAmount: "",
     feePerDay: true,
     notifyMessage: "",
@@ -223,30 +225,30 @@ export function draftConditions(d: RuleDraft): Conditions {
 export function validateDraft(d: RuleDraft): string[] {
   const errors: string[] = [];
   if ((d.triggerType === "status_change" || d.triggerType === "status_age") && !d.triggerStatusKey) {
-    errors.push("Vyberte stav zakázky.");
+    errors.push(tr("Vyberte stav zakázky."));
   }
   if (d.triggerType === "status_age") {
-    if (draftToHours(d.afterValue, d.afterUnit) == null) errors.push("Doba ve stavu musí být větší než 0.");
-    if (d.actionType !== "add_fee" && d.repeatValue.trim() && draftToHours(d.repeatValue, d.repeatUnit) == null) errors.push("Interval opakování musí být větší než 0.");
+    if (draftToHours(d.afterValue, d.afterUnit) == null) errors.push(tr("Doba ve stavu musí být větší než 0."));
+    if (d.actionType !== "add_fee" && d.repeatValue.trim() && draftToHours(d.repeatValue, d.repeatUnit) == null) errors.push(tr("Interval opakování musí být větší než 0."));
   }
-  if (d.triggerType === "manual" && d.actionType !== "sms") errors.push("Rychlá odpověď může být jen SMS.");
+  if (d.triggerType === "manual" && d.actionType !== "sms") errors.push(tr("Rychlá odpověď může být jen SMS."));
   if (d.triggerType !== "manual" && predaniPlatiProAkci(d.actionType) && d.handoffFilter && normalizujDruhyPredani(d.handoffKinds).length === 0) {
-    errors.push("Vyberte aspoň jeden způsob předání, nebo podmínku vypněte.");
+    errors.push(tr("Vyberte aspoň jeden způsob předání, nebo podmínku vypněte."));
   }
   switch (d.actionType) {
-    case "sms": if (!d.smsTemplate.trim()) errors.push("Vyplňte text SMS."); break;
+    case "sms": if (!d.smsTemplate.trim()) errors.push(tr("Vyplňte text SMS.")); break;
     case "email":
-      if (!d.emailSubject.trim()) errors.push("Vyplňte předmět e-mailu.");
-      if (!d.emailBody.trim()) errors.push("Vyplňte text e-mailu.");
+      if (!d.emailSubject.trim()) errors.push(tr("Vyplňte předmět e-mailu."));
+      if (!d.emailBody.trim()) errors.push(tr("Vyplňte text e-mailu."));
       break;
-    case "set_status": if (!d.actionStatusKey) errors.push("Vyberte cílový stav."); break;
+    case "set_status": if (!d.actionStatusKey) errors.push(tr("Vyberte cílový stav.")); break;
     case "add_fee": {
-      if (!d.feeName.trim()) errors.push("Vyplňte název poplatku.");
+      if (!d.feeName.trim()) errors.push(tr("Vyplňte název poplatku."));
       const amount = Number(d.feeAmount.replace(",", "."));
-      if (!Number.isFinite(amount) || amount <= 0) errors.push("Částka musí být větší než 0.");
+      if (!Number.isFinite(amount) || amount <= 0) errors.push(tr("Částka musí být větší než 0."));
       break;
     }
-    default: if (!d.notifyMessage.trim()) errors.push("Vyplňte text poznámky.");
+    default: if (!d.notifyMessage.trim()) errors.push(tr("Vyplňte text poznámky."));
   }
   return errors;
 }
@@ -269,8 +271,8 @@ export function draftToRulePayload(d: RuleDraft): { trigger: Trigger; action: Ac
 export type PresetId = "pickup_reminder" | "quote_no_reply";
 
 export const PRESETS: Array<{ id: PresetId; title: string; description: string }> = [
-  { id: "pickup_reminder", title: "Připomínka vyzvednutí", description: "Po 3 dnech ve stavu k vyzvednutí pošle SMS a každé 3 dny ji zopakuje." },
-  { id: "quote_no_reply", title: "Nabídka bez odpovědi", description: "Když zákazník 2 dny neschválí nabídku, pošle mu odkaz znovu." },
+  { id: "pickup_reminder", title: trText("Připomínka vyzvednutí"), description: trText("Po 3 dnech ve stavu k vyzvednutí pošle SMS a každé 3 dny ji zopakuje.") },
+  { id: "quote_no_reply", title: trText("Nabídka bez odpovědi"), description: trText("Když zákazník 2 dny neschválí nabídku, pošle mu odkaz znovu.") },
 ];
 
 /** Najde stav podle části názvu; nekoncové stavy mají přednost (např. „Nevyzvednuto“ je koncový, „Připraveno k vyzvednutí“ ne). */
@@ -286,26 +288,26 @@ export function presetDraft(id: PresetId, statuses: StatusMeta[]): RuleDraft {
   const d = emptyDraft(first);
   switch (id) {
     case "pickup_reminder": {
-      const s = findStatus(statuses, ["vyzved", "hotov", "převz", "připrav"])?.key ?? firstNonFinal;
-      d.name = "Připomínka vyzvednutí";
+      const s = findStatus(statuses, ["vyzved", "hotov", "převz", "připrav"])?.key ?? firstNonFinal; // bez-prekladu: hledá se v názvech stavů
+      d.name = "Připomínka vyzvednutí"; // bez-prekladu: název se ukládá
       d.triggerType = "status_age";
       d.triggerStatusKey = s;
       d.afterValue = "3"; d.afterUnit = "days";
       d.repeatValue = "3"; d.repeatUnit = "days";
       d.actionType = "sms";
-      d.smsTemplate = "Dobrý den, zakázka {{code}} ({{device_label}}) je připravena k vyzvednutí už {{days}} dní. {{service_name}}, {{service_phone}}";
+      d.smsTemplate = "Dobrý den, zakázka {{code}} ({{device_label}}) je připravena k vyzvednutí už {{days}} dní. {{service_name}}, {{service_phone}}"; // bez-prekladu: SMS pro zákazníka
       d.oncePerTicket = false;
       break;
     }
     default: {
-      const s = findStatus(statuses, ["nabíd", "nabid", "cenov", "schval", "čeká"])?.key ?? first;
-      d.name = "Nabídka bez odpovědi";
+      const s = findStatus(statuses, ["nabíd", "nabid", "cenov", "schval", "čeká"])?.key ?? first; // bez-prekladu: hledá se v názvech stavů
+      d.name = "Nabídka bez odpovědi"; // bez-prekladu: název se ukládá
       d.triggerType = "status_age";
       d.triggerStatusKey = s;
       d.afterValue = "2"; d.afterUnit = "days";
       d.actionType = "sms";
       d.quotePending = true;
-      d.smsTemplate = "Čekáme na vaše schválení nabídky k zakázce {{code}}: {{portal_url}}";
+      d.smsTemplate = "Čekáme na vaše schválení nabídky k zakázce {{code}}: {{portal_url}}"; // bez-prekladu: SMS pro zákazníka
     }
   }
   return d;
@@ -327,18 +329,18 @@ export type QuickReplyPresetId = "hotovo" | "cena" | "adresa";
 export const QUICK_REPLY_PRESETS: Array<{ id: QuickReplyPresetId; title: string; text: string }> = [
   {
     id: "hotovo",
-    title: "Hotovo k vyzvednutí",
-    text: "Dobrý den, zakázka {{code}} ({{device_label}}) je hotová k vyzvednutí. Cena {{total_price}} Kč. Adresa: {{service_address}}",
+    title: trText("Hotovo k vyzvednutí"),
+    text: "Dobrý den, zakázka {{code}} ({{device_label}}) je hotová k vyzvednutí. Cena {{total_price}} Kč. Adresa: {{service_address}}", // bez-prekladu: SMS pro zákazníka
   },
   {
     id: "cena",
-    title: "Cena opravy",
-    text: "Dobrý den, oprava zařízení {{device_label}} (zakázka {{code}}) vyjde na {{total_price}} Kč. Dejte nám prosím vědět, zda ji máme provést.",
+    title: trText("Cena opravy"),
+    text: "Dobrý den, oprava zařízení {{device_label}} (zakázka {{code}}) vyjde na {{total_price}} Kč. Dejte nám prosím vědět, zda ji máme provést.", // bez-prekladu: SMS pro zákazníka
   },
   {
     id: "adresa",
-    title: "Kde nás najdete",
-    text: "Najdete nás na adrese {{service_address}}. S dotazy volejte {{service_phone}}.",
+    title: trText("Kde nás najdete"),
+    text: "Najdete nás na adrese {{service_address}}. S dotazy volejte {{service_phone}}.", // bez-prekladu: SMS pro zákazníka
   },
 ];
 
@@ -362,13 +364,13 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
 }
 
 export async function fetchRules(serviceId: string): Promise<LoadResult<AutomationRule>> {
-  if (!supabase) return { data: [], error: "Supabase není k dispozici", missingTable: false };
+  if (!supabase) return { data: [], error: tr("Supabase není k dispozici"), missingTable: false };
   try {
     const { data, error } = await (supabase.from("automation_rules") as any)
       .select("*")
       .eq("service_id", serviceId)
       .order("sort_order", { ascending: true });
-    if (error) return { data: [], error: error.message ?? "Chyba načtení", missingTable: isMissingTable(error) };
+    if (error) return { data: [], error: error.message ?? tr("Chyba načtení"), missingTable: isMissingTable(error) };
     return { data: Array.isArray(data) ? (data as AutomationRule[]) : [], error: null, missingTable: false };
   } catch (e) {
     return { data: [], error: textChyby(e), missingTable: false };
@@ -376,14 +378,14 @@ export async function fetchRules(serviceId: string): Promise<LoadResult<Automati
 }
 
 export async function fetchRuns(serviceId: string, limit = 50): Promise<LoadResult<AutomationRun>> {
-  if (!supabase) return { data: [], error: "Supabase není k dispozici", missingTable: false };
+  if (!supabase) return { data: [], error: tr("Supabase není k dispozici"), missingTable: false };
   try {
     const { data, error } = await (supabase.from("automation_runs") as any)
       .select("*")
       .eq("service_id", serviceId)
       .order("ran_at", { ascending: false })
       .limit(limit);
-    if (error) return { data: [], error: error.message ?? "Chyba načtení", missingTable: isMissingTable(error) };
+    if (error) return { data: [], error: error.message ?? tr("Chyba načtení"), missingTable: isMissingTable(error) };
     return { data: Array.isArray(data) ? (data as AutomationRun[]) : [], error: null, missingTable: false };
   } catch (e) {
     return { data: [], error: textChyby(e), missingTable: false };
@@ -409,5 +411,5 @@ export async function fetchTicketCodes(ticketIds: string[]): Promise<Record<stri
 export function formatRunTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  return datumCasText(d, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 }

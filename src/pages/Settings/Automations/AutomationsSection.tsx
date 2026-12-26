@@ -8,7 +8,7 @@ import { reportError } from "../../../lib/reportError";
 import { supabase } from "../../../lib/supabaseClient";
 import { useStatuses } from "../../../state/StatusesStore";
 import { useIsNarrow } from "../../../hooks/useIsNarrow";
-import { ACTION_LABELS, describeRule, findReviewRule, isQuickReplyRule, isReviewRule, type AutomationRule } from "../../../lib/automations";
+import { ACTION_LABELS, describeRule, findReviewRule, isQuickReplyRule, isReviewRule, nazevPravidla, type AutomationRule } from "../../../lib/automations";
 import { RuleEditor } from "./RuleEditor";
 import { ReviewRequestCard } from "./ReviewRequestCard";
 import { RunsCard } from "./RunsCard";
@@ -26,6 +26,7 @@ import {
   type QuickReplyPresetId,
   type RuleDraft,
 } from "./helpers";
+import { tr, trD } from "../../../i18n/preklad";
 
 const ACTION_COLORS: Record<AutomationRule["action"]["type"], string> = {
   sms: "var(--info-text)",
@@ -120,7 +121,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
           .single();
         if (error) throw error;
         setRules((prev) => prev.map((r) => (r.id === draft.id ? (data as AutomationRule) : r)));
-        showToast(draft.triggerType === "manual" ? "Rychlá odpověď uložena" : "Pravidlo uloženo", "success");
+        showToast(draft.triggerType === "manual" ? tr("Rychlá odpověď uložena") : tr("Pravidlo uloženo"), "success");
       } else {
         const sort_order = rules.length ? Math.max(...rules.map((r) => r.sort_order)) + 1 : 0;
         const { data, error } = await table
@@ -129,11 +130,11 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
           .single();
         if (error) throw error;
         setRules((prev) => [...prev, data as AutomationRule]);
-        showToast(draft.triggerType === "manual" ? "Rychlá odpověď přidána" : "Pravidlo vytvořeno", "success");
+        showToast(draft.triggerType === "manual" ? tr("Rychlá odpověď přidána") : tr("Pravidlo vytvořeno"), "success");
       }
       setEditing(null);
     } catch (e) {
-      fail("automations.save_failed", e, "Pravidlo se nepodařilo uložit");
+      fail("automations.save_failed", e, tr("Pravidlo se nepodařilo uložit"));
     } finally {
       setSaving(false);
     }
@@ -147,7 +148,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
     const { error } = await table.update({ active: next }).eq("id", rule.id);
     if (error) {
       setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, active: rule.active } : r)));
-      fail("automations.toggle_failed", error, "Změnu se nepodařilo uložit");
+      fail("automations.toggle_failed", error, tr("Změnu se nepodařilo uložit"));
       return;
     }
     hint.show();
@@ -159,12 +160,12 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
     if (!table) return;
     const sort_order = rules.length ? Math.max(...rules.map((r) => r.sort_order)) + 1 : 0;
     const { data, error } = await table
-      .insert({ service_id: activeServiceId, name: `${rule.name} (kopie)`, active: false, trigger: rule.trigger, action: rule.action, conditions: rule.conditions, sort_order })
+      .insert({ service_id: activeServiceId, name: `${rule.name} (kopie)` /* bez-prekladu: název se ukládá */, active: false, trigger: rule.trigger, action: rule.action, conditions: rule.conditions, sort_order })
       .select("*")
       .single();
-    if (error) { fail("automations.duplicate_failed", error, "Pravidlo se nepodařilo zkopírovat"); return; }
+    if (error) { fail("automations.duplicate_failed", error, tr("Pravidlo se nepodařilo zkopírovat")); return; }
     setRules((prev) => [...prev, data as AutomationRule]);
-    showToast("Kopie vytvořena (vypnutá)", "success");
+    showToast(tr("Kopie vytvořena (vypnutá)"), "success");
   };
 
   const remove = async (rule: AutomationRule) => {
@@ -174,7 +175,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
     if (error) throw error;
     setRules((prev) => prev.filter((r) => r.id !== rule.id));
     setDeleteFor(null);
-    showToast(isQuickReplyRule(rule) ? "Rychlá odpověď smazána" : "Pravidlo smazáno", "success");
+    showToast(isQuickReplyRule(rule) ? tr("Rychlá odpověď smazána") : tr("Pravidlo smazáno"), "success");
   };
 
   const move = async (index: number, dir: -1 | 1, list: AutomationRule[] = sorted) => {
@@ -193,7 +194,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
     const changed = renumbered.filter((r) => rules.find((x) => x.id === r.id)?.sort_order !== r.sort_order);
     const results = await Promise.all(changed.map((r) => table.update({ sort_order: r.sort_order }).eq("id", r.id)));
     const err = results.find((r: { error: unknown }) => r.error)?.error;
-    if (err) { fail("automations.reorder_failed", err, "Pořadí se nepodařilo uložit"); void reload(); return; }
+    if (err) { fail("automations.reorder_failed", err, tr("Pořadí se nepodařilo uložit")); void reload(); return; }
     hint.show();
   };
 
@@ -203,23 +204,23 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
       <Card data-tour="settings-automations-pravidla">
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
           <div style={{ minWidth: 0 }}>
-            <SectionHeading icon={<BoltIcon size={18} />}>Pravidla {hint.node}</SectionHeading>
+            <SectionHeading icon={<BoltIcon size={18} />}>{tr("Pravidla")} {hint.node}</SectionHeading>
             <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: -6, marginBottom: "var(--space-3)" }}>
-              Když se něco stane se zakázkou, jobi za vás pošle zprávu, přepne stav nebo připíše poplatek.
+              {tr("Když se něco stane se zakázkou, jobi za vás pošle zprávu, přepne stav nebo připíše poplatek.")}
             </div>
           </div>
           {!unavailable && (
-            <Button variant="primary" size="sm" icon={<PlusIcon size={14} />} data-tour="settings-automations-nove" onClick={openNew}>Nové pravidlo</Button>
+            <Button variant="primary" size="sm" icon={<PlusIcon size={14} />} data-tour="settings-automations-nove" onClick={openNew}>{tr("Nové pravidlo")}</Button>
           )}
         </div>
 
         {unavailable ? (
-          <div style={{ color: "var(--muted)", fontSize: "var(--text-base)", padding: "var(--space-3) 0" }}>Automatizace nejsou na serveru zapnuté.</div>
+          <div style={{ color: "var(--muted)", fontSize: "var(--text-base)", padding: "var(--space-3) 0" }}>{tr("Automatizace nejsou na serveru zapnuté.")}</div>
         ) : loading ? (
-          <div style={{ color: "var(--muted)", fontSize: "var(--text-base)", padding: "var(--space-3) 0" }}>Načítám…</div>
+          <div style={{ color: "var(--muted)", fontSize: "var(--text-base)", padding: "var(--space-3) 0" }}>{tr("Načítám…")}</div>
         ) : sorted.length === 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", paddingTop: "var(--space-2)" }}>
-            <div style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>Zatím nemáte žádné pravidlo. Začněte jednou z šablon – text si pak upravíte.</div>
+            <div style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>{tr("Zatím nemáte žádné pravidlo. Začněte jednou z šablon – text si pak upravíte.")}</div>
             <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: "var(--space-3)" }}>
               {PRESETS.map((p) => (
                 <button
@@ -240,8 +241,8 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
                     gap: 4,
                   }}
                 >
-                  <span style={{ fontWeight: 800, fontSize: "var(--text-base)" }}>{p.title}</span>
-                  <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{p.description}</span>
+                  <span style={{ fontWeight: 800, fontSize: "var(--text-base)" }}>{trD(p.title)}</span>
+                  <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{trD(p.description)}</span>
                 </button>
               ))}
             </div>
@@ -250,7 +251,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
           <div style={{ display: "flex", flexDirection: "column" }}>
             {sorted.map((rule, i) => {
               const sentence = describeRule(rule, statusLabel);
-              const showName = rule.name && rule.name !== sentence;
+              const showName = rule.name && nazevPravidla(rule, statusLabel) !== sentence;
               return (
                 <div
                   key={rule.id}
@@ -265,28 +266,28 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
                   }}
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0 }}>
-                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout výš" icon={<ArrowIcon dir="up" />} disabled={i === 0} onClick={() => void move(i, -1)} />
-                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout níž" icon={<ArrowIcon dir="down" />} disabled={i === sorted.length - 1} onClick={() => void move(i, 1)} />
+                    <Button size="sm" variant="ghost" iconOnly aria-label={tr("Posunout výš")} icon={<ArrowIcon dir="up" />} disabled={i === 0} onClick={() => void move(i, -1)} />
+                    <Button size="sm" variant="ghost" iconOnly aria-label={tr("Posunout níž")} icon={<ArrowIcon dir="down" />} disabled={i === sorted.length - 1} onClick={() => void move(i, 1)} />
                   </div>
                   <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                     <div style={{ fontSize: "var(--text-base)", color: "var(--text)", fontWeight: 600, lineHeight: 1.4, wordBreak: "break-word" }}>{sentence}</div>
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
-                      <Pill color={ACTION_COLORS[rule.action.type]}>{ACTION_LABELS[rule.action.type]}</Pill>
+                      <Pill color={ACTION_COLORS[rule.action.type]}>{trD(ACTION_LABELS[rule.action.type])}</Pill>
                       {showName && <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{rule.name}</span>}
                     </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexShrink: 0, flexWrap: "wrap" }}>
                     <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", color: "var(--muted)", cursor: "pointer" }}>
                       <input type="checkbox" checked={rule.active} onChange={() => void toggleActive(rule)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
-                      Zapnuto
+                      {tr("Zapnuto")}
                     </label>
-                    <Button size="sm" icon={<EditIcon size={14} />} onClick={() => openEdit(rule)}>Upravit</Button>
+                    <Button size="sm" icon={<EditIcon size={14} />} onClick={() => openEdit(rule)}>{tr("Upravit")}</Button>
                     <div style={{ position: "relative" }} ref={menuFor === rule.id ? menuRef : undefined}>
-                      <Button size="sm" variant="ghost" iconOnly aria-label="Další akce" aria-expanded={menuFor === rule.id} icon={<MoreIcon size={16} />} onClick={() => setMenuFor((m) => (m === rule.id ? null : rule.id))} />
+                      <Button size="sm" variant="ghost" iconOnly aria-label={tr("Další akce")} aria-expanded={menuFor === rule.id} icon={<MoreIcon size={16} />} onClick={() => setMenuFor((m) => (m === rule.id ? null : rule.id))} />
                       {menuFor === rule.id && (
                         <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", minWidth: 160, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", boxShadow: "var(--shadow)", zIndex: 50, overflow: "hidden" }}>
-                          <MenuItem onClick={() => void duplicate(rule)}>Duplikovat</MenuItem>
-                          <MenuItem variant="danger" onClick={() => { setMenuFor(null); setDeleteFor(rule); }}>Smazat</MenuItem>
+                          <MenuItem onClick={() => void duplicate(rule)}>{tr("Duplikovat")}</MenuItem>
+                          <MenuItem variant="danger" onClick={() => { setMenuFor(null); setDeleteFor(rule); }}>{tr("Smazat")}</MenuItem>
                         </div>
                       )}
                     </div>
@@ -302,16 +303,16 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
         <Card data-tour="settings-automations-rychle-odpovedi">
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
             <div style={{ minWidth: 0 }}>
-              <SectionHeading icon={<BoltIcon size={18} />}>Rychlé odpovědi v SMS chatu</SectionHeading>
+              <SectionHeading icon={<BoltIcon size={18} />}>{tr("Rychlé odpovědi v SMS chatu")}</SectionHeading>
               <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginTop: -6, marginBottom: "var(--space-3)" }}>
-                Hotové texty, které v SMS chatu vložíte tlačítkem Rychlé odpovědi. Jobi doplní číslo zakázky, zařízení, cenu, stav, název a adresu servisu. Nic se neodešle samo – text jen předvyplní pole zprávy. V nabídce jsou i texty automatických SMS z pravidel výše.
+                {tr("Hotové texty, které v SMS chatu vložíte tlačítkem Rychlé odpovědi. Jobi doplní číslo zakázky, zařízení, cenu, stav, název a adresu servisu. Nic se neodešle samo – text jen předvyplní pole zprávy. V nabídce jsou i texty automatických SMS z pravidel výše.")}
               </div>
             </div>
-            <Button variant="primary" size="sm" icon={<PlusIcon size={14} />} data-tour="settings-automations-nova-odpoved" onClick={openNewQuickReply}>Nová rychlá odpověď</Button>
+            <Button variant="primary" size="sm" icon={<PlusIcon size={14} />} data-tour="settings-automations-nova-odpoved" onClick={openNewQuickReply}>{tr("Nová rychlá odpověď")}</Button>
           </div>
           {quickReplies.length === 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-              <div style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>Zatím nemáte žádnou rychlou odpověď. Začněte jednou z šablon – text si pak upravíte.</div>
+              <div style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>{tr("Zatím nemáte žádnou rychlou odpověď. Začněte jednou z šablon – text si pak upravíte.")}</div>
               <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: "var(--space-3)" }}>
                 {QUICK_REPLY_PRESETS.map((p) => (
                   <button
@@ -320,7 +321,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
                     onClick={() => openQuickReplyPreset(p.id)}
                     style={{ textAlign: "left", padding: "var(--space-3) var(--space-4)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer", fontFamily: "inherit", display: "flex", flexDirection: "column", gap: 4 }}
                   >
-                    <span style={{ fontWeight: 800, fontSize: "var(--text-base)" }}>{p.title}</span>
+                    <span style={{ fontWeight: 800, fontSize: "var(--text-base)" }}>{trD(p.title)}</span>
                     <span style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{p.text}</span>
                   </button>
                 ))}
@@ -334,8 +335,8 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
                   style={{ display: "flex", alignItems: narrow ? "stretch" : "center", flexDirection: narrow ? "column" : "row", gap: "var(--space-3)", padding: "var(--space-3) 0", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: rule.active ? 1 : 0.65 }}
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0 }}>
-                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout výš" icon={<ArrowIcon dir="up" />} disabled={i === 0} onClick={() => void move(i, -1, quickReplies)} />
-                    <Button size="sm" variant="ghost" iconOnly aria-label="Posunout níž" icon={<ArrowIcon dir="down" />} disabled={i === quickReplies.length - 1} onClick={() => void move(i, 1, quickReplies)} />
+                    <Button size="sm" variant="ghost" iconOnly aria-label={tr("Posunout výš")} icon={<ArrowIcon dir="up" />} disabled={i === 0} onClick={() => void move(i, -1, quickReplies)} />
+                    <Button size="sm" variant="ghost" iconOnly aria-label={tr("Posunout níž")} icon={<ArrowIcon dir="down" />} disabled={i === quickReplies.length - 1} onClick={() => void move(i, 1, quickReplies)} />
                   </div>
                   <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                     <div style={{ fontSize: "var(--text-base)", color: "var(--text)", fontWeight: 600 }}>{rule.name}</div>
@@ -344,15 +345,15 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
                   <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexShrink: 0, flexWrap: "wrap" }}>
                     <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--text-sm)", color: "var(--muted)", cursor: "pointer" }}>
                       <input type="checkbox" checked={rule.active} onChange={() => void toggleActive(rule)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
-                      V nabídce
+                      {tr("V nabídce")}
                     </label>
-                    <Button size="sm" icon={<EditIcon size={14} />} onClick={() => openEdit(rule)}>Upravit</Button>
+                    <Button size="sm" icon={<EditIcon size={14} />} onClick={() => openEdit(rule)}>{tr("Upravit")}</Button>
                     <div style={{ position: "relative" }} ref={menuFor === rule.id ? menuRef : undefined}>
-                      <Button size="sm" variant="ghost" iconOnly aria-label="Další akce" aria-expanded={menuFor === rule.id} icon={<MoreIcon size={16} />} onClick={() => setMenuFor((m) => (m === rule.id ? null : rule.id))} />
+                      <Button size="sm" variant="ghost" iconOnly aria-label={tr("Další akce")} aria-expanded={menuFor === rule.id} icon={<MoreIcon size={16} />} onClick={() => setMenuFor((m) => (m === rule.id ? null : rule.id))} />
                       {menuFor === rule.id && (
                         <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", minWidth: 160, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", boxShadow: "var(--shadow)", zIndex: 50, overflow: "hidden" }}>
-                          <MenuItem onClick={() => void duplicate(rule)}>Duplikovat</MenuItem>
-                          <MenuItem variant="danger" onClick={() => { setMenuFor(null); setDeleteFor(rule); }}>Smazat</MenuItem>
+                          <MenuItem onClick={() => void duplicate(rule)}>{tr("Duplikovat")}</MenuItem>
+                          <MenuItem variant="danger" onClick={() => { setMenuFor(null); setDeleteFor(rule); }}>{tr("Smazat")}</MenuItem>
                         </div>
                       )}
                     </div>
@@ -368,7 +369,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
         <ReviewRequestCard serviceId={activeServiceId} rule={reviewRule} statuses={statuses} nextSortOrder={nextSortOrder} onSaved={onReviewSaved} />
       )}
 
-      {!unavailable && <RunsCard serviceId={activeServiceId} rules={rules} />}
+      {!unavailable && <RunsCard serviceId={activeServiceId} rules={rules} statusLabel={statusLabel} />}
 
       {editing && (
         <RuleEditor serviceId={activeServiceId} initial={editing} statuses={statuses} saving={saving} onCancel={() => setEditing(null)} onSave={(d) => void save(d)} />
@@ -376,9 +377,9 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
 
       <ConfirmDialog
         open={!!deleteFor}
-        title={deleteFor && isQuickReplyRule(deleteFor) ? "Smazat rychlou odpověď?" : "Smazat pravidlo?"}
-        message={deleteFor ? (isQuickReplyRule(deleteFor) ? `„${deleteFor.name}“ zmizí z nabídky v SMS chatu.` : `„${deleteFor.name}“ se smaže. Historie spuštění zůstane.`) : ""}
-        confirmLabel="Smazat"
+        title={deleteFor && isQuickReplyRule(deleteFor) ? tr("Smazat rychlou odpověď?") : tr("Smazat pravidlo?")}
+        message={deleteFor ? (isQuickReplyRule(deleteFor) ? tr("„{name}“ zmizí z nabídky v SMS chatu.", { name: deleteFor.name }) : tr("„{name}“ se smaže. Historie spuštění zůstane.", { name: nazevPravidla(deleteFor, statusLabel) })) : ""}
+        confirmLabel={tr("Smazat")}
         variant="danger"
         onConfirm={() => (deleteFor ? remove(deleteFor) : undefined)}
         onCancel={() => setDeleteFor(null)}

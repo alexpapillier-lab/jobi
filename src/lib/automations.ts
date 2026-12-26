@@ -11,6 +11,7 @@ import { supabaseFetch } from "./supabaseClient";
 
 import { textChyby } from "../utils/errorNormalizer";
 import { DRUH_PREDANI_LABELS, normalizujDruhyPredani, predaniPlatiProAkci, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
+import { cesky, tr, trD, trN, trText } from "../i18n/preklad";
 export { DRUHY_PREDANI, DRUH_PREDANI_LABELS, druhPredani, duvodMimoPredani, normalizujDruhyPredani, predaniPlatiProAkci, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
 export type TriggerType = "status_change" | "status_age" | "event" | "ticket_created" | "ticket_issued" | "manual";
 /**
@@ -116,24 +117,20 @@ export type AutomationRun = {
 };
 
 export const TRIGGER_LABELS: Record<TriggerType, string> = {
-  status_change: "Zakázka se přepne do stavu",
-  status_age: "Zakázka je ve stavu déle než",
-  event: "Zákazník na portálu",
-  ticket_created: "Založí se nová zakázka",
-  ticket_issued: "Po vydání zakázky",
-  manual: "Jen ručně – rychlá odpověď v SMS chatu",
+  status_change: trText("Zakázka se přepne do stavu"),
+  status_age: trText("Zakázka je ve stavu déle než"),
+  event: trText("Zákazník na portálu"),
+  ticket_created: trText("Založí se nová zakázka"),
+  ticket_issued: trText("Po vydání zakázky"),
+  manual: trText("Jen ručně – rychlá odpověď v SMS chatu"),
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {
-  sms: "Poslat SMS zákazníkovi",
-  email: "Poslat e-mail zákazníkovi",
-  set_status: "Přepnout zakázku do stavu",
-  add_fee: "Připsat poplatek do oprav",
-  notify: "Zapsat poznámku technikovi",
-};
-
-export const SPECIAL_ACTION_LABELS: Record<SpecialActionType, string> = {
-  review_request: "Požádat o recenzi",
+  sms: trText("Poslat SMS zákazníkovi"),
+  email: trText("Poslat e-mail zákazníkovi"),
+  set_status: trText("Přepnout zakázku do stavu"),
+  add_fee: trText("Připsat poplatek do oprav"),
+  notify: trText("Zapsat poznámku technikovi"),
 };
 
 /** Spouštěče, které má vlastní karta (Žádost o recenzi), ne obecný editor pravidel. */
@@ -162,74 +159,99 @@ export function findReviewRule(rules: ReadonlyArray<AutomationRule>): ReviewRule
 }
 
 export const EVENT_LABELS: Record<AutomationEvent, string> = {
-  quote_approved: "schválí cenovou nabídku",
-  quote_rejected: "zamítne cenovou nabídku",
-  signed: "podepíše příjem",
-  portal_opened: "otevře odkaz na stav zakázky",
+  quote_approved: trText("schválí cenovou nabídku"),
+  quote_rejected: trText("zamítne cenovou nabídku"),
+  signed: trText("podepíše příjem"),
+  portal_opened: trText("otevře odkaz na stav zakázky"),
 };
 
-/** Proměnné do šablon SMS a e-mailů. Stejný seznam dosazuje edge funkce. */
+/** Proměnné do šablon SMS a e-mailů. Stejný seznam dosazuje edge funkce. Na obrazovku přes `popisekPromenne`. */
 export const TEMPLATE_VARIABLES: Array<{ key: string; label: string; sample: string }> = [
-  { key: "code", label: "Číslo zakázky", sample: "IRPAZ2601546" },
-  { key: "customer_name", label: "Jméno zákazníka", sample: "Jan Novák" },
-  { key: "device_label", label: "Zařízení", sample: "iPhone 13 Pro" },
-  { key: "status", label: "Stav zakázky", sample: "Připraveno k vyzvednutí" },
-  { key: "total_price", label: "Celková cena", sample: "2 490,00" },
-  { key: "notes", label: "Požadovaná oprava", sample: "Výměna displeje" },
-  { key: "expected_date", label: "Předpokládané dokončení", sample: "8. 9. 2026" },
-  { key: "days", label: "Počet dní (u časových pravidel)", sample: "3" },
-  { key: "portal_url", label: "Odkaz na stav zakázky", sample: "https://appjobi.com/z/?t=…" },
-  { key: "service_name", label: "Název servisu", sample: "Ukázkový servis Praha" },
-  { key: "service_phone", label: "Telefon servisu", sample: "+420 773 118 472" },
-  { key: "service_address", label: "Adresa servisu", sample: "Dlouhá 12, 110 00 Praha" },
+  { key: "code", label: trText("Číslo zakázky"), sample: "IRPAZ2601546" },
+  { key: "customer_name", label: trText("Jméno zákazníka"), sample: "Jan Novák" }, // bez-prekladu: vzorová hodnota do náhledu zprávy
+  { key: "device_label", label: trText("Zařízení", "jedno"), sample: "iPhone 13 Pro" },
+  { key: "status", label: trText("Stav zakázky"), sample: "Připraveno k vyzvednutí" }, // bez-prekladu: vzorová hodnota do náhledu zprávy
+  { key: "total_price", label: trText("Celková cena"), sample: "2 490,00" },
+  { key: "notes", label: trText("Požadovaná oprava"), sample: "Výměna displeje" }, // bez-prekladu: vzorová hodnota do náhledu zprávy
+  { key: "expected_date", label: trText("Předpokládané dokončení"), sample: "8. 9. 2026" },
+  { key: "days", label: trText("Počet dní (u časových pravidel)"), sample: "3" },
+  { key: "portal_url", label: trText("Odkaz na stav zakázky"), sample: "https://appjobi.com/z/?t=…" },
+  { key: "service_name", label: trText("Název servisu"), sample: "Ukázkový servis Praha" }, // bez-prekladu: vzorová hodnota do náhledu zprávy
+  { key: "service_phone", label: trText("Telefon servisu"), sample: "+420 773 118 472" },
+  { key: "service_address", label: trText("Adresa servisu"), sample: "Dlouhá 12, 110 00 Praha" }, // bez-prekladu: vzorová hodnota do náhledu zprávy
 ];
 
 /** Proměnné žádosti o recenzi: odkaz navíc, stav/cena/dny tam nedávají smysl. */
 export const REVIEW_TEMPLATE_VARIABLES: Array<{ key: string; label: string; sample: string }> = [
-  { key: "review_url", label: "Odkaz na recenze", sample: "https://g.page/r/CaBcDeF/review" },
+  { key: "review_url", label: trText("Odkaz na recenze"), sample: "https://g.page/r/CaBcDeF/review" },
   ...TEMPLATE_VARIABLES.filter((v) => ["customer_name", "device_label", "code", "service_name", "service_phone", "service_address"].includes(v.key)),
 ];
+
+/** Popisek proměnné v jazyce rozhraní („Zařízení“ je tu jedno, ne seznam). */
+export const popisekPromenne = (v: { label: string }): string => trD(v.label, undefined, "jedno");
 
 export function substituteTemplate(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => vars[k] ?? "");
 }
 
-/** Lidská věta pro seznam pravidel: „Když … → …“. */
+/**
+ * Lidská věta pro seznam pravidel: „Když … → …“. Česky se jí i pojmenuje
+ * pravidlo bez názvu a ukládá se do databáze, proto se české znění nemění.
+ */
 export function describeRule(rule: AutomationRule | ReviewRule, statusLabel: (key: string) => string): string {
   const t = rule.trigger;
   if (isReviewRule(rule)) {
-    const po = t.type === "ticket_issued" ? `${formatHours(t.after_hours)} po vydání zakázky` : "Po vydání zakázky";
-    return `${po} → ${SPECIAL_ACTION_LABELS.review_request} (SMS, bez telefonu e-mail)`;
+    return t.type === "ticket_issued"
+      ? tr("{doba} po vydání zakázky → Požádat o recenzi (SMS, bez telefonu e-mail)", { doba: formatHours(t.after_hours) })
+      : tr("Po vydání zakázky → Požádat o recenzi (SMS, bez telefonu e-mail)");
   }
   let when: string;
   switch (t.type) {
-    case "status_change": when = `${TRIGGER_LABELS.status_change} „${statusLabel(t.status_key)}“`; break;
-    case "status_age": when = `${TRIGGER_LABELS.status_age} ${formatHours(t.after_hours)} ve stavu „${statusLabel(t.status_key)}“${t.repeat_hours ? `, opakovat každých ${formatHours(t.repeat_hours)}` : ""}`; break;
-    case "event": when = `${TRIGGER_LABELS.event} ${EVENT_LABELS[t.event]}`; break;
-    case "ticket_issued": when = `${formatHours(t.after_hours)} po vydání zakázky`; break;
-    case "manual": return `Rychlá odpověď v SMS chatu`;
-    default: when = TRIGGER_LABELS.ticket_created;
+    case "status_change": when = tr("Zakázka se přepne do stavu „{stav}“", { stav: statusLabel(t.status_key) }); break;
+    case "status_age": {
+      const co = { doba: formatHours(t.after_hours), stav: statusLabel(t.status_key) };
+      when = t.repeat_hours
+        ? tr("Zakázka je ve stavu déle než {doba} ve stavu „{stav}“, opakovat každých {opakovat}", { ...co, opakovat: formatHours(t.repeat_hours) })
+        : tr("Zakázka je ve stavu déle než {doba} ve stavu „{stav}“", co);
+      break;
+    }
+    case "event": when = tr("Zákazník na portálu {udalost}", { udalost: trD(EVENT_LABELS[t.event]) }); break;
+    case "ticket_issued": when = tr("{doba} po vydání zakázky", { doba: formatHours(t.after_hours) }); break;
+    case "manual": return tr("Rychlá odpověď v SMS chatu");
+    default: when = trD(TRIGGER_LABELS.ticket_created);
   }
   const a = rule.action;
   let then: string;
   switch (a.type) {
-    case "sms": then = ACTION_LABELS.sms; break;
-    case "email": then = `${ACTION_LABELS.email} „${a.subject}“`; break;
-    case "set_status": then = `${ACTION_LABELS.set_status} „${statusLabel(a.status_key)}“`; break;
-    case "add_fee": then = `${ACTION_LABELS.add_fee} „${a.name}“ ${a.amount} Kč${a.per_day ? " za den" : ""}`; break;
-    default: then = ACTION_LABELS.notify;
+    case "sms": then = trD(ACTION_LABELS.sms); break;
+    case "email": then = tr("Poslat e-mail zákazníkovi „{predmet}“", { predmet: a.subject }); break;
+    case "set_status": then = tr("Přepnout zakázku do stavu „{stav}“", { stav: statusLabel(a.status_key) }); break;
+    case "add_fee": {
+      const co = { nazev: a.name, castka: a.amount };
+      then = a.per_day ? tr("Připsat poplatek do oprav „{nazev}“ {castka} Kč za den", co) : tr("Připsat poplatek do oprav „{nazev}“ {castka} Kč", co);
+      break;
+    }
+    default: then = trD(ACTION_LABELS.notify);
   }
   const druhy = predaniPlatiProAkci(a.type) ? normalizujDruhyPredani(rule.conditions?.handoff_kind) : [];
-  const jen = druhy.length ? ` (jen ${druhy.map((d) => DRUH_PREDANI_LABELS[d].toLowerCase()).join(", ")})` : "";
+  const jen = druhy.length ? ` ${tr("(jen {druhy})", { druhy: druhy.map((d) => trD(DRUH_PREDANI_LABELS[d]).toLowerCase()).join(", ") })}` : "";
   return `${when} → ${then}${jen}`;
 }
 
+/** Název, který jobi doplní pravidlu bez názvu. Ukládá se do databáze, proto vždycky česky. */
+export function automatickyNazev(rule: AutomationRule, statusLabel: (key: string) => string): string {
+  return cesky(() => describeRule(rule, statusLabel));
+}
+
+/** Název pravidla na obrazovku: doplněný název se ukáže v jazyce rozhraní, vlastní tak, jak ho servis napsal. */
+export function nazevPravidla(rule: AutomationRule, statusLabel: (key: string) => string): string {
+  if (isReviewRule(rule)) return trD(rule.name);
+  return !isQuickReplyRule(rule) && rule.name === automatickyNazev(rule, statusLabel) ? describeRule(rule, statusLabel) : rule.name;
+}
+
 export function formatHours(h: number): string {
-  if (h % 24 === 0) {
-    const d = h / 24;
-    return `${d} ${d === 1 ? "den" : d < 5 ? "dny" : "dní"}`;
-  }
-  return `${h} ${h === 1 ? "hodinu" : h < 5 ? "hodiny" : "hodin"}`;
+  if (h % 24 === 0) return trN(h / 24, "{n} den", "{n} dny", "{n} dní");
+  return trN(h, "{n} hodinu", "{n} hodiny", "{n} hodin");
 }
 
 export async function loadRules(serviceId: string): Promise<AutomationRule[]> {
@@ -265,10 +287,10 @@ export async function runAutomations(input: {
   statusKey?: string;
 }): Promise<{ ok: boolean; ran?: number; error?: string }> {
   const client = getSupabaseClient();
-  if (!client) return { ok: false, error: "Supabase není k dispozici" };
+  if (!client) return { ok: false, error: tr("Supabase není k dispozici") };
   const { data: sessionData } = await client.auth.getSession();
   const token = sessionData?.session?.access_token;
-  if (!token) return { ok: false, error: "Nepřihlášeno" };
+  if (!token) return { ok: false, error: tr("Nepřihlášeno") };
   const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "";
   try {
     const res = await supabaseFetch(`${url}/functions/v1/automations-run`, {
