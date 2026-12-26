@@ -1,8 +1,10 @@
+import { vetaServeru } from "../lib/vetyServeru";
 import { useEffect, useState } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
 import { showToast } from "./Toast";
 import { prihlasenyUzivatel } from "../lib/prihlasenyUzivatel";
+import { tr } from "../i18n/preklad";
 
 /**
  * Upozornění, že v otevřeném servisu nejsem člen.
@@ -60,7 +62,7 @@ export function CiziServis({ serviceId, onPristupZiskan }: {
       // má callServiceManage v OwnerSettings.
       const { data: obnovene } = await supabase.auth.refreshSession();
       const token = obnovene?.session?.access_token ?? (await supabase.auth.getSession()).data?.session?.access_token;
-      if (!token) throw new Error("Nejste přihlášeni.");
+      if (!token) throw new Error(tr("Nejste přihlášeni."));
       const res = await supabaseFetch(`${supabaseUrl}/functions/v1/service-manage`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -73,12 +75,12 @@ export function CiziServis({ serviceId, onPristupZiskan }: {
       } catch {
         // odpověď není JSON (např. HTML od brány)
       }
-      if (!res.ok || data.error) throw new Error(data.error || `Chyba ${res.status}`);
+      if (!res.ok || data.error) throw new Error(vetaServeru(data.error) || tr("Chyba {status}", { status: res.status }));
       setChybiClenstvi(false);
-      showToast("Přístup do servisu získán, data se načítají", "success");
+      showToast(tr("Přístup do servisu získán, data se načítají"), "success");
       onPristupZiskan?.();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Přístup se nepodařilo získat", "error");
+      showToast(err instanceof Error ? err.message : tr("Přístup se nepodařilo získat"), "error");
     } finally {
       setPracuje(false);
     }
@@ -112,9 +114,8 @@ export function CiziServis({ serviceId, onPristupZiskan }: {
       }}
     >
       <span>
-        V tomhle servisu nemáte členství, takže se z něj nenačtou žádná data – zakázky, zákazníky ani sklad.
-        Servis o ně nepřišel.
-        {jeMajitelAplikace && " Přístup si můžete zjednat; objeví se jako členství v týmu servisu."}
+        {tr("V tomhle servisu nemáte členství, takže se z něj nenačtou žádná data – zakázky, zákazníky ani sklad. Servis o ně nepřišel.")}
+        {jeMajitelAplikace && ` ${tr("Přístup si můžete zjednat; objeví se jako členství v týmu servisu.")}`}
       </span>
       {jeMajitelAplikace && (
         <button
@@ -133,7 +134,7 @@ export function CiziServis({ serviceId, onPristupZiskan }: {
             cursor: pracuje ? "default" : "pointer",
           }}
         >
-          {pracuje ? "Získávám…" : "Získat přístup"}
+          {pracuje ? tr("Získávám…") : tr("Získat přístup")}
         </button>
       )}
     </div>

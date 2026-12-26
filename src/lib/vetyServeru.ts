@@ -30,7 +30,7 @@ export function prekladacVet(vety: TextKPrekladu[], sablony: TextKPrekladu[], ho
   };
 }
 
-/** Jobi Web a API, webhooky, web servisu a report statistik. */
+/** Jobi Web a API, webhooky, web servisu, report statistik, obnova hesla, pozvánky a založení servisu. */
 export const VETY_SERVERU: TextKPrekladu[] = [
   // api-tokens-manage
   trText("Tokeny smí spravovat jen majitel nebo admin servisu"),
@@ -69,14 +69,61 @@ export const VETY_SERVERU: TextKPrekladu[] = [
   // adresa webu (_shared/webServisu/nastaveni.ts)
   trText("Servis ještě nemá adresu. Nastavte ji v záložce Přehled."),
   trText("Adresa servisu nejde použít jako adresa webu."),
+  // password-reset-request, password-reset-confirm
+  trText("Chybí e-mail."),
+  trText("E-mail s kódem se teď nepodařilo odeslat. Zkuste to prosím za chvíli znovu."),
+  trText("Nepodařilo vytvořit kód. Zkuste to znovu."),
+  trText("Chyba při odeslání."),
+  trText("Chybí e-mail nebo kód."),
+  trText("Heslo musí mít alespoň 8 znaků."),
+  trText("Kód je neplatný nebo vypršel. Požádejte znovu o obnovu hesla."),
+  trText("Kód se teď nepodařilo ověřit. Zkuste to prosím za chvíli znovu."),
+  trText("Uživatel nebyl nalezen."),
+  trText("Nepodařilo nastavit heslo."),
+  trText("Chyba při změně hesla."),
+  // invite-info, invite-accept
+  trText("Chybí kód pozvánky."),
+  trText("Pozvánka nenalezena. Zkontrolujte kód, nebo požádejte o novou – mohla být zrušená."),
+  trText("Pozvánku se nepodařilo načíst. Zkuste to prosím znovu."),
+  trText("Tahle pozvánka už byla použitá. Máte-li účet, stačí se přihlásit."),
+  trText("Pozvánka nenalezena. Mohla být zrušená – požádejte o novou."),
+  trText("Pozvánku se nepodařilo přijmout. Zkuste to prosím znovu."),
+  trText("Pro přijetí pozvánky se nejdřív přihlaste."),
+  trText("Přihlášení vypršelo. Přihlaste se znovu."),
+  trText("Pozvánka vypršela. Požádejte toho, kdo vás zval, ať ji pošle znovu."),
+  trText("Servis má plný tarif, takže se do něj teď nikdo další nepřidá. Dejte vědět tomu, kdo vás zval."),
+  trText("Tahle pozvánka už byla použitá. Pokud se potřebujete přidat, požádejte o novou."),
+  // service-create, ares-firma
+  trText("Chybí přihlášení."),
+  trText("Neplatné přihlášení."),
+  trText("Název servisu je příliš dlouhý."),
+  trText("Zadejte název servisu."),
+  trText("IČO musí mít 8 číslic a platnou kontrolní číslici."),
+  trText("ARES teď neodpovídá. Údaje vyplňte ručně, nebo to zkuste později."),
+  trText("Firma s tímto IČO v ARES není."),
+  trText("Odpověď ARES se nepodařilo přečíst. Údaje vyplňte ručně."),
+  trText("Údaje z ARES se nepodařilo načíst."),
 ];
 export const SABLONY_SERVERU: TextKPrekladu[] = [
   trText("Adresa „{slug}“ je vyhrazená pro jobi. Pro web si v záložce Přehled zvolte jinou."),
   trText("{modul} není pro tento servis aktivní."),
+  trText("Pozvánka vypršela {datum}. Požádejte toho, kdo vás zval, ať ji pošle znovu."),
+  trText("Pozvánka je pro {komu}, ale jste přihlášeni jako {ucet}. Odhlaste se a přihlaste se (nebo zaregistrujte) adresou z pozvánky."),
+  trText("Máte už {pocet} {servisy}. Další vám na požádání založíme."),
 ];
 /** Názvy modulů tak, jak je do věty píše api-tokens-manage. */
 export const MODULY_API: TextKPrekladu[] = [trText("Veřejné API – ceník"), trText("Veřejné API – sklad"), trText("Fakturace")];
-const preloz = prekladacVet(VETY_SERVERU, SABLONY_SERVERU, { modul: (m) => (MODULY_API.includes(m) ? trD(m) : m) });
+/** Co server napíše, když adresu nezná. */
+const JINY_EMAIL = trText("jiný e-mail"), JINY_UCET = trText("jiný účet");
+/** Tři a víc (menší počet server nehlásí); v angličtině je tvar jen jeden. */
+const SERVISY = trText("servisy");
+const preloz = prekladacVet(VETY_SERVERU, SABLONY_SERVERU, {
+  modul: (m) => (MODULY_API.includes(m) ? trD(m) : m),
+  datum: (d) => daty(d),
+  komu: (k) => (k === JINY_EMAIL ? trD(k) : k),
+  ucet: (u) => (u === JINY_UCET ? trD(u) : u),
+  servisy: () => trD(SERVISY),
+});
 
 /** Hláška serveru v jazyce rozhraní; česky beze změny, prázdná zůstane prázdná. */
 export function vetaServeru<T extends string | null | undefined>(text: T): T | string {

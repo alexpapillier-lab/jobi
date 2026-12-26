@@ -7,8 +7,10 @@
  * v aplikaci neměl tlačítko a musel psát podporu. Tenhle modul je společný
  * pro obě místa, aby se zakládání nechovalo pokaždé jinak.
  */
+import { vetaServeru } from "./vetyServeru";
 import { supabase, supabaseUrl, supabaseFetch } from "./supabaseClient";
 import { mergeServiceConfig } from "./serviceSettingsSync";
+import { tr } from "../i18n/preklad";
 
 /**
  * Zkratka odvozená z názvu servisu.
@@ -84,8 +86,8 @@ export function zkratkaZConfigu(config: ConfigSeZkratkou): string {
  */
 export async function zalozServis(nazev: string, obory: string[] = [], firma?: Record<string, string>): Promise<string> {
   const jmeno = nazev.trim();
-  if (!jmeno) throw new Error("Zadejte název servisu.");
-  if (!supabase || !supabaseUrl) throw new Error("Aplikace není připojená ke cloudu.");
+  if (!jmeno) throw new Error(tr("Zadejte název servisu."));
+  if (!supabase || !supabaseUrl) throw new Error(tr("Aplikace není připojená ke cloudu."));
 
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData?.session?.access_token;
@@ -101,10 +103,10 @@ export async function zalozServis(nazev: string, obory: string[] = [], firma?: R
   try {
     if (raw) data = JSON.parse(raw) as typeof data;
   } catch {
-    if (!res.ok) throw new Error(`Servis se nepodařilo založit (chyba ${res.status}).`);
-    throw new Error("Servis se nepodařilo založit: server vrátil nesrozumitelnou odpověď.");
+    if (!res.ok) throw new Error(tr("Servis se nepodařilo založit (chyba {status}).", { status: res.status }));
+    throw new Error(tr("Servis se nepodařilo založit: server vrátil nesrozumitelnou odpověď."));
   }
-  if (!res.ok || data?.error) throw new Error(data?.error || `Chyba ${res.status}`);
+  if (!res.ok || data?.error) throw new Error(vetaServeru(data?.error) || tr("Chyba {status}", { status: res.status }));
   const serviceId = data.service_id as string;
 
   // Zkratka je pro čísla zakázek povinná, ale servis kvůli ní nezahazujeme –
@@ -133,13 +135,13 @@ export async function zalozServis(nazev: string, obory: string[] = [], firma?: R
  * navíc v kódu, který má service_role klíč.
  */
 export async function smazVlastniServis(serviceId: string): Promise<void> {
-  if (!supabase || !supabaseUrl) throw new Error("Aplikace není připojená ke cloudu.");
+  if (!supabase || !supabaseUrl) throw new Error(tr("Aplikace není připojená ke cloudu."));
   // Na desktopu vrací getSession() občas prošlý token → 401; stejný postup má
   // callServiceManage v OwnerSettings.
   const { data: refreshData } = await supabase.auth.refreshSession();
   const token =
     refreshData?.session?.access_token ?? (await supabase.auth.getSession()).data?.session?.access_token;
-  if (!token) throw new Error("Nejste přihlášeni.");
+  if (!token) throw new Error(tr("Nejste přihlášeni."));
 
   const res = await supabaseFetch(`${supabaseUrl}/functions/v1/service-delete-own`, {
     method: "POST",
@@ -153,5 +155,5 @@ export async function smazVlastniServis(serviceId: string): Promise<void> {
   } catch {
     // tělo není JSON (např. HTML od gateway)
   }
-  if (!res.ok || data?.error) throw new Error(data?.error || `Chyba ${res.status}`);
+  if (!res.ok || data?.error) throw new Error(vetaServeru(data?.error) || tr("Chyba {status}", { status: res.status }));
 }

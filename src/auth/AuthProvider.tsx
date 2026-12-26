@@ -6,6 +6,7 @@ import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 import { urovenZRelace } from "../lib/mfa";
 import { adresaPoOvereni } from "../lib/overeniEmailu";
 import { poslouchejNavratTauri } from "../lib/prihlaseniOAuth";
+import { tr } from "../i18n/preklad";
 
 type AuthContextType = {
   /**
@@ -73,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) {
-      setConfigError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru.");
+      setConfigError(tr("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru."));
       setInitializing(false);
       return;
     }
@@ -105,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabase) return;
       const { data, error } = await supabase.auth.refreshSession();
       if (import.meta.env.DEV) {
-        console.log("[Auth] refreshSession po event=" + event, { ok: !!data?.session, error: error?.message });
+        console.log("[Auth] refreshSession po event=" + event, { ok: !!data?.session, error: error?.message }); // bez-prekladu: zápis pro vývojáře
       }
       if (data?.session) {
         setSession(data.session);
@@ -125,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     setInitializing(false);
-    if (!supabase) throw new Error("Supabase client není dostupný");
+    if (!supabase) throw new Error(tr("Supabase client není dostupný"));
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
     // Zamčená obrazovka přežije odhlášení i F5; zámek tohoto člověka zruší
@@ -135,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signUp = async (email: string, password: string) => {
-    if (!supabase) throw new Error("Supabase client není dostupný");
+    if (!supabase) throw new Error(tr("Supabase client není dostupný"));
     // Odkaz v ověřovacím e-mailu musí vést do aplikace, ne na Referer
     // (úvodní stránka webu) – viz lib/overeniEmailu.ts.
     const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: adresaPoOvereni() } });

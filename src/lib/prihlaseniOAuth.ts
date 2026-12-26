@@ -24,6 +24,7 @@ import { supabase, supabaseAnonKey, supabaseFetch, supabaseUrl } from "./supabas
 import { adresaAplikace } from "./overeniEmailu";
 import { isDesktop } from "./platform";
 import { ohlasChybuOAuth, textChybyOAuth } from "./chybaOAuth";
+import { tr } from "../i18n/preklad";
 
 export type Poskytovatel = "apple" | "google";
 
@@ -85,7 +86,7 @@ export function rozeberNavratTauri(odkaz: string): NavratOAuth {
  * prohlížeč, návrat přijde odkazem jobi://prihlaseni. Vrací chybu nebo null.
  */
 export async function spustOAuth(p: Poskytovatel, { propojit = false }: { propojit?: boolean } = {}): Promise<string | null> {
-  if (!supabase) return "Přihlášení teď není dostupné.";
+  if (!supabase) return tr("Přihlášení teď není dostupné.");
   const desktop = isDesktop();
   const options = {
     redirectTo: adresaNavratuOAuth(desktop),
@@ -96,17 +97,17 @@ export async function spustOAuth(p: Poskytovatel, { propojit = false }: { propoj
     ? await supabase.auth.linkIdentity({ provider: p, options })
     : await supabase.auth.signInWithOAuth({ provider: p, options });
   if (error) {
-    if (propojit && /manual.*link.*disabled|linking.*disabled/i.test(error.message)) return "Propojení účtů zatím není zapnuté. Napište nám na info@appjobi.com.";
-    return "Přihlášení se nepodařilo spustit. Zkuste to znovu nebo se přihlaste e-mailem.";
+    if (propojit && /manual.*link.*disabled|linking.*disabled/i.test(error.message)) return tr("Propojení účtů zatím není zapnuté. Napište nám na info@appjobi.com.");
+    return tr("Přihlášení se nepodařilo spustit. Zkuste to znovu nebo se přihlaste e-mailem.");
   }
   if (desktop) {
     const url = data?.url;
-    if (!url) return "Přihlášení se nepodařilo spustit. Zkuste to znovu nebo se přihlaste e-mailem.";
+    if (!url) return tr("Přihlášení se nepodařilo spustit. Zkuste to znovu nebo se přihlaste e-mailem.");
     try {
       const { openUrl } = await import("@tauri-apps/plugin-opener");
       await openUrl(url);
     } catch {
-      return "Prohlížeč se nepodařilo otevřít. Zkuste to znovu nebo se přihlaste e-mailem.";
+      return tr("Prohlížeč se nepodařilo otevřít. Zkuste to znovu nebo se přihlaste e-mailem.");
     }
   }
   return null;

@@ -1,5 +1,7 @@
+import { vetaServeru } from "./vetyServeru";
 import { ohlasZobrazenouChybu } from "./zobrazeneChyby";
 import { MIN_DELKA_HESLA } from "./pravidlaHesla";
+import { tr, trD, trText, type TextKPrekladu } from "../i18n/preklad";
 /**
  * České hlášky pro chyby přihlášení a registrace.
  *
@@ -17,25 +19,25 @@ import { MIN_DELKA_HESLA } from "./pravidlaHesla";
 /** Co Supabase vrací v chybě – bere se, co je po ruce. */
 type AuthChyba = { code?: unknown; error_code?: unknown; status?: unknown; message?: unknown } | null | undefined;
 
-const PODLE_KODU: Record<string, string> = {
-  invalid_credentials: "Špatný e-mail nebo heslo.",
-  user_already_exists: "Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo.",
-  email_exists: "Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo.",
-  weak_password: `Heslo je příliš slabé – použijte alespoň ${MIN_DELKA_HESLA} znaků.`,
-  email_address_invalid: "Zadejte platnou e-mailovou adresu.",
-  validation_failed: "Zadejte platnou e-mailovou adresu a heslo.",
-  email_not_confirmed: "E-mail ještě není potvrzený. Otevřete odkaz z e-mailu, který jsme vám poslali.",
-  over_email_send_rate_limit: "Zkoušíte to moc často. Zkuste to prosím za chvíli znovu.",
-  over_request_rate_limit: "Zkoušíte to moc často. Zkuste to prosím za chvíli znovu.",
-  signup_disabled: "Registrace jsou dočasně vypnuté. Napište nám na info@appjobi.com.",
-  same_password: "Nové heslo se musí lišit od toho dosavadního.",
+const PODLE_KODU: Record<string, TextKPrekladu> = {
+  invalid_credentials: trText("Špatný e-mail nebo heslo."),
+  user_already_exists: trText("Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo."),
+  email_exists: trText("Účet s tímto e-mailem už existuje. Přihlaste se, nebo si nechte poslat nové heslo."),
+  weak_password: trText("Heslo je příliš slabé – použijte alespoň {MIN_DELKA_HESLA} znaků."),
+  email_address_invalid: trText("Zadejte platnou e-mailovou adresu."),
+  validation_failed: trText("Zadejte platnou e-mailovou adresu a heslo."),
+  email_not_confirmed: trText("E-mail ještě není potvrzený. Otevřete odkaz z e-mailu, který jsme vám poslali."),
+  over_email_send_rate_limit: trText("Zkoušíte to moc často. Zkuste to prosím za chvíli znovu."),
+  over_request_rate_limit: trText("Zkoušíte to moc často. Zkuste to prosím za chvíli znovu."),
+  signup_disabled: trText("Registrace jsou dočasně vypnuté. Napište nám na info@appjobi.com."),
+  same_password: trText("Nové heslo se musí lišit od toho dosavadního."),
 };
 
 /**
  * Záloha pro odpovědi bez `error_code`. Porovnává se malými písmeny a jen
  * na začátku věty – Supabase za text občas přidá podrobnosti.
  */
-const PODLE_TEXTU: Array<[string, string]> = [
+const PODLE_TEXTU: Array<[string, TextKPrekladu]> = [
   ["invalid login credentials", PODLE_KODU.invalid_credentials],
   ["user already registered", PODLE_KODU.user_already_exists],
   ["a user with this email address has already been registered", PODLE_KODU.user_already_exists],
@@ -45,8 +47,8 @@ const PODLE_TEXTU: Array<[string, string]> = [
   ["signups not allowed", PODLE_KODU.signup_disabled],
   ["email rate limit exceeded", PODLE_KODU.over_email_send_rate_limit],
   ["for security purposes, you can only request this after", PODLE_KODU.over_request_rate_limit],
-  ["failed to fetch", "Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu."],
-  ["network", "Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu."],
+  ["failed to fetch", trText("Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu.")],
+  ["network", trText("Nepodařilo se spojit s jobi. Zkontrolujte připojení k internetu.")],
 ];
 
 /**
@@ -56,7 +58,7 @@ const PODLE_TEXTU: Array<[string, string]> = [
  * se přilepí za obecnou větu. Prázdná/chybějící chyba dá `zaloha` – volající
  * tak nemusí řešit, jestli vůbec nějaká přišla.
  */
-export function prelozAuthChybu(chyba: AuthChyba, zaloha = "Přihlášení se nepodařilo."): string {
+export function prelozAuthChybu(chyba: AuthChyba, zaloha = tr("Přihlášení se nepodařilo.")): string {
   const text = prelozAuthChybuBezZapisu(chyba, zaloha);
   // Špatné heslo nebo neověřený e-mail je běžný překlep, ne porucha aplikace.
   const kod = chyba && (typeof chyba.error_code === "string" ? chyba.error_code : typeof chyba.code === "string" ? chyba.code : "");
@@ -73,17 +75,18 @@ function prelozAuthChybuBezZapisu(chyba: AuthChyba, zaloha: string): string {
   if (!chyba) return zaloha;
   const kod = typeof chyba.error_code === "string" ? chyba.error_code : typeof chyba.code === "string" ? chyba.code : "";
   const podleKodu = PODLE_KODU[kod];
-  if (podleKodu) return podleKodu;
+  if (podleKodu) return trD(podleKodu, { MIN_DELKA_HESLA });
 
   const text = typeof chyba.message === "string" ? chyba.message.trim() : "";
   const male = text.toLowerCase();
   for (const [vzor, hlaska] of PODLE_TEXTU) {
-    if (male.startsWith(vzor) || male.includes(vzor)) return hlaska;
+    if (male.startsWith(vzor) || male.includes(vzor)) return trD(hlaska, { MIN_DELKA_HESLA });
   }
 
   if (!text) return zaloha;
-  // Česká hláška ze serveru (edge funkce Jobi odpovídají česky) se nechává být.
-  if (/[ěščřžýáíéúůňťď]/i.test(text)) return text;
+  // Česká hláška ze serveru (edge funkce Jobi odpovídají česky) se nechává být; anglicky se známá věta přeloží.
+  // bez-prekladu: pozná české písmo
+  if (/[ěščřžýáíéúůňťď]/i.test(text)) return vetaServeru(text);
   return `${zaloha} (${text})`;
 }
 

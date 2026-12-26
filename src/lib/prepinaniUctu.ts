@@ -4,6 +4,7 @@ import { docasnyAuthKlient, klicRelace, supabase, vZamkuRelace } from "./supabas
 import { authStorage } from "./authStorage";
 import { odesliFrontu } from "./frontaZapisu";
 import { clearOnSignOut } from "./storageInvalidation";
+import { tr, trD, trN, trText } from "../i18n/preklad";
 
 /**
  * Přepínání účtů na sdíleném počítači.
@@ -143,7 +144,7 @@ export type VysledekPinu =
   | { ok: false; duvod: "bez_pinu" | "zamceno" | "spatny"; zbyva?: number; zamceno_do?: string };
 
 function klient() {
-  if (!supabase) throw new Error("Supabase není k dispozici.");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici."));
   return supabase;
 }
 
@@ -153,7 +154,7 @@ export function jeChybaTokenu(e: { message?: string; code?: string } | null | un
   return /jwt/i.test(e.message ?? "") || /^PGRST30[1-3]$/.test(e.code ?? "");
 }
 
-const PRIHLASENI_VYPRSELO = "Přihlášení na tomto počítači vypršelo. Přihlaste se heslem.";
+const PRIHLASENI_VYPRSELO = trText("Přihlášení na tomto počítači vypršelo. Přihlaste se heslem.");
 
 /**
  * PIN ověřuje server pod relací toho, kdo je na počítači přihlášený (i když
@@ -168,9 +169,9 @@ async function rpcPinu<T>(nazev: string, args: Record<string, unknown>): Promise
   let { data, error } = await k.rpc(nazev, args);
   if (error && jeChybaTokenu(error)) {
     const obnova = await k.auth.refreshSession().catch((e: unknown) => ({ error: e }));
-    if (obnova?.error || !obnova?.data?.session) throw new Error(PRIHLASENI_VYPRSELO);
+    if (obnova?.error || !obnova?.data?.session) throw new Error(trD(PRIHLASENI_VYPRSELO));
     ({ data, error } = await k.rpc(nazev, args));
-    if (error && jeChybaTokenu(error)) throw new Error(PRIHLASENI_VYPRSELO);
+    if (error && jeChybaTokenu(error)) throw new Error(trD(PRIHLASENI_VYPRSELO));
   }
   if (error) throw new Error(error.message);
   return data as T;
@@ -182,7 +183,7 @@ export async function maPin(userId: string): Promise<boolean> {
 }
 
 export async function nastavPin(pin: string | null): Promise<void> {
-  if (pin !== null && !jePlatnyPin(pin)) throw new Error("PIN musí mít přesně čtyři číslice.");
+  if (pin !== null && !jePlatnyPin(pin)) throw new Error(tr("PIN musí mít přesně čtyři číslice."));
   await rpcPinu<unknown>("nastav_pin", { p_pin: pin });
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(UDALOST_PIN_ZMENEN));
 }
@@ -194,13 +195,13 @@ export async function overPin(userId: string, pin: string): Promise<VysledekPinu
 
 export function hlaskaPinu(v: VysledekPinu): string {
   if (v.ok) return "";
-  if (v.duvod === "bez_pinu") return "Tento účet nemá nastavený PIN – přihlaste se heslem.";
+  if (v.duvod === "bez_pinu") return tr("Tento účet nemá nastavený PIN – přihlaste se heslem.");
   if (v.duvod === "zamceno") {
     const do_ = v.zamceno_do ? new Date(v.zamceno_do) : null;
     const zbyvaMin = do_ ? Math.max(1, Math.ceil((do_.getTime() - Date.now()) / 60000)) : 5;
-    return `Příliš mnoho chybných pokusů. Zkuste to znovu za ${zbyvaMin} min.`;
+    return tr("Příliš mnoho chybných pokusů. Zkuste to znovu za {zbyvaMin} min.", { zbyvaMin });
   }
-  return v.zbyva != null && v.zbyva > 0 ? `Nesprávný PIN. Zbývá ${v.zbyva} ${v.zbyva === 1 ? "pokus" : v.zbyva < 5 ? "pokusy" : "pokusů"}.` : "Nesprávný PIN.";
+  return v.zbyva != null && v.zbyva > 0 ? trN(v.zbyva, "Nesprávný PIN. Zbývá {n} pokus.", "Nesprávný PIN. Zbývá {n} pokusy.", "Nesprávný PIN. Zbývá {n} pokusů.") : tr("Nesprávný PIN.");
 }
 
 /* ── Zámek obrazovky, který přežije obnovení stránky ─────────────────── */
@@ -314,7 +315,7 @@ async function odesliFrontuNeboSelz(): Promise<void> {
   // Zaseknutá změna přepnutí neblokuje: drží si autora a počká na něj.
   const { cekaNaSpojeni } = await odesliFrontu(true);
   if (cekaNaSpojeni > 0) {
-    throw new Error("Nejdřív se musí odeslat neuložené změny (chybí spojení). Zkuste to za chvíli.");
+    throw new Error(tr("Nejdřív se musí odeslat neuložené změny (chybí spojení). Zkuste to za chvíli."));
   }
 }
 
@@ -367,7 +368,7 @@ async function nasadRelaci(
   vyhodit: Array<string | undefined> = [],
 ): Promise<void> {
   const klic = klicRelace();
-  if (!klic) throw new Error("Supabase není k dispozici.");
+  if (!klic) throw new Error(tr("Supabase není k dispozici."));
   await vZamkuRelace(async () => {
     const ulozena = prectiUlozenouRelaci(klic);
     const ulozenaId = idUlozene(ulozena);
@@ -393,7 +394,7 @@ async function nasadRelaci(
     if (idUlozene(prectiUlozenouRelaci(klic)) !== cil.user.id) {
       // Úložiště relaci nepřijalo (plné, zakázané) – odchozí zůstává přihlášený, z trezoru pryč.
       if (zaparkovanoId) ulozZaparkovane(odeberZaparkovany(nactiZaparkovane(), zaparkovanoId));
-      throw new Error("Přihlášení se nepodařilo uložit do prohlížeče – zkuste to znovu.");
+      throw new Error(tr("Přihlášení se nepodařilo uložit do prohlížeče – zkuste to znovu."));
     }
   });
 }
@@ -431,7 +432,7 @@ export async function prepniNaUcet(
   const { data, error } = await docasnyAuthKlient().setSession({ access_token: cil.accessToken, refresh_token: cil.refreshToken });
   if (error || !data.session || data.session.user.id !== cil.userId) {
     ulozZaparkovane(odeberZaparkovany(nactiZaparkovane(), cil.userId));
-    throw new Error("Přihlášení tohoto účtu vypršelo – přihlaste se heslem.");
+    throw new Error(tr("Přihlášení tohoto účtu vypršelo – přihlaste se heslem."));
   }
   await nasadRelaci(data.session, { userId: odchoziUserId, profil: profilOdchoziho });
   // Cíl ověřil PIN. Zámek odchozího zůstává jeho (vrátí se k němu zase jen PINem).
@@ -467,13 +468,13 @@ export async function pridejUcetHeslem(
   vzdyNovyPin = false,
 ): Promise<{ potrebujePin: boolean }> {
   const s = await aktualniSession();
-  if (!s) throw new Error("Nikdo není přihlášený.");
+  if (!s) throw new Error(tr("Nikdo není přihlášený."));
   await odesliFrontuNeboSelz();
   // Heslo se ověří v odděleném klientovi: hlavní klient (a s ním úložiště
   // relace) se nemění, dokud není jisté, kdo se přihlásil – viz nasadRelaci.
   const { data, error } = await docasnyAuthKlient().signInWithPassword({ email: email.trim(), password: heslo });
   if (error || !data.session) {
-    throw new Error(error?.message === "Invalid login credentials" ? "Nesprávný e-mail nebo heslo." : error?.message ?? "Přihlášení se nepodařilo.");
+    throw new Error(error?.message === "Invalid login credentials" ? tr("Nesprávný e-mail nebo heslo.") : error?.message ?? tr("Přihlášení se nepodařilo."));
   }
   const novy = data.session.user.id;
   await nasadRelaci(data.session, { userId: s.user.id, profil: profilAktualniho }, [cilUserId]);

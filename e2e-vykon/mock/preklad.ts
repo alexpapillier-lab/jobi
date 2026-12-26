@@ -118,9 +118,21 @@ export type Nastaveni = {
   app?: Record<string, unknown>;
   /** Co si do obrazovky přinesl člověk sám (třeba názvy sloupců v souboru). */
   vlastni?: string[];
+  /** Průchod začíná na přihlašovací obrazovce; přihlásí se (když chce) sám. */
+  bezPrihlaseni?: boolean;
   /** Kolik různých stavů má průchod nejméně zapsat. */
   nejmene: number;
 };
+
+/** Vyplní přihlašovací formulář a odešle ho. */
+export async function prihlas(page: Page) {
+  await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
+  await page.locator('input[type="password"]').first().fill("x");
+  await page.locator('input[type="password"]').first().press("Enter");
+}
+export const cekejNaZakazky = (page: Page) => page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor({ timeout: 60_000 });
+/** Bez animací; po každém načtení stránky znovu. */
+export const bezPohybu = (page: Page) => page.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}" });
 
 /** Spustí scénář ve všech jazycích, vzhledech a velikostech. */
 export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Promise<void>) {
@@ -151,11 +163,11 @@ export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Pro
           if (j !== "cs") localStorage.setItem("jobi_jazyk_v1", j as string);
         }, [vzhled, jazyk, n.app ?? {}] as const);
         await page.goto("/");
-        await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
-        await page.locator('input[type="password"]').first().fill("x");
-        await page.locator('input[type="password"]').first().press("Enter");
-        await page.locator('[data-tour="orders-list"]').locator("text=/^ZK\\d{6}$/").first().waitFor({ timeout: 60_000 });
-        await page.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}" });
+        if (!n.bezPrihlaseni) {
+          await prihlas(page);
+          await cekejNaZakazky(page);
+        }
+        await bezPohybu(page);
 
         const vysledek: Record<string, { texty: string[]; uriznute: string[] }> = {};
         const cesky: string[] = [], uzke: string[] = [];

@@ -7,15 +7,16 @@
  * hlášce – rozhoduje server. Edge funkce password-reset-confirm má vlastní
  * kopii (Deno sem nesahá).
  */
+import { tr, trText } from "../i18n/preklad";
 export const MIN_DELKA_HESLA = 8;
 
 /** Text pravidla pod polem pro heslo. */
-export const PRAVIDLO_HESLA = `Alespoň ${MIN_DELKA_HESLA} znaků.`;
+export const PRAVIDLO_HESLA = trText("Alespoň {MIN_DELKA_HESLA} znaků.");
 
 /** Placeholder pole pro nové heslo. */
-export const PLACEHOLDER_HESLA = `Alespoň ${MIN_DELKA_HESLA} znaků`;
+export const PLACEHOLDER_HESLA = trText("Alespoň {MIN_DELKA_HESLA} znaků");
 
 /** Chybová hláška, nebo `null`, když heslo pravidlo splňuje. */
 export function chybaHesla(heslo: string): string | null {
-  return heslo.length < MIN_DELKA_HESLA ? `Heslo musí mít alespoň ${MIN_DELKA_HESLA} znaků.` : null;
+  return heslo.length < MIN_DELKA_HESLA ? tr("Heslo musí mít alespoň {MIN_DELKA_HESLA} znaků.", { MIN_DELKA_HESLA }) : null;
 }

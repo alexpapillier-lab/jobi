@@ -10,6 +10,7 @@
 import { createPortal } from "react-dom";
 import { Button } from "./ui";
 import { nazevRolePozvanky } from "../lib/pozvanky";
+import { tr } from "../i18n/preklad";
 
 export type StavPrijeti =
   | { faze: "prijimam" }
@@ -79,37 +80,39 @@ export function PrijetiPozvanky({
       <>
         <Ikona ok />
         <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 800 }}>
-          {stav.uzClen ? "Do servisu už patříte" : `Vítejte v týmu${stav.servis ? ` ${stav.servis}` : ""}`}
+          {stav.uzClen ? tr("Do servisu už patříte") : stav.servis ? tr("Vítejte v týmu {servis}", { servis: stav.servis }) : tr("Vítejte v týmu")}
         </h2>
         <p style={{ margin: "0 0 20px", fontSize: 14, lineHeight: 1.55, color: "var(--muted, #5B6872)" }}>
           {stav.uzClen
-            ? `Servis ${stav.servis || ""} máte v přepínači servisů. Pozvánka byla jen připomínka.`
-            : `Pozvánka je přijatá${stav.role ? ` – jste tu jako ${nazevRolePozvanky(stav.role).toLowerCase()}` : ""}. Servis je otevřený a najdete ho i v přepínači servisů vlevo nahoře.`}
+            ? tr("Servis {servis} máte v přepínači servisů. Pozvánka byla jen připomínka.", { servis: stav.servis || "" })
+            : stav.role
+              ? tr("Pozvánka je přijatá – jste tu jako {role}. Servis je otevřený a najdete ho i v přepínači servisů vlevo nahoře.", { role: nazevRolePozvanky(stav.role).toLowerCase() })
+              : tr("Pozvánka je přijatá. Servis je otevřený a najdete ho i v přepínači servisů vlevo nahoře.")}
         </p>
-        <Button variant="primary" size="lg" onClick={onZavrit} autoFocus>Začít pracovat</Button>
+        <Button variant="primary" size="lg" onClick={onZavrit} autoFocus>{tr("Začít pracovat")}</Button>
       </>
     ) : (
       <>
         <Ikona ok={false} />
         <h2 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 800 }}>
-          {stav.kod === "email_mismatch" ? "Pozvánka je pro jiný účet" : "Pozvánku nejde přijmout"}
+          {stav.kod === "email_mismatch" ? tr("Pozvánka je pro jiný účet") : tr("Pozvánku nejde přijmout")}
         </h2>
         <p style={{ margin: "0 0 20px", fontSize: 14, lineHeight: 1.55, color: "var(--muted, #5B6872)" }}>{stav.text}</p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
           {stav.kod === "email_mismatch" ? (
             <>
-              <Button variant="ghost" onClick={onZavrit}>Zavřít</Button>
-              <Button variant="primary" onClick={onOdhlasit} autoFocus>Odhlásit se</Button>
+              <Button variant="ghost" onClick={onZavrit}>{tr("Zavřít")}</Button>
+              <Button variant="primary" onClick={onOdhlasit} autoFocus>{tr("Odhlásit se")}</Button>
             </>
           ) : (
-            <Button variant="primary" onClick={onZavrit} autoFocus>Rozumím</Button>
+            <Button variant="primary" onClick={onZavrit} autoFocus>{tr("Rozumím")}</Button>
           )}
         </div>
       </>
     );
 
   return createPortal(
-    <div style={OBAL} role="dialog" aria-modal="true" aria-label="Pozvánka do servisu" data-prijeti-pozvanky={stav.faze}>
+    <div style={OBAL} role="dialog" aria-modal="true" aria-label={tr("Pozvánka do servisu")} data-prijeti-pozvanky={stav.faze}>
       <div style={KARTA}>{obsah}</div>
     </div>,
     document.body,
@@ -120,7 +123,7 @@ export function PrijetiPozvanky({
 export function PrijimamPozvanku() {
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "var(--bg, #F5F7F9)", color: "var(--muted, #5B6872)", fontFamily: "system-ui, -apple-system, sans-serif", fontSize: 15 }}>
-      Přidávám vás do servisu z pozvánky…
+      {tr("Přidávám vás do servisu z pozvánky…")}
     </div>
   );
 }

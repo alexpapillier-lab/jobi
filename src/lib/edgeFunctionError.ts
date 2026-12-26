@@ -1,3 +1,4 @@
+import { vetaServeru } from "./vetyServeru";
 import { ohlasZobrazenouChybu } from "./zobrazeneChyby";
 
 /**
@@ -12,12 +13,12 @@ import { ohlasZobrazenouChybu } from "./zobrazeneChyby";
 export async function textChybyFunkce(err: unknown, vychozi: string): Promise<string> {
   const text = await textChybyFunkceBezZapisu(err, vychozi);
   ohlasZobrazenouChybu(err, text);
-  return text;
+  return vetaServeru(text);
 }
 
 /** Chyba s důvodem ze serveru – k vyhození tam, kde ji volající zobrazí i zapíše sám. */
 export async function chybaFunkce(err: unknown, vychozi: string): Promise<Error> {
-  return new Error(await textChybyFunkceBezZapisu(err, vychozi), { cause: err });
+  return new Error(vetaServeru(await textChybyFunkceBezZapisu(err, vychozi)), { cause: err });
 }
 
 async function textChybyFunkceBezZapisu(err: unknown, vychozi: string): Promise<string> {

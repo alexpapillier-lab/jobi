@@ -1,3 +1,4 @@
+import { tr } from "../i18n/preklad";
 /**
  * Plán opakování kontroly připojení na úvodní obrazovce (OnlineGate).
  *
@@ -17,6 +18,6 @@ export function dalsiPokusZaMs(pocetNeuspechu: number): number {
 /** „za 5 s“ / „za 1 min“ – pro větu „Další pokus …“. */
 export function textOdpoctu(zbyvaMs: number): string {
   const s = Math.max(0, Math.ceil(zbyvaMs / 1000));
-  if (s >= 60 && s % 60 === 0) return `za ${s / 60} min`;
-  return `za ${s} s`;
+  if (s >= 60 && s % 60 === 0) return tr("za {n} min", { n: s / 60 });
+  return tr("za {n} s", { n: s });
 }

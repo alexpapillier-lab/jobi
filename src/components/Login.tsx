@@ -18,6 +18,8 @@ import { nactiInfoPozvanky, nazevRolePozvanky, datumKratce, type InfoPozvanky } 
 import { B, OBAL, KARTA } from "./vstupniVzhled";
 import { EyeIcon, EyeOffIcon } from "./icons";
 import { MIN_DELKA_HESLA, PRAVIDLO_HESLA, chybaHesla } from "../lib/pravidlaHesla";
+import { tr, trD } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 
 /** Kratší text kód z pozvánky být nemůže – při psaní se na server neptáme po každém znaku. */
 const MIN_DELKA_KODU = 8;
@@ -26,8 +28,8 @@ const MIN_DELKA_KODU = 8;
 export function textNactenePozvanky(servis: string): string {
   const nazev = servis.trim();
   return nazev
-    ? `Pozvánka načtena – přidáte se do servisu ${nazev}. E-mail jsme doplnili podle pozvánky.`
-    : "Pozvánka načtena. E-mail jsme doplnili podle pozvánky.";
+    ? tr("Pozvánka načtena – přidáte se do servisu {nazev}. E-mail jsme doplnili podle pozvánky.", { nazev })
+    : tr("Pozvánka načtena. E-mail jsme doplnili podle pozvánky.");
 }
 
 /** Tlačítko v poli hesla: přepne čitelné zobrazení. Při odeslání formuláře se nic nemění. */
@@ -36,9 +38,9 @@ function OkoHesla({ videt, onPrepni }: { videt: boolean; onPrepni: () => void })
     <button
       type="button"
       onClick={onPrepni}
-      aria-label={videt ? "Skrýt heslo" : "Zobrazit heslo"}
+      aria-label={videt ? tr("Skrýt heslo") : tr("Zobrazit heslo")}
       aria-pressed={videt}
-      title={videt ? "Skrýt heslo" : "Zobrazit heslo"}
+      title={videt ? tr("Skrýt heslo") : tr("Zobrazit heslo")}
       data-oko-hesla
       style={{ position: "absolute", top: "50%", right: 8, transform: "translateY(-50%)", width: 40, height: 40, display: "grid", placeItems: "center", border: "none", borderRadius: 10, background: "transparent", color: "#64748b", cursor: "pointer", padding: 0, boxShadow: "none" }}
     >
@@ -70,7 +72,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
    * vypisovat červeně s vykřičníkem – nový zákazník to čte jako „nepovedlo se“
    * a zkouší registraci znovu (a podruhé už dostane „účet už existuje“).
    */
-  const [info, setInfo] = useState(() => (navratOvereni?.stav === "overeno" ? "E-mail je ověřený. Teď se přihlaste." : ""));
+  const [info, setInfo] = useState(() => (navratOvereni?.stav === "overeno" ? tr("E-mail je ověřený. Teď se přihlaste.") : ""));
   /** E-mail, kterému přihlášení odmítlo neověřený e-mail – nabídne se nový odkaz. */
   const [neoverenyEmail, setNeoverenyEmail] = useState<string | null>(null);
   /** Zobrazit hesla čitelně (tlačítko s okem v poli). Platí pro všechna pole hesla na obrazovce. */
@@ -176,11 +178,11 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
     e.preventDefault();
     setError("");
     if (!email.trim()) {
-      setError("Zadejte e-mail.");
+      setError(tr("Zadejte e-mail."));
       return;
     }
     if (!supabase) {
-      setError("Aplikace není připojena.");
+      setError(tr("Aplikace není připojena."));
       return;
     }
     setIsLoading(true);
@@ -192,7 +194,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
       if (data?.error) throw new Error(data.error);
       setForgotPasswordStep("code");
     } catch (err: unknown) {
-      setError(await textChybyFunkce(err, "Nepodařilo odeslat kód."));
+      setError(await textChybyFunkce(err, tr("Nepodařilo se odeslat kód.")));
     } finally {
       setIsLoading(false);
     }
@@ -202,7 +204,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
     e.preventDefault();
     setError("");
     if (!resetCode.trim()) {
-      setError("Zadejte kód z e-mailu.");
+      setError(tr("Zadejte kód z e-mailu."));
       return;
     }
     const chybaNovehoHesla = chybaHesla(newPassword);
@@ -211,11 +213,11 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
       return;
     }
     if (newPassword !== newPasswordConfirm) {
-      setError("Hesla se neshodují.");
+      setError(tr("Hesla se neshodují."));
       return;
     }
     if (!supabase) {
-      setError("Aplikace není připojena.");
+      setError(tr("Aplikace není připojena."));
       return;
     }
     setIsLoading(true);
@@ -231,7 +233,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
       if (data?.error) throw new Error(data.error);
       setForgotPasswordStep("done");
     } catch (err: unknown) {
-      setError(await textChybyFunkce(err, "Nepodařilo změnit heslo."));
+      setError(await textChybyFunkce(err, tr("Nepodařilo se změnit heslo.")));
     } finally {
       setIsLoading(false);
     }
@@ -255,7 +257,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
          * servisu; kdo ne, založí si po registraci vlastní.
          */
         if (password !== confirmPassword) {
-          setError("Hesla se neshodují.");
+          setError(tr("Hesla se neshodují."));
           setIsLoading(false);
           return;
         }
@@ -271,7 +273,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
         // Když relace přišla hned, je uživatel přihlášený a App přepne na
         // další obrazovku sám – hláška „zkontrolujte e-mail“ by lhala.
         if (potrebujePotvrzeni) {
-          setInfo("Účet je založený. Otevřete odkaz, který jsme vám poslali e-mailem, a pak se přihlaste.");
+          setInfo(tr("Účet je založený. Otevřete odkaz, který jsme vám poslali e-mailem, a pak se přihlaste."));
         }
         setIsLoading(false);
       } else {
@@ -287,7 +289,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
         }
       }
     } catch (err: unknown) {
-      setError(prelozAuthChybu(err as Record<string, unknown>, isSignUp ? "Účet se nepodařilo založit." : "Přihlášení se nepodařilo."));
+      setError(prelozAuthChybu(err as Record<string, unknown>, isSignUp ? tr("Účet se nepodařilo založit.") : tr("Přihlášení se nepodařilo.")));
       if (!isSignUp && jeNeoverenyEmail(err)) setNeoverenyEmail(email.trim());
       setIsLoading(false);
     }
@@ -306,10 +308,10 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
         options: { emailRedirectTo: adresaPoOvereni() },
       });
       if (chyba) throw chyba;
-      setInfo(`Poslali jsme nový ověřovací odkaz na ${neoverenyEmail}. Otevřete ho a pak se přihlaste.`);
+      setInfo(tr("Poslali jsme nový ověřovací odkaz na {neoverenyEmail}. Otevřete ho a pak se přihlaste.", { neoverenyEmail }));
       setNeoverenyEmail(null);
     } catch (err: unknown) {
-      setError(prelozAuthChybu(err as Record<string, unknown>, "Nový odkaz se nepodařilo poslat. Zkuste to za chvíli znovu."));
+      setError(prelozAuthChybu(err as Record<string, unknown>, tr("Nový odkaz se nepodařilo poslat. Zkuste to za chvíli znovu.")));
     } finally {
       setPosilamOdkaz(false);
     }
@@ -350,14 +352,14 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               letterSpacing: "-0.02em",
             }}
           >
-            jobi
+            {"jobi" /* bez-prekladu: značka */}
           </h1>
           <p style={{ fontSize: 15, color: "#64748b", margin: 0, fontWeight: 500 }}>
             {showForgotPassword
-              ? "Obnovení hesla"
+              ? tr("Obnovení hesla")
               : isSignUp
-                ? "Vytvořte si nový účet"
-                : "Přihlaste se ke svému servisu"}
+                ? tr("Vytvořte si nový účet")
+                : tr("Přihlaste se ke svému servisu")}
           </p>
         </div>
 
@@ -377,7 +379,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     fontWeight: 500,
                   }}
                 >
-                  Heslo bylo změněno. Můžete se přihlásit.
+                  {tr("Heslo bylo změněno. Můžete se přihlásit.")}
                 </div>
                 <button
                   type="button"
@@ -401,7 +403,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     cursor: "pointer",
                   }}
                 >
-                  Zpět na přihlášení
+                  {tr("Zpět na přihlášení")}
                 </button>
               </div>
             ) : forgotPasswordStep === "code" ? (
@@ -417,17 +419,17 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     lineHeight: 1.5,
                   }}
                 >
-                  Pokud účet s tímto e-mailem existuje, přišel vám e-mail s kódem. Zadejte ho níže a nové heslo.
+                  {tr("Pokud účet s tímto e-mailem existuje, přišel vám e-mail s kódem. Zadejte ho níže a nové heslo.")}
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
-                    Kód z e-mailu
+                    {tr("Kód z e-mailu")}
                   </label>
                   <input
                     type="text"
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value)}
-                    placeholder="Např. Ab3xY9kL2mNq"
+                    placeholder={tr("Např. Ab3xY9kL2mNq")}
                     autoFocus
                     style={{
                       width: "100%",
@@ -445,7 +447,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
-                    Nové heslo
+                    {tr("Nové heslo")}
                   </label>
                   <div style={{ position: "relative" }}>
                     <input
@@ -469,11 +471,11 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     />
                     <OkoHesla videt={hesloVidet} onPrepni={() => setHesloVidet((v) => !v)} />
                   </div>
-                  <div data-pravidlo-hesla style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>{PRAVIDLO_HESLA}</div>
+                  <div data-pravidlo-hesla style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>{trD(PRAVIDLO_HESLA, { MIN_DELKA_HESLA })}</div>
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
-                    Heslo znovu
+                    {tr("Heslo znovu")}
                   </label>
                   <div style={{ position: "relative" }}>
                     <input
@@ -529,7 +531,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     opacity: isLoading ? 0.7 : 1,
                   }}
                 >
-                  {isLoading ? "Ukládám…" : "Nastavit heslo"}
+                  {isLoading ? tr("Ukládám…") : tr("Nastavit heslo")}
                 </button>
                 <button
                   type="button"
@@ -550,7 +552,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     padding: "8px 0",
                   }}
                 >
-                  Zpět (zadat e-mail znovu)
+                  {tr("Zpět (zadat e-mail znovu)")}
                 </button>
               </form>
             ) : (
@@ -580,13 +582,13 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       marginBottom: 8,
                     }}
                   >
-                    E-mail
+                    {tr("E-mail")}
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="vas@email.cz"
+                    placeholder={tr("vas@email.cz")}
                     required
                     autoFocus
                     style={{
@@ -635,7 +637,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     opacity: isLoading ? 0.7 : 1,
                   }}
                 >
-                  {isLoading ? "Odesílám…" : "Odeslat kód na e-mail"}
+                  {isLoading ? tr("Odesílám…") : tr("Odeslat kód na e-mail")}
                 </button>
                 <button
                   type="button"
@@ -653,7 +655,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     padding: "8px 0",
                   }}
                 >
-                  Zpět na přihlášení
+                  {tr("Zpět na přihlášení")}
                 </button>
               </form>
             )}
@@ -675,17 +677,17 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             }}
           >
             <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
-              Pozvánka do servisu {pozvankaInfo.serviceName || "v jobi"}
+              {pozvankaInfo.serviceName ? tr("Pozvánka do servisu {servis}", { servis: pozvankaInfo.serviceName }) : tr("Pozvánka do servisu v jobi")}
             </div>
             <div style={{ color: "#475569" }}>
               {nazevRolePozvanky(pozvankaInfo.role)}
-              {pozvankaInfo.zve ? ` · zve ${pozvankaInfo.zve}` : ""}
-              {pozvankaInfo.expiresAt ? ` · platí do ${datumKratce(pozvankaInfo.expiresAt)}` : ""}
+              {pozvankaInfo.zve ? ` · ${tr("zve {jmeno}", { jmeno: pozvankaInfo.zve })}` : ""}
+              {pozvankaInfo.expiresAt ? ` · ${tr("platí do {datum}", { datum: datumKratce(pozvankaInfo.expiresAt) })}` : ""}
             </div>
             <div style={{ marginTop: 6, color: "#475569" }}>
               {pozvankaInfo.maUcet
-                ? <>Účet s adresou <strong>{pozvankaInfo.email}</strong> už máte. Přihlaste se a do servisu se přidáte.</>
-                : <>Založte si účet s adresou <strong>{pozvankaInfo.email}</strong> – po registraci budete rovnou v servisu.</>}
+                ? <Tr t="Účet s adresou <strong>{email}</strong> už máte. Přihlaste se a do servisu se přidáte." strong={(o) => <strong>{o}</strong>} email={pozvankaInfo.email} />
+                : <Tr t="Založte si účet s adresou <strong>{email}</strong> – po registraci budete rovnou v servisu." strong={(o) => <strong>{o}</strong>} email={pozvankaInfo.email} />}
             </div>
           </div>
         )}
@@ -718,13 +720,13 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     marginBottom: 8,
                   }}
                 >
-                  E-mail
+                  {tr("E-mail")}
                 </label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="vas@email.cz"
+                  placeholder={tr("vas@email.cz")}
                   autoComplete="email"
                   required
                   style={{
@@ -778,7 +780,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
                   }}
                 >
-                  Mám kód z pozvánky
+                  {tr("Mám kód z pozvánky")}
                 </button>
               ) : (
                 <div>
@@ -792,7 +794,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       marginBottom: 8,
                     }}
                   >
-                    Kód z pozvánky
+                    {tr("Kód z pozvánky")}
                   </label>
                   <input
                     id="login-kod-pozvanky"
@@ -814,7 +816,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                         clearPendingInviteToken();
                       }
                     }}
-                    placeholder="Vložte kód z e-mailu"
+                    placeholder={tr("Vložte kód z e-mailu")}
                     style={{
                       width: "100%",
                       boxSizing: "border-box",
@@ -840,7 +842,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   />
                   <div aria-live="polite">
                     {prefillLoading && (
-                      <div style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>Načítám pozvánku…</div>
+                      <div style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>{tr("Načítám pozvánku…")}</div>
                     )}
                     {prefillError && (
                       <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{prefillError}</div>
@@ -868,7 +870,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   </div>
                   {pozvankaServis === null && !prefillLoading && !prefillError && (
                     <div style={{ marginTop: 6, fontSize: 12, color: "#64748b", lineHeight: 1.5 }}>
-                      Kód vám přišel e-mailem od kolegy. Po vložení se pozvánka načte sama a doplní e-mail.{" "}
+                      {tr("Kód vám přišel e-mailem od kolegy. Po vložení se pozvánka načte sama a doplní e-mail.")}{" "}
                       <button
                         type="button"
                         onClick={() => {
@@ -890,7 +892,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                           fontFamily: "inherit",
                         }}
                       >
-                        Kód nemám
+                        {tr("Kód nemám")}
                       </button>
                     </div>
                   )}
@@ -910,13 +912,13 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   marginBottom: 8,
                 }}
               >
-                E-mail
+                {tr("E-mail")}
               </label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="vas@email.cz"
+                placeholder={tr("vas@email.cz")}
                 autoFocus
                 required
                 style={{
@@ -954,7 +956,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 marginBottom: 8,
               }}
             >
-              Heslo
+              {tr("Heslo")}
             </label>
             <div style={{ position: "relative" }}>
               <input
@@ -990,7 +992,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
             </div>
             {isSignUp && (
               <div id="pravidlo-hesla" data-pravidlo-hesla style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>
-                {PRAVIDLO_HESLA}
+                {trD(PRAVIDLO_HESLA, { MIN_DELKA_HESLA })}
               </div>
             )}
           </div>
@@ -1006,7 +1008,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                   marginBottom: 8,
                 }}
               >
-                Heslo znovu
+                {tr("Heslo znovu")}
               </label>
               <div style={{ position: "relative" }}>
                 <input
@@ -1068,7 +1070,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       fontWeight: 500,
                     }}
                   >
-                    Zapamatovat přihlášení
+                    {tr("Zapamatovat přihlášení")}
                   </label>
                 </div>
                 <button
@@ -1087,7 +1089,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                     padding: "4px 0",
                   }}
                 >
-                  Zapomněl jsem heslo
+                  {tr("Zapomněl jsem heslo")}
                 </button>
               </div>
             </>
@@ -1128,7 +1130,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 cursor: posilamOdkaz ? "default" : "pointer",
               }}
             >
-              {posilamOdkaz ? "Posílám…" : "Poslat ověřovací e-mail znovu"}
+              {posilamOdkaz ? tr("Posílám…") : tr("Poslat ověřovací e-mail znovu")}
             </button>
           )}
 
@@ -1202,7 +1204,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 }
               }}
             >
-              {isLoading ? "Přihlašování..." : "Přihlásit se"}
+              {isLoading ? tr("Přihlašování...") : tr("Přihlásit se")}
             </button>
           )}
 
@@ -1245,7 +1247,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 }
               }}
             >
-              {isLoading ? "Registrace..." : "Registrovat se"}
+              {isLoading ? tr("Registrace...") : tr("Registrovat se")}
             </button>
           )}
 
@@ -1287,12 +1289,12 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
               e.currentTarget.style.background = "transparent";
             }}
           >
-            {isSignUp ? "Mám už účet – přihlásit se" : "Nemám účet – vytvořit nový"}
+            {isSignUp ? tr("Mám už účet – přihlásit se") : tr("Nemám účet – vytvořit nový")}
           </button>
         </div>
         {isSignUp && ukazKod && (
           <p style={{ margin: "12px auto 0", fontSize: 13, color: "#64748b", textAlign: "center", maxWidth: 320, lineHeight: 1.5 }}>
-            Už účet máte a dostali jste kód z pozvánky? Vyplňte kód, přepněte na „Mám už účet“ a přihlaste se – do servisu se přidáte bez nové registrace.
+            {tr("Už účet máte a dostali jste kód z pozvánky? Vyplňte kód, přepněte na „Mám už účet“ a přihlaste se – do servisu se přidáte bez nové registrace.")}
           </p>
         )}
         </>

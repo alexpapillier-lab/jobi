@@ -14,6 +14,7 @@
  * – klient kód nevidí, nic nevyměňuje a nikoho automaticky nepřihlásí.
  * Uklízí se jen adresa s `overeno=1`; návrat z Apple a jiné adresy se nemění.
  */
+import { trD, trText, type TextKPrekladu } from "../i18n/preklad";
 
 export const PARAM_OVERENO = "overeno";
 
@@ -23,13 +24,13 @@ export type NavratZOvereni = { stav: "overeno" } | { stav: "chyba"; zprava: stri
 /** Parametry, které po návratu z ověření nemají v adrese zůstat. */
 const UKLIDIT = [PARAM_OVERENO, "code", "error", "error_code", "error_description", "type", "token_hash", "access_token", "refresh_token"];
 
-export function textChybyOvereni(kod: string | null, popis: string | null): string {
+export function textChybyOvereni(kod: string | null, popis: string | null): TextKPrekladu {
   const k = (kod ?? "").toLowerCase();
   const p = (popis ?? "").toLowerCase();
   if (k === "otp_expired" || /expired|invalid/.test(p)) {
-    return "Odkaz z e-mailu už neplatí (vypršel, nebo už byl použitý). Zkuste se přihlásit – když e-mail ještě není ověřený, pošleme vám nový odkaz.";
+    return trText("Odkaz z e-mailu už neplatí (vypršel, nebo už byl použitý). Zkuste se přihlásit – když e-mail ještě není ověřený, pošleme vám nový odkaz.");
   }
-  return "E-mail se nepodařilo ověřit. Zkuste se přihlásit – když e-mail ještě není ověřený, pošleme vám nový odkaz.";
+  return trText("E-mail se nepodařilo ověřit. Zkuste se přihlásit – když e-mail ještě není ověřený, pošleme vám nový odkaz.");
 }
 
 /**
@@ -77,7 +78,8 @@ export function zachytNavratZOvereni(): void {
 
 /** Co má přihlašovací obrazovka ukázat po návratu z ověření (nebo `null`). */
 export function navratZOvereni(): NavratZOvereni | null {
-  return zachyceno;
+  // Adresa se čte dřív, než se načte slovník, proto se překládá až tady.
+  return zachyceno?.stav === "chyba" ? { ...zachyceno, zprava: trD(zachyceno.zprava) } : zachyceno;
 }
 
 /** Hláška už splnila účel (člověk se přihlásil nebo přepnul na registraci). */
