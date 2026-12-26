@@ -78,6 +78,8 @@ export function useDnesData({
   const bezNabidkyRef = useRef(false);
   const reqRef = useRef(0);
   const reqRezervaciRef = useRef(0);
+  const reqDiluRef = useRef(0);
+  const reqChatuRef = useRef(0);
 
   /* ---------- Zakázky ---------- */
   const nactiZakazky = useCallback(async () => {
@@ -114,10 +116,13 @@ export function useDnesData({
   const nactiDily = useCallback(async () => {
     if (!serviceId || !supabase) return;
     const client = supabase;
+    const muj = ++reqDiluRef.current;
     try {
       const dily = await nactiZakazkySDilemNaCeste(client, serviceId);
+      if (muj !== reqDiluRef.current) return;
       setDilNaCeste((prev) => (prev.size === 0 && dily.size === 0 ? prev : dily));
     } catch (error) {
+      if (muj !== reqDiluRef.current) return;
       // Objednávky nemusí být na serveru zapnuté nebo je člen nesmí číst –
       // sekce Čeká na díl pak stojí jen na stavech.
       reportSilent({ code: "dnes.parts_failed", error, source: "Dnes", serviceId });
@@ -166,17 +171,20 @@ export function useDnesData({
 
   /* ---------- Nepřečtené v chatu ---------- */
   const nactiChat = useCallback(async () => {
+    const muj = ++reqChatuRef.current;
     if (!serviceId || !chatZapnuty) {
       setNeprectene((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     try {
       const pocty = await nactiNeprectene(serviceId);
+      if (muj !== reqChatuRef.current) return;
       if (Object.keys(pocty).length === 0) {
         setNeprectene((prev) => (prev.length === 0 ? prev : []));
         return;
       }
       const kanaly = await nactiKanaly(serviceId);
+      if (muj !== reqChatuRef.current) return;
       const podleKlice = new Map(kanaly.map((k) => [k.kanal, k]));
       setNeprectene(
         Object.entries(pocty)
@@ -186,6 +194,7 @@ export function useDnesData({
           .sort((a, b) => kanaly.findIndex((k) => k.kanal === a.kanal) - kanaly.findIndex((k) => k.kanal === b.kanal)),
       );
     } catch (error) {
+      if (muj !== reqChatuRef.current) return;
       reportSilent({ code: "dnes.chat_failed", error, source: "Dnes", serviceId });
     }
   }, [serviceId, chatZapnuty]);

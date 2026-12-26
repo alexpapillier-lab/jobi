@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import type { CompanyData } from "./companyData";
 import { tr, trD, trText } from "../i18n/preklad";
+import { jenPoVypadku, odebirejZmeny } from "./zivyOdber";
 
 export type Firma = {
   id: string;
@@ -150,7 +151,7 @@ export function companyDataForFirma<T extends CompanyData | Record<string, unkno
   return out as T;
 }
 
-export async function nactiFirmy(serviceId: string): Promise<{ firmy: Firma[]; error?: string }> {
+export async function nactiFirmy(serviceId: string): Promise<{ firmy: Firma[]; error?: string; vypadek?: boolean }> {
   if (!supabase) return { firmy: [] };
   const { data, error } = await (supabase.from("firmy") as any)
     .select("*")
@@ -159,7 +160,8 @@ export async function nactiFirmy(serviceId: string): Promise<{ firmy: Firma[]; e
     .order("created_at", { ascending: true });
   if (error) {
     // Starší databáze tabulku nezná – aplikace se chová jako s jednou firmou.
-    return { firmy: [], error: String(error.message ?? error) };
+    const bezTabulky = ["42P01", "PGRST205"].includes(String((error as { code?: string }).code ?? ""));
+    return { firmy: [], error: String(error.message ?? error), vypadek: !bezTabulky };
   }
   return { firmy: ((data ?? []) as Record<string, unknown>[]).map(mapFirma) };
 }
@@ -274,8 +276,12 @@ export function getCachedFirmy(serviceId: string | null | undefined): Firma[] {
   return cache.get(serviceId) ?? [];
 }
 
+/** Rozestupy dalších pokusů, když se seznam firem nepodaří načíst. */
+const PAUZY_NACTENI_MS = [2_000, 5_000, 15_000, 60_000];
+
 /**
- * Firmy servisu s živou aktualizací. Plní i synchronní cache pro doklady,
+ * Firmy servisu s živou aktualizací. Výpadek není „servis nemá další firmy“:
+ * zůstane poslední známý seznam a načtení se zkouší znovu. Plní i synchronní cache pro doklady,
  * takže stačí, aby hook běžel někde nahoře (App).
  */
 export function useFirmy(serviceId: string | null): { firmy: Firma[]; nacteno: boolean; obnov: () => void } {
@@ -286,17 +292,30 @@ export function useFirmy(serviceId: string | null): { firmy: Firma[]; nacteno: b
   useEffect(() => {
     if (!serviceId || !supabase) { setFirmy([]); setNacteno(true); return; }
     let zruseno = false;
-    const nacti = () => void nactiFirmy(serviceId).then(({ firmy: f }) => {
-      if (zruseno) return;
+    let poradi = 0;
+    let casovac: ReturnType<typeof setTimeout> | undefined;
+    // Jiný servis nesmí ukazovat firmy předchozího.
+    setFirmy(getCachedFirmy(serviceId));
+    setNacteno(cache.has(serviceId));
+    const nacti = async (pokus = 0) => {
+      const muj = ++poradi;
+      if (casovac) clearTimeout(casovac);
+      const { firmy: f, vypadek } = await nactiFirmy(serviceId).catch(() => ({ firmy: [] as Firma[], vypadek: true }));
+      if (zruseno || muj !== poradi) return;
+      if (vypadek) {
+        casovac = setTimeout(() => void nacti(pokus + 1), PAUZY_NACTENI_MS[Math.min(pokus, PAUZY_NACTENI_MS.length - 1)]);
+        return;
+      }
       setCachedFirmy(serviceId, f);
       setFirmy(f);
       setNacteno(true);
-    });
-    nacti();
-    const kanal = supabase
-      .channel(`firmy:${serviceId}:${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "firmy", filter: `service_id=eq.${serviceId}` }, () => nacti())
-      .subscribe();
+    };
+    void nacti();
+    const odhlas = odebirejZmeny(
+      `firmy:${serviceId}`,
+      (k) => k.on("postgres_changes", { event: "*", schema: "public", table: "firmy", filter: `service_id=eq.${serviceId}` }, () => void nacti()),
+      jenPoVypadku(() => void nacti()),
+    );
     const zJinehoMista = (e: Event) => {
       const d = (e as CustomEvent<{ serviceId?: string }>).detail;
       if (d?.serviceId === serviceId) setFirmy(getCachedFirmy(serviceId));
@@ -304,8 +323,9 @@ export function useFirmy(serviceId: string | null): { firmy: Firma[]; nacteno: b
     window.addEventListener(UDALOST, zJinehoMista);
     return () => {
       zruseno = true;
+      if (casovac) clearTimeout(casovac);
       window.removeEventListener(UDALOST, zJinehoMista);
-      try { supabase?.removeChannel(kanal); } catch { /* ignore */ }
+      odhlas();
     };
   }, [serviceId, verze]);
 

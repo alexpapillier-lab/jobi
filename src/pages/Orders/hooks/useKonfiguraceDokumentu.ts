@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { supabase } from "../../../lib/supabaseClient";
-import { devLog } from "../../../lib/devLog";
+import { jenPoVypadku, odebirejZmeny } from "../../../lib/zivyOdber";
 import { STORAGE_KEYS } from "../../../constants/storageKeys";
 import { loadDocumentsConfigFromDB, safeLoadDocumentsConfig } from "../../../lib/documentHelpers";
 import { doplnFiremniUdajeZDb } from "../../../lib/companyData";
@@ -56,41 +56,29 @@ export function useKonfiguraceDokumentu(activeServiceId: string | null, activeSe
   useEffect(() => {
     if (!activeServiceId || !supabase) return;
 
-    const topic = `service_document_settings:${activeServiceId}`;
-    devLog("[RT] subscribe", topic, new Date().toISOString());
-
-    const channel = supabase
-      .channel(topic)
-      .on(
+    let zruseno = false;
+    const nacti = async () => {
+      const dbConfig = await loadDocumentsConfigFromDB(activeServiceId);
+      // Pozdní odpověď po přepnutí servisu nesmí přepsat doklady jiného.
+      if (zruseno || activeServiceIdRef.current !== activeServiceId || !dbConfig) return;
+      setDocumentsConfig(dbConfig);
+      // Sync to localStorage as fallback
+      localStorage.setItem(STORAGE_KEYS.DOCUMENTS_CONFIG, JSON.stringify(dbConfig));
+    };
+    // Změnu nastavení dokladů z doby výpadku dotáhne `odebirejZmeny`.
+    const odhlas = odebirejZmeny(
+      `service_document_settings:${activeServiceId}`,
+      (k) => k.on(
         "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "service_document_settings",
-          filter: `service_id=eq.${activeServiceId}`,
-        },
-        async (payload) => {
-          devLog("[Orders] service_document_settings changed", payload);
-          // Use ref to get current activeServiceId (not closure value)
-          const sid = activeServiceIdRef.current;
-          if (!sid) return;
-          
-          // Reload config from DB
-          const dbConfig = await loadDocumentsConfigFromDB(sid);
-          if (dbConfig) {
-            setDocumentsConfig(dbConfig);
-            // Sync to localStorage as fallback
-            localStorage.setItem(STORAGE_KEYS.DOCUMENTS_CONFIG, JSON.stringify(dbConfig));
-          }
-        }
-      )
-      .subscribe();
+        { event: "*", schema: "public", table: "service_document_settings", filter: `service_id=eq.${activeServiceId}` },
+        () => void nacti(),
+      ),
+      jenPoVypadku(() => void nacti()),
+    );
 
     return () => {
-      devLog("[RT] unsubscribe", topic, new Date().toISOString());
-      if (supabase) {
-        supabase.removeChannel(channel);
-      }
+      zruseno = true;
+      odhlas();
     };
   }, [activeServiceId]);
 }

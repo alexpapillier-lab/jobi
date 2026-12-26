@@ -25,6 +25,7 @@ import {
 import { DRUHY_PREDANI, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
 import type { Firma } from "./firmy";
 import { tr } from "../i18n/preklad";
+import { jenPoVypadku, odebirejZmeny } from "./zivyOdber";
 
 export type { KodZarizeni, NastaveniPrirazeni, PravidloPrirazeni, VysledekVyberu };
 export { KODY_ZARIZENI, POPIS_ZARIZENI, zarizeniNeurcene } from "../../supabase/functions/_shared/kategorieZarizeni";
@@ -171,14 +172,16 @@ export function usePravidlaFirem(serviceId: string | null): DataPravidel {
     let zruseno = false;
     const nacti = () => void nactiPravidla(serviceId).then((r) => { if (!zruseno && r.data) setData(r.data); });
     nacti();
-    const kanal = supabase
-      .channel(`firmy-pravidla:${serviceId}:${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "firmy_pravidla", filter: `service_id=eq.${serviceId}` }, () => nacti())
-      .on("postgres_changes", { event: "*", schema: "public", table: "firmy_prirazeni", filter: `service_id=eq.${serviceId}` }, () => nacti())
-      .subscribe();
+    const odhlas = odebirejZmeny(
+      `firmy-pravidla:${serviceId}`,
+      (k) => k
+        .on("postgres_changes", { event: "*", schema: "public", table: "firmy_pravidla", filter: `service_id=eq.${serviceId}` }, () => nacti())
+        .on("postgres_changes", { event: "*", schema: "public", table: "firmy_prirazeni", filter: `service_id=eq.${serviceId}` }, () => nacti()),
+      jenPoVypadku(nacti),
+    );
     return () => {
       zruseno = true;
-      try { supabase?.removeChannel(kanal); } catch { /* ignore */ }
+      odhlas();
     };
   }, [serviceId]);
   return data;
