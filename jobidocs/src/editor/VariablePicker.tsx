@@ -4,7 +4,7 @@ import { tr } from "../../../src/i18n/preklad";
 import { popisekJadra } from "./prekladDokumentu";
 
 /** Tlačítko „{{ }}“ s výběrem proměnné. */
-export function VariablePicker({ onPick, align = "left", label = tr("Vložit proměnnou") }: { onPick: (key: string) => void; align?: "left" | "right"; label?: string }) {
+export function VariablePicker({ onPick, label = tr("Vložit proměnnou") }: { onPick: (key: string) => void; label?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -28,7 +28,7 @@ export function VariablePicker({ onPick, align = "left", label = tr("Vložit pro
         {"{{ }}"} {label}
       </button>
       {open && (
-        <div className={`vp-menu ${align}`}>
+        <div className="vp-menu">
           <input className="ui-input vp-search" placeholder={tr("Hledat…")} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           {groups.map((g) => (
             <div key={g.group}>

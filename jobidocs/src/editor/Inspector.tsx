@@ -431,7 +431,7 @@ function RowValueInput({ value, onChange }: { value: string; onChange: (v: strin
   return (
     <div className="fr-value">
       <input ref={ref} className="ui-input" value={value} placeholder={tr("Hodnota nebo {{…}}")} onChange={(e) => onChange(e.target.value)} />
-      <VariablePicker label="" align="right" onPick={(k) => onChange(insertAtCursor(ref.current, value, `{{${k}}}`))} />
+      <VariablePicker label="" onPick={(k) => onChange(insertAtCursor(ref.current, value, `{{${k}}}`))} />
     </div>
   );
 }
