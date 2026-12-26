@@ -79,6 +79,9 @@ h1, h2 { letter-spacing: -0.028em; font-stretch: 92%; }
 .nav-links a, .nav-login { font-size: 16px; font-weight: 500; color: var(--c-text-2); }
 .nav-links a:hover, .nav-login:hover { color: var(--c-ink); }
 .nav-act { gap: 24px; }
+/* Přepínač jazyka (English / Česky) v hlavičce: těsně nad hranicí mobilního menu
+   by se odkazy nevešly, proto tam jen užší mezery. */
+@media (min-width: 1001px) and (max-width: 1100px) { .nav-links { gap: 24px; } .nav-act { gap: 16px; } }
 .nav .btn { min-height: 44px; padding: 0 20px; font-size: 16px; }
 
 /* --- Hero --- */

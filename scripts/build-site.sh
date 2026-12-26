@@ -102,7 +102,8 @@ fi
   (cd web && find . -name '*.html' ! -path './z/*' ! -name '404.html' ! -name 'status.html' | sed 's|^\./||' | sort) | while read -r f; do
     case "$f" in
       index.html) loc="/" ;;
-      */index.html) loc="/${f%/index.html}" ;;
+      # Složka se servíruje s lomítkem na konci (/en/); bez něj by Pages přesměrovávalo.
+      */index.html) loc="/${f%index.html}" ;;
       *) loc="/${f%.html}" ;;
     esac
     # Stránky s noindex (odhlášení z připomínek, ověření, rezervace…) do mapy
