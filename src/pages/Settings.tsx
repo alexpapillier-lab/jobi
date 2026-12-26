@@ -1323,7 +1323,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           <SplatnostNastaveni activeServiceId={activeServiceId} />
           {activeServiceId && isAdmin && maModul("invoices") && <UzamceniObdobiNastaveni activeServiceId={activeServiceId} />}
           {activeServiceId && maModul("invoices") && <AutomatickaFakturaNastaveni activeServiceId={activeServiceId} smiUpravit={isAdmin} />}
-          {activeServiceId && isAdmin && maModul("accounting") && <IntegrationsSettings activeServiceId={activeServiceId} />}
+          {activeServiceId && isAdmin && maModul("accounting") && <IntegrationsSettings key={activeServiceId} activeServiceId={activeServiceId} />}
         </>
       )}
 

@@ -98,9 +98,10 @@ export async function ulozNastaveniDpd(v: { serviceId: string; zapnuto: boolean;
 export async function nactiObjednavkyDpd(serviceId: string): Promise<Map<string, ObjednavkaDpd>> {
   const out = new Map<string, ObjednavkaDpd>();
   if (!supabase) return out;
-  const { data, error } = await (supabase.from("ticket_shipment_dpd") as any).select(SLOUPCE).eq("service_id", serviceId).order("created_at", { ascending: true }).limit(2000);
+  const { data, error } = await (supabase.from("ticket_shipment_dpd") as any).select(SLOUPCE).eq("service_id", serviceId).order("created_at", { ascending: false }).limit(1000);
   if (error) throw new Error(error.message);
-  for (const r of (data ?? []) as Record<string, any>[]) {
+  // Databáze vrací nejvýš 1000 řádků: berou se nejnovější a projdou se od nejstaršího.
+  for (const r of ((data ?? []) as Record<string, any>[]).reverse()) {
     const o = mapObjednavka(r);
     const dosavadni = out.get(o.shipmentId);
     if (!dosavadni || dosavadni.status === "cancelled" || o.status !== "cancelled") out.set(o.shipmentId, o);

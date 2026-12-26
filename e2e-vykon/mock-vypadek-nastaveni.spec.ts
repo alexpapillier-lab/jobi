@@ -72,3 +72,29 @@ test("nenačtená hodinová sazba se kliknutím do pole nesmaže", async ({ page
   await expect(sazba).toHaveValue("900");
   await expect(sazba).toBeEnabled();
 });
+
+test("nenačtené propojení s fakturační aplikací se netváří jako nepřipojené", async ({ page }) => {
+  const data = vytvorData(3) as Record<string, unknown[]>;
+  const servis = (data.services[0] as { id: string }).id;
+  data.service_entitlements.push({ ...(data.service_entitlements[0] as object), module: "accounting" });
+  data.service_integrations = [{ service_id: servis, provider: "idoklad", config: { client_id: "zkouska" }, active: true, last_ok_at: null, last_error: null }];
+  await pripojBackend(page, data as never, { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
+  let vypadek = true;
+  await page.route(/\/rest\/v1\/service_integrations\?/, (r) => (vypadek && r.request().method() === "GET"
+    ? r.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: '{"message":"vypadek"}' })
+    : r.fallback()));
+  await page.goto("/");
+  await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
+  await page.locator('input[type="password"]').first().fill("x");
+  await page.getByRole("button", { name: "Přihlásit se", exact: true }).click();
+  await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 30_000 });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_billing" } })));
+  await expect(page.getByText("Propojení s fakturační aplikací")).toBeVisible();
+  const hlaska = page.getByRole("alert").filter({ hasText: "Propojení se nepodařilo načíst" });
+  await expect(hlaska).toBeVisible();
+  await expect(page.getByRole("button", { name: "Připojit", exact: true })).toHaveCount(0);
+  vypadek = false;
+  await hlaska.getByRole("button", { name: "Zkusit znovu" }).click();
+  await expect(page.getByText("Připojeno", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Připojit", exact: true })).toHaveCount(1);
+});
