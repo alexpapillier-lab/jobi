@@ -53,22 +53,27 @@ export function ZaplatitZakazku({
   const { statuses, getByKey } = useStatuses();
   const [pokladny, setPokladny] = useState<Pokladna[]>([]);
   const [polozka, setPolozka] = useState<KZaplaceni | null>(null);
-  const [otevreno, setOtevreno] = useState(false);
+  /**
+   * Položka, se kterou se okno platby otevřelo. Zakázka se na pozadí načítá
+   * dál, okno ale musí poslat „zaplaceno dosud“ z otevření – jinak by server
+   * nepoznal, že mezitím zaplatilo jiné zařízení, a zapsal platbu podruhé.
+   */
+  const [vOkne, setVOkne] = useState<KZaplaceni | null>(null);
   const { nastaveni: eetNastaveni } = useEetNastaveni(serviceId);
   const eetAktivni = eetVJobiZapnuta(eetNastaveni);
 
   const [oteviram, setOteviram] = useState(false);
 
-  const nacti = useCallback(async (): Promise<boolean> => {
+  const nacti = useCallback(async (): Promise<KZaplaceni | null> => {
     try {
       const [p, z] = await Promise.all([nactiPokladny(serviceId), nactiPolozkuZakazky(serviceId, ticketId)]);
       setPokladny(p);
       setPolozka(z);
-      return !!z;
+      return z;
     } catch {
       // Bez pokladny nebo spojení se tlačítko prostě neukáže; Pokladna samotná chybu ohlásí.
       setPolozka(null);
-      return false;
+      return null;
     }
   }, [serviceId, ticketId]);
 
@@ -89,9 +94,9 @@ export function ZaplatitZakazku({
   const otevri = async () => {
     setOteviram(true);
     await dopisCenu(ticketId);
-    const ok = await nacti();
+    const cerstva = await nacti();
     setOteviram(false);
-    if (ok) setOtevreno(true);
+    if (cerstva) setVOkne(cerstva);
     else showToast("Částku k zaplacení se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.", "error");
   };
 
@@ -109,30 +114,30 @@ export function ZaplatitZakazku({
   const zaplaceno = polozka.celkem > 0 && polozka.zbyva <= 0;
   const cilovyStav = stavPoZaplaceni(nastaveni, statuses);
 
-  const potvrdit = async (v: VysledekPlatby) => {
+  const potvrdit = async (placena: KZaplaceni, v: VysledekPlatby) => {
     const platba = await zaplatit({
       pokladnaId: pokladna.id,
-      druh: v.zaloha ? "zaloha" : polozka.invoiceId ? "faktura" : "zakazka",
+      druh: v.zaloha ? "zaloha" : placena.invoiceId ? "faktura" : "zakazka",
       castka: v.castka,
       zpusob: v.zpusob,
       ticketId,
-      invoiceId: v.zaloha ? null : polozka.invoiceId,
+      invoiceId: v.zaloha ? null : placena.invoiceId,
       zaokrouhleni: v.zaokrouhleni,
       klic: v.klic,
       eetEvidovat: v.eetEvidovat,
       // Souběh: platba projde, jen když na zakázce mezitím nikdo jiný neplatil.
-      zaplacenoDosud: polozka.zaplaceno,
+      zaplacenoDosud: placena.zaplaceno,
       casPlatby: v.casPlatby,
     }).catch((e: unknown) => {
       if (e instanceof PlatbaNeaktualni) {
-        setOtevreno(false);
+        setVOkne(null);
         void nacti();
         showToast(e.message, "error");
       }
       throw e;
     });
     const noveIds = [platba.id];
-    const co = polozka.kod || polozka.nazev;
+    const co = placena.kod || placena.nazev;
     if (v.dysko > 0) {
       try {
         const d = await zapisPohyb({ pokladnaId: pokladna.id, druh: "prijem", castka: v.dysko, zpusob: v.zpusob, kategorie: "Dýško", popis: co, klic: v.klicDysko, eetEvidovat: v.eetEvidovat, kPlatbe: platba.id });
@@ -141,7 +146,7 @@ export function ZaplatitZakazku({
         showToast(`Platba zapsána, ale dýško ${kc(v.dysko)} ne: ${e instanceof Error ? e.message : "chyba"}. Zapište ho ručně v Pokladně jako příjem.`, "error");
       }
     }
-    setOtevreno(false);
+    setVOkne(null);
     // EET: tržba odejde hned; co se nepovede, dopošle server a ukáže Pokladna.
     if (eetAktivni) {
       void eetPoPlatbe(noveIds).then((problemy) => {
@@ -179,16 +184,16 @@ export function ZaplatitZakazku({
           {polozka.zbyva > 0 ? `Zaplatit ${kc(polozka.zbyva)}` : "Zaplatit"}
         </Button>
       )}
-      {otevreno && (
+      {vOkne && (
         <PlatbaOkno
-          polozka={polozka}
+          polozka={vOkne}
           vychoziZpusob="cash"
           zaokrouhlovat={nastaveni.zaokrouhlovat}
           stavPoPlatbe={cilovyStav && !(stav && getByKey(stav)?.isFinal) && stav !== cilovyStav ? getByKey(cilovyStav)?.label ?? null : null}
           pokladna={kandidati.length > 1 ? pokladna.nazev : undefined}
           eetAktivni={eetAktivni}
-          onClose={() => setOtevreno(false)}
-          onPotvrdit={potvrdit}
+          onClose={() => setVOkne(null)}
+          onPotvrdit={(v) => potvrdit(vOkne, v)}
         />
       )}
     </>

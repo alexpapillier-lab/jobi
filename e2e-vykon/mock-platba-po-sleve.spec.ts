@@ -9,8 +9,8 @@ async function prihlas(page: Page) {
   await page.locator('[data-tour="orders-list"]').waitFor({ timeout: 30_000 });
 }
 
-/** Sleva se ukládá se zpožděním; okno platby otevřené hned po změně nesmí chtít starou cenu. */
-test("po změně slevy chce okno platby hned novou částku", async ({ page }) => {
+/** Tři zakázky po 1 000 Kč se slevou 10 %, pokladna zapnutá, první zakázka otevřená. */
+async function otevriZakazku(page: Page) {
   const data = vytvorData(3) as Record<string, Record<string, unknown>[]>;
   const servis = data.services[0].id;
   data.service_settings = [{ service_id: servis, config: { pokladna: true } }];
@@ -32,12 +32,48 @@ test("po změně slevy chce okno platby hned novou částku", async ({ page }) =
   await prihlas(page);
   await page.locator('[data-tour="orders-list"]').getByText(String(data.tickets[0].code)).first().click();
   await expect(page.getByRole("button", { name: /^Zaplatit 900/ })).toBeVisible();
+  return data;
+}
+
+/** Sleva se ukládá se zpožděním; okno platby otevřené hned po změně nesmí chtít starou cenu. */
+test("po změně slevy chce okno platby hned novou částku", async ({ page }) => {
+  await otevriZakazku(page);
   await page.getByPlaceholder("%", { exact: true }).fill("20");
   await page.getByRole("button", { name: /^Zaplatit/ }).click();
   const okno = page.getByRole("dialog").filter({ hasText: "K zaplacení" });
   await expect(okno).toBeVisible();
   // Hned, ne až po opravě na pozadí.
   expect((await okno.innerText()).replace(/\s/g, " ")).toMatch(/K zaplacení\s*800/);
+});
+
+/**
+ * Okno je otevřené a zakázka se na pozadí načte znovu (třeba po uložení slevy).
+ * Platba musí nést „zaplaceno dosud“ z otevření okna: jen tak server pozná,
+ * že mezitím zaplatilo jiné zařízení, a nezapíše platbu podruhé.
+ */
+test("načtení na pozadí nezmění, s čím se okno platby otevřelo", async ({ page }) => {
+  const data = await otevriZakazku(page);
+  let nacteniPlateb = 0;
+  page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("/rest/v1/pokladna_pohyby")) nacteniPlateb++; });
+  const zapisy: Record<string, unknown>[] = [];
+  await page.route("**/rest/v1/rpc/pokladna_zaplatit", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    zapisy.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ code: "PT409", message: "Zakázku mezitím zaplatil někdo jiný (zaplaceno je teď 50,00 Kč). Zkontrolujte částku a zaplaťte znovu.", details: null, hint: null }) });
+  });
+  await page.getByPlaceholder("%", { exact: true }).fill("20");
+  await page.getByRole("button", { name: /^Zaplatit/ }).click();
+  const okno = page.getByRole("dialog").filter({ hasText: "K zaplacení" });
+  await expect(okno).toBeVisible();
+  const predtim = nacteniPlateb;
+  // Jiné zařízení mezitím zapíše 50 Kč.
+  data.pokladna_pohyby = [{ id: "99999999-0000-4000-8000-000000000002", service_id: data.services[0].id, pokladna_id: data.pokladny[0].id, ticket_id: data.tickets[0].id, invoice_id: null, smer: "prijem", druh: "zakazka", puvodni_druh: null, castka: 50, zpusob: "cash", storno_id: null, created_at: new Date().toISOString() }];
+  await expect.poll(() => nacteniPlateb, { message: "zakázka se na pozadí načetla znovu" }).toBeGreaterThan(predtim);
+  await page.waitForTimeout(500);
+  await okno.getByRole("button", { name: /^Zaplaceno/ }).click();
+  await expect(page.getByText(/Zakázku mezitím zaplatil někdo jiný/).first()).toBeVisible();
+  await expect(okno).toBeHidden();
+  expect(zapisy.map((z) => z.p_zaplaceno_dosud)).toEqual([0]);
 });
 
 /** Moduly se po obnovení teprve načítají; dočasné „nemáte“ nesmí uživatele odhodit na Zakázky. */
