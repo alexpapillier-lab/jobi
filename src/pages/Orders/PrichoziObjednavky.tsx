@@ -10,6 +10,8 @@ import {
   POPIS_STAVU,
   jeOtevrena,
   nactiObjednavky,
+  nactiOtevreneObjednavky,
+  spojSOtevrenymi,
   objednavkaReklamace,
   objednavkaZakazky,
   nastavStavObjednavky,
@@ -46,25 +48,53 @@ export function useObjednavky(activeServiceId: string | null, upozornitNaNove = 
   /** Pořadí dotazu a servis, jehož objednávky jsou vidět. */
   const dotaz = useRef(0);
   const zobrazenyServis = useRef<string | null>(null);
+  /** Servis, u kterého se naposledy povedlo načíst vše (i vyřízené); jinak pravidelná kontrola načte všechno. */
+  const kompletni = useRef<string | null>(null);
+  const plneBezi = useRef(0);
+  const aktualni = useRef(objednavky);
+  useEffect(() => { aktualni.current = objednavky; }, [objednavky]);
 
   const nacti = useCallback(async () => {
     const moje = ++dotaz.current;
+    kompletni.current = null;
     if (zobrazenyServis.current !== activeServiceId) {
       zobrazenyServis.current = activeServiceId;
       setObjednavky([]);
     }
     if (!activeServiceId) return;
+    plneBezi.current += 1;
     try {
       const nove = await nactiObjednavky(activeServiceId);
       // Odpověď předchozího servisu nebo staršího dotazu už neplatí.
-      if (moje === dotaz.current) setObjednavky(nove);
+      if (moje === dotaz.current) {
+        setObjednavky(nove);
+        kompletni.current = activeServiceId;
+      }
     } catch (e) {
       // Co už je vidět, zůstane: výpadek není „žádné objednávky“ a do minuty se načte znovu.
       console.warn("[objednavky] načtení selhalo", e);
     } finally {
+      plneBezi.current -= 1;
       if (moje === dotaz.current) setNacteno(true);
     }
   }, [activeServiceId]);
+
+  /** Pravidelná kontrola: jen nevyřízené. Vyřízené se mění jen s nimi, a pak se načte vše. */
+  const zkontroluj = useCallback(async () => {
+    if (!activeServiceId) return;
+    if (plneBezi.current > 0) return;
+    if (kompletni.current !== activeServiceId) return nacti();
+    const moje = ++dotaz.current;
+    try {
+      const otevrene = await nactiOtevreneObjednavky(activeServiceId);
+      if (moje !== dotaz.current) return;
+      const spojene = spojSOtevrenymi(aktualni.current, otevrene);
+      if (spojene) setObjednavky(spojene);
+      else await nacti();
+    } catch (e) {
+      console.warn("[objednavky] kontrola selhala", e);
+    }
+  }, [activeServiceId, nacti]);
 
   useEffect(() => {
     void nacti();
@@ -74,19 +104,19 @@ export function useObjednavky(activeServiceId: string | null, upozornitNaNove = 
       void nacti();
     }, () => void nacti());
     const onZmena = () => void nacti();
-    const onViditelnost = () => { if (document.visibilityState === "visible") void nacti(); };
+    const onViditelnost = () => { if (document.visibilityState === "visible") void zkontroluj(); };
     window.addEventListener("jobsheet:objednavky-zmena", onZmena);
     document.addEventListener("visibilitychange", onViditelnost);
     // Skrytá karta se neptá – při návratu do okna se načte hned (onViditelnost) a nové
     // objednávky hlásí realtime.
-    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void nacti(); }, 60_000);
+    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void zkontroluj(); }, 60_000);
     return () => {
       odhlasit();
       window.removeEventListener("jobsheet:objednavky-zmena", onZmena);
       document.removeEventListener("visibilitychange", onViditelnost);
       window.clearInterval(interval);
     };
-  }, [activeServiceId, nacti, upozornitNaNove]);
+  }, [activeServiceId, nacti, zkontroluj, upozornitNaNove]);
 
   return { objednavky, setObjednavky, nacteno, nacti };
 }
