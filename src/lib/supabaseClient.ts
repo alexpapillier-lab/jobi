@@ -6,6 +6,7 @@ import { zachytChybuOAuthWeb } from "./chybaOAuth";
 
 import { vycistiSdilene, zapomenSdilene } from "./sdileneCteni";
 import { textChyby } from "../utils/errorNormalizer";
+import { tr, trText } from "../i18n/preklad";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 // Veřejný klíč Supabase: nový publishable (sb_publishable_…), dokud ho build
 // nemá, starý anon JWT. Proměnná se jmenuje „anon“ z historických důvodů.
@@ -38,13 +39,15 @@ function overNativniFetch(): Promise<NativniStav> {
   if (nativniOvereni) return nativniOvereni;
   nativniOvereni = (async () => {
     try {
+      // bez-prekladu: stav, ne text
       if (!supabaseUrl || typeof window === "undefined" || typeof window.fetch !== "function") return (nativniFetchStav = "ne");
       // /auth/v1/health odpovídá bez tokenu; jde jen o to, jestli webview požadavek pustí ven.
       const r = await window.fetch(`${supabaseUrl}/auth/v1/health`, { headers: supabaseAnonKey ? { apikey: supabaseAnonKey } : undefined });
-      nativniFetchStav = r.status > 0 ? "ano" : "ne";
+      nativniFetchStav = r.status > 0 ? "ano" : "ne"; // bez-prekladu: stav, ne text
     } catch (e) {
+      // bez-prekladu: konzole
       devWarn(`${LOG} nativní fetch ve webview neprošel, zůstává HTTP plugin:`, textChyby(e));
-      nativniFetchStav = "ne";
+      nativniFetchStav = "ne"; // bez-prekladu: stav, ne text
     }
     devLog(`${LOG} nativní fetch: ${nativniFetchStav}`);
     return nativniFetchStav;
@@ -119,9 +122,11 @@ function posliSupabase(input: RequestInfo | URL, init?: RequestInit): Promise<Re
         return res;
       }
       if (tauriFetchLoadFailed) {
+        // bez-prekladu: konzole
         devWarn(`${LOG} skipping – previous load failed. Zkuste „Zkusit znovu“ nebo přepnout záložku a vrátit se.`);
         return Promise.reject(
-          new Error("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby.")
+          // Zůstává česky: podle znění se pozná (Toast, QR odkaz na focení) a přeloží ho až hláška.
+          new Error(trText("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby."))
         );
       }
       // 1) Načíst plugin – selhání je trvalé (tauriFetchLoadFailed), vyžaduje restart
@@ -153,7 +158,7 @@ function posliSupabase(input: RequestInfo | URL, init?: RequestInit): Promise<Re
         if (isAuthLike) {
           console.error(`${LOG} Auth/JWT related error:`, { message: err.message, cause });
           return Promise.reject(
-            new Error("Přihlášení vypršelo. Odhlaste se a přihlaste znovu.")
+            new Error(tr("Přihlášení vypršelo. Odhlaste se a přihlaste znovu."))
           );
         }
         console.warn(`${LOG} Fetch failed (ne-blokuje další requesty):`, { message: err.message, cause });
@@ -161,7 +166,8 @@ function posliSupabase(input: RequestInfo | URL, init?: RequestInit): Promise<Re
         try {
           const res = await window.fetch(input, initClean ?? init);
           markSupabaseReachable();
-          nativniFetchStav = "ano";
+          nativniFetchStav = "ano"; // bez-prekladu: stav, ne text
+          // bez-prekladu: konzole
           devWarn(`${LOG} HTTP plugin selhal, nativní fetch prošel – přepínám na nativní.`);
           return res;
         } catch {
@@ -232,6 +238,7 @@ async function zamekRelace<R>(nazev: string, cekatMs: number, fn: () => Promise<
 
   if (chyba) throw chyba;
   if (!ziskano || !hotovo) {
+    // bez-prekladu: zachytí ji supabase-js, člověk ji neuvidí
     const e = new Error(`Zámek relace „${nazev}“ nebyl hned volný.`) as Error & { isAcquireTimeout: boolean };
     e.isAcquireTimeout = true;
     throw e;
@@ -307,7 +314,7 @@ let docasnychKlientu = 0;
  * supabase-js nehlásí „Multiple GoTrueClient instances“.
  */
 export function docasnyAuthKlient() {
-  if (!supabaseUrl || !supabaseAnonKey) throw new Error("Supabase není k dispozici.");
+  if (!supabaseUrl || !supabaseAnonKey) throw new Error(tr("Supabase není k dispozici."));
   docasnychKlientu += 1;
   return createClient(supabaseUrl, supabaseAnonKey, {
     global: { fetch: supabaseFetch },

@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addWatermarkToImageBlob, type PopisVodoznaku } from "./diagnosticPhotoWatermark";
 import { cestaFotky } from "./podepsaneFotky";
+import { tr } from "../i18n/preklad";
 
 /**
  * Náhodné id souboru. `crypto.randomUUID` je až od Safari 15.4, a starší
@@ -49,7 +50,7 @@ export async function uploadDiagnosticPhoto(
   ticketId: string,
   file: File
 ): Promise<string> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const ext = getExt(file);
   const path = `${serviceId}/${ticketId}/${nahodneId()}.${ext}`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
@@ -76,7 +77,7 @@ export async function uploadDiagnosticPhotoWithWatermark(
   file: File,
   popis?: PopisVodoznaku
 ): Promise<string> {
-  if (!supabase) throw new Error("Supabase není k dispozici");
+  if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const watermarked = await addWatermarkToImageBlob(file, popis);
   const f = new File(
     [watermarked],

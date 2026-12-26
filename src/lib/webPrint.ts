@@ -24,6 +24,7 @@ import { nactiConfigDokumentu } from "./documentSettings";
 import { stahniNaPozadi } from "./zajemOKod";
 import type { DocumentData } from "./documentData";
 import { nazevPdfProTisk } from "./nazevPdf";
+import { tr, trD, trText } from "../i18n/preklad";
 
 /**
  * Vykreslení dokladu (s přibaleným písmem ~75 kB) se stahuje zvlášť, až když
@@ -41,7 +42,7 @@ export type WebPrintDocType = DocType;
 
 const cache = new Map<string, { at: number; docs: DocumentsV2 }>();
 
-export const CHYBA_NACTENI_SABLON = "Šablony dokumentů se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.";
+export const CHYBA_NACTENI_SABLON = trText("Šablony dokumentů se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.");
 
 /** Šablony servisu ze Supabase (krátká cache, ať se při tisku a náhledu nečte dvakrát). */
 export async function loadDocumentsForWeb(serviceId: string | null): Promise<DocumentsV2> {
@@ -52,7 +53,7 @@ export async function loadDocumentsForWeb(serviceId: string | null): Promise<Doc
   // Nepodařilo se načíst ≠ servis nemá vlastní šablony. Dřív obojí skončilo
   // u výchozích šablon: při výpadku spojení vyjel doklad bez loga a vlastních
   // textů, nikdo se to nedozvěděl a výsledek se ještě 15 s držel v paměti.
-  if (nacteno.stav === "chyba") throw new Error(CHYBA_NACTENI_SABLON);
+  if (nacteno.stav === "chyba") throw new Error(trD(CHYBA_NACTENI_SABLON));
   const docs = normalizeDocuments(documentsFromConfig(nacteno.stav === "ok" ? nacteno.config : null));
   cache.set(key, { at: Date.now(), docs });
   return docs;
@@ -121,7 +122,7 @@ function ziskatTiskovyIframe(): { iframe: HTMLIFrameElement; novy: boolean } {
 
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
-  iframe.title = "Tiskový náhled";
+  iframe.title = tr("Tiskový náhled");
   iframe.style.position = "fixed";
   iframe.style.right = "0";
   iframe.style.bottom = "0";
@@ -192,7 +193,7 @@ async function vytiskni(html: string, nazevSouboru?: string): Promise<{ zavreno:
     // Rozbitý iframe zahodit, ať se příští tisk nepokouší o totéž znovu.
     iframe.remove();
     tiskovyIframe = null;
-    throw new Error("Nepodařilo se připravit tiskový náhled.");
+    throw new Error(tr("Nepodařilo se připravit tiskový náhled."));
   }
 
   await dorovnejDokument(doc);

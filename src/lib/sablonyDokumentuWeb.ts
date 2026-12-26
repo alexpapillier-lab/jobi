@@ -35,6 +35,7 @@ import { nazevPdfProTisk } from "./nazevPdf";
 import { spustWebovyDokument, type DruhHlasky } from "./tiskDokumentu";
 
 import { TABULKA_SABLON } from "./tabulkaSablon";
+import { tr, trD, trText } from "../i18n/preklad";
 
 export { TABULKA_SABLON };
 export const BUCKET_ZNACKY = "service-document-assets";
@@ -81,7 +82,7 @@ type Radek = { config: Rec; version: number; updated_at: string | null };
  */
 async function nactiRadek(klient: KlientSablon, serviceId: string): Promise<Radek | null> {
   const { data, error } = await klient.from(TABULKA_SABLON).select("config, version, updated_at").eq("service_id", serviceId).maybeSingle();
-  if (error) throw new Error(`Šablony se nepodařilo načíst: ${error.message}`);
+  if (error) throw new Error(tr("Šablony se nepodařilo načíst: {message}", { message: error.message }));
   if (!data) return null;
   const r = data as { config?: unknown; version?: unknown; updated_at?: unknown };
   return {
@@ -155,7 +156,7 @@ export async function nahrajObrazkyZnacky(klient: KlientSablon, serviceId: strin
   return { ...docs, brand };
 }
 
-const BEZ_OPRAVNENI = "Nemáte oprávnění měnit nastavení dokumentů.";
+const BEZ_OPRAVNENI = trText("Nemáte oprávnění měnit nastavení dokumentů.");
 
 /**
  * Uloží šablony s kontrolou verze.
@@ -169,7 +170,7 @@ export async function ulozSablony(klient: KlientSablon, serviceId: string, docs:
   if (radek && ifVersion != null && radek.version !== ifVersion) throw chybaKonfliktu(radek.version, radek.updated_at);
   if (!radek && ifVersion != null && ifVersion > 0) {
     // Řádek, ze kterého editor vycházel, mezitím zmizel (smazaný servis, obnova zálohy).
-    throw new Error("Nastavení dokumentů servisu se nepodařilo najít. Načtěte šablony znovu.");
+    throw new Error(tr("Nastavení dokumentů servisu se nepodařilo najít. Načtěte šablony znovu."));
   }
 
   const documents = await nahrajObrazkyZnacky(klient, serviceId, normalizeDocuments(docs));
@@ -178,14 +179,14 @@ export async function ulozSablony(klient: KlientSablon, serviceId: string, docs:
   if (radek) {
     // Zapíše se jen řádek, který má pořád verzi, kterou jsme právě četli.
     const { data, error } = await klient.from(TABULKA_SABLON).update({ config }).eq("service_id", serviceId).eq("version", radek.version).select("version, updated_at");
-    if (error) throw new Error(error.code === "42501" ? BEZ_OPRAVNENI : `Uložení selhalo: ${error.message}`);
+    if (error) throw new Error(error.code === "42501" ? trD(BEZ_OPRAVNENI) : tr("Uložení selhalo: {message}", { message: error.message }));
     const ulozeno = Array.isArray(data) ? (data[0] as { version?: number; updated_at?: string } | undefined) : undefined;
     if (!ulozeno) {
       // Nic se nezapsalo: buď mezitím uložil někdo jiný (verze se změnila),
       // nebo zápis tiše odmítla RLS (verze zůstala).
       const ted = await nactiRadek(klient, serviceId);
       if (ted && ted.version !== radek.version) throw chybaKonfliktu(ted.version, ted.updated_at);
-      throw new Error(`${BEZ_OPRAVNENI} (Nebo servis nemá platné předplatné.)`);
+      throw new Error(tr("Nemáte oprávnění měnit nastavení dokumentů. (Nebo servis nemá platné předplatné.)"));
     }
     return { ok: true, version: typeof ulozeno.version === "number" ? ulozeno.version : radek.version + 1, updated_at: ulozeno.updated_at ?? null, documents, savedTo: "supabase" };
   }
@@ -197,7 +198,7 @@ export async function ulozSablony(klient: KlientSablon, serviceId: string, docs:
       const ted = await nactiRadek(klient, serviceId);
       throw chybaKonfliktu(ted?.version ?? 1, ted?.updated_at ?? null);
     }
-    throw new Error(error.code === "42501" ? BEZ_OPRAVNENI : `Uložení selhalo: ${error.message}`);
+    throw new Error(error.code === "42501" ? trD(BEZ_OPRAVNENI) : tr("Uložení selhalo: {message}", { message: error.message }));
   }
   const vlozeno = Array.isArray(data) ? (data[0] as { version?: number; updated_at?: string } | undefined) : undefined;
   return { ok: true, version: vlozeno?.version ?? 1, updated_at: vlozeno?.updated_at ?? null, documents, savedTo: "supabase" };
@@ -224,7 +225,7 @@ function souborNaDataUrl(file: Blob): Promise<string> {
   return new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result));
-    r.onerror = () => rej(r.error ?? new Error("Soubor se nepodařilo přečíst."));
+    r.onerror = () => rej(r.error ?? new Error(tr("Soubor se nepodařilo přečíst.")));
     r.readAsDataURL(file);
   });
 }
@@ -248,7 +249,7 @@ async function nactiObrazek(file: File): Promise<{ zdroj: CanvasImageSource; sir
     img.decoding = "async";
     await new Promise<void>((res, rej) => {
       img.onload = () => res();
-      img.onerror = () => rej(new Error("Soubor není obrázek, který prohlížeč umí otevřít."));
+      img.onerror = () => rej(new Error(tr("Soubor není obrázek, který prohlížeč umí otevřít.")));
       img.src = url;
     });
     // SVG bez rozměrů má naturalWidth 0 – vykreslí se do čtverce.
@@ -271,13 +272,13 @@ async function nactiObrazek(file: File): Promise<{ zdroj: CanvasImageSource; sir
  */
 export async function pripravObrazekZnacky(file: File, kind: BrandAssetKind): Promise<string> {
   if (kind === "letterhead") {
-    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) throw new Error("Hlavičkový papír musí být PDF.");
-    if (file.size > MAX_BAJTU_PAPIRU) throw new Error("PDF je větší než 10 MB.");
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) throw new Error(tr("Hlavičkový papír musí být PDF."));
+    if (file.size > MAX_BAJTU_PAPIRU) throw new Error(tr("PDF je větší než 10 MB."));
     const url = await souborNaDataUrl(file);
     // Některé systémy hlásí PDF jako application/octet-stream.
     return url.replace(/^data:[^;]*;/, "data:application/pdf;");
   }
-  if (file.type && !file.type.startsWith("image/")) throw new Error("Vyberte obrázek (PNG, JPEG, WebP nebo SVG).");
+  if (file.type && !file.type.startsWith("image/")) throw new Error(tr("Vyberte obrázek (PNG, JPEG, WebP nebo SVG)."));
 
   const obr = await nactiObrazek(file);
   try {
@@ -291,7 +292,7 @@ export async function pripravObrazekZnacky(file: File, kind: BrandAssetKind): Pr
     platno.width = cil.sirka;
     platno.height = cil.vyska;
     const ctx = platno.getContext("2d", { willReadFrequently: true });
-    if (!ctx) throw new Error("Prohlížeč neumí obrázek zpracovat.");
+    if (!ctx) throw new Error(tr("Prohlížeč neumí obrázek zpracovat."));
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(obr.zdroj, 0, 0, cil.sirka, cil.vyska);
 
@@ -347,7 +348,7 @@ function htmlUkazky(req: PrintRequest, data: DocumentData, browserPrint: boolean
 async function tiskUkazky(z: ZavislostiWebu, rezim: "print" | "export", req: PrintRequest): Promise<void> {
   const nazevUkazky = (docType: DocType, data: DocumentData) => `${nazevPdfProTisk(docType, data)}-ukazka`;
   const nedostupne = async () => {
-    throw new Error("Ve webové verzi není k dispozici.");
+    throw new Error(tr("Ve webové verzi není k dispozici."));
   };
   await spustWebovyDokument(rezim, req.docType, req.serviceId, req.previewData as DocumentData, {
     // Desktopová větev se tu nepoužije.
@@ -368,7 +369,7 @@ async function tiskUkazky(z: ZavislostiWebu, rezim: "print" | "export", req: Pri
       : undefined,
     pripravFotky: z.pripravFotky ?? (async (d) => d),
     hlaska: z.hlaska,
-    hotovyExport: (nazev) => z.hlaska(`PDF staženo: ${nazev}`, "success"),
+    hotovyExport: (nazev) => z.hlaska(tr("PDF staženo: {nazev}", { nazev }), "success"),
     telemetrie: () => {},
     ted: () => (typeof performance !== "undefined" ? performance.now() : Date.now()),
   });

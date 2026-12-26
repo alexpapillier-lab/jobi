@@ -18,6 +18,7 @@
  * Na telefonu v suterénu bez signálu je to rozdíl mezi „nahráno“ a chybou,
  * a škrábanec na krytu je vidět i na 2560 px. Menší fotky se nezvětšují.
  */
+import { tr } from "../i18n/preklad";
 
 export type PopisVodoznaku = {
   /** Číslo zakázky (`tickets.code`), např. SN26000012. */
@@ -42,8 +43,10 @@ export function rozmerPoZmenseni(sirka: number, vyska: number): { sirka: number;
  * Čas se bere v okamžiku volání (čas zařízení).
  */
 export function radkyVodoznaku(popis: PopisVodoznaku | undefined, kdy: Date): string[] {
+  // bez-prekladu-od: vypaluje se do fotky pro zákazníka
   const datum = kdy.toLocaleDateString("cs-CZ", { day: "2-digit", month: "2-digit", year: "numeric" });
   const cas = kdy.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  // bez-prekladu-do
   const hlavicka = [popis?.cislo?.trim(), popis?.servis?.trim()].filter((s): s is string => !!s).join(" · ");
   return hlavicka ? [hlavicka, `${datum} ${cas}`] : [`${datum} ${cas} · jobi`];
 }
@@ -111,7 +114,7 @@ export async function addWatermarkToImageBlob(source: File | Blob | string, popi
   canvas.width = sirka;
   canvas.height = vyska;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2d context není k dispozici");
+  if (!ctx) throw new Error(tr("Canvas 2d context není k dispozici"));
 
   ctx.drawImage(img, 0, 0, sirka, vyska);
   if (img.src?.startsWith("blob:")) URL.revokeObjectURL(img.src);
@@ -122,7 +125,7 @@ export async function addWatermarkToImageBlob(source: File | Blob | string, popi
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
-        else reject(new Error("Nepodařilo se vytvořit obrázek"));
+        else reject(new Error(tr("Nepodařilo se vytvořit obrázek")));
       },
       "image/jpeg",
       0.9
@@ -135,7 +138,7 @@ function loadImage(source: File | Blob | string): Promise<HTMLImageElement> {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Nepodařilo se načíst obrázek"));
+    img.onerror = () => reject(new Error(tr("Nepodařilo se načíst obrázek")));
     if (typeof source === "string") {
       img.src = source;
     } else {

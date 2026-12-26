@@ -30,6 +30,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { devWarn } from "./devLog";
+import { tr } from "../i18n/preklad";
 
 export const BUCKET_FOTEK = "diagnostic-photos";
 
@@ -210,6 +211,7 @@ export async function podepsFotky(
   try {
     const { data, error } = await supabase.storage.from(BUCKET_FOTEK).createSignedUrls(cesty, platnostSekund);
     if (error || !data) {
+      // bez-prekladu: konzole
       devWarn("[podepsaneFotky] dávkový podpis se nepovedl:", cesty.length, error);
       return vysledek;
     }
@@ -224,6 +226,7 @@ export async function podepsFotky(
     }
   } catch (e) {
     // Beze změny – zůstanou původní odkazy.
+    // bez-prekladu: konzole
     devWarn("[podepsaneFotky] dávkový podpis spadl:", e);
   }
   return vysledek;
@@ -267,7 +270,7 @@ async function blobNaDataUrl(blob: Blob): Promise<string> {
   if (typeof FileReader === "function") {
     return await new Promise<string>((resolve, reject) => {
       const fr = new FileReader();
-      fr.onerror = () => reject(fr.error ?? new Error("Nepodařilo se přečíst obrázek"));
+      fr.onerror = () => reject(fr.error ?? new Error(tr("Nepodařilo se přečíst obrázek")));
       fr.onload = () => resolve(String(fr.result));
       fr.readAsDataURL(blob);
     });
@@ -315,7 +318,7 @@ async function zmensiProDokument(dataUrl: string): Promise<string> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const i = new Image();
       i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error("nelze načíst"));
+      i.onerror = () => reject(new Error(tr("nelze načíst")));
       i.src = dataUrl;
     });
     const nejdelsi = Math.max(img.width, img.height);

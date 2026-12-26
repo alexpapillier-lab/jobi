@@ -5,6 +5,7 @@
 import { fetchAllPages } from "./fetchAllPages";
 import { sloucData } from "./sloucitSnimky";
 import { getSupabaseClient } from "./supabaseClient";
+import { tr, trD, trText } from "../i18n/preklad";
 
 export type Brand = {
   id: string;
@@ -277,7 +278,7 @@ async function ulozDevicesToDb(serviceId: string | null, data: DevicesData, zakl
   for (const { tabulka, keSmazani } of [...rozdil].reverse()) {
     for (const davka of poDavkach(keSmazani)) {
       const { error } = await (supabase.from(tabulka) as any).delete().in("id", davka);
-      if (error) return { error: `Nepodařilo se smazat z ${tabulka}: ${error.message}` };
+      if (error) return { error: tr("Nepodařilo se smazat z {tabulka}: {message}", { tabulka, message: error.message }) };
     }
   }
   for (const { tabulka, keZmene } of rozdil) {
@@ -293,7 +294,7 @@ async function ulozDevicesToDb(serviceId: string | null, data: DevicesData, zakl
       }
       if (error) {
         console.warn(`[devicesDb] Upsert ${tabulka} error:`, error.message ?? error);
-        return { error: error.message ?? "Chyba ukládání ceníku" };
+        return { error: error.message ?? tr("Chyba ukládání ceníku") };
       }
     }
   }
@@ -301,27 +302,27 @@ async function ulozDevicesToDb(serviceId: string | null, data: DevicesData, zakl
 }
 
 /** Bez práva (can_edit_devices) RLS zápis tiše odmítne: žádná chyba, žádný řádek. */
-const BEZ_PRAVA_CENIK = "Do ceníku nemáte právo zapisovat.";
+const BEZ_PRAVA_CENIK = trText("Do ceníku nemáte právo zapisovat.");
 
 type HodnotyOpravy = { price: number; costs?: number; estimatedTime: number; productIds?: string[] };
 
 /** Přepíše cenu, náklady, čas a díly jedné opravy v ceníku (z detailu zakázky). */
 export async function upravOpravuVCeniku(serviceId: string, id: string, h: HodnotyOpravy): Promise<{ error?: string }> {
   const supabase = getSupabaseClient();
-  if (!supabase) return { error: "Chybí připojení." };
+  if (!supabase) return { error: tr("Chybí připojení.") };
   const { data, error } = await (supabase.from("repairs") as any)
     .update({ price: h.price, costs: h.costs ?? null, estimated_time: h.estimatedTime, product_ids: h.productIds ?? [] })
     .eq("service_id", serviceId)
     .eq("id", id)
     .select("id");
   if (error) return { error: error.message };
-  return data?.length ? {} : { error: BEZ_PRAVA_CENIK };
+  return data?.length ? {} : { error: trD(BEZ_PRAVA_CENIK) };
 }
 
 /** Založí opravu u modelu v ceníku (z detailu zakázky); řadí se na konec. */
 export async function pridejOpravuDoCeniku(serviceId: string, o: HodnotyOpravy & { name: string; modelId: string }): Promise<{ id?: string; error?: string }> {
   const supabase = getSupabaseClient();
-  if (!supabase) return { error: "Chybí připojení." };
+  if (!supabase) return { error: tr("Chybí připojení.") };
   const { data: posledni } = await (supabase.from("repairs") as any)
     .select("order_index").eq("service_id", serviceId).order("order_index", { ascending: false }).limit(1).maybeSingle();
   const { data, error } = await (supabase.from("repairs") as any)
@@ -331,6 +332,6 @@ export async function pridejOpravuDoCeniku(serviceId: string, o: HodnotyOpravy &
     })
     .select("id")
     .single();
-  if (error) return { error: error.code === "42501" ? BEZ_PRAVA_CENIK : error.message };
+  if (error) return { error: error.code === "42501" ? trD(BEZ_PRAVA_CENIK) : error.message };
   return { id: data.id };
 }

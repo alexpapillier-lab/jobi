@@ -17,6 +17,9 @@ import {
   type IntegrationProvider,
   type IntegrationRow,
 } from "../../lib/integrations";
+import { tr, trD } from "../../i18n/preklad";
+import { datumCasText } from "../../i18n/format";
+import { vetaServeru } from "../../lib/vetyServeru";
 
 const PROVIDERS: IntegrationProvider[] = ["idoklad", "fakturoid"];
 
@@ -84,7 +87,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
       return !(f.secret && typeof puvodni[f.key] === "string" && puvodni[f.key]);
     });
     if (chybi.length > 0) {
-      showToast(`Vyplňte ${chybi.map((f) => f.label).join(", ")}.`, "error");
+      showToast(tr("Vyplňte {pole}.", { pole: chybi.map((f) => trD(f.label)).join(", ") }), "error");
       return;
     }
     setBusy(p);
@@ -103,7 +106,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
     const test = await testIntegration(activeServiceId, p);
     setBusy(null);
     showToast(
-      test.ok ? `${PROVIDER_LABELS[p]} připojen` : `Uloženo, ale připojení selhalo: ${test.error ?? "neznámá chyba"}`,
+      test.ok ? tr("{sluzba} připojen", { sluzba: PROVIDER_LABELS[p] }) : tr("Uloženo, ale připojení selhalo: {error}", { error: test.error ? vetaServeru(test.error) : tr("neznámá chyba") }),
       test.ok ? "success" : "error",
     );
     setEditing(null);
@@ -114,7 +117,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
     setBusy(p);
     const res = await testIntegration(activeServiceId, p);
     setBusy(null);
-    showToast(res.ok ? `Připojení k ${PROVIDER_LABELS[p]} funguje` : `Připojení selhalo: ${res.error ?? "neznámá chyba"}`, res.ok ? "success" : "error");
+    showToast(res.ok ? tr("Připojení k {sluzba} funguje", { sluzba: PROVIDER_LABELS[p] }) : tr("Připojení selhalo: {error}", { error: res.error ? vetaServeru(res.error) : tr("neznámá chyba") }), res.ok ? "success" : "error");
     void reload();
   };
 
@@ -124,7 +127,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
     setBusy(null);
     if (res.error) showToast(res.error, "error");
     else {
-      showToast(`Propojení s ${PROVIDER_LABELS[p]} zrušeno`, "success");
+      showToast(tr("Propojení s {sluzba} zrušeno", { sluzba: PROVIDER_LABELS[p] }), "success");
       setEditing(null);
       void reload();
     }
@@ -132,18 +135,17 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
 
   return (
     <Card>
-      <SectionHeading size="sm">Propojení s fakturační aplikací</SectionHeading>
+      <SectionHeading size="sm">{tr("Propojení s fakturační aplikací")}</SectionHeading>
       <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
-        Vystavenou fakturu pošlete jedním klikem i s odběratelem a položkami. Jobi si pamatuje, které faktury už odešly,
-        takže se doklad nezaloží dvakrát. Propojit můžete i obě služby, tlačítko se pak v detailu faktury ukáže u každé.
+        {tr("Vystavenou fakturu pošlete jedním klikem i s odběratelem a položkami. Jobi si pamatuje, které faktury už odešly, takže se doklad nezaloží dvakrát. Propojit můžete i obě služby, tlačítko se pak v detailu faktury ukáže u každé.")}
       </div>
 
       {loading && Object.keys(rows).length === 0 ? (
-        <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 12 }}>Načítání…</div>
+        <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 12 }}>{tr("Načítání…")}</div>
       ) : nenacteno && Object.keys(rows).length === 0 ? (
         <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", color: "var(--danger-text)", fontSize: "var(--text-sm)", marginTop: 12 }}>
-          <span>Propojení se nepodařilo načíst. Uložené údaje zůstávají beze změny.</span>
-          <Button size="sm" variant="soft" onClick={() => void reload()} disabled={loading}>Zkusit znovu</Button>
+          <span>{tr("Propojení se nepodařilo načíst. Uložené údaje zůstávají beze změny.")}</span>
+          <Button size="sm" variant="soft" onClick={() => void reload()} disabled={loading}>{tr("Zkusit znovu")}</Button>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
@@ -154,56 +156,56 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
             return (
               <div key={p} style={{ border: "1px solid var(--border)", borderRadius: 10, background: "var(--panel-2)", padding: "10px 12px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ fontWeight: 700, color: "var(--text)", flex: 1, minWidth: 0 }}>{PROVIDER_LABELS[p]}</span>
+                  <span style={{ fontWeight: 700, color: "var(--text)", flex: "1 0 auto" }}>{PROVIDER_LABELS[p]}</span>
                   {pripojeno && (
                     <Pill color={row?.last_error ? "var(--danger-text)" : "var(--success-text, #16a34a)"}>
-                      {row?.last_error ? "Chyba připojení" : "Připojeno"}
+                      {row?.last_error ? tr("Chyba připojení") : tr("Připojeno")}
                     </Pill>
                   )}
                   {pripojeno && !jeOtevreny && (
                     <>
-                      <Button size="sm" variant="soft" onClick={() => void overit(p)} disabled={busy !== null}>Ověřit</Button>
-                      <Button size="sm" variant="soft" onClick={() => otevrit(p)} disabled={busy !== null}>Změnit údaje</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setKOdpojeni(p)} disabled={busy !== null} style={{ color: "var(--danger-text)" }}>Odpojit</Button>
+                      <Button size="sm" variant="soft" onClick={() => void overit(p)} disabled={busy !== null}>{tr("Ověřit")}</Button>
+                      <Button size="sm" variant="soft" onClick={() => otevrit(p)} disabled={busy !== null}>{tr("Změnit údaje")}</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setKOdpojeni(p)} disabled={busy !== null} style={{ color: "var(--danger-text)" }}>{tr("Odpojit")}</Button>
                     </>
                   )}
                   {!pripojeno && !jeOtevreny && (
-                    <Button size="sm" variant="primary" onClick={() => otevrit(p)} disabled={busy !== null}>Připojit</Button>
+                    <Button size="sm" variant="primary" onClick={() => otevrit(p)} disabled={busy !== null}>{tr("Připojit")}</Button>
                   )}
                 </div>
 
                 {pripojeno && !jeOtevreny && row?.last_error && (
-                  <div style={{ fontSize: "var(--text-sm)", color: "var(--danger-text)", marginTop: 6 }}>{row.last_error}</div>
+                  <div style={{ fontSize: "var(--text-sm)", color: "var(--danger-text)", marginTop: 6 }}>{vetaServeru(row.last_error)}</div>
                 )}
                 {pripojeno && !jeOtevreny && row?.last_ok_at && !row?.last_error && (
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 4 }}>
-                    Naposledy ověřeno {new Date(row.last_ok_at).toLocaleString("cs-CZ")}
+                    {tr("Naposledy ověřeno {kdy}", { kdy: datumCasText(new Date(row.last_ok_at), { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) })}
                   </div>
                 )}
 
                 {jeOtevreny && (
                   <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
-                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{PROVIDER_HELP[p]}</div>
+                    <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>{trD(PROVIDER_HELP[p])}</div>
                     <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: 12 }}>
                       {PROVIDER_FIELDS[p].map((f) => (
                         <div key={f.key}>
-                          <FieldLabel>{f.required ? `${f.label} *` : f.label}</FieldLabel>
+                          <FieldLabel>{f.required ? `${trD(f.label)} *` : trD(f.label)}</FieldLabel>
                           <TextInput
                             type={f.secret ? "password" : "text"}
                             value={draft[f.key] ?? ""}
                             onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
-                            placeholder={f.secret && row ? "Beze změny" : f.placeholder}
+                            placeholder={f.secret && row ? tr("Beze změny") : f.placeholder && trD(f.placeholder)}
                             autoComplete={f.secret ? "new-password" : "off"}
                             style={{ width: "100%" }}
                           />
-                          {f.hint && <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 4 }}>{f.hint}</div>}
+                          {f.hint && <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 4 }}>{trD(f.hint)}</div>}
                         </div>
                       ))}
                     </div>
                     <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                      <Button variant="soft" onClick={() => { setEditing(null); void reload(); }} disabled={busy !== null}>Zrušit</Button>
+                      <Button variant="soft" onClick={() => { setEditing(null); void reload(); }} disabled={busy !== null}>{tr("Zrušit")}</Button>
                       <Button variant="primary" onClick={() => void ulozit(p)} disabled={busy !== null}>
-                        {busy === p ? "Ukládám a ověřuji…" : "Uložit a ověřit"}
+                        {busy === p ? tr("Ukládám a ověřuji…") : tr("Uložit a ověřit")}
                       </Button>
                     </div>
                   </div>
@@ -215,9 +217,9 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
       )}
       <ConfirmDialog
         open={kOdpojeni !== null}
-        title={kOdpojeni ? `Odpojit ${PROVIDER_LABELS[kOdpojeni]}?` : ""}
-        message="Uložené přihlašovací údaje se smažou. Pro další odesílání faktur je bude potřeba zadat znovu. Už odeslané faktury zůstanou."
-        confirmLabel="Odpojit"
+        title={kOdpojeni ? tr("Odpojit {sluzba}?", { sluzba: PROVIDER_LABELS[kOdpojeni] }) : ""}
+        message={tr("Uložené přihlašovací údaje se smažou. Pro další odesílání faktur je bude potřeba zadat znovu. Už odeslané faktury zůstanou.")}
+        confirmLabel={tr("Odpojit")}
         variant="danger"
         onConfirm={async () => {
           const p = kOdpojeni;

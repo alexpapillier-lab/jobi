@@ -1,6 +1,7 @@
 import { supabase } from "./supabaseClient";
 import { logError } from "./errorLog";
 import { sloucSeznam } from "./sloucitSnimky";
+import { tr } from "../i18n/preklad";
 
 /**
  * Fronta neuložených zápisů do databáze.
@@ -139,6 +140,7 @@ function proberStare(polozky: PolozkaFronty[]): PolozkaFronty[] {
   if (zbyva.length !== polozky.length) {
     void logError({
       code: "fronta.polozka_vyprsela",
+      // bez-prekladu: jen do záznamu chyb
       error: new Error(`Neuložených změn starších než 7 dní: ${polozky.length - zbyva.length}`),
       source: "frontaZapisu.proberStare",
     });
@@ -148,6 +150,7 @@ function proberStare(polozky: PolozkaFronty[]): PolozkaFronty[] {
     zbyva = zbyva.slice(prebytek);
     void logError({
       code: "fronta.pretekla",
+      // bez-prekladu: jen do záznamu chyb
       error: new Error(`Fronta neuložených změn přetekla, zahozeno ${prebytek} nejstarších.`),
       source: "frontaZapisu.proberStare",
     });
@@ -362,7 +365,7 @@ export async function odesliFrontu(vcetneZaseknutych = false): Promise<{ odeslan
           .select("id");
         chyba = error ?? null;
         if (!chyba && (!Array.isArray(data) || data.length === 0)) {
-          chyba = { code: "PGRST116", message: "Řádek se nezapsal – chybí právo, nebo už neexistuje." };
+          chyba = { code: "PGRST116", message: tr("Řádek se nezapsal – chybí právo, nebo už neexistuje.") };
         }
       } catch (err) {
         chyba = err;
