@@ -7,6 +7,7 @@
  */
 import { trD, trText, type TextKPrekladu } from "../i18n/preklad";
 import { jazyk } from "../i18n/jazyk";
+import { DOPLNKY } from "./cenik";
 import { datumText, nazevMesice } from "../i18n/format";
 
 /**
@@ -30,7 +31,7 @@ export function prekladacVet(vety: TextKPrekladu[], sablony: TextKPrekladu[], ho
   };
 }
 
-/** Jobi Web a API, webhooky, web servisu, report statistik, obnova hesla, pozvánky a založení servisu. */
+/** Jobi Web a API, webhooky, web servisu, report statistik, obnova hesla, pozvánky, založení servisu, předplatné a limity tarifu. */
 export const VETY_SERVERU: TextKPrekladu[] = [
   // api-tokens-manage
   trText("Tokeny smí spravovat jen majitel nebo admin servisu"),
@@ -103,6 +104,27 @@ export const VETY_SERVERU: TextKPrekladu[] = [
   trText("Firma s tímto IČO v ARES není."),
   trText("Odpověď ARES se nepodařilo přečíst. Údaje vyplňte ručně."),
   trText("Údaje z ARES se nepodařilo načíst."),
+  // předplatné: jobi_predplatne_objednat, jobi_predplatne_zrusit, platba_nahlasit_zaplaceno, jobi-faktury
+  trText("Předplatné objednává vlastník nebo admin servisu."),
+  trText("Neznámý tarif."),
+  trText("Neplatný e-mail pro faktury."),
+  trText("Neplatný počet poboček nebo SMS balíčků (nejvýš 50 dalších poboček a 20 balíčků SMS)."),
+  trText("Nejdřív prosím uhraďte fakturu po splatnosti."),
+  trText("Čeká na úhradu doplatek za předchozí změnu. Po jeho zaplacení můžete tarif měnit dál."),
+  trText("Předplatné ruší vlastník nebo admin servisu."),
+  trText("Platbu nahlašuje vlastník nebo admin servisu."),
+  trText("Chybí servis nebo tarif."),
+  trText("Faktura neexistuje"),
+  trText("Faktura patří jinému servisu."),
+  trText("Faktura je stornovaná."),
+  // servis_vyber_aktivni
+  trText("Nejste členem servisu."),
+  trText("Aktivní členy a pobočky vybírá vlastník nebo správce servisu."),
+  trText("Vybraný člen do servisu nepatří."),
+  trText("Mezi aktivními musí zůstat aspoň jeden vlastník servisu."),
+  trText("Sami sebe pozastavit nemůžete – vyberte se mezi aktivní."),
+  trText("Vybraná pobočka do servisu nepatří."),
+  trText("Výchozí pobočka musí zůstat aktivní."),
 ];
 export const SABLONY_SERVERU: TextKPrekladu[] = [
   trText("Adresa „{slug}“ je vyhrazená pro jobi. Pro web si v záložce Přehled zvolte jinou."),
@@ -110,6 +132,9 @@ export const SABLONY_SERVERU: TextKPrekladu[] = [
   trText("Pozvánka vypršela {datum}. Požádejte toho, kdo vás zval, ať ji pošle znovu."),
   trText("Pozvánka je pro {komu}, ale jste přihlášeni jako {ucet}. Odhlaste se a přihlaste se (nebo zaregistrujte) adresou z pozvánky."),
   trText("Máte už {pocet} {servisy}. Další vám na požádání založíme."),
+  trText("{doplnek} nelze k tarifu {tarif} dokoupit."),
+  trText("Tarif umožňuje nejvýš {limit} aktivních členů, vybráno je {pocet}."),
+  trText("Tarif umožňuje nejvýš {limit} aktivních poboček, vybráno je {pocet}."),
 ];
 /** Názvy modulů tak, jak je do věty píše api-tokens-manage. */
 export const MODULY_API: TextKPrekladu[] = [trText("Veřejné API – ceník"), trText("Veřejné API – sklad"), trText("Fakturace")];
@@ -123,6 +148,8 @@ const preloz = prekladacVet(VETY_SERVERU, SABLONY_SERVERU, {
   komu: (k) => (k === JINY_EMAIL ? trD(k) : k),
   ucet: (u) => (u === JINY_UCET ? trD(u) : u),
   servisy: () => trD(SERVISY),
+  // Databáze píše název s velkým písmenem u každého slova („Účetní Integrace“).
+  doplnek: (d) => trD(DOPLNKY.find((x) => x.nazev.toLowerCase() === d.toLowerCase())?.nazev ?? d),
 });
 
 /** Hláška serveru v jazyce rozhraní; česky beze změny, prázdná zůstane prázdná. */

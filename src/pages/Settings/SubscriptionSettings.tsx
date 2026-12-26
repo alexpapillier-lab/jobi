@@ -15,6 +15,7 @@ import {
   doplnekVCene,
   doporuceniTarifu,
   normalizujDoplnky,
+  SMS_V_BALICKU,
   rozpisCeny,
   tarif as tarifCeniku,
   usporaRocne,
@@ -42,6 +43,10 @@ import {
 import { formatCurrency } from "../../lib/invoiceMath";
 import { PrepinacPlatby } from "../../components/PrepinacPlatby";
 import { textChyby } from "../../utils/errorNormalizer";
+import { tr, trD, trN } from "../../i18n/preklad";
+import { datumText } from "../../i18n/format";
+import { vetaServeru } from "../../lib/vetyServeru";
+import { clenuVeVete, pobocekVeVete } from "../../lib/limityServisu";
 
 /**
  * Nastavení → Firma → Předplatné.
@@ -65,7 +70,13 @@ const VSECHNY_MODULY = [
 ] as const;
 
 const kc = (n: number) => formatCurrency(Number(n) || 0, "CZK");
-const datum = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("cs-CZ") : "");
+const datum = (iso: string | null) => (iso ? datumText(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso), { day: "numeric", month: "numeric", year: "numeric" }) : "");
+const hlaska = (e: unknown) => vetaServeru(textChyby(e));
+/** Název položky rozpisu; ceník ho skládá česky i pro interní přehledy. */
+const nazevPolozky = (p: { kod: string; nazev: string }) =>
+  tarifCeniku(p.kod) ? tr("Tarif {tarif}", { tarif: nazevTarifu(p.kod) }) : p.kod === "sms" ? tr("{pocet} SMS segmentů", { pocet: SMS_V_BALICKU }) : trD(p.nazev);
+/** „199 Kč / měsíc“ */
+const zaMesic = (cena: number) => tr("{cena} / měsíc", { cena: kc(cena) });
 
 export function SubscriptionSettings({ activeServiceId }: { activeServiceId: string }) {
   const { trialEndsAt, trialDaysLeft, has, quota } = useEntitlements(activeServiceId);
@@ -140,43 +151,43 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
           setNahled(null);
           // Databáze bez migrace automatu (web nasazený dřív): objednávka funguje postaru.
           const zprava = e instanceof Error ? e.message : String(e);
-          setChybaNahledu(/schema cache|does not exist|Could not find the function/i.test(zprava) ? null : textChyby(e));
+          setChybaNahledu(/schema cache|does not exist|Could not find the function/i.test(zprava) ? null : hlaska(e));
         });
     }, 300);
     return () => { platne = false; clearTimeout(t); };
   }, [activeServiceId, tarif, volby, ukazatVyber]);
 
   const zrusit = async (zrusitTo: boolean) => {
-    if (zrusitTo && !await zeptejSe(`Zrušit předplatné? Platí do ${datum(zaplacenoDo)}, pak zůstane přístup jen ke čtení a exportu dat. Nic se nesmaže a předplatné můžete kdykoli obnovit.`)) return;
+    if (zrusitTo && !await zeptejSe(tr("Zrušit předplatné? Platí do {zaplacenoDo}, pak zůstane přístup jen ke čtení a exportu dat. Nic se nesmaže a předplatné můžete kdykoli obnovit.", { zaplacenoDo: datum(zaplacenoDo) }))) return;
     setBusy("zrusit");
     try {
       const r = await zrusitPredplatne(activeServiceId, zrusitTo);
-      showToast(r.zruseno ? `Předplatné skončí ${datum(r.k ?? zaplacenoDo)}. Další faktura už nepřijde.` : "Předplatné pokračuje.", "success");
+      showToast(r.zruseno ? tr("Předplatné skončí {datum}. Další faktura už nepřijde.", { datum: datum(r.k ?? zaplacenoDo) }) : tr("Předplatné pokračuje."), "success");
       await nacti();
     } catch (e) {
-      showToast(textChyby(e), "error");
+      showToast(hlaska(e), "error");
     } finally {
       setBusy(null);
     }
   };
 
   const objednat = async () => {
-    if (!emailOk) { showToast("Vyplňte e-mail, kam máme posílat faktury.", "error"); return; }
+    if (!emailOk) { showToast(tr("Vyplňte e-mail, kam máme posílat faktury."), "error"); return; }
     setBusy("zadost");
     try {
       const r = await pozadatOTarif(activeServiceId, tarif, email, volby);
       const zprava: Record<PlanObjednavky["plan"], string> = {
-        zadost: maPredplatne ? "Žádost o změnu jsme dostali – Jobi ji potvrdí." : "Objednávku jsme dostali. Fakturu s QR platbou pošleme e-mailem.",
-        ihned: r.cislo ? `Objednáno. Faktura ${r.cislo} vám přijde e-mailem; předplatné začne po úhradě.` : "Objednáno. Fakturu pošleme e-mailem 14 dní před koncem zkušební doby.",
-        doplatek: `Faktura na doplatek${r.cislo ? ` ${r.cislo}` : ""} vám přijde e-mailem. Nový tarif se zapne hned po úhradě.`,
-        od_dalsiho: "Změna platí od dalšího období – bude na příští faktuře.",
-        beze_zmeny: "Předplatné zůstává beze změny.",
+        zadost: maPredplatne ? tr("Žádost o změnu jsme dostali – Jobi ji potvrdí.") : tr("Objednávku jsme dostali. Fakturu s QR platbou pošleme e-mailem."),
+        ihned: r.cislo ? tr("Objednáno. Faktura {cislo} vám přijde e-mailem; předplatné začne po úhradě.", { cislo: r.cislo }) : tr("Objednáno. Fakturu pošleme e-mailem 14 dní před koncem zkušební doby."),
+        doplatek: r.cislo ? tr("Faktura na doplatek {cislo} vám přijde e-mailem. Nový tarif se zapne hned po úhradě.", { cislo: r.cislo }) : tr("Faktura na doplatek vám přijde e-mailem. Nový tarif se zapne hned po úhradě."),
+        od_dalsiho: tr("Změna platí od dalšího období – bude na příští faktuře."),
+        beze_zmeny: tr("Předplatné zůstává beze změny."),
       };
       showToast(zprava[r.plan] ?? zprava.zadost, "success");
       setMenim(false);
       await nacti();
     } catch (e) {
-      showToast(textChyby(e), "error");
+      showToast(hlaska(e), "error");
     } finally {
       setBusy(null);
     }
@@ -184,30 +195,30 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
   const pdf = async (f: { id: string; cislo: string }) => {
     setBusy(`pdf:${f.id}`);
-    try { await stahnoutFakturuPdf(f); } catch (e) { showToast(textChyby(e), "error"); } finally { setBusy(null); }
+    try { await stahnoutFakturuPdf(f); } catch (e) { showToast(hlaska(e), "error"); } finally { setBusy(null); }
   };
 
   /** Řádky přehledu „co mám zapnuté". Vypnuté se ukazují taky – jinak není vidět, co si lze dokoupit. */
   const stavModulu = useMemo(
-    () => VSECHNY_MODULY.map((m) => ({ modul: m, popis: NAZEV_MODULU[m] ?? m, zapnuty: has(m) })),
+    () => VSECHNY_MODULY.map((m) => ({ modul: m, popis: trD(NAZEV_MODULU[m] ?? m), zapnuty: has(m) })),
     [has]
   );
 
   const textTlacitka = (() => {
-    if (busy === "zadost") return "Odesílám…";
+    if (busy === "zadost") return tr("Odesílám…");
     switch (nahled?.plan) {
-      case "doplatek": return `Změnit na ${vybranyInfo.label} – doplatek ${kc(nahled.doplatek ?? 0)}`;
-      case "od_dalsiho": return `Změnit na ${vybranyInfo.label} od ${datum(nahled.odDne ?? null)}`;
-      case "beze_zmeny": return "Beze změny";
-      default: return maPredplatne ? `Změnit na ${vybranyInfo.label}` : cekaNaFakturu ? "Upravit objednávku" : `Závazně objednat ${vybranyInfo.label}`;
+      case "doplatek": return tr("Změnit na {label} – doplatek {castka}", { label: vybranyInfo.label, castka: kc(nahled.doplatek ?? 0) });
+      case "od_dalsiho": return tr("Změnit na {label} od {datum}", { label: vybranyInfo.label, datum: datum(nahled.odDne ?? null) });
+      case "beze_zmeny": return tr("Beze změny");
+      default: return maPredplatne ? tr("Změnit na {label}", { label: vybranyInfo.label }) : cekaNaFakturu ? tr("Upravit objednávku") : tr("Závazně objednat {label}", { label: vybranyInfo.label });
     }
   })();
   const popisPlanu = (() => {
     switch (nahled?.plan) {
-      case "ihned": return "Objednávka je závazná. Fakturu pošleme 14 dní před koncem zkušební doby (nebo hned, je-li do konce méně). Placené funkce zapne až úhrada; zaplatíte-li včas, předplatné naváže na zkušební dobu.";
-      case "doplatek": return `Za zbytek zaplaceného období do ${datum(nahled.zaplacenoDo ?? null)} doplatíte poměrnou část rozdílu. Nový tarif se zapne hned po úhradě doplatku.`;
-      case "od_dalsiho": return `Snížení se projeví od dalšího období (${datum(nahled.odDne ?? null)}). Do té doby máte vše, co jste zaplatili. Rozdíl se automaticky nevrací.`;
-      case "zadost": return "Objednávku potvrdí Jobi a pošle fakturu.";
+      case "ihned": return tr("Objednávka je závazná. Fakturu pošleme 14 dní před koncem zkušební doby (nebo hned, je-li do konce méně). Placené funkce zapne až úhrada; zaplatíte-li včas, předplatné naváže na zkušební dobu.");
+      case "doplatek": return tr("Za zbytek zaplaceného období do {datum} doplatíte poměrnou část rozdílu. Nový tarif se zapne hned po úhradě doplatku.", { datum: datum(nahled.zaplacenoDo ?? null) });
+      case "od_dalsiho": return tr("Snížení se projeví od dalšího období ({datum}). Do té doby máte vše, co jste zaplatili. Rozdíl se automaticky nevrací.", { datum: datum(nahled.odDne ?? null) });
+      case "zadost": return tr("Objednávku potvrdí Jobi a pošle fakturu.");
       default: return null;
     }
   })();
@@ -215,72 +226,79 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <Card data-tour="predplatne-stav">
-        <SectionHeading size="sm">Co máte zapnuté</SectionHeading>
+        <SectionHeading size="sm">{tr("Co máte zapnuté")}</SectionHeading>
 
         {loading ? (
-          <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 14 }}>Načítání…</div>
+          <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 14 }}>{tr("Načítání…")}</div>
         ) : (
           <div style={{ marginTop: 14, display: "grid", gap: 16 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               {maPredplatne ? (
                 <Pill color="var(--success-text, #16a34a)">
-                  Předplatné{predplatne?.tarif ? ` · ${nazevTarifu(predplatne.tarif)}` : ""}, {predplatne?.rocne ? "ročně" : "měsíčně"} fakturou
+                  {predplatne?.tarif
+                    ? predplatne.rocne ? tr("Předplatné · {tarif}, ročně fakturou", { tarif: nazevTarifu(predplatne.tarif) }) : tr("Předplatné · {tarif}, měsíčně fakturou", { tarif: nazevTarifu(predplatne.tarif) })
+                    : predplatne?.rocne ? tr("Předplatné, ročně fakturou") : tr("Předplatné, měsíčně fakturou")}
                 </Pill>
               ) : cekaNaFakturu ? (
-                <Pill color="var(--accent)">Objednáno {nazevTarifu(predplatne?.tarif)} · čeká na první fakturu</Pill>
+                <Pill color="var(--accent)">{tr("Objednáno {tarif} · čeká na první fakturu", { tarif: nazevTarifu(predplatne?.tarif) })}</Pill>
               ) : trialEndsAt ? (
                 <Pill color={dnyDoKonce > 0 ? "var(--warning-text)" : "var(--danger-text)"}>
-                  {dnyDoKonce > 0 ? `Zkušební období, ${dnyText(dnyDoKonce)}` : "Zkušební období skončilo"}
+                  {dnyDoKonce > 0 ? trN(dnyDoKonce, "Zkušební období, zbývá {n} den", "Zkušební období, zbývají {n} dny", "Zkušební období, zbývá {n} dní") : tr("Zkušební období skončilo")}
                 </Pill>
               ) : (
-                <Pill color="var(--success-text, #16a34a)">Aktivní bez omezení</Pill>
+                <Pill color="var(--success-text, #16a34a)">{tr("Aktivní bez omezení")}</Pill>
               )}
               {maPredplatne && !menim && !zrusenoK && (
-                <Button size="sm" variant="soft" onClick={() => setMenim(true)}>Změnit tarif</Button>
+                <Button size="sm" variant="soft" onClick={() => setMenim(true)}>{tr("Změnit tarif")}</Button>
               )}
               {maPredplatne && !menim && (
                 zrusenoK
-                  ? <Button size="sm" variant="soft" onClick={() => void zrusit(false)} disabled={busy !== null}>Obnovit předplatné</Button>
-                  : <Button size="sm" variant="ghost" onClick={() => void zrusit(true)} disabled={busy !== null}>Zrušit předplatné</Button>
+                  ? <Button size="sm" variant="soft" onClick={() => void zrusit(false)} disabled={busy !== null}>{tr("Obnovit předplatné")}</Button>
+                  : <Button size="sm" variant="ghost" onClick={() => void zrusit(true)} disabled={busy !== null}>{tr("Zrušit předplatné")}</Button>
               )}
             </div>
 
             <dl style={{ display: "grid", gap: 8, margin: 0, fontSize: "var(--text-sm)" }}>
               {(maPredplatne || cekaNaFakturu) && predplatne?.cenaMesicne != null && (
                 predplatne.rocne && predplatne.cenaRocne != null
-                  ? <Radek popisek="Ročně" hodnota={`${kc(predplatne.cenaRocne)} (sleva ${sleva} %)`} />
-                  : <Radek popisek="Měsíčně" hodnota={kc(predplatne.cenaMesicne)} />
+                  ? <Radek popisek={tr("Ročně")} hodnota={tr("{cena} (sleva {sleva} %)", { cena: kc(predplatne.cenaRocne), sleva })} />
+                  : <Radek popisek={tr("Měsíčně")} hodnota={kc(predplatne.cenaMesicne)} />
               )}
               {(maPredplatne || cekaNaFakturu) && predplatne?.cenaCenik != null && predplatne.cenaMesicne != null && predplatne.cenaCenik !== predplatne.cenaMesicne && (
-                <Radek popisek="Podle ceníku" hodnota={`${kc(predplatne.cenaCenik)} měsíčně (máte individuální cenu)`} />
+                <Radek popisek={tr("Podle ceníku")} hodnota={tr("{cenaCenik} měsíčně (máte individuální cenu)", { cenaCenik: kc(predplatne.cenaCenik) })} />
               )}
               {(maPredplatne || cekaNaFakturu) && (predplatne?.doplnky.length ?? 0) > 0 && (
                 <Radek
-                  popisek="Doplňky"
-                  hodnota={predplatne!.doplnky.map((d) => `${DOPLNKY.find((x) => x.kod === d)?.nazev ?? d}${predplatne!.doplnkyZdarma.includes(d) ? " (zdarma)" : ""}`).join(", ")}
+                  popisek={tr("Doplňky")}
+                  hodnota={predplatne!.doplnky.map((d) => {
+                    const doplnek = trD(DOPLNKY.find((x) => x.kod === d)?.nazev ?? d);
+                    return predplatne!.doplnkyZdarma.includes(d) ? tr("{doplnek} (zdarma)", { doplnek }) : doplnek;
+                  }).join(", ")}
                 />
               )}
               {!trialEndsAt && predplatne?.platnostDo && (
-                <Radek popisek="Platí do" hodnota={datum(predplatne.platnostDo)} />
+                <Radek popisek={tr("Platí do")} hodnota={datum(predplatne.platnostDo)} />
               )}
               {maPredplatne && zaplacenoDo && (
-                <Radek popisek={zrusenoK ? "Předplatné skončí" : "Zaplaceno do"} hodnota={datum(zrusenoK ?? zaplacenoDo)} />
+                <Radek popisek={zrusenoK ? tr("Předplatné skončí") : tr("Zaplaceno do")} hodnota={datum(zrusenoK ?? zaplacenoDo)} />
               )}
               {zmenaDalsi && (
-                <Radek popisek="Od dalšího období" hodnota={`${nazevTarifu(zmenaDalsi.tarif)}${zmenaDalsi.rocne ? ", ročně" : ""} od ${datum(zaplacenoDo)}`} />
+                <Radek popisek={tr("Od dalšího období")} hodnota={zmenaDalsi.rocne
+                  ? tr("{tarif}, ročně od {datum}", { tarif: nazevTarifu(zmenaDalsi.tarif), datum: datum(zaplacenoDo) })
+                  : tr("{tarif} od {datum}", { tarif: nazevTarifu(zmenaDalsi.tarif), datum: datum(zaplacenoDo) })} />
               )}
               {kredit > 0 && (
-                <Radek popisek="Kredit" hodnota={`${kc(kredit)} – odečte se z příští faktury`} />
+                <Radek popisek={tr("Kredit")} hodnota={tr("{kredit} – odečte se z příští faktury", { kredit: kc(kredit) })} />
               )}
               {(maPredplatne || cekaNaFakturu) && (
-                <Radek popisek="Faktury chodí na" hodnota={predplatne?.fakturacniEmail || "e-mail z údajů firmy"} />
+                <Radek popisek={tr("Faktury chodí na")} hodnota={predplatne?.fakturacniEmail || tr("e-mail z údajů firmy")} />
               )}
               {trialEndsAt && !maPredplatne && (
-                <Radek popisek="Zkušební období do" hodnota={new Date(trialEndsAt).toLocaleDateString("cs-CZ")} />
+                <Radek popisek={tr("Zkušební období do")} hodnota={datum(trialEndsAt)} />
               )}
-              <Radek popisek="Pobočky" hodnota={!has("branches") ? "1" : pobocek === null ? "bez omezení" : String(pobocek)} />
+              <Radek popisek={tr("Pobočky")} hodnota={!has("branches") ? "1" : pobocek === null ? tr("bez omezení") : String(pobocek)} />
               {has("sms") && (
-                <Radek popisek="SMS za měsíc" hodnota={smsStrop === null ? "bez omezení" : `${smsStrop} zpráv`} />
+                <Radek popisek={tr("SMS za měsíc")} hodnota={smsStrop === null ? tr("bez omezení") : trN(smsStrop, "{n} zpráva", "{n} zprávy", "{n} zpráv")} />
               )}
             </dl>
 
@@ -289,7 +307,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                 <div
                   key={modul}
                   role="listitem"
-                  aria-label={`${popis}: ${zapnuty ? "zapnuto" : "vypnuto"}`}
+                  aria-label={zapnuty ? tr("{popis}: zapnuto", { popis }) : tr("{popis}: vypnuto", { popis })}
                   style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)" }}
                 >
                   <span
@@ -317,7 +335,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
       {!loading && faktury.length > 0 && (
         <Card>
-          <SectionHeading size="sm">Faktury</SectionHeading>
+          <SectionHeading size="sm">{tr("Faktury")}</SectionHeading>
           <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
             {faktury.map((f) => {
               const s = stavFaktury(f);
@@ -327,16 +345,16 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                   <div style={{ flex: "1 1 220px" }}>
                     <div style={{ fontWeight: 700, color: "var(--text)" }}>
                       {f.cislo} · {kc(f.castka)}
-                      {f.druh && f.druh !== "predplatne" && <span style={{ fontWeight: 500, color: "var(--muted)" }}> · {POPIS_DRUHU_FAKTURY[f.druh]}</span>}
+                      {f.druh && f.druh !== "predplatne" && <span style={{ fontWeight: 500, color: "var(--muted)" }}> · {trD(POPIS_DRUHU_FAKTURY[f.druh])}</span>}
                     </div>
                     <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{f.popis}</div>
                   </div>
                   <div style={{ fontSize: "var(--text-xs)", color: barva, fontWeight: 700, minWidth: 120 }}>
-                    {POPIS_STAVU_FAKTURY[s]}
-                    <div style={{ fontWeight: 500, color: "var(--muted)" }}>{s === "zaplacena" ? `zaplaceno ${datum(f.zaplaceno)}` : Number(f.uhrazeno) > 0 && f.druh !== "opravna" ? `zbývá ${kc(Number(f.castka) - Number(f.uhrazeno))}, splatnost ${datum(f.splatnost)}` : `splatnost ${datum(f.splatnost)}`}</div>
+                    {trD(POPIS_STAVU_FAKTURY[s])}
+                    <div style={{ fontWeight: 500, color: "var(--muted)" }}>{s === "zaplacena" ? tr("zaplaceno {zaplaceno}", { zaplaceno: datum(f.zaplaceno) }) : Number(f.uhrazeno) > 0 && f.druh !== "opravna" ? tr("zbývá {castka}, splatnost {splatnost}", { castka: kc(Number(f.castka) - Number(f.uhrazeno)), splatnost: datum(f.splatnost) }) : tr("splatnost {splatnost}", { splatnost: datum(f.splatnost) })}</div>
                   </div>
                   <Button size="sm" variant="soft" onClick={() => void pdf(f)} disabled={busy !== null}>
-                    {busy === `pdf:${f.id}` ? "Stahuji…" : "PDF"}
+                    {busy === `pdf:${f.id}` ? tr("Stahuji…") : tr("PDF")}
                   </Button>
                 </div>
               );
@@ -347,11 +365,11 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
       {ukazatVyber && (
         <Card data-tour="predplatne-tarif">
-          <SectionHeading size="sm">{maPredplatne ? "Změnit tarif" : cekaNaFakturu ? "Objednaný tarif" : "Vyberte tarif"}</SectionHeading>
+          <SectionHeading size="sm">{maPredplatne ? tr("Změnit tarif") : cekaNaFakturu ? tr("Objednaný tarif") : tr("Vyberte tarif")}</SectionHeading>
           <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: "calc(-1 * var(--space-2))" }}>
             {rocne
-              ? `Platí se jednou roční fakturou převodem s QR platbou na 12 měsíců, o ${sleva} % levněji než měsíčně. Fakturu dostanete e-mailem 14 dní před začátkem období, splatnost 14 dní.`
-              : "Platí se měsíční fakturou převodem s QR platbou. Fakturu dostanete e-mailem 14 dní před začátkem období, splatnost 14 dní. Předplatné jde kdykoli zrušit ke konci zaplaceného období."}
+              ? tr("Platí se jednou roční fakturou převodem s QR platbou na 12 měsíců, o {sleva} % levněji než měsíčně. Fakturu dostanete e-mailem 14 dní před začátkem období, splatnost 14 dní.", { sleva })
+              : tr("Platí se měsíční fakturou převodem s QR platbou. Fakturu dostanete e-mailem 14 dní před začátkem období, splatnost 14 dní. Předplatné jde kdykoli zrušit ke konci zaplaceného období.")}
           </div>
 
           <div style={{ marginTop: 16, display: "grid", gap: 16 }}>
@@ -385,32 +403,33 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                       </div>
                       <div style={{ fontWeight: 800, fontSize: 20, color: "var(--text)", marginTop: 2 }}>
                         {kc(rocne ? cenaRocni(cenaTarifu(t.tier), sleva) : cenaTarifu(t.tier))}
-                        <span style={{ fontWeight: 600, fontSize: "var(--text-xs)", color: "var(--muted)" }}>{rocne ? " / rok" : " / měsíc"}</span>
+                        <span style={{ fontWeight: 600, fontSize: "var(--text-xs)", color: "var(--muted)" }}>{` ${rocne ? tr("/ rok") : tr("/ měsíc")}`}</span>
                       </div>
                     </div>
-                    <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>{tarifCeniku(t.tier)?.proKoho ?? t.popis}</div>
+                    <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>{trD(tarifCeniku(t.tier)?.proKoho ?? t.popis)}</div>
                     <div style={{ display: "grid", gap: 4 }}>
                       {FUNKCE_TARIFU[t.tier].map((f) => (
                         <div key={f} style={{ display: "flex", gap: 6, alignItems: "flex-start", fontSize: "var(--text-xs)", color: "var(--text)" }}>
                           <CheckIcon size={11} />
-                          <span>{f}</span>
+                          <span>{trD(f)}</span>
                         </div>
                       ))}
                       <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--muted)" }}>
                         <CheckIcon size={11} />
                         <span>
-                          {t.branchesIncluded === 1 ? "1 pobočka" : `${t.branchesIncluded} pobočky`} v ceně
-                          {t.smsIncluded > 0 ? `, ${t.smsIncluded} SMS měsíčně` : ""}
+                          {t.smsIncluded > 0
+                            ? trN(t.branchesIncluded, "{n} pobočka v ceně, {sms} SMS měsíčně", "{n} pobočky v ceně, {sms} SMS měsíčně", "{n} poboček v ceně, {sms} SMS měsíčně", { sms: t.smsIncluded })
+                            : trN(t.branchesIncluded, "{n} pobočka v ceně", "{n} pobočky v ceně", "{n} poboček v ceně")}
                         </span>
                       </div>
                       <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--text-xs)", color: "var(--muted)" }}>
                         <CheckIcon size={11} />
                         <span>
                           {t.membersIncluded == null
-                            ? "libovolný počet členů týmu"
+                            ? tr("libovolný počet členů týmu")
                             : t.membersIncluded === 1
-                              ? "pro jednoho člověka (bez dalších členů)"
-                              : `až ${t.membersIncluded} členů týmu`}
+                              ? tr("pro jednoho člověka (bez dalších členů)")
+                              : tr("až {pocet} členů týmu", { pocet: t.membersIncluded })}
                         </span>
                       </div>
                     </div>
@@ -427,17 +446,17 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
               if (limitClenu == null) return null;
               return (
                 <div style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", fontSize: "var(--text-xs)", color: "var(--text)", lineHeight: 1.5 }}>
-                  {`${info?.label ?? "Tarif"} dovoluje ${limitClenu === 1 ? "jednoho aktivního člena" : `${limitClenu} aktivních členů`} a ${limitPobocek === 1 ? "jednu pobočku" : `${limitPobocek} pobočky`}.`}{" "}
-                  Má-li servis víc, po začátku tarifu vlastník vybere, kdo a které pobočky zůstanou aktivní. Ostatní se pozastaví – nic se nesmaže a po přechodu na vyšší tarif je zase zapnete.
+                  {tr("{tarif} dovoluje {clenu} a {pobocek}.", { tarif: info!.label, clenu: clenuVeVete(limitClenu), pobocek: pobocekVeVete(limitPobocek) })}{" "}
+                  {tr("Má-li servis víc, po začátku tarifu vlastník vybere, kdo a které pobočky zůstanou aktivní. Ostatní se pozastaví – nic se nesmaže a po přechodu na vyšší tarif je zase zapnete.")}
                 </div>
               );
             })()}
 
             <div style={{ display: "grid", gap: 10, padding: "12px 14px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
-              <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text)" }}>Připlatit si</div>
+              <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text)" }}>{tr("Připlatit si")}</div>
               {maPobocky ? (
                 <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", flexWrap: "wrap" }}>
-                  Pobočky navíc
+                  {tr("Pobočky navíc")}
                   <input
                     type="number"
                     min={0}
@@ -448,15 +467,15 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                     style={{ width: 70, padding: "4px 8px", textAlign: "center" }}
                   />
                   <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
-                    {kc(CENA_POBOCKY)} / měsíc za každou nad {vybranyInfo.branchesIncluded === 1 ? "jednu pobočku" : `${vybranyInfo.branchesIncluded} pobočky`} v tarifu
+                    {tr("{cena} / měsíc za každou nad {pobocek} v tarifu", { cena: kc(CENA_POBOCKY), pobocek: pobocekVeVete(vybranyInfo.branchesIncluded) })}
                   </span>
                 </label>
               ) : (
                 <div style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
-                  Tarif {vybranyInfo.label} má jednu pobočku a další se k němu dokoupit nedají. Víc poboček umí Business a vyšší.
+                  {tr("Tarif {label} má jednu pobočku a další se k němu dokoupit nedají. Víc poboček umí Business a vyšší.", { label: vybranyInfo.label })}
                 </div>
               )}
-              <div role="group" aria-label="Doplňky" data-tour="predplatne-doplnky" style={{ display: "grid", gap: 6 }}>
+              <div role="group" aria-label={tr("Doplňky")} data-tour="predplatne-doplnky" style={{ display: "grid", gap: 6 }}>
                 {DOPLNKY.map((d) => {
                   const vCene = doplnekVCene(tarif, d.kod);
                   const lze = doplnekKDokoupeni(tarif, d.kod);
@@ -468,20 +487,20 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                         disabled={!lze}
                         onChange={(e) => prepniDoplnek(d.kod, e.target.checked)}
                       />
-                      {d.nazev}
+                      {trD(d.nazev)}
                       <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
                         {vCene
-                          ? "v ceně tarifu"
+                          ? tr("v ceně tarifu")
                           : lze
-                            ? `${kc(d.cena)} / měsíc${zdarma.includes(d.kod) ? " · máte zdarma" : ""}`
-                            : `jen k tarifu ${d.dokoupitK.map((k) => nazevTarifu(k)).join(", ")}`}
+                            ? zdarma.includes(d.kod) ? tr("{cena} / měsíc · máte zdarma", { cena: kc(d.cena) }) : zaMesic(d.cena)
+                            : tr("jen k tarifu {tarify}", { tarify: d.dokoupitK.map((k) => nazevTarifu(k)).join(", ") })}
                       </span>
                     </label>
                   );
                 })}
               </div>
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-sm)", color: "var(--text)", flexWrap: "wrap" }}>
-                {maSmsVCene ? "SMS navíc" : "SMS zákazníkům"}
+                {maSmsVCene ? tr("SMS navíc") : tr("SMS zákazníkům")}
                 <input
                   type="number"
                   min={0}
@@ -491,43 +510,44 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                   className="ui-input"
                   style={{ width: 70, padding: "4px 8px", textAlign: "center" }}
                 />
-                <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>× balíček 100 zpráv měsíčně za {kc(CENA_SMS_BALICKU)}</span>
+                <span style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>{tr("× balíček 100 zpráv měsíčně za {cena}", { cena: kc(CENA_SMS_BALICKU) })}</span>
               </label>
             </div>
 
             <div data-tour="predplatne-rozpis" style={{ display: "grid", gap: 4, fontSize: "var(--text-sm)" }}>
               {rozpis.polozky.map((p) => (
                 <div key={p.kod} style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "var(--text)" }}>
-                  <span>{p.mnozstvi > 1 ? `${p.mnozstvi}× ` : ""}{p.nazev}</span>
-                  <span style={{ color: p.zdarma ? "var(--muted)" : "var(--text)" }}>{p.zdarma ? "zdarma" : kc(p.cena)}</span>
+                  <span>{p.mnozstvi > 1 ? `${p.mnozstvi}× ` : ""}{nazevPolozky(p)}</span>
+                  <span style={{ color: p.zdarma ? "var(--muted)" : "var(--text)" }}>{p.zdarma ? tr("zdarma") : kc(p.cena)}</span>
                 </div>
               ))}
               <div style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>
                 {rocne
-                  ? `Ročně ${kc(cenaRocni(cenaVyberu, sleva))} místo ${kc(cenaVyberu * 12)} – ušetříte ${kc(usporaRocne(cenaVyberu, sleva))} (sleva ${sleva} % platí i pro doplňky).`
-                  : `Měsíčně ${kc(cenaVyberu)}. Při roční platbě ${kc(cenaRocni(cenaVyberu, sleva))} – ušetříte ${kc(usporaRocne(cenaVyberu, sleva))}.`}
+                  ? tr("Ročně {rocne} místo {bezSlevy} – ušetříte {uspora} (sleva {sleva} % platí i pro doplňky).", { rocne: kc(cenaRocni(cenaVyberu, sleva)), bezSlevy: kc(cenaVyberu * 12), uspora: kc(usporaRocne(cenaVyberu, sleva)), sleva })
+                  : tr("Měsíčně {mesicne}. Při roční platbě {rocne} – ušetříte {uspora}.", { mesicne: kc(cenaVyberu), rocne: kc(cenaRocni(cenaVyberu, sleva)), uspora: kc(usporaRocne(cenaVyberu, sleva)) })}
               </div>
             </div>
 
             {predplatne?.cenaMesicne != null && (!predplatne.tarif || (predplatne.cenaCenik != null && predplatne.cenaCenik !== predplatne.cenaMesicne)) && (
               <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>
-                Máte individuální cenu {kc(predplatne.cenaMesicne)} měsíčně. Po změně zůstává, dokud ji jobi s vámi neupraví.
+                {tr("Máte individuální cenu {cenaMesicne} měsíčně. Po změně zůstává, dokud ji jobi s vámi neupraví.", { cenaMesicne: kc(predplatne.cenaMesicne) })}
               </div>
             )}
 
             {doporuceni && (
               <div data-tour="predplatne-doporuceni" style={{ fontSize: "var(--text-xs)", color: "var(--muted)", lineHeight: 1.5 }}>
-                Tip: {nazevTarifu(doporuceni.tarif)} by vyšel na {kc(doporuceni.mesicne)} měsíčně místo {kc(doporuceni.soucasne)}
-                {doporuceni.uspora > 0 ? ` (o ${kc(doporuceni.uspora)} méně)` : ""} a má navíc {doporuceni.proc}.{" "}
+                {doporuceni.uspora > 0
+                  ? tr("Tip: {tarif} by vyšel na {mesicne} měsíčně místo {soucasne} (o {uspora} méně) a má navíc {proc}.", { tarif: nazevTarifu(doporuceni.tarif), mesicne: kc(doporuceni.mesicne), soucasne: kc(doporuceni.soucasne), uspora: kc(doporuceni.uspora), proc: trD(doporuceni.proc) })
+                  : tr("Tip: {tarif} by vyšel na {mesicne} měsíčně místo {soucasne} a má navíc {proc}.", { tarif: nazevTarifu(doporuceni.tarif), mesicne: kc(doporuceni.mesicne), soucasne: kc(doporuceni.soucasne), proc: trD(doporuceni.proc) })}{" "}
                 <button type="button" onClick={() => setTarif(doporuceni.tarif)} style={{ background: "none", border: 0, padding: 0, color: "var(--accent)", cursor: "pointer", font: "inherit", textDecoration: "underline" }}>
-                  Vybrat {nazevTarifu(doporuceni.tarif)}
+                  {tr("Vybrat {tarif}", { tarif: nazevTarifu(doporuceni.tarif) })}
                 </button>
               </div>
             )}
 
             <label style={{ display: "grid", gap: 4, fontSize: "var(--text-sm)", color: "var(--muted)", maxWidth: 360 }}>
-              E-mail pro faktury
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="faktury@vasservis.cz" className="ui-input" />
+              {tr("E-mail pro faktury")}
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={tr("faktury@vasservis.cz")} className="ui-input" />
             </label>
 
             {(popisPlanu || chybaNahledu) && (
@@ -538,10 +558,10 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
 
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center" }}>
               <span style={{ marginRight: "auto", fontSize: "var(--text-sm)", color: "var(--text)", fontWeight: 700 }}>
-                {rocne ? `Celkem ${kc(cenaRocni(cenaVyberu, sleva))} / rok` : `Celkem ${kc(cenaVyberu)} / měsíc`}
+                {rocne ? tr("Celkem {cena} / rok", { cena: kc(cenaRocni(cenaVyberu, sleva)) }) : tr("Celkem {cena} / měsíc", { cena: kc(cenaVyberu) })}
               </span>
-              <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20p%C5%99edplatn%C3%A9`} style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>Dotaz k ceně</a>
-              {menim && <Button variant="soft" onClick={() => setMenim(false)}>Zrušit</Button>}
+              <a href={`mailto:${PODPORA_EMAIL}?subject=${encodeURIComponent(tr("Jobi – předplatné"))}`} style={{ color: "var(--muted)", fontSize: "var(--text-xs)" }}>{tr("Dotaz k ceně")}</a>
+              {menim && <Button variant="soft" onClick={() => setMenim(false)}>{tr("Zrušit")}</Button>}
               <Button data-tour="predplatne-pokracovat" variant="primary" onClick={() => void objednat()} disabled={busy !== null || !!chybaNahledu || nahled?.plan === "beze_zmeny"}>
                 {textTlacitka}
               </Button>
@@ -560,11 +580,4 @@ function Radek({ popisek, hodnota }: { popisek: string; hodnota: string }) {
       <dd style={{ margin: 0, color: "var(--text)", fontWeight: 600, textAlign: "right" }}>{hodnota}</dd>
     </div>
   );
-}
-
-/** 1 den zbývá / 2 dny zbývají / 5 dní zbývá */
-function dnyText(n: number): string {
-  if (n === 1) return "zbývá 1 den";
-  if (n >= 2 && n <= 4) return `zbývají ${n} dny`;
-  return `zbývá ${n} dní`;
 }

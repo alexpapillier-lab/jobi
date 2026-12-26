@@ -1,4 +1,5 @@
 import { SLEVA_ROCNI_PCT } from "../lib/fakturyJobi";
+import { tr } from "../i18n/preklad";
 
 /**
  * Měsíčně / Ročně −15 % – volba způsobu fakturace předplatného (stejně jako
@@ -26,9 +27,9 @@ export function PrepinacPlatby({ rocne, onChange, slevaPct = SLEVA_ROCNI_PCT }: 
     </button>
   );
   return (
-    <div role="group" aria-label="Způsob platby" style={{ display: "flex", gap: 4, padding: 3, borderRadius: 11, background: "var(--panel-2)", border: "1px solid var(--border)" }}>
-      {volba(false, "Měsíčně")}
-      {volba(true, slevaPct > 0 ? `Ročně −${slevaPct} %` : "Ročně")}
+    <div role="group" aria-label={tr("Způsob platby")} style={{ display: "flex", gap: 4, padding: 3, borderRadius: 11, background: "var(--panel-2)", border: "1px solid var(--border)" }}>
+      {volba(false, tr("Měsíčně"))}
+      {volba(true, slevaPct > 0 ? tr("Ročně −{slevaPct} %", { slevaPct }) : tr("Ročně"))}
     </div>
   );
 }

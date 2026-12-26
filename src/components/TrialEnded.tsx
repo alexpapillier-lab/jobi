@@ -6,7 +6,14 @@ import { SLEVA_ROCNI_PCT, TARIFY, cenaRocni, nactiMojePredplatne, nazevTarifu, p
 import { PrepinacPlatby } from "./PrepinacPlatby";
 import { formatCurrency } from "../lib/invoiceMath";
 import { textChyby } from "../utils/errorNormalizer";
+import { vetaServeru } from "../lib/vetyServeru";
 import { B } from "./vstupniVzhled";
+import { tr, trD } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
+
+const cenaText = (od: boolean, rocne: boolean, cena: string) => od
+  ? rocne ? tr("od {cena} / rok", { cena }) : tr("od {cena} / měsíc", { cena })
+  : rocne ? tr("{cena} / rok", { cena }) : tr("{cena} / měsíc", { cena });
 
 /**
  * Konec zkušebního období: aplikace se zamkne, dokud si servis nevybere plán.
@@ -63,14 +70,14 @@ export function TrialEnded({
 
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
   const pozadat = async () => {
-    if (!emailOk) { setChyba("Vyplňte e-mail, kam máme posílat faktury."); return; }
+    if (!emailOk) { setChyba(tr("Vyplňte e-mail, kam máme posílat faktury.")); return; }
     setBusy(true);
     setChyba(null);
     try {
       await pozadatOTarif(serviceId, tarif, email, { rocne });
       setOdeslano({ tarif, email: email.trim(), rocne });
     } catch (e) {
-      setChyba(textChyby(e));
+      setChyba(vetaServeru(textChyby(e)));
     } finally {
       setBusy(false);
     }
@@ -81,27 +88,27 @@ export function TrialEnded({
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
           <ThemeLogo size={56} />
         </div>
-        <h1 style={{ margin: 0, fontSize: 21, fontWeight: 900, color: "var(--text)" }}>Zkušební období skončilo</h1>
+        <h1 style={{ margin: 0, fontSize: 21, fontWeight: 900, color: "var(--text)" }}>{tr("Zkušební období skončilo")}</h1>
         <p style={{ margin: "12px 0 6px", fontSize: 14, lineHeight: 1.6, color: "var(--muted)" }}>
-          Servis <b style={{ color: "var(--text)" }}>{serviceName}</b> si vyzkoušel jobi na měsíc. Abyste mohli pokračovat,
-          vyberte si plán.
+          <Tr t="Servis <b>{serviceName}</b> si vyzkoušel jobi na měsíc. Abyste mohli pokračovat, vyberte si plán." b={(o) => <b style={{ color: "var(--text)" }}>{o}</b>} serviceName={serviceName} />
         </p>
         <p style={{ margin: "0 0 22px", fontSize: 13, lineHeight: 1.6, color: "var(--muted)" }}>
-          Zakázky, zákazníci i sklad zůstávají uložené. Jakmile bude plán aktivní, najdete všechno přesně tak, jak jste to nechali.
+          {tr("Zakázky, zákazníci i sklad zůstávají uložené. Jakmile bude plán aktivní, najdete všechno přesně tak, jak jste to nechali.")}
         </p>
 
         {!muzePlatit ? (
           <div style={{ padding: "12px 14px", borderRadius: 12, background: "var(--panel-2)", border: "1px solid var(--border)", fontSize: 14, color: "var(--text)", lineHeight: 1.5 }}>
-            Tarif vybírá majitel nebo správce servisu. Dejte mu vědět – jakmile bude předplatné aktivní, můžete pokračovat.
+            {tr("Tarif vybírá majitel nebo správce servisu. Dejte mu vědět – jakmile bude předplatné aktivní, můžete pokračovat.")}
           </div>
         ) : odeslano ? (
           <div style={{ padding: "14px 16px", borderRadius: 12, background: "var(--accent-soft)", border: "1px solid var(--accent)", fontSize: 14, color: "var(--text)", lineHeight: 1.6, textAlign: "left" }}>
-            <b>Žádost o tarif {nazevTarifu(odeslano.tarif)}{odeslano.rocne ? " s roční platbou" : ""} je odeslaná.</b><br />
-            Fakturu s QR platbou pošleme na <b>{odeslano.email || "e-mail z údajů firmy"}</b>. Jakmile ji vystavíme, jobi se samo odemkne – stačí stránku obnovit.
+            {odeslano.rocne
+              ? <Tr t="<b>Žádost o tarif {tarif} s roční platbou je odeslaná.</b><br/>Fakturu s QR platbou pošleme na <b2>{email}</b2>. Jakmile ji vystavíme, jobi se samo odemkne – stačí stránku obnovit." b={(o) => <b>{o}</b>} br={<br />} b2={(o) => <b>{o}</b>} tarif={nazevTarifu(odeslano.tarif)} email={odeslano.email || tr("e-mail z údajů firmy")} />
+              : <Tr t="<b>Žádost o tarif {tarif} je odeslaná.</b><br/>Fakturu s QR platbou pošleme na <b2>{email}</b2>. Jakmile ji vystavíme, jobi se samo odemkne – stačí stránku obnovit." b={(o) => <b>{o}</b>} br={<br />} b2={(o) => <b>{o}</b>} tarif={nazevTarifu(odeslano.tarif)} email={odeslano.email || tr("e-mail z údajů firmy")} />}
             <div style={{ marginTop: 8 }}>
-              <button type="button" onClick={() => setOdeslano(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>Změnit tarif nebo e-mail</button>
+              <button type="button" onClick={() => setOdeslano(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>{tr("Změnit tarif nebo e-mail")}</button>
               {" · "}
-              <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20p%C5%99edplatn%C3%A9`} style={{ color: "var(--accent)", fontSize: 13 }}>Napsat nám</a>
+              <a href={`mailto:${PODPORA_EMAIL}?subject=${encodeURIComponent(tr("Jobi – předplatné"))}`} style={{ color: "var(--accent)", fontSize: 13 }}>{tr("Napsat nám")}</a>
             </div>
           </div>
         ) : (
@@ -120,21 +127,21 @@ export function TrialEnded({
                   >
                     <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, fontSize: 14, color: zvoleny ? "var(--accent)" : "var(--text)" }}>
                       {t.nazev}
-                      <span style={{ color: "var(--text)" }}>{t.kod === "enterprise" ? "od " : ""}{rocne ? `${formatCurrency(cenaRocni(t.cena, sleva), "CZK")} / rok` : `${formatCurrency(t.cena, "CZK")} / měsíc`}</span>
+                      <span style={{ color: "var(--text)" }}>{cenaText(t.kod === "enterprise", rocne, formatCurrency(rocne ? cenaRocni(t.cena, sleva) : t.cena, "CZK"))}</span>
                     </span>
-                    <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>{t.popis}</span>
+                    <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.4 }}>{trD(t.popis)}</span>
                   </button>
                 );
               })}
               <label style={{ display: "grid", gap: 4, fontSize: 13, color: "var(--muted)" }}>
-                E-mail pro faktury
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="faktury@vasservis.cz" style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14, fontFamily: "inherit" }} />
+                {tr("E-mail pro faktury")}
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={tr("faktury@vasservis.cz")} style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14, fontFamily: "inherit" }} />
               </label>
               <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
                 {rocne
-                  ? `Platí se jednou roční fakturou převodem (QR platba) na 12 měsíců, o ${sleva} % levněji než měsíčně; splatnost 14 dní.`
-                  : "Platí se měsíční fakturou převodem (QR platba), splatnost 14 dní. Předplatné jde kdykoli zrušit ke konci měsíce."}{" "}
-                Na fakturu dáme název, adresu a IČO z Nastavení → Údaje firmy.
+                  ? tr("Platí se jednou roční fakturou převodem (QR platba) na 12 měsíců, o {sleva} % levněji než měsíčně; splatnost 14 dní.", { sleva })
+                  : tr("Platí se měsíční fakturou převodem (QR platba), splatnost 14 dní. Předplatné jde kdykoli zrušit ke konci měsíce.")}{" "}
+                {tr("Na fakturu dáme název, adresu a IČO z Nastavení → Údaje firmy.")}
               </div>
             </div>
             <button
@@ -143,7 +150,7 @@ export function TrialEnded({
               disabled={busy}
               style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy ? "var(--muted)" : B.brand, color: busy ? "#fff" : B.ink, fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : "pointer" }}
             >
-              {busy ? "Odesílám…" : `Objednat tarif ${nazevTarifu(tarif)}`}
+              {busy ? tr("Odesílám…") : tr("Objednat tarif {tarif}", { tarif: nazevTarifu(tarif) })}
             </button>
           </>
         )}
@@ -151,7 +158,7 @@ export function TrialEnded({
 
         {jine.length > 0 && (
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--border)" }}>
-            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>Přepnout na jiný servis</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>{tr("Přepnout na jiný servis")}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center" }}>
               {jine.map((s) => (
                 <button
@@ -172,7 +179,7 @@ export function TrialEnded({
           onClick={onSignOut}
           style={{ marginTop: 16, background: "none", border: "none", color: "var(--muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer" }}
         >
-          Odhlásit se
+          {tr("Odhlásit se")}
         </button>
       </div>
     </div>

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { ThemeLogo } from "./ThemeLogo";
 import { PODPORA_EMAIL } from "../lib/billing";
-import { chybaVyberu, nactiLimity, stavLimitu, ulozitVyber, vychoziVyber, type LimityServisu } from "../lib/limityServisu";
+import { chybaVyberu, clenuVeVete, pobocekVeVete, nactiLimity, stavLimitu, ulozitVyber, vychoziVyber, type LimityServisu } from "../lib/limityServisu";
 import { textChyby } from "../utils/errorNormalizer";
+import { vetaServeru } from "../lib/vetyServeru";
+import { tr } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 
 /**
  * Limity tarifu aktivního servisu. Při chybě načtení se nezamyká – výpadek
@@ -81,7 +84,7 @@ export function NadLimitem({
     try {
       onUlozeno(await ulozitVyber(serviceId, vyber.clenove, limity.pobocky && limity.pobocky.length > 0 ? vyber.pobocky : null));
     } catch (e) {
-      setChyba(textChyby(e));
+      setChyba(vetaServeru(textChyby(e)));
     } finally {
       setBusy(false);
     }
@@ -102,44 +105,38 @@ export function NadLimitem({
         </div>
         {stav === "pozastaveny" ? (
           <>
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: "var(--text)", textAlign: "center" }}>Váš účet je v servisu pozastavený</h1>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: "var(--text)", textAlign: "center" }}>{tr("Váš účet je v servisu pozastavený")}</h1>
             <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.6, color: "var(--muted)", textAlign: "center" }}>
-              Tarif servisu <b style={{ color: "var(--text)" }}>{serviceName}</b> má méně míst pro členy, než má servis lidí,
-              a vlastník vás teď nevybral mezi aktivní. Nic se nesmazalo – jakmile vás vlastník znovu zapne, uvidíte všechno jako dřív.
+              <Tr t="Tarif servisu <b>{serviceName}</b> má méně míst pro členy, než má servis lidí, a vlastník vás teď nevybral mezi aktivní. Nic se nesmazalo – jakmile vás vlastník znovu zapne, uvidíte všechno jako dřív." b={(o) => <b style={{ color: "var(--text)" }}>{o}</b>} serviceName={serviceName} />
             </p>
           </>
         ) : stav === "cekat-na-vlastnika" ? (
           <>
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: "var(--text)", textAlign: "center" }}>Servis je nad limitem tarifu</h1>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: "var(--text)", textAlign: "center" }}>{tr("Servis je nad limitem tarifu")}</h1>
             <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.6, color: "var(--muted)", textAlign: "center" }}>
-              Servis <b style={{ color: "var(--text)" }}>{serviceName}</b> má víc aktivních členů nebo poboček, než tarif dovoluje.
-              Vlastník nebo správce musí vybrat, kdo a co zůstane aktivní. Do té doby jde jen číst; nic se nemaže.
+              <Tr t="Servis <b>{serviceName}</b> má víc aktivních členů nebo poboček, než tarif dovoluje. Vlastník nebo správce musí vybrat, kdo a co zůstane aktivní. Do té doby jde jen číst; nic se nemaže." b={(o) => <b style={{ color: "var(--text)" }}>{o}</b>} serviceName={serviceName} />
             </p>
           </>
         ) : (
           <>
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: "var(--text)", textAlign: "center" }}>Vyberte, co zůstane aktivní</h1>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: "var(--text)", textAlign: "center" }}>{tr("Vyberte, co zůstane aktivní")}</h1>
             <p style={{ margin: "12px 0 16px", fontSize: 14, lineHeight: 1.6, color: "var(--muted)", textAlign: "center" }}>
-              Tarif servisu <b style={{ color: "var(--text)" }}>{serviceName}</b> dovoluje
-              {limity.limitClenu != null ? ` ${limity.limitClenu === 1 ? "jednoho aktivního člena" : `${limity.limitClenu} aktivních členů`}` : " neomezeně členů"}
-              {" a "}
-              {limity.limitPobocek != null ? (limity.limitPobocek === 1 ? "jednu pobočku" : `${limity.limitPobocek} pobočky`) : "neomezeně poboček"}.
-              Ostatní se pozastaví – nic se nesmaže a po přechodu na vyšší tarif je zase zapnete.
+              <Tr t="Tarif servisu <b>{serviceName}</b> dovoluje {clenu} a {pobocek}. Ostatní se pozastaví – nic se nesmaže a po přechodu na vyšší tarif je zase zapnete." b={(o) => <b style={{ color: "var(--text)" }}>{o}</b>} serviceName={serviceName} clenu={clenuVeVete(limity.limitClenu)} pobocek={pobocekVeVete(limity.limitPobocek)} />
             </p>
 
             {nadClenu && (
               <fieldset style={{ border: "none", padding: 0, margin: "0 0 14px", display: "grid", gap: 6 }}>
                 <legend style={{ fontSize: 13, fontWeight: 800, color: "var(--text)", marginBottom: 6 }}>
-                  Aktivní členové ({vyber.clenove.length} / {limity.limitClenu})
+                  {tr("Aktivní členové ({pocet} / {limitClenu})", { pocet: vyber.clenove.length, limitClenu: limity.limitClenu ?? 0 })}
                 </legend>
                 {(limity.clenove ?? []).map((c) => (
                   <label key={c.userId} style={radek}>
                     <input type="checkbox" checked={vyber.clenove.includes(c.userId)} onChange={() => prepni("clenove", c.userId)} />
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <b>{c.jmeno || c.email || "Člen"}</b>
+                      <b>{c.jmeno || c.email || tr("Člen")}</b>
                       {c.jmeno && c.email && <span style={{ color: "var(--muted)", fontSize: 12 }}> · {c.email}</span>}
                     </span>
-                    <span style={{ fontSize: 12, color: "var(--muted)" }}>{c.role === "owner" ? "vlastník" : c.role === "admin" ? "správce" : "člen"}{c.userId === jaUserId ? " · vy" : ""}</span>
+                    <span style={{ fontSize: 12, color: "var(--muted)" }}>{c.role === "owner" ? tr("vlastník") : c.role === "admin" ? tr("správce") : tr("člen")}{c.userId === jaUserId ? ` · ${tr("vy")}` : ""}</span>
                   </label>
                 ))}
               </fieldset>
@@ -148,17 +145,17 @@ export function NadLimitem({
             {nadPobocek && (
               <fieldset style={{ border: "none", padding: 0, margin: "0 0 14px", display: "grid", gap: 6 }}>
                 <legend style={{ fontSize: 13, fontWeight: 800, color: "var(--text)", marginBottom: 6 }}>
-                  Aktivní pobočky ({vyber.pobocky.length} / {limity.limitPobocek})
+                  {tr("Aktivní pobočky ({pocet} / {limitPobocek})", { pocet: vyber.pobocky.length, limitPobocek: limity.limitPobocek ?? 0 })}
                 </legend>
                 {(limity.pobocky ?? []).map((p) => (
                   <label key={p.id} style={{ ...radek, cursor: p.vychozi ? "default" : "pointer" }}>
                     <input type="checkbox" checked={vyber.pobocky.includes(p.id)} disabled={p.vychozi} onChange={() => prepni("pobocky", p.id)} />
                     <span style={{ flex: 1 }}><b>{p.nazev}</b></span>
-                    {p.vychozi && <span style={{ fontSize: 12, color: "var(--muted)" }}>výchozí</span>}
+                    {p.vychozi && <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("výchozí")}</span>}
                   </label>
                 ))}
                 <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-                  Zakázky v pozastavené pobočce zůstávají a jdou dokončit; nové do ní zakládat nejde.
+                  {tr("Zakázky v pozastavené pobočce zůstávají a jdou dokončit; nové do ní zakládat nejde.")}
                 </div>
               </fieldset>
             )}
@@ -169,11 +166,11 @@ export function NadLimitem({
               disabled={busy || problem !== null}
               style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy || problem ? "var(--muted)" : "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : problem ? "not-allowed" : "pointer" }}
             >
-              {busy ? "Ukládám…" : "Uložit a pokračovat"}
+              {busy ? tr("Ukládám…") : tr("Uložit a pokračovat")}
             </button>
             {problem && <div style={{ marginTop: 8, fontSize: 12, color: "var(--muted)", textAlign: "center" }}>{problem}</div>}
             <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)", textAlign: "center" }}>
-              Potřebujete víc míst? <a href={`mailto:${PODPORA_EMAIL}?subject=Jobi%20%E2%80%93%20vy%C5%A1%C5%A1%C3%AD%20tarif`} style={{ color: "var(--accent)" }}>Napište nám</a> a převedeme vás na vyšší tarif.
+              <Tr t="Potřebujete víc míst? <a>Napište nám</a> a převedeme vás na vyšší tarif." a={(o) => <a href={`mailto:${PODPORA_EMAIL}?subject=${encodeURIComponent(tr("Jobi – vyšší tarif"))}`} style={{ color: "var(--accent)" }}>{o}</a>} />
             </div>
           </>
         )}
@@ -182,13 +179,13 @@ export function NadLimitem({
         {onZavrit && (
           <div style={{ textAlign: "center" }}>
             <button type="button" onClick={onZavrit} style={{ marginTop: 12, background: "none", border: "none", color: "var(--muted)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>
-              Zavřít a dál jen číst
+              {tr("Zavřít a dál jen číst")}
             </button>
           </div>
         )}
         {!onZavrit && jine.length > 0 && (
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--border)", textAlign: "center" }}>
-            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>Přepnout na jiný servis</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>{tr("Přepnout na jiný servis")}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center" }}>
               {jine.map((s) => (
                 <button
@@ -205,7 +202,7 @@ export function NadLimitem({
         )}
         {!onZavrit && <div style={{ textAlign: "center" }}>
           <button type="button" onClick={onSignOut} style={{ marginTop: 16, background: "none", border: "none", color: "var(--muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer" }}>
-            Odhlásit se
+            {tr("Odhlásit se")}
           </button>
         </div>}
       </div>
@@ -239,10 +236,10 @@ export function NadLimitemPruh({
       }}
     >
       <span>
-        <b>Servis je nad limitem tarifu – jen pro čtení.</b>{" "}
+        <b>{tr("Servis je nad limitem tarifu – jen pro čtení.")}</b>{" "}
         {stav === "vybrat"
-          ? "Vyberte, kdo a které pobočky zůstanou aktivní."
-          : "Vlastník nebo správce musí vybrat aktivní členy a pobočky."}
+          ? tr("Vyberte, kdo a které pobočky zůstanou aktivní.")
+          : tr("Vlastník nebo správce musí vybrat aktivní členy a pobočky.")}
       </span>
       {stav === "vybrat" && (
         <button
@@ -250,7 +247,7 @@ export function NadLimitemPruh({
           onClick={onVybrat}
           style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer" }}
         >
-          Vybrat aktivní
+          {tr("Vybrat aktivní")}
         </button>
       )}
     </div>

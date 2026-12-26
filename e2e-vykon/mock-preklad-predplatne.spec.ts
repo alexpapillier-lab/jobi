@@ -148,7 +148,7 @@ prohlidka("predplatne-plati", { data: zakladniData, server, prevedeno: PREVEDENO
 });
 
 const zamceno = async (s: Scena) => { await s.page.reload(); await s.page.locator("h1").first().waitFor({ timeout: 20_000 }); await bezPohybu(s.page); await s.page.waitForTimeout(500); };
-prohlidka("konec-zkusebni", { data: () => { const d = zkusebni(-2)(); return d; }, server, bezPrihlaseni: true, prevedeno: "body", vlastni: ["vykon@jobi.test"], nejmene: 9 }, async (s) => {
+prohlidka("konec-zkusebni", { data: zkusebni(-2), server, bezPrihlaseni: true, prevedeno: "body", vlastni: ["vykon@jobi.test", "Opravna Růžek"], nejmene: 9 }, async (s) => {
   const { page, krok } = s;
   await prihlas(page);
   await page.locator("h1").first().waitFor({ timeout: 20_000 }); await page.waitForTimeout(700);

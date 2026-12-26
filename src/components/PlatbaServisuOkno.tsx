@@ -7,6 +7,9 @@ import { CopyButton } from "./CopyButton";
 import { Button } from "./ui";
 import { showToast } from "./Toast";
 import { useIsNarrow } from "../hooks/useIsNarrow";
+import { tr, trN } from "../i18n/preklad";
+import { datumText } from "../i18n/format";
+import { vetaServeru } from "../lib/vetyServeru";
 
 /**
  * Okno „Platba za Jobi“ s QR platbou pro vlastníka a adminy servisu, který
@@ -41,14 +44,14 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
 
   const iban = ibanZCislaUctu(platba.ucet);
   const qr = iban ? qrDataUrl(spaydPlatbyServisu(platba, iban), 180) : "";
-  const castka = `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 }).format(platba.castka)} Kč`;
+  const castka = `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 }).format(platba.castka)} Kč`; // bez-prekladu: měna
   const nahlasit = async () => {
     if (!supabase) return;
     setPosilam(true);
     const { error } = await (supabase as any).rpc("platba_nahlasit_zaplaceno", { p_service_id: serviceId });
     setPosilam(false);
-    if (error) { showToast(`Nepodařilo se uložit: ${error.message}`, "error"); return; }
-    showToast("Díky, platba je nahlášená.", "success");
+    if (error) { showToast(tr("Nepodařilo se uložit: {message}", { message: vetaServeru(error.message) }), "error"); return; }
+    showToast(tr("Díky, platba je nahlášená."), "success");
     setPlatba(null);
   };
   const zavrit = () => {
@@ -66,7 +69,7 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
   return (
     <div
       role="dialog"
-      aria-label="Platba za jobi"
+      aria-label={tr("Platba za jobi")}
       data-platba-servisu
       style={{
         position: "fixed", right: 16, bottom: uzke ? 84 : 16, zIndex: 4500, width: "min(380px, calc(100vw - 32px))", boxSizing: "border-box",
@@ -76,25 +79,25 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
         <div>
-          <div style={{ fontWeight: 900, fontSize: 16, color: "var(--text)" }}>Platba za jobi – {nazevObdobi(platba.obdobi)}</div>
+          <div style={{ fontWeight: 900, fontSize: 16, color: "var(--text)" }}>{tr("Platba za jobi – {obdobi}", { obdobi: nazevObdobi(platba.obdobi) })}</div>
           <div style={{ fontSize: 12, color: platba.dniPoSplatnosti > 3 ? "var(--danger, #c0392b)" : "var(--muted)", marginTop: 2 }}>
-            {platba.dniPoSplatnosti === 0 ? "Splatné dnes" : `Splatné ${new Date(`${platba.splatnost}T12:00:00`).toLocaleDateString("cs-CZ")} (${platba.dniPoSplatnosti} ${platba.dniPoSplatnosti === 1 ? "den" : platba.dniPoSplatnosti < 5 ? "dny" : "dní"} po splatnosti)`}
+            {platba.dniPoSplatnosti === 0 ? tr("Splatné dnes") : trN(platba.dniPoSplatnosti, "Splatné {datum} ({n} den po splatnosti)", "Splatné {datum} ({n} dny po splatnosti)", "Splatné {datum} ({n} dní po splatnosti)", { datum: datumText(new Date(`${platba.splatnost}T12:00:00`), { day: "numeric", month: "numeric", year: "numeric" }) })}
           </div>
         </div>
-        <button type="button" onClick={zavrit} aria-label="Zavřít" title="Zavřít – připomene se zítra" style={{ background: "transparent", border: "none", color: "var(--muted)", fontSize: 18, cursor: "pointer", lineHeight: 1 }}>✕</button>
+        <button type="button" onClick={zavrit} aria-label={tr("Zavřít")} title={tr("Zavřít – připomene se zítra")} style={{ background: "transparent", border: "none", color: "var(--muted)", fontSize: 18, cursor: "pointer", lineHeight: 1 }}>✕</button>
       </div>
       <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         {qr ? (
-          <img src={qr} alt="QR platba" width={136} height={136} style={{ background: "#fff", padding: 6, borderRadius: 8, border: "1px solid var(--border)", imageRendering: "pixelated" }} />
+          <img src={qr} alt={tr("QR platba")} width={136} height={136} style={{ background: "#fff", padding: 6, borderRadius: 8, border: "1px solid var(--border)", imageRendering: "pixelated" }} />
         ) : null}
         <div style={{ display: "grid", gap: 6, minWidth: 0, flex: 1 }}>
-          {radek("Částka", castka)}
-          {platba.ucet && radek("Účet", platba.ucet, platba.ucet)}
+          {radek(tr("Částka"), castka)}
+          {platba.ucet && radek(tr("Účet", undefined, "platba"), platba.ucet, platba.ucet)}
           {platba.vs && radek("VS", platba.vs, platba.vs)}
         </div>
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <Button size="sm" variant="primary" disabled={posilam} onClick={() => void nahlasit()}>{posilam ? "Ukládám…" : "Zaplaceno"}</Button>
+        <Button size="sm" variant="primary" disabled={posilam} onClick={() => void nahlasit()}>{posilam ? tr("Ukládám…") : tr("Zaplaceno")}</Button>
       </div>
     </div>
   );
