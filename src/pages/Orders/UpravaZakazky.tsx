@@ -3,6 +3,7 @@
  * a nabídkou změny zákazníka), zařízení, záruka, převzetí, termín.
  * Vyneseno z Orders.tsx beze změny obsahu; editedTicket drží kontejner.
  */
+import { zeptejSe } from "../../lib/potvrzeni";
 import { UpozorneniIco } from "../../components/UpozorneniIco";
 import { PoleCastky } from "../../components/ui/PoleCastky";
 import type React from "react";
@@ -326,9 +327,9 @@ export function UpravaZakazky({
                 <VyberTypuZarizeni
                   typy={typyZarizeni}
                   hodnota={typId}
-                  onZmena={(novy) => {
+                  onZmena={async (novy) => {
                     if (novy !== typId && Object.keys(hodnotyPoli).length > 0
-                      && !window.confirm(tr("Změnou typu se smažou vyplněné údaje zařízení. Pokračovat?"))) return;
+                      && !await zeptejSe(tr("Změnou typu se smažou vyplněné údaje zařízení. Pokračovat?"))) return;
                     setEditedTicket((p) => ({ ...p, deviceType: novy, deviceFields: {} }));
                   }}
                 />

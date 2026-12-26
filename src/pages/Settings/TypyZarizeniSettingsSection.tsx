@@ -34,6 +34,38 @@ const TYPY_POLI: Array<{ typ: TypPole; nazev: TextKPrekladu }> = [
   { typ: "ano_ne", nazev: trText("Ano / ne") },
 ];
 
+/**
+ * Tlačítko, které se po kliknutí změní v políčko na název. Systémové okno
+ * s políčkem (`window.prompt`) počítačová aplikace neumí a nic se nepřidalo.
+ */
+function PridatNazev({ tlacitko, popisek, zakaz, onPridat }: { tlacitko: string; popisek: string; zakaz: boolean; onPridat: (nazev: string) => void }) {
+  const [nazev, setNazev] = useState<string | null>(null);
+  if (nazev === null) return <Button size="sm" variant="soft" onClick={() => setNazev("")} disabled={zakaz}>{tlacitko}</Button>;
+  const pridat = () => {
+    if (!nazev.trim() || zakaz) return;
+    onPridat(nazev.trim());
+    setNazev(null);
+  };
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      <input
+        autoFocus
+        value={nazev}
+        onChange={(e) => setNazev(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); pridat(); }
+          else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setNazev(null); }
+        }}
+        placeholder={popisek}
+        aria-label={popisek}
+        style={{ flex: "1 1 220px", minWidth: 0 }}
+      />
+      <Button size="sm" variant="primary" onClick={pridat} disabled={zakaz || !nazev.trim()}>{tr("Přidat")}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setNazev(null)}>{tr("Zrušit")}</Button>
+    </div>
+  );
+}
+
 /** Id z názvu: bez diakritiky, malá písmena, podtržítka, unikátní v seznamu. */
 export function idZNazvu(nazev: string, obsazene: string[], zaklad = "pole"): string {
   const k = normalizujText(nazev).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || zaklad;
@@ -96,16 +128,12 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
     upravTyp(typId, { pole });
   };
 
-  const pridatTyp = () => {
-    const nazev = window.prompt(tr("Název typu zařízení (např. Kolo, Pračka, Hodinky)"))?.trim();
-    if (!nazev) return;
+  const pridatTyp = (nazev: string) => {
     const id = idZNazvu(nazev, typy.map((t) => t.id), "typ");
     void ulozit([...typy, { id, nazev, pole: [], skrytImei: true }]);
     setRozbaleny(id);
   };
-  const pridatPole = (t: TypZarizeni) => {
-    const nazev = window.prompt(tr("Název pole (např. Číslo rámu, Najeto, Chybový kód)"))?.trim();
-    if (!nazev) return;
+  const pridatPole = (t: TypZarizeni, nazev: string) => {
     const id = idZNazvu(nazev, t.pole.map((p) => p.id));
     upravTyp(t.id, { pole: [...t.pole, { id, nazev, typ: "text", viditelnost: { portal: false, zakazkovyList: true, protokol: true } }] });
   };
@@ -132,7 +160,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
             {tr("Typ určuje, na co se při příjmu ptát: vlastní pole (číslo rámu, chybový kód, motohodiny…), název sériového čísla a kontrolu po opravě. Typy ani pole se nemažou, jen archivují – staré zakázky si údaje ponechají.")}
           </div>
         </div>
-        <Button size="sm" variant="soft" onClick={pridatTyp} disabled={zakaz}>{tr("+ Typ zařízení")}</Button>
+        <PridatNazev tlacitko={tr("+ Typ zařízení")} popisek={tr("Název typu zařízení (např. Kolo, Pračka, Hodinky)")} zakaz={zakaz} onPridat={pridatTyp} />
       </div>
 
       {typy.length === 0 && nacteno && (
@@ -293,7 +321,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                     );
                   })}
                   <div>
-                    <Button size="sm" variant="soft" onClick={() => pridatPole(t)} disabled={zakaz}>{tr("+ Pole")}</Button>
+                    <PridatNazev tlacitko={tr("+ Pole")} popisek={tr("Název pole (např. Číslo rámu, Najeto, Chybový kód)")} zakaz={zakaz} onPridat={(nazev) => pridatPole(t, nazev)} />
                   </div>
                 </div>
               )}

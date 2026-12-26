@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { Card } from "../../lib/settingsUi";
@@ -138,13 +139,13 @@ export function FinanceJobiPanel() {
       const text = k.length
         ? k.map((n) => `• ${n.nazev}: ${kc(n.castka ?? 0)} (${datum(n.od)}–${datum(n.do)}), vystaví se ${datum(n.vystavitDne)}`).join("\n")
         : "Žádná faktura v nejbližších 14 dnech.";
-      if (!window.confirm(`Zapnout ostrou automatickou fakturaci?\n\nFaktury, e-maily zákazníkům a upomínky pak půjdou bez schvalování. Jen servisy se zapnutým „automat“ (interní a testovací nikdy).\n\nPrvní dávka (14 dní):\n${text}`)) return;
+      if (!await zeptejSe(`Zapnout ostrou automatickou fakturaci?\n\nFaktury, e-maily zákazníkům a upomínky pak půjdou bez schvalování. Jen servisy se zapnutým „automat“ (interní a testovací nikdy).\n\nPrvní dávka (14 dní):\n${text}`)) return;
     }
     await proved("automat", () => nastavitAutomat(r), `Automat: ${POPIS_AUTOMATU[r].split(" –")[0]}.`);
   };
 
   const overit = async (ano: boolean) => {
-    if (ano && !window.confirm("Potvrzujete, že údaje dodavatele (jméno, adresa, IČO, číslo účtu) a daňový režim „neplátce DPH“ jsou správné a ověřené? Bez toho nejde zapnout ostrý režim. Změna údajů potvrzení zruší.")) return;
+    if (ano && !await zeptejSe("Potvrzujete, že údaje dodavatele (jméno, adresa, IČO, číslo účtu) a daňový režim „neplátce DPH“ jsou správné a ověřené? Bez toho nejde zapnout ostrý režim. Změna údajů potvrzení zruší.")) return;
     await proved("overit", () => overitUdajeDodavatele(ano), ano ? "Údaje dodavatele potvrzeny." : "Potvrzení zrušeno, ostrý režim vypnut.");
   };
 
@@ -220,7 +221,7 @@ export function FinanceJobiPanel() {
     if (!jNahled || jNahled.klic !== jKlic) return;
     const nazev = servisy.find((s) => s.serviceId === jServis)?.nazev ?? "servis";
     const co = jZpusob === "samostatne" ? `Vystavit samostatnou fakturu ${kc(jNahled.castka)} pro ${nazev}? Vystavený doklad už nejde změnit.` : `Přidat ${kc(jNahled.castka)} na příští fakturu předplatného servisu ${nazev}?`;
-    if (!window.confirm(co)) return;
+    if (!await zeptejSe(co)) return;
     const ok = await proved("jvystav", async () => {
       const r = await vystavitJednorazove(jData) as { cislo?: string };
       showToast(r.cislo ? `Faktura ${r.cislo} vystavena. Odešlete ji v seznamu faktur (v ostrém režimu odejde sama).` : "Položky čekají na příští fakturu předplatného.", "success");
@@ -441,7 +442,7 @@ export function FinanceJobiPanel() {
                   <div key={j.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
                     <span style={{ flex: 1 }}>{j.nazev}: {j.polozka}{j.interniPoznamka ? <span style={male}> · {j.interniPoznamka}</span> : null}</span>
                     <b>{kc(j.castka)}</b>
-                    <button type="button" style={tl} disabled={prace !== null} onClick={() => { if (window.confirm(`Odebrat „${j.polozka}“ z fronty?`)) void proved(`jzrus:${j.id}`, () => zrusitJednorazove(j.id), "Položka odebrána."); }}>Odebrat</button>
+                    <button type="button" style={tl} disabled={prace !== null} onClick={async () => { if (await zeptejSe(`Odebrat „${j.polozka}“ z fronty?`)) void proved(`jzrus:${j.id}`, () => zrusitJednorazove(j.id), "Položka odebrána."); }}>Odebrat</button>
                   </div>
                 ))}
               </div>

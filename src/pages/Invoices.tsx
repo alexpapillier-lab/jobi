@@ -1,3 +1,4 @@
+import { zeptejSe } from "../lib/potvrzeni";
 import { chybaFunkce } from "../lib/edgeFunctionError";
 import { ulozPolozkyDokladu } from "../lib/ulozPolozkyDokladu";
 import { podminkyHledani } from "../lib/bezDiakritiky";
@@ -1606,7 +1607,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     setSending(true);
     try {
       const pdf = await pdfFakturyProEmail(detailInvoice);
-      if (!pdf.base64 && !window.confirm(`PDF faktury se nepodařilo vytvořit${pdf.duvod ? ` (${pdf.duvod})` : ""}. Odeslat e-mail bez přílohy?`)) return;
+      if (!pdf.base64 && !await zeptejSe(`PDF faktury se nepodařilo vytvořit${pdf.duvod ? ` (${pdf.duvod})` : ""}. Odeslat e-mail bez přílohy?`)) return;
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData?.session?.access_token;
       const { data, error } = await supabase.functions.invoke("invoice-send-email", {

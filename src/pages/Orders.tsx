@@ -1,3 +1,4 @@
+import { zeptejSe } from "../lib/potvrzeni";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { useStatuses } from "../state/StatusesStore";
@@ -887,8 +888,8 @@ export default function Orders({
    * Reklamace po záruce → placená oprava: příjem předvyplněný zákazníkem
    * a zařízením původní zakázky (z okna Vytvořit reklamaci).
    */
-  const zalozitPlacenouOpravu = (t: TicketEx): boolean => {
-    if (isDraftDirty(newDraft) && !window.confirm(tr("Máte rozepsanou novou zakázku. Nahradit ji údaji ze zakázky {code}?", { code: t.code ?? "" }))) return false;
+  const zalozitPlacenouOpravu = async (t: TicketEx): Promise<boolean> => {
+    if (isDraftDirty(newDraft) && !await zeptejSe(tr("Máte rozepsanou novou zakázku. Nahradit ji údaji ze zakázky {code}?", { code: t.code ?? "" }))) return false;
     setNewDraft((prev) => ({
       ...defaultDraft(),
       branchId: prev.branchId,
@@ -1489,10 +1490,10 @@ export default function Orders({
 
   /* Změna firmy (IČO) u zakázky nebo reklamace. Už vytištěné doklady a
      vystavená faktura zůstávají na původní firmu – proto potvrzení. */
-  const zmenFirmu = useCallback((druh: "zakazka" | "reklamace", id: string, firmaId: string | null) => {
+  const zmenFirmu = useCallback(async (druh: "zakazka" | "reklamace", id: string, firmaId: string | null) => {
     const nazev = firmaId ? (firmy.find((f) => f.id === firmaId)?.nazev ?? tr("vybraná firma")) : (nazevHlavniFirmy || tr("hlavní firma"));
     const maFakturu = druh === "zakazka" && !!invoiceIdByTicketId[id];
-    if (!window.confirm(druh !== "zakazka"
+    if (!await zeptejSe(druh !== "zakazka"
       ? tr("Převést reklamaci na firmu „{nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné, zůstává na původní firmu.", { nazev })
       : maFakturu
         ? tr("Převést zakázku na firmu „{nazev}“?\n\nNové doklady vyjdou na tuto firmu. Co už je vytištěné a vystavená faktura, zůstává na původní firmu.", { nazev })
@@ -1528,9 +1529,9 @@ export default function Orders({
   }, [firmy, nazevHlavniFirmy, invoiceIdByTicketId, cloudClaims, setCloudClaims, pravidlaFiremZapnuta]);
 
   /** Zpět na pravidla: server firmu přepočítá (i u zakázky s dokladem – je to výslovná volba). */
-  const firmaPodlePravidel = useCallback((id: string) => {
+  const firmaPodlePravidel = useCallback(async (id: string) => {
     const maFakturu = !!invoiceIdByTicketId[id];
-    if (!window.confirm(maFakturu
+    if (!await zeptejSe(maFakturu
       ? tr("Nechat firmu zakázky určit pravidla?\n\nPravidla firmu přepočítají a zakázka už nebude mít ručně vybranou firmu. Vystavená faktura zůstává na původní firmu.")
       : tr("Nechat firmu zakázky určit pravidla?\n\nPravidla firmu přepočítají a zakázka už nebude mít ručně vybranou firmu."))) return;
     void firmaZakazkyPodlePravidel(id).then((res) => {
@@ -3235,7 +3236,7 @@ export default function Orders({
           const t = (await zajistiPlnouZakazku(ticketId)) ?? cloudTickets.find((x) => x.id === ticketId);
           if (!t) return;
           // Místo reklamace placená oprava: rozepsaná reklamace se zahodí.
-          if (zalozitPlacenouOpravu(t)) novaReklamace.zrusitBezDotazu();
+          if (await zalozitPlacenouOpravu(t)) novaReklamace.zrusitBezDotazu();
         }}
       />
 

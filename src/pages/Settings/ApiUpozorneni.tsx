@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { useCallback, useEffect, useState } from "react";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "../../lib/supabaseClient";
 import { showToast } from "../../components/Toast";
@@ -98,7 +99,7 @@ export function ApiUpozorneni({ activeServiceId, webhook, log, onZmena }: {
 
   const noveTajemstvi = useCallback(async () => {
     if (!activeServiceId || !supabase) return;
-    if (!window.confirm("Vyměnit tajný klíč podpisu? Starý přestane platit hned – web musí dostat nový, jinak podpis neověří.")) return;
+    if (!await zeptejSe("Vyměnit tajný klíč podpisu? Starý přestane platit hned – web musí dostat nový, jinak podpis neověří.")) return;
     const { data, error } = await (supabase as any).rpc("api_webhook_nove_tajemstvi", { p_service_id: activeServiceId });
     if (error) { showToast(`Nepodařilo se: ${error.message}`, "error"); return; }
     setTajemstvi(String(data));
@@ -106,7 +107,7 @@ export function ApiUpozorneni({ activeServiceId, webhook, log, onZmena }: {
 
   const smaz = useCallback(async () => {
     if (!activeServiceId || !supabase) return;
-    if (!window.confirm("Smazat upozornění? Web se přestane dozvídat o změnách; nedoručené zprávy se zahodí.")) return;
+    if (!await zeptejSe("Smazat upozornění? Web se přestane dozvídat o změnách; nedoručené zprávy se zahodí.")) return;
     const { error } = await (supabase as any).rpc("api_webhook_smazat", { p_service_id: activeServiceId });
     if (error) { showToast(`Nepodařilo se: ${error.message}`, "error"); return; }
     setUrl("");

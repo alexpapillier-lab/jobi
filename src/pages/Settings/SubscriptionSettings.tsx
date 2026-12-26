@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Pill } from "../../components/ui";
 import { Card } from "../../lib/settingsUi";
@@ -146,7 +147,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
   }, [activeServiceId, tarif, volby, ukazatVyber]);
 
   const zrusit = async (zrusitTo: boolean) => {
-    if (zrusitTo && !window.confirm(`Zrušit předplatné? Platí do ${datum(zaplacenoDo)}, pak zůstane přístup jen ke čtení a exportu dat. Nic se nesmaže a předplatné můžete kdykoli obnovit.`)) return;
+    if (zrusitTo && !await zeptejSe(`Zrušit předplatné? Platí do ${datum(zaplacenoDo)}, pak zůstane přístup jen ke čtení a exportu dat. Nic se nesmaže a předplatné můžete kdykoli obnovit.`)) return;
     setBusy("zrusit");
     try {
       const r = await zrusitPredplatne(activeServiceId, zrusitTo);
