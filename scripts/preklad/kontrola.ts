@@ -39,8 +39,9 @@ export function kontrolaSlovniku(slovnik: Record<string, string>): string[] {
       const klic = klicSlovniku(j.cs, j.vyznam);
       if (!slovnik[klic] && !(j.vyznam && slovnik[klicSlovniku(j.cs)])) chyby.push(`${soubor}:${j.radek} chybí anglicky „${klic}“ – doplňte src/i18n/en.json`);
     }
-  for (const { soubor, jmeno } of sdileneKonstanty()) {
+  for (const { soubor, jmeno, vlastnost } of sdileneKonstanty()) {
     const vni = seberVse([soubor]).sbery.get(soubor)!.jednotky.filter((j) => {
+      if (vlastnost && !(ts.isPropertyAssignment(j.uzel.parent) && j.uzel.parent.name.getText() === vlastnost)) return false;
       for (let p: ts.Node | undefined = j.uzel; p; p = p.parent) if ((ts.isVariableDeclaration(p) || ts.isFunctionDeclaration(p)) && p.name?.getText() === jmeno) return true;
       return false;
     });

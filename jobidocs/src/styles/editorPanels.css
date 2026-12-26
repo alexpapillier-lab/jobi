@@ -160,14 +160,16 @@
 .icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
 .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger-text); }
 
-/* Výběr proměnné */
-.vp-root { position: relative; }
+/* Výběr proměnné – nabídka má šířku celého řádku, ne úzkého tlačítka, jinak ji okraj panelu uřízne. */
+.vp-root, .fr-row, .in-actions { position: relative; }
+.fr-row .vp-root, .in-actions .vp-root { position: static; }
 .vp-menu {
   position: absolute;
   z-index: 50;
   top: calc(100% + 4px);
   left: 0;
-  width: 320px;
+  right: 0;
+  max-width: 320px;
   max-height: 340px;
   overflow: auto;
   background: var(--panel);
@@ -176,7 +178,6 @@
   box-shadow: var(--shadow);
   padding: 6px;
 }
-.vp-menu.right { left: auto; right: 0; }
 .vp-search { margin-bottom: 6px; }
 .vp-group { font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 6px 2px; }
 .vp-item { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border: none; background: transparent; border-radius: 6px; font-size: var(--text-sm); color: var(--text); }

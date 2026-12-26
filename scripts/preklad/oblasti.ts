@@ -63,7 +63,7 @@ export const prectiSoubor = (soubor: string) => readFileSync(join(KOREN, soubor)
  * bez obalení, aplikace je překládá při zobrazení přes `trD` – kontrola proto
  * hlídá aspoň to, že mají anglický překlad.
  */
-export const sdileneKonstanty = () => (JSON.parse(prectiSoubor("scripts/preklad/sdilene.json")) as string[]).map((x) => { const [soubor, jmeno] = x.split("#"); return { soubor, jmeno }; });
+export const sdileneKonstanty = () => (JSON.parse(prectiSoubor("scripts/preklad/sdilene.json")) as string[]).map((x) => { const [soubor, konstanta] = x.split("#"), [jmeno, vlastnost] = konstanta.split("."); return { soubor, jmeno, vlastnost }; });
 
 /** Soubory, které už jsou převedené – hlídá je src/i18n/preklad.test.ts. */
 export function prevedeneSoubory(): string[] {

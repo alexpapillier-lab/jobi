@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { variableGroups } from "../../core/index";
+import { tr } from "../../../src/i18n/preklad";
+import { popisekJadra } from "./prekladDokumentu";
 
 /** Tlačítko „{{ }}“ s výběrem proměnné. */
-export function VariablePicker({ onPick, align = "left", label = "Vložit proměnnou" }: { onPick: (key: string) => void; align?: "left" | "right"; label?: string }) {
+export function VariablePicker({ onPick, label = tr("Vložit proměnnou") }: { onPick: (key: string) => void; label?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -17,7 +19,7 @@ export function VariablePicker({ onPick, align = "left", label = "Vložit promě
   }, [open]);
 
   const groups = variableGroups()
-    .map((g) => ({ ...g, items: g.items.filter((v) => !q || v.label.toLowerCase().includes(q.toLowerCase()) || v.key.includes(q.toLowerCase())) }))
+    .map((g) => ({ ...g, items: g.items.filter((v) => !q || v.label.toLowerCase().includes(q.toLowerCase()) || popisekJadra(v.label).toLowerCase().includes(q.toLowerCase()) || v.key.includes(q.toLowerCase())) }))
     .filter((g) => g.items.length > 0);
 
   return (
@@ -26,11 +28,11 @@ export function VariablePicker({ onPick, align = "left", label = "Vložit promě
         {"{{ }}"} {label}
       </button>
       {open && (
-        <div className={`vp-menu ${align}`}>
-          <input className="ui-input vp-search" placeholder="Hledat…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <div className="vp-menu">
+          <input className="ui-input vp-search" placeholder={tr("Hledat…")} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           {groups.map((g) => (
             <div key={g.group}>
-              <div className="vp-group">{g.group}</div>
+              <div className="vp-group">{popisekJadra(g.group)}</div>
               {g.items.map((v) => (
                 <button
                   key={v.key}
@@ -42,13 +44,13 @@ export function VariablePicker({ onPick, align = "left", label = "Vložit promě
                     setQ("");
                   }}
                 >
-                  <span>{v.label}</span>
+                  <span>{popisekJadra(v.label)}</span>
                   <code>{`{{${v.key}}}`}</code>
                 </button>
               ))}
             </div>
           ))}
-          {groups.length === 0 && <div className="vp-group">Nic nenalezeno</div>}
+          {groups.length === 0 && <div className="vp-group">{tr("Nic nenalezeno")}</div>}
         </div>
       )}
     </div>

@@ -3,92 +3,94 @@
  * nebo prvek slotu. Všechny vrací novou šablonu, původní nemění.
  */
 import { newId, VARIABLES, type Block, type BlockType, type FieldRow, type SlotItem, type SlotItemType, type SlotName, type Template } from "../../core/index";
+import { tr, trText } from "../../../src/i18n/preklad";
+import { popisekJadra } from "./prekladDokumentu";
 
 export const BLOCK_TYPE_LABELS: Record<BlockType, string> = {
-  fields: "Tabulka údajů",
-  items: "Položky / opravy",
-  text: "Text",
-  heading: "Nadpis",
-  divider: "Oddělovací čára",
-  spacer: "Mezera",
-  columns: "Dva sloupce",
-  signature: "Řádek na podpis",
-  photos: "Fotodokumentace",
-  warranty: "Záruka",
-  vatSummary: "Rekapitulace DPH",
-  payment: "Platební údaje",
+  fields: trText("Tabulka údajů"),
+  items: trText("Položky / opravy"),
+  text: trText("Text"),
+  heading: trText("Nadpis"),
+  divider: trText("Oddělovací čára"),
+  spacer: trText("Mezera"),
+  columns: trText("Dva sloupce"),
+  signature: trText("Řádek na podpis"),
+  photos: trText("Fotodokumentace"),
+  warranty: trText("Záruka"),
+  vatSummary: trText("Rekapitulace DPH"),
+  payment: trText("Platební údaje"),
 };
 
 export const BLOCK_TYPE_DESCRIPTIONS: Record<BlockType, string> = {
-  fields: "Štítek a hodnota v řádcích – číslo zakázky, zařízení, data…",
-  items: "Tabulka provedených oprav nebo fakturačních položek s celkem.",
-  text: "Libovolný text, může obsahovat proměnné {{…}} a tučné písmo.",
-  heading: "Velký nadpis oddílu.",
-  divider: "Tenká vodorovná linka.",
-  spacer: "Prázdné místo dané výšky.",
-  columns: "Dva bloky vedle sebe (např. dodavatel a odběratel).",
-  signature: "Čára s popiskem pro podpis, v toku dokumentu.",
-  photos: "Fotky ze zakázky, každá na vlastní straně nebo v mřížce.",
-  warranty: "Délka záruky a datum, do kdy platí.",
-  vatSummary: "Základ daně, DPH a celkem k úhradě.",
-  payment: "Číslo účtu, IBAN, VS a QR platba.",
+  fields: trText("Štítek a hodnota v řádcích – číslo zakázky, zařízení, data…"),
+  items: trText("Tabulka provedených oprav nebo fakturačních položek s celkem."),
+  text: trText("Libovolný text, může obsahovat proměnné {{…}} a tučné písmo."),
+  heading: trText("Velký nadpis oddílu."),
+  divider: trText("Tenká vodorovná linka."),
+  spacer: trText("Prázdné místo dané výšky."),
+  columns: trText("Dva bloky vedle sebe (např. dodavatel a odběratel)."),
+  signature: trText("Čára s popiskem pro podpis, v toku dokumentu."),
+  photos: trText("Fotky ze zakázky, každá na vlastní straně nebo v mřížce."),
+  warranty: trText("Délka záruky a datum, do kdy platí."),
+  vatSummary: trText("Základ daně, DPH a celkem k úhradě."),
+  payment: trText("Číslo účtu, IBAN, VS a QR platba."),
 };
 
 export const SLOT_ITEM_LABELS: Record<SlotItemType, string> = {
-  title: "Název dokumentu",
-  brand: "Název servisu a kontakty",
-  logo: "Logo",
-  stamp: "Razítko / podpis",
-  qr: "QR kód (hodnocení / stav zakázky)",
-  signature: "Řádek na podpis",
-  text: "Text",
-  contact: "Kontakt servisu (řádek)",
-  pageNumber: "Číslo strany",
+  title: trText("Název dokumentu"),
+  brand: trText("Název servisu a kontakty"),
+  logo: trText("Logo"),
+  stamp: trText("Razítko / podpis"),
+  qr: trText("QR kód (hodnocení / stav zakázky)"),
+  signature: trText("Řádek na podpis"),
+  text: trText("Text"),
+  contact: trText("Kontakt servisu (řádek)"),
+  pageNumber: trText("Číslo strany"),
 };
 
 export const SLOT_ITEM_DESCRIPTIONS: Record<SlotItemType, string> = {
-  title: "„Zakázkový list“ apod., v rámečku nebo bez.",
-  brand: "Velký název servisu a kontakty ve dvou sloupcích.",
-  logo: "Logo ze Značky.",
-  stamp: "Obrázek razítka ze Značky s čárou a popiskem.",
-  qr: "QR kód s odkazem na hodnocení ze Značky, nebo na stav zakázky online pro zákazníka.",
-  signature: "Čára s popiskem pro podpis.",
-  text: "Krátký text, může obsahovat proměnné.",
-  contact: "Název, telefon, e-mail a web servisu v jednom řádku.",
-  pageNumber: "„Strana 1 / 2“.",
+  title: trText("„Zakázkový list“ apod., v rámečku nebo bez."),
+  brand: trText("Velký název servisu a kontakty ve dvou sloupcích."),
+  logo: trText("Logo ze Značky."),
+  stamp: trText("Obrázek razítka ze Značky s čárou a popiskem."),
+  qr: trText("QR kód s odkazem na hodnocení ze Značky, nebo na stav zakázky online pro zákazníka."),
+  signature: trText("Čára s popiskem pro podpis."),
+  text: trText("Krátký text, může obsahovat proměnné."),
+  contact: trText("Název, telefon, e-mail a web servisu v jednom řádku."),
+  pageNumber: trText("„Strana 1 / 2“."),
 };
 
 export function blockLabel(b: Block): string {
   switch (b.type) {
     case "fields":
-      return b.title?.trim() || `Tabulka údajů (${b.rows.length})`;
+      return b.title?.trim() || tr("Tabulka údajů ({pocet})", { pocet: b.rows.length });
     case "items":
-      return b.title?.trim() || "Položky";
+      return b.title?.trim() || tr("Položky");
     case "text":
-      return b.title?.trim() || (b.content.trim() ? b.content.replace(/\s+/g, " ").slice(0, 32) + (b.content.length > 32 ? "…" : "") : "Text");
+      return b.title?.trim() || (b.content.trim() ? b.content.replace(/\s+/g, " ").slice(0, 32) + (b.content.length > 32 ? "…" : "") : tr("Text"));
     case "heading":
-      return b.text.trim() || "Nadpis";
+      return b.text.trim() || tr("Nadpis");
     case "signature":
-      return `Podpis: ${b.label}`;
+      return tr("Podpis: {label}", { label: b.label });
     case "spacer":
-      return `Mezera ${b.height} mm`;
+      return tr("Mezera {vyska} mm", { vyska: b.height });
     default:
-      return BLOCK_TYPE_LABELS[b.type];
+      return popisekJadra(BLOCK_TYPE_LABELS[b.type]);
   }
 }
 
 export function slotItemLabel(i: SlotItem): string {
   switch (i.type) {
     case "title":
-      return i.text?.trim() ? `Název: ${i.text}` : "Název dokumentu";
+      return i.text?.trim() ? tr("Název: {text}", { text: i.text }) : tr("Název dokumentu");
     case "signature":
-      return `Podpis: ${i.label}`;
+      return tr("Podpis: {label}", { label: i.label });
     case "stamp":
-      return `Razítko: ${i.label ?? ""}`.trim();
+      return tr("Razítko: {label}", { label: i.label ?? "" }).trim();
     case "text":
-      return i.content.trim() ? i.content.slice(0, 28) : "Text";
+      return i.content.trim() ? i.content.slice(0, 28) : tr("Text");
     default:
-      return SLOT_ITEM_LABELS[i.type];
+      return popisekJadra(SLOT_ITEM_LABELS[i.type]);
   }
 }
 
@@ -195,6 +197,7 @@ export function addToColumn(t: Template, columnsId: string, side: "left" | "righ
   return updateBlock(t, columnsId, (p) => (p.type === "columns" ? { ...p, [side]: [...p[side], block] } : p));
 }
 
+// bez-prekladu-od: obsah dokladu – tiskne se zákazníkovi česky
 export function createBlock(type: BlockType): Block {
   const id = newId();
   switch (type) {
@@ -224,6 +227,12 @@ export function createBlock(type: BlockType): Block {
       return { id, type, title: "Platební údaje", showQr: true, when: "notEmpty" };
   }
 }
+
+// bez-prekladu-do
+
+/** Nový prázdný řádek tabulky údajů. */
+// bez-prekladu: obsah dokladu – štítek se tiskne
+export const novyRadek = (): FieldRow => ({ id: newId("r"), label: "Štítek", value: "" });
 
 export function fieldRowFromVariable(key: string): FieldRow {
   const def = VARIABLES.find((v) => v.key === key);
@@ -272,6 +281,7 @@ export function addSlotItem(t: Template, slot: SlotName, item: SlotItem): Templa
   return { ...t, slots: { ...t.slots, [slot]: [...t.slots[slot], item] } };
 }
 
+// bez-prekladu-od: obsah dokladu – tiskne se zákazníkovi česky
 export function createSlotItem(type: SlotItemType): SlotItem {
   const id = newId("s");
   switch (type) {
@@ -295,6 +305,8 @@ export function createSlotItem(type: SlotItemType): SlotItem {
       return { id, type };
   }
 }
+
+// bez-prekladu-do
 
 // ---------------------------------------------------------------------------
 // Úpravy přímo v dokumentu
@@ -360,7 +372,7 @@ export function moveRow(t: Template, rowId: string, delta: number): Template {
 
 export function addRowAfter(t: Template, rowId: string, row?: FieldRow): { template: Template; rowId: string } {
   const loc = findRow(t, rowId);
-  const created = row ?? { id: newId("r"), label: "Štítek", value: "" };
+  const created = row ?? novyRadek();
   if (!loc) return { template: t, rowId: created.id };
   const template = updateBlock(t, loc.blockId, (b) => {
     if (b.type !== "fields") return b;

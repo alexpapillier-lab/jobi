@@ -1,4 +1,9 @@
 [
+  "jobidocs/core/defaults.ts#THEME_PRESETS",
+  "jobidocs/core/types.ts#DOC_TYPE_LABELS",
+  "jobidocs/core/types.ts#SLOT_LABELS",
+  "jobidocs/core/variables.ts#G",
+  "jobidocs/core/variables.ts#VARIABLES.label",
   "src/lib/napovedaOdkazy.ts#KAPITOLY",
   "src/lib/pruvodci.ts#KROKY_UVOD",
   "src/lib/pruvodci.ts#PRUVODCI",

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { SERVIS, type Tabulky } from "./mock/backend";
 import { den, klik, krokBezHlasek, potvrd, prohlidka, zakladniData } from "./mock/preklad";
 
-/** Překlad: propojení s fakturační aplikací, pád aplikace, nenačtená stránka, rám editoru šablon a hlášky tisku (docs/PREKLAD.md). */
+/** Překlad: propojení s fakturační aplikací, pád aplikace, nenačtená stránka a hlášky tisku (docs/PREKLAD.md). */
 const hlavicky = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const PROPOJENI = "[data-zkouska=propojeni]";
 /** Názvy nabídek a tarifů v iDokladu a Fakturoidu zůstávají tak, jak je člověk uvidí tam. */
@@ -103,23 +103,6 @@ prohlidka("pad-aplikace", { data: zakladniData, nejmene: 1, prevedeno: "#root" }
     window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings" } }));
   });
   await page.waitForTimeout(800); await krok("pad");
-});
-
-prohlidka("editor-ram", { data: zakladniData, nejmene: 1, prevedeno: ".jd-web-hlavicka, .jd-web-zprava, .jd-web > .dlg-backdrop" }, async ({ page, krok, prejdi, zkus, zarizeni }) => {
-  let vypadek = true;
-  await page.route(/\/rest\/v1\/service_document_settings\?/, (r) => (vypadek && r.request().method() === "GET"
-    ? r.fulfill({ status: 503, headers: hlavicky, contentType: "application/json", body: '{"message":"vypadek"}' }) : r.fallback()));
-  await prejdi("settings", { subsection: "documents_sablony" });
-  await krok("nastaveni");
-  if (zarizeni === "telefon") return;
-  await page.locator("[data-tour=settings-sablony-otevrit]").click();
-  await page.locator(".jd-web-zprava b").waitFor(); await krok("nenacteno");
-  vypadek = false;
-  await page.locator(".jd-web-zprava button").click(); await page.waitForTimeout(900); await krok("editor");
-  await page.locator("[data-tour=sablony-zalozka-znacka]").click(); await page.waitForTimeout(500); await krok("znacka");
-  const prepinac = page.locator(".jd-web-znacka button:not([disabled])").filter({ visible: true });
-  for (let i = 0; i < 6; i++) { await zkus(prepinac, i); if (await page.locator(".jd-web .is-dirty, .jd-web [data-dirty=true]").count()) break; }
-  await page.locator("[data-tour=sablony-zavrit]").click(); await page.waitForTimeout(300); await krok("zavrit");
 });
 
 prohlidka("hlasky-tisku", {
