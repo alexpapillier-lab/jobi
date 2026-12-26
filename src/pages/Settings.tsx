@@ -502,6 +502,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const [smsPhoneLoading, setSmsPhoneLoading] = useState(false);
   const [smsProvisionLoading, setSmsProvisionLoading] = useState(false);
   const [smsDisconnectLoading, setSmsDisconnectLoading] = useState(false);
+  const [smsOdpojit, setSmsOdpojit] = useState(false);
 
   useEffect(() => setUiCfg(safeLoadUIConfig()), []);
 
@@ -1427,14 +1428,30 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     <button
                       type="button"
                       disabled={smsDisconnectLoading}
-                      onClick={async () => {
-                        if (
-                          !confirm(
-                            tr("Odpojit SMS u tohoto servisu?\n\nTento servis přestane používat přiřazené číslo. Konverzace v jobi zůstanou. U jiných servisů se stejným sdíleným číslem nic nemění.")
-                          )
-                        ) {
-                          return;
-                        }
+                      onClick={() => setSmsOdpojit(true)}
+                      style={{
+                        padding: "10px 16px",
+                        borderRadius: 10,
+                        border: "1px solid var(--danger, #c62828)",
+                        background: "transparent",
+                        color: "var(--danger, #c62828)",
+                        fontWeight: 700,
+                        fontSize: "var(--text-sm)",
+                        cursor: smsDisconnectLoading ? "not-allowed" : "pointer",
+                        opacity: smsDisconnectLoading ? 0.6 : 1,
+                      }}
+                    >
+                      {smsDisconnectLoading ? tr("Odpojuji…") : tr("Odpojit SMS u tohoto servisu")}
+                    </button>
+                    <ConfirmDialog
+                      open={smsOdpojit}
+                      variant="danger"
+                      title={tr("Odpojit SMS u tohoto servisu?")}
+                      message={tr("Tento servis přestane používat přiřazené číslo. Konverzace v jobi zůstanou. U jiných servisů se stejným sdíleným číslem nic nemění.")}
+                      confirmLabel={tr("Odpojit SMS")}
+                      onCancel={() => setSmsOdpojit(false)}
+                      onConfirm={async () => {
+                        setSmsOdpojit(false);
                         const client = getTypedSupabaseClient();
                         if (!client || !activeServiceId) return;
                         setSmsDisconnectLoading(true);
@@ -1454,20 +1471,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                           setSmsDisconnectLoading(false);
                         }
                       }}
-                      style={{
-                        padding: "10px 16px",
-                        borderRadius: 10,
-                        border: "1px solid var(--danger, #c62828)",
-                        background: "transparent",
-                        color: "var(--danger, #c62828)",
-                        fontWeight: 700,
-                        fontSize: "var(--text-sm)",
-                        cursor: smsDisconnectLoading ? "not-allowed" : "pointer",
-                        opacity: smsDisconnectLoading ? 0.6 : 1,
-                      }}
-                    >
-                      {smsDisconnectLoading ? tr("Odpojuji…") : tr("Odpojit SMS u tohoto servisu")}
-                    </button>
+                    />
                   </div>
                 )}
               </>

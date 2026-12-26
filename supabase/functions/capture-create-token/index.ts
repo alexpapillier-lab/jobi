@@ -158,16 +158,19 @@ serve(async (req) => {
       // Servisní klíč obchází RLS, takže pobočku (i místo, kde zařízení leží)
       // je nutné ověřit tady – jinak člen omezený na pobočku nafotí zakázku
       // cizí pobočky (audit oprávnění, 4. kolo).
+      let chybaPobocky: unknown = null;
       const pobockaSmi = async (branchId: string | null) => {
-        const { data } = await svc.rpc("pobocka_povolena_pro", {
+        const { data, error } = await svc.rpc("pobocka_povolena_pro", {
           p_user_id: userId,
           p_service_id: ticket.service_id,
           p_branch_id: branchId,
         });
+        if (error) chybaPobocky = error;
         return data === true;
       };
       const povoleno = (await pobockaSmi(ticket.branch_id ?? null)) ||
         (!!ticket.location_branch_id && (await pobockaSmi(ticket.location_branch_id)));
+      if (!povoleno && chybaPobocky) return vypadek(chybaPobocky);
       if (!povoleno) {
         return new Response(
           JSON.stringify({ error: "Zakázka patří jiné pobočce" }),

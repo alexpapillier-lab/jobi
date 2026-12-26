@@ -87,7 +87,7 @@ function VyberZakazniku({ serviceId, ids, jmena, onZmena }: { serviceId: string;
   }, [hledat, serviceId]);
 
   return (
-    <div style={{ display: "grid", gap: 6 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {ids.map((id) => (
           <span key={id} className="ui-pill" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
@@ -218,9 +218,11 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
     return [...m.entries()].sort((a, b) => b[1].castka - a[1].castka);
   }, [odhad]);
 
-  const pole: React.CSSProperties = { width: "auto", minWidth: 0, padding: "6px 10px", fontSize: 13 };
-  const radekPodminky: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(90px, 110px) 1fr", gap: 8, alignItems: "start" };
-  const popisPodminky: React.CSSProperties = { color: "var(--muted)", fontSize: 12, fontWeight: 600, paddingTop: 4 };
+  const pole: React.CSSProperties = { width: "auto", minWidth: 0, maxWidth: "100%", padding: "6px 10px", fontSize: 13 };
+  // Na telefonu se popisek zalomí nad volby, na počítači stojí vlevo.
+  const radekPodminky: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: "4px 8px", alignItems: "flex-start" };
+  const obsahPodminky: React.CSSProperties = { flex: "1 1 260px", minWidth: 0 };
+  const popisPodminky: React.CSSProperties = { color: "var(--muted)", fontSize: 12, fontWeight: 600, paddingTop: 4, flex: "0 0 110px" };
 
   const vybraneZarizeni = (p: Pravidlo) => p.zarizeni.map((k) => trD(POPIS_ZARIZENI[k])).join(", ");
   const shrnuti = (p: Pravidlo): string => {
@@ -254,17 +256,17 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
       )}
 
       {stav === "ok" && (nastaveni || pravidla.length > 0) && (
-        <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, marginTop: 12 }}>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-end", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)" }}>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "var(--text)", cursor: "pointer" }}>
               <input type="checkbox" checked={nastaveni?.zapnuto ?? false} onChange={(e) => setNastaveni((n) => ({ platneOd: dnesVPraze(), vychoziFirmaId: null, ...n, zapnuto: e.target.checked }))} />
               {tr("Přiřazovat automaticky")}
             </label>
-            <div>
+            <div style={{ minWidth: 0, maxWidth: "100%" }}>
               <FieldLabel>{tr("Platí od")}</FieldLabel>
               <TextInput type="date" aria-label={tr("Pravidla platí od")} value={nastaveni?.platneOd ?? ""} onChange={(e) => setNastaveni((n) => ({ zapnuto: true, vychoziFirmaId: null, ...n, platneOd: e.target.value }))} style={pole} />
             </div>
-            <div>
+            <div style={{ minWidth: 0, maxWidth: "100%" }}>
               <FieldLabel>{tr("Když žádné pravidlo nesedí")}</FieldLabel>
               <select className="ui-input" aria-label={tr("Výchozí firma")} value={nastaveni?.vychoziFirmaId ?? ""} onChange={(e) => setNastaveni((n) => ({ zapnuto: true, platneOd: dnesVPraze(), ...n, vychoziFirmaId: e.target.value || null }))} style={pole}>
                 <option value="">{nazevHlavni || tr("Hlavní firma")}</option>
@@ -283,7 +285,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
             const o = odhadPravidla(p.id);
             const zakryva = bezPodminek(p) && p.aktivni && i < pravidla.length - 1;
             return (
-              <div key={p.id} data-testid="pravidlo-firmy" style={{ display: "grid", gap: 8, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", opacity: p.aktivni ? 1 : 0.6 }}>
+              <div key={p.id} data-testid="pravidlo-firmy" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", opacity: p.aktivni ? 1 : 0.6 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{ fontWeight: 700, color: "var(--muted)", minWidth: 22 }}>{i + 1}.</span>
                   <TextInput value={p.nazev} onChange={(e) => uprav(p.id, { nazev: e.target.value })} placeholder={tr("Název (nepovinné), např. Apple a B2B")} aria-label={tr("Název pravidla")} style={{ ...pole, flex: "1 1 200px" }} maxLength={120} />
@@ -300,14 +302,14 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
                 {isMulti && (
                   <div style={radekPodminky}>
                     <span style={popisPodminky}>{tr("Pobočka")}</span>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <div style={{ ...obsahPodminky, display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {branches.map((b) => <Prepinac key={b.id} zapnuto={p.pobocky.includes(b.id)} onClick={() => uprav(p.id, { pobocky: prepni(p.pobocky, b.id) })}>{b.name}</Prepinac>)}
                     </div>
                   </div>
                 )}
                 <div style={radekPodminky}>
                   <span style={popisPodminky}>{tr("Zákazník")}</span>
-                  <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ ...obsahPodminky, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
                     <VyberZakazniku serviceId={activeServiceId} ids={p.zakaznici} jmena={jmena}
                       onZmena={(ids, nova) => { setJmena((j) => ({ ...j, ...nova })); uprav(p.id, { zakaznici: ids }); }} />
                     <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text)", cursor: "pointer" }}>
@@ -318,7 +320,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
                 </div>
                 <div style={radekPodminky}>
                   <span style={popisPodminky}>{tr("Zařízení", undefined, "jedno")}</span>
-                  <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ ...obsahPodminky, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
                     {SKUPINY_VYBERU.map((s) => (
                       <div key={s.nazev} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                         {s.kody.map((k) => <Prepinac key={k} zapnuto={p.zarizeni.includes(k)} onClick={() => uprav(p.id, { zarizeni: prepni(p.zarizeni, k) })}>{trD(POPIS_ZARIZENI[k])}</Prepinac>)}
@@ -328,13 +330,13 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
                 </div>
                 <div style={radekPodminky}>
                   <span style={popisPodminky}>{tr("Předání", undefined, "způsob")}</span>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <div style={{ ...obsahPodminky, display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {DRUHY_PREDANI.map((d: DruhPredani) => <Prepinac key={d} zapnuto={p.predani.includes(d)} onClick={() => uprav(p.id, { predani: prepni(p.predani, d) })}>{trD(DRUH_PREDANI_LABELS[d])}</Prepinac>)}
                   </div>
                 </div>
                 <div style={radekPodminky}>
                   <span style={{ ...popisPodminky, color: "var(--text)" }}>{tr("→ Firma")}</span>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <div style={{ ...obsahPodminky, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                     <select className="ui-input" aria-label={tr("Firma pravidla")} value={p.firmaId ?? ""} onChange={(e) => uprav(p.id, { firmaId: e.target.value || null })} style={pole}>
                       <option value="">{nazevHlavni || tr("Hlavní firma")}</option>
                       {aktivniFirmy.map((f) => <option key={f.id} value={f.id}>{f.ico ? f.nazev : tr("{nazev} – bez IČO", { nazev: f.nazev })}</option>)}
