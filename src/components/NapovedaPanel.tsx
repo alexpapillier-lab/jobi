@@ -297,7 +297,7 @@ export function NapovedaPanel({
         />
       </div>
 
-      <div ref={seznamRef} style={{ overflowY: "auto", padding: 12, display: "grid", gap: 8, flex: 1, minHeight: 0 }}>
+      <div ref={seznamRef} style={{ overflowY: "auto", padding: 12, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, flex: 1, minHeight: 0 }}>
         {hleda && vysledky.length === 0 && clanky.length === 0 && (
           <div style={{ fontSize: 13, color: "var(--muted)", padding: "6px 2px", display: "grid", gap: 8 }}>
             <span>{tr("Nic nenalezeno. Zkuste jiné slovo – třeba „tisk“, „sleva“ nebo „pozvat“.")}</span>

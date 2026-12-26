@@ -762,10 +762,10 @@ export const PRUVODCI: Pruvodce[] = [
     dostupny: (k) => k.admin,
     kroky: [
       { ...ns("company", "service_subscription"), title: "K čemu to je", description: "Tady vidíte, jaký tarif a moduly máte, do kdy běží zkušební období a kdy je další platba.", selector: sel("settings-sub-service_subscription"), icon: "settings" },
-      { ...ns("company", "service_subscription"), title: "Zkontrolujte, co máte", description: "Nahoře je stav předplatného a datum, pod ním pobočky, SMS a moduly s fajfkou u zapnutých. S předplatným tu je tlačítko Karta, faktury a zrušení.", selector: sel("predplatne-stav"), icon: "settings" },
-      { ...ns("company", "service_subscription"), title: "Vyberte tarif", description: "Zvolte Platit měsíčně nebo ročně a klikněte na tarif; pod ním případně přidejte pobočky navíc.", selector: sel("predplatne-tarif"), icon: "settings" },
-      { ...ns("company", "service_subscription"), title: "Klikněte na Pokračovat s tarifem", description: "Otevře se platební brána, kde kartu zadáte sami – aplikace ji nevidí.", selector: sel("predplatne-pokracovat"), icon: "settings" },
-      { ...ns("company", "service_subscription"), title: "Hotovo", description: "Po zaplacení se tarif a moduly zapnou samy a nové funkce vám aplikace oznámí po přihlášení.", selector: sel("predplatne-moduly"), icon: "settings" },
+      { ...ns("company", "service_subscription"), title: "Zkontrolujte, co máte", description: "Nahoře je stav předplatného a datum, pod ním pobočky, SMS a moduly s fajfkou u zapnutých. S předplatným tu jsou i tlačítka Změnit tarif a Zrušit předplatné.", selector: sel("predplatne-stav"), icon: "settings" },
+      { ...ns("company", "service_subscription"), title: "Vyberte tarif", description: "Zvolte měsíční nebo roční platbu a klikněte na tarif; pod ním případně přidejte pobočky, doplňky a SMS. Hned vidíte, kolik budete platit.", selector: sel("predplatne-tarif"), icon: "settings" },
+      { ...ns("company", "service_subscription"), title: "Vyplňte e-mail a objednejte", description: "Zadejte e-mail pro faktury a potvrďte tlačítkem dole. Objednávka je závazná; platí se fakturou převodem s QR platbou, kterou vám pošleme e-mailem.", selector: sel("predplatne-pokracovat"), icon: "settings" },
+      { ...ns("company", "service_subscription"), title: "Hotovo", description: "Po zaplacení faktury se tarif a moduly zapnou samy a nové funkce vám aplikace oznámí po přihlášení. Faktury za jobi si tu stáhnete jako PDF.", selector: sel("predplatne-moduly"), icon: "settings" },
     ],
   },
   {
