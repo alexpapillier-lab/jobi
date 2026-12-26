@@ -7,6 +7,8 @@ import { nastaveniFormulare, type NastaveniFormulare } from "../../../supabase/f
 import { otevriNastaveni } from "../../lib/adresaServisu";
 import { VEREJNE_API, kodCeniku, kodFormulare, kodRezervace } from "../../lib/webKody";
 import { HlavickaKarty, KodKeZkopirovani, Stav, Tlacitko, stylChyba, stylKod, stylPopis } from "./apiNastaveniUi";
+import { tr } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
 
 export type Rezim = "hidden" | "boolean" | "exact";
 
@@ -29,8 +31,8 @@ export function ApiNaWeb(p: {
 }) {
   const bezAdresy = !p.slug && (
     <div role="alert" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: stylChyba }}>
-      Kód bude fungovat až s adresou servisu.
-      <Tlacitko onClick={p.onNastavitAdresu}>Nastavit adresu</Tlacitko>
+      {tr("Kód bude fungovat až s adresou servisu.")}
+      <Tlacitko onClick={p.onNastavitAdresu}>{tr("Nastavit adresu")}</Tlacitko>
     </div>
   );
   const rezervaceZapnute = ((p.config?.rezervace as { zapnuto?: boolean } | undefined)?.zapnuto) === true;
@@ -39,20 +41,20 @@ export function ApiNaWeb(p: {
     <>
       {p.maFormular
         ? <FormularObjednavky activeServiceId={p.activeServiceId} slug={p.slug} config={p.config} onConfig={p.onConfig} bezAdresy={bezAdresy} />
-        : <MimoTarif nazev="Formulář objednávky opravy" popis="Zákazník na vašem webu vyplní zařízení a závadu, objednávka přistane v Zakázkách." />}
+        : <MimoTarif nazev={tr("Formulář objednávky opravy")} popis={tr("Zákazník na vašem webu vyplní zařízení a závadu, objednávka přistane v Zakázkách.")} />}
 
       <Card>
         <div data-tour="api-rezervace">
           <HlavickaKarty
-            title="Online rezervace termínu"
-            description="Zákazník si na webu vybere opravu a volný termín, rezervace přijde do Kalendáře."
-            right={rezervaceZapnute ? <Stav druh="ok">Zapnuto</Stav> : <Stav druh="vypnuto">Nenastaveno</Stav>}
+            title={tr("Online rezervace termínu")}
+            description={tr("Zákazník si na webu vybere opravu a volný termín, rezervace přijde do Kalendáře.")}
+            right={rezervaceZapnute ? <Stav druh="ok">{tr("Zapnuto")}</Stav> : <Stav druh="vypnuto">{tr("Nenastaveno")}</Stav>}
           />
           <p style={stylPopis}>
-            Otevírací dobu, připomínky a zavřené dny nastavíte v Komunikace se zákazníkem → Online rezervace.
+            {tr("Otevírací dobu, připomínky a zavřené dny nastavíte v Komunikace se zákazníkem → Online rezervace.")}
           </p>
           <div style={{ marginBottom: rezervaceZapnute ? 12 : 0 }}>
-            <Tlacitko onClick={() => otevriNastaveni("orders_rezervace")}>{rezervaceZapnute ? "Upravit rezervace" : "Nastavit rezervace"}</Tlacitko>
+            <Tlacitko onClick={() => otevriNastaveni("orders_rezervace")}>{rezervaceZapnute ? tr("Upravit rezervace") : tr("Nastavit rezervace")}</Tlacitko>
           </div>
           {rezervaceZapnute && (p.slug ? <KodKeZkopirovani kod={kodRezervace(p.slug)} /> : bezAdresy)}
         </div>
@@ -60,7 +62,7 @@ export function ApiNaWeb(p: {
 
       {p.maCenik
         ? <CenikNaWeb slug={p.slug} bezAdresy={bezAdresy} />
-        : <MimoTarif nazev="Ceník oprav na web" popis="Tabulka cen podle typu zařízení a modelu, která se na webu aktualizuje sama." />}
+        : <MimoTarif nazev={tr("Ceník oprav na web")} popis={tr("Tabulka cen podle typu zařízení a modelu, která se na webu aktualizuje sama.")} />}
 
       <SkladNaWeb activeServiceId={p.activeServiceId} slug={p.slug} maSklad={p.maSklad} rezim={p.rezim} onRezim={p.onRezim} bezAdresy={bezAdresy} />
     </>
@@ -70,8 +72,8 @@ export function ApiNaWeb(p: {
 function MimoTarif({ nazev, popis }: { nazev: string; popis: string }) {
   return (
     <Card>
-      <HlavickaKarty title={nazev} description={popis} right={<Stav druh="vypnuto">Není ve vašem tarifu</Stav>} />
-      <Tlacitko onClick={() => otevriNastaveni("service_subscription")}>Předplatné</Tlacitko>
+      <HlavickaKarty title={nazev} description={popis} right={<Stav druh="vypnuto">{tr("Není ve vašem tarifu")}</Stav>} />
+      <Tlacitko onClick={() => otevriNastaveni("service_subscription")}>{tr("Předplatné")}</Tlacitko>
     </Card>
   );
 }
@@ -92,13 +94,13 @@ function FormularObjednavky({ activeServiceId, slug, config, onConfig, bezAdresy
   const ulozFormular = useCallback(async (dalsi: NastaveniFormulare) => {
     if (!activeServiceId || !config) return;
     if (dalsi.podminkyUrl && !/^https:\/\/\S+$/i.test(dalsi.podminkyUrl)) {
-      showToast("Odkaz na podmínky musí začínat https://", "error");
+      showToast(tr("Odkaz na podmínky musí začínat https://"), "error");
       return;
     }
     setFormular(dalsi);
     const objednavky = (config.objednavky as Record<string, unknown> | undefined) ?? {};
     const r = await mergeServiceConfig(activeServiceId, { objednavky: { ...objednavky, formular: dalsi } } as never);
-    if (r.error) { showToast(`Nastavení formuláře se nepodařilo uložit: ${r.error}`, "error"); return; }
+    if (r.error) { showToast(tr("Nastavení formuláře se nepodařilo uložit: {error}", { error: r.error }), "error"); return; }
     onConfig({ ...config, objednavky: { ...objednavky, formular: dalsi } });
   }, [activeServiceId, config, onConfig]);
 
@@ -106,32 +108,32 @@ function FormularObjednavky({ activeServiceId, slug, config, onConfig, bezAdresy
     <Card>
       <div data-tour="api-objednavky-formular">
         <HlavickaKarty
-          title="Formulář objednávky opravy"
-          description={<>Zákazník na vašem webu vyplní zařízení (s výběrem z vašeho ceníku), závadu a jestli zařízení přinese, nebo pošle. Objednávka přistane v <strong style={{ color: "var(--text)" }}>Zakázkách → Příchozí objednávky</strong>; po doručení z ní jedním klikem založíte zakázku.</>}
-          right={formular ? (formular.zapnuto ? <Stav druh="ok">Zapnuto</Stav> : <Stav druh="vypnuto">Vypnuto</Stav>) : null}
+          title={tr("Formulář objednávky opravy")}
+          description={<Tr t="Zákazník na vašem webu vyplní zařízení (s výběrem z vašeho ceníku), závadu a jestli zařízení přinese, nebo pošle. Objednávka přistane v <strong>Zakázkách → Příchozí objednávky</strong>; po doručení z ní jedním klikem založíte zakázku." strong={(o) => <strong style={{ color: "var(--text)" }}>{o}</strong>} />}
+          right={formular ? (formular.zapnuto ? <Stav druh="ok">{tr("Zapnuto")}</Stav> : <Stav druh="vypnuto">{tr("Vypnuto")}</Stav>) : null}
         />
         {!formular ? (
-          <p style={{ ...stylPopis, color: stylChyba }}>Nastavení formuláře se nepodařilo načíst – měnit ho teď nejde.</p>
+          <p style={{ ...stylPopis, color: stylChyba }}>{tr("Nastavení formuláře se nepodařilo načíst – měnit ho teď nejde.")}</p>
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
             <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
               <Switch checked={formular.zapnuto} onChange={(e) => void ulozFormular({ ...formular, zapnuto: e.target.checked })} />
-              <span style={{ color: "var(--text)", fontWeight: 700 }}>Formulář je zapnutý</span>
+              <span style={{ color: "var(--text)", fontWeight: 700 }}>{tr("Formulář je zapnutý")}</span>
             </label>
             {formular.zapnuto && (
               <>
                 <div style={{ display: "grid", gap: 8 }}>
                   <textarea className="ui-input"
-                    aria-label="Úvodní text nad formulářem"
-                    placeholder="Úvodní text nad formulářem (nepovinné)"
+                    aria-label={tr("Úvodní text nad formulářem")}
+                    placeholder={tr("Úvodní text nad formulářem (nepovinné)")}
                     defaultValue={formular.uvod}
                     maxLength={400}
                     onBlur={(e) => { if (e.target.value.trim() !== formular.uvod) void ulozFormular({ ...formular, uvod: e.target.value.trim() }); }}
                     style={{ minHeight: 60, fontFamily: "inherit" }}
                   />
                   <input className="ui-input"
-                    aria-label="Odkaz na obchodní podmínky"
-                    placeholder="Odkaz na obchodní podmínky (https://…, nepovinné)"
+                    aria-label={tr("Odkaz na obchodní podmínky")}
+                    placeholder={tr("Odkaz na obchodní podmínky (https://…, nepovinné)")}
                     defaultValue={formular.podminkyUrl ?? ""}
                     maxLength={500}
                     onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== formular.podminkyUrl) void ulozFormular({ ...formular, podminkyUrl: v }); }}
@@ -139,14 +141,14 @@ function FormularObjednavky({ activeServiceId, slug, config, onConfig, bezAdresy
                   <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, cursor: "pointer" }}>
                     <Switch checked={formular.potvrzeni} onChange={(e) => void ulozFormular({ ...formular, potvrzeni: e.target.checked })} />
                     <span>
-                      <span style={{ color: "var(--text)", fontWeight: 700 }}>Poslat zákazníkovi potvrzení e-mailem</span>
+                      <span style={{ color: "var(--text)", fontWeight: 700 }}>{tr("Poslat zákazníkovi potvrzení e-mailem")}</span>
                       <span style={{ ...stylPopis, display: "block", margin: "2px 0 0" }}>
-                        Když zákazník vyplní e-mail, přijde mu číslo objednávky, oprava z ceníku a váš kontakt. Text, který do formuláře napsal, v e-mailu není.
+                        {tr("Když zákazník vyplní e-mail, přijde mu číslo objednávky, oprava z ceníku a váš kontakt. Text, který do formuláře napsal, v e-mailu není.")}
                       </span>
                     </span>
                   </label>
                   <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
-                    <label htmlFor="formular-akcent" style={{ color: "var(--text)" }}>Barva tlačítek</label>
+                    <label htmlFor="formular-akcent" style={{ color: "var(--text)" }}>{tr("Barva tlačítek")}</label>
                     <input id="formular-akcent" type="color"
                       value={formular.akcent ?? "#0e7c86"}
                       onChange={(e) => {
@@ -158,17 +160,16 @@ function FormularObjednavky({ activeServiceId, slug, config, onConfig, bezAdresy
                       }}
                       style={{ width: 44, height: 30, padding: 0, border: "1px solid var(--border)", borderRadius: 6, background: "transparent", cursor: "pointer" }}
                     />
-                    {formular.akcent && <Tlacitko onClick={() => void ulozFormular({ ...formular, akcent: null })}>Výchozí</Tlacitko>}
-                    <span style={{ ...stylPopis, margin: 0 }}>Písmo i světlý/tmavý vzhled se přizpůsobí samy.</span>
+                    {formular.akcent && <Tlacitko onClick={() => void ulozFormular({ ...formular, akcent: null })}>{tr("Výchozí")}</Tlacitko>}
+                    <span style={{ ...stylPopis, margin: 0 }}>{tr("Písmo i světlý/tmavý vzhled se přizpůsobí samy.")}</span>
                   </div>
                 </div>
                 {slug ? (
                   <>
-                    <div style={{ fontSize: 13, color: "var(--muted)" }}>Zkopírujte kód a vložte ho na stránku webu, kde má formulář být:</div>
+                    <div style={{ fontSize: 13, color: "var(--muted)" }}>{tr("Zkopírujte kód a vložte ho na stránku webu, kde má formulář být:")}</div>
                     <KodKeZkopirovani kod={kodFormulare(slug)} />
                     <p style={{ ...stylPopis, margin: 0 }}>
-                      Máte na stejné stránce i ceník z jobi? Tlačítko Objednat u opravy v ceníku formulář rovnou předvyplní.
-                      Zaškrtnutý souhlas s podmínkami se uloží jako elektronické odsouhlasení a vytiskne se na zakázkovém listu.
+                      {tr("Máte na stejné stránce i ceník z jobi? Tlačítko Objednat u opravy v ceníku formulář rovnou předvyplní. Zaškrtnutý souhlas s podmínkami se uloží jako elektronické odsouhlasení a vytiskne se na zakázkovém listu.")}
                     </p>
                   </>
                 ) : bezAdresy}
@@ -204,14 +205,14 @@ function useVyzkouset() {
   return { test, testuji, vyzkousej };
 }
 
-export function VysledekZkousky({ test, co }: { test: { stav: number; telo: string; zCache: boolean } | null; co: string }) {
+export function VysledekZkousky({ test, co }: { test: { stav: number; telo: string; zCache: boolean } | null; co: "cenik" | "sklad" }) {
   if (!test) return null;
   return (
     <div style={{ marginTop: 10 }}>
       <div style={{ fontSize: 12, color: test.stav === 200 ? "var(--accent)" : stylChyba, marginBottom: 4 }}>
-        Odpověď {test.stav}
-        {test.stav === 404 && ` – servis s touhle adresou nemá zapnutý ${co}, nebo adresa nesedí`}
-        {test.zCache && " – z mezipaměti, změny z posledních minut v ní ještě nemusí být"}
+        {tr("Odpověď {stav}", { stav: test.stav })}
+        {test.stav === 404 && ` – ${co === "cenik" ? tr("servis s touhle adresou nemá zapnutý ceník, nebo adresa nesedí") : tr("servis s touhle adresou nemá zapnutý modul skladu, nebo adresa nesedí")}`}
+        {test.zCache && ` – ${tr("z mezipaměti, změny z posledních minut v ní ještě nemusí být")}`}
       </div>
       <pre style={{ ...stylKod, maxHeight: 220, overflowY: "auto" }}>{test.telo}</pre>
     </div>
@@ -225,29 +226,27 @@ function CenikNaWeb({ slug, bezAdresy }: { slug: string | null; bezAdresy: React
     <Card>
       <div data-tour="api-cenik">
         <HlavickaKarty
-          title="Ceník oprav na web"
-          description="Zákazník vybere typ zařízení a model a uvidí opravy s cenou a dobou opravy. Když změníte cenu v jobi, na webu se změní do 5 minut."
-          right={slug ? <Stav druh="ok">Zapnuto</Stav> : <Stav druh="pozor">Chybí adresa servisu</Stav>}
+          title={tr("Ceník oprav na web")}
+          description={tr("Zákazník vybere typ zařízení a model a uvidí opravy s cenou a dobou opravy. Když změníte cenu v jobi, na webu se změní do 5 minut.")}
+          right={slug ? <Stav druh="ok">{tr("Zapnuto")}</Stav> : <Stav druh="pozor">{tr("Chybí adresa servisu")}</Stav>}
         />
         {slug && adresa ? (
           <>
-            <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>Vložte na web tam, kde má ceník být:</div>
+            <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{tr("Vložte na web tam, kde má ceník být:")}</div>
             <KodKeZkopirovani
               kod={kodCeniku(slug)}
-              dalsi={<Tlacitko onClick={() => void vyzkousej(adresa)} disabled={testuji}>{testuji ? "Zkouším…" : "Vyzkoušet"}</Tlacitko>}
+              dalsi={<Tlacitko onClick={() => void vyzkousej(adresa)} disabled={testuji}>{testuji ? tr("Zkouším…") : tr("Vyzkoušet")}</Tlacitko>}
             />
-            <VysledekZkousky test={test} co="ceník" />
+            <VysledekZkousky test={test} co="cenik" />
           </>
         ) : bezAdresy}
         <div style={{ marginTop: 10 }}>
-          <Advanced label="Co se na web dostane a co ne">
+          <Advanced label={tr("Co se na web dostane a co ne")}>
             <p style={{ ...stylPopis, marginTop: 8 }}>
-              Ven jde: typy zařízení, značky, modely, opravy, cena (s DPH i bez DPH podle nastavení ve Fakturaci a DPH)
-              a odhad délky opravy. Nikdy: náklady na opravu (vaše marže), interní poznámky a skryté položky.
+              {tr("Ven jde: typy zařízení, značky, modely, opravy, cena (s DPH i bez DPH podle nastavení ve Fakturaci a DPH) a odhad délky opravy. Nikdy: náklady na opravu (vaše marže), interní poznámky a skryté položky.")}
             </p>
             <p style={{ ...stylPopis, margin: 0 }}>
-              U každé značky, kategorie, modelu i opravy jde v Zařízeních zvlášť určit, jestli se posílá ven.
-              Skrytá značka skryje i všechno pod sebou.
+              {tr("U každé značky, kategorie, modelu i opravy jde v Zařízeních zvlášť určit, jestli se posílá ven. Skrytá značka skryje i všechno pod sebou.")}
             </p>
           </Advanced>
         </div>
@@ -279,17 +278,17 @@ function SkladNaWeb({ activeServiceId, slug, maSklad, rezim, onRezim, bezAdresy 
       .select("id");
     if (error || !zmenene?.length) {
       onRezim(puvodni);
-      showToast(error ? "Režim se nepodařilo uložit: " + error.message : "Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení.", "error");
+      showToast(error ? tr("Režim se nepodařilo uložit: ") + error.message : tr("Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení."), "error");
     } else {
-      showToast("Uloženo", "success");
+      showToast(tr("Uloženo"), "success");
     }
   };
 
   if (!maSklad) {
     return (
       <Card>
-        <HlavickaKarty title="Sklad na web / do e-shopu" description="Produkty a příslušenství s cenou a dostupností." right={<Stav druh="vypnuto">Součást doplňku API</Stav>} />
-        <Tlacitko onClick={() => otevriNastaveni("service_subscription")}>Předplatné</Tlacitko>
+        <HlavickaKarty title={tr("Sklad na web / do e-shopu")} description={tr("Produkty a příslušenství s cenou a dostupností.")} right={<Stav druh="vypnuto">{tr("Součást doplňku API")}</Stav>} />
+        <Tlacitko onClick={() => otevriNastaveni("service_subscription")}>{tr("Předplatné")}</Tlacitko>
       </Card>
     );
   }
@@ -298,16 +297,16 @@ function SkladNaWeb({ activeServiceId, slug, maSklad, rezim, onRezim, bezAdresy 
     <Card>
       <div data-tour="api-sklad">
         <HlavickaKarty
-          title="Sklad na web / do e-shopu"
-          description="Produkty a příslušenství s cenou a dostupností. Načítá ho váš web nebo e-shop – kód pro vložení pro sklad není, potřebuje programátora."
-          right={<Stav druh="ok">Zapnuto</Stav>}
+          title={tr("Sklad na web / do e-shopu")}
+          description={tr("Produkty a příslušenství s cenou a dostupností. Načítá ho váš web nebo e-shop – kód pro vložení pro sklad není, potřebuje programátora.")}
+          right={<Stav druh="ok">{tr("Zapnuto")}</Stav>}
         />
-        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>Kolik o skladu prozradit</div>
-        <div role="radiogroup" aria-label="Kolik o skladu prozradit" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8, marginBottom: 12 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>{tr("Kolik o skladu prozradit")}</div>
+        <div role="radiogroup" aria-label={tr("Kolik o skladu prozradit")} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8, marginBottom: 12 }}>
           {([
-            ["boolean", "Skladem / není skladem", "Web se dozví jen to, jestli položku máte. Doporučeno."],
-            ["exact", "Přesný počet kusů", "Konkurence uvidí, co a kolik máte."],
-            ["hidden", "Dostupnost neposílat", "Ceny a popisy ano, dostupnost ne."],
+            ["boolean", tr("Skladem / není skladem"), tr("Web se dozví jen to, jestli položku máte. Doporučeno.")],
+            ["exact", tr("Přesný počet kusů"), tr("Konkurence uvidí, co a kolik máte.")],
+            ["hidden", tr("Dostupnost neposílat"), tr("Ceny a popisy ano, dostupnost ne.")],
           ] as [Rezim, string, string][]).map(([hodnota, nazev, vysvetleni]) => (
             <label
               key={hodnota}
@@ -328,21 +327,19 @@ function SkladNaWeb({ activeServiceId, slug, maSklad, rezim, onRezim, bezAdresy 
         </div>
         {slug && adresa ? (
           <>
-            <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>Adresa pro programátora (bez klíče, jen to, co jste nechali zobrazit):</div>
+            <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{tr("Adresa pro programátora (bez klíče, jen to, co jste nechali zobrazit):")}</div>
             <KodKeZkopirovani
               kod={adresa}
-              popisek="Kopírovat adresu"
-              dalsi={<Tlacitko onClick={() => void vyzkousej(adresa)} disabled={testuji}>{testuji ? "Zkouším…" : "Vyzkoušet"}</Tlacitko>}
+              popisek={tr("Kopírovat adresu")}
+              dalsi={<Tlacitko onClick={() => void vyzkousej(adresa)} disabled={testuji}>{testuji ? tr("Zkouším…") : tr("Vyzkoušet")}</Tlacitko>}
             />
-            <VysledekZkousky test={test} co="modul skladu" />
+            <VysledekZkousky test={test} co="sklad" />
           </>
         ) : bezAdresy}
         <div style={{ marginTop: 10 }}>
-          <Advanced label="Co se na web dostane a co ne">
+          <Advanced label={tr("Co se na web dostane a co ne")}>
             <p style={{ ...stylPopis, marginTop: 8 }}>
-              Kategorie a produkty – název, popis, katalogové číslo, obrázek a cena (s DPH i bez DPH). Podle volby výše
-              i dostupnost. Nikdy: počty kusů (pokud nezvolíte přesný počet), nákupní ceny, vazby produktů na opravy
-              a skryté položky – skrytí přepínáte ve Skladu štítkem u položky.
+              {tr("Kategorie a produkty – název, popis, katalogové číslo, obrázek a cena (s DPH i bez DPH). Podle volby výše i dostupnost. Nikdy: počty kusů (pokud nezvolíte přesný počet), nákupní ceny, vazby produktů na opravy a skryté položky – skrytí přepínáte ve Skladu štítkem u položky.")}
             </p>
           </Advanced>
         </div>

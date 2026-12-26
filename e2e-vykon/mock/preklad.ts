@@ -144,6 +144,8 @@ export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Pro
         }));
         await n.server?.(page, data);
         await page.addInitScript(([v, j, app]) => {
+          // Rám s náhledem webu servisu je uzavřený a úložiště nemá.
+          if (window !== window.top) return;
           localStorage.setItem("jobsheet_vzhled_v1", v as string);
           localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: v, novyVzhled: v === "novy", ...(app as object) } }));
           if (j !== "cs") localStorage.setItem("jobi_jazyk_v1", j as string);

@@ -1,5 +1,5 @@
 import { zeptejSe } from "../../lib/potvrzeni";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useEntitlements } from "../../hooks/useEntitlements";
 import { showToast } from "../../components/Toast";
@@ -11,6 +11,9 @@ import { ApiNaWeb, type Rezim } from "./ApiNaWeb";
 import { ApiNapojeni, type TokenRadek } from "./ApiNapojeni";
 import { ApiUpozorneni, type Doruceni, type Webhook } from "./ApiUpozorneni";
 import { WebServisu } from "./WebServisu";
+import { tr, trD, trN, trText } from "../../i18n/preklad";
+import { Tr } from "../../i18n/Tr";
+import { cisloText } from "../../i18n/format";
 
 export type Zalozka = "prehled" | "web" | "stranky" | "napojeni" | "upozorneni";
 
@@ -111,35 +114,33 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
 
   useEffect(() => { if (maUpozorneni) void nactiWebhook(); }, [maUpozorneni, nactiWebhook]);
 
-  if (modulyLoading || nacitam) return <div style={{ color: "var(--muted)" }}>Načítám…</div>;
+  if (modulyLoading || nacitam) return <div style={{ color: "var(--muted)" }}>{tr("Načítám…")}</div>;
 
   if (!maCenik && !maSklad && !maFormular && !maStranky) {
     return (
       <Card>
         <div style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.6 }}>
-          Jobi Web ani API nejsou pro tenhle servis zapnuté. Jobi Web je v ceně Business a Enterprise
-          (ke Starteru doplněk), API v ceně Enterprise (k Businessu doplněk) – Nastavení → Předplatné.
+          {tr("Jobi Web ani API nejsou pro tenhle servis zapnuté. Jobi Web je v ceně Business a Enterprise (ke Starteru doplněk), API v ceně Enterprise (k Businessu doplněk) – Nastavení → Předplatné.")}
         </div>
       </Card>
     );
   }
 
   const zalozky: { value: Zalozka; label: string; dataTour: string }[] = [
-    { value: "prehled", label: "Přehled", dataTour: "api-zalozka-prehled" },
-    { value: "web", label: "Na váš web", dataTour: "api-zalozka-web" },
-    ...(maStranky ? [{ value: "stranky" as const, label: "Web servisu", dataTour: "api-zalozka-stranky" }] : []),
-    ...(maApi ? [{ value: "napojeni" as const, label: "Napojení programů", dataTour: "api-zalozka-napojeni" }] : []),
-    ...(maUpozorneni ? [{ value: "upozorneni" as const, label: "Upozornění (webhooky)", dataTour: "api-zalozka-upozorneni" }] : []),
+    { value: "prehled", label: tr("Přehled"), dataTour: "api-zalozka-prehled" },
+    { value: "web", label: tr("Na váš web"), dataTour: "api-zalozka-web" },
+    ...(maStranky ? [{ value: "stranky" as const, label: tr("Web servisu"), dataTour: "api-zalozka-stranky" }] : []),
+    ...(maApi ? [{ value: "napojeni" as const, label: tr("Napojení programů"), dataTour: "api-zalozka-napojeni" }] : []),
+    ...(maUpozorneni ? [{ value: "upozorneni" as const, label: tr("Upozornění (webhooky)"), dataTour: "api-zalozka-upozorneni" }] : []),
   ];
 
   return (
     <div style={{ display: "grid", gap: "var(--space-4)" }}>
       <div>
         <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", lineHeight: 1.5, marginBottom: "var(--space-3)" }}>
-          Propojte jobi s vaším webem nebo jiným programem. Vyberte, co chcete udělat – u každé věci najdete,
-          k čemu je, jak ji zapnout a kód ke zkopírování.
+          {tr("Propojte jobi s vaším webem nebo jiným programem. Vyberte, co chcete udělat – u každé věci najdete, k čemu je, jak ji zapnout a kód ke zkopírování.")}
         </div>
-        <Segmented value={zalozka} options={zalozky} onChange={setZalozka} ariaLabel="Části Jobi Web a API" dataTour="api-zalozky" />
+        <Segmented value={zalozka} options={zalozky} onChange={setZalozka} ariaLabel={tr("Části Jobi Web a API")} dataTour="api-zalozky" />
       </div>
 
       {zalozka === "prehled" && (
@@ -210,15 +211,13 @@ export function ApiNastaveni({ activeServiceId }: { activeServiceId: string | nu
 }
 
 const POPIS_REZIMU: Record<Rezim, string> = {
-  boolean: "Skladem / není skladem",
-  exact: "Přesný počet kusů",
-  hidden: "Dostupnost se neposílá",
+  boolean: trText("Skladem / není skladem"),
+  exact: trText("Přesný počet kusů"),
+  hidden: trText("Dostupnost se neposílá"),
 };
 
 function pocetObjednavek(n: number): string {
-  if (n === 1) return "1 objednávka za 30 dní";
-  if (n >= 2 && n <= 4) return `${n} objednávky za 30 dní`;
-  return `${n.toLocaleString("cs-CZ")} objednávek za 30 dní`;
+  return trN(n, "{pocet} objednávka za 30 dní", "{pocet} objednávky za 30 dní", "{pocet} objednávek za 30 dní", { pocet: cisloText(n) });
 }
 
 function Prehled(p: {
@@ -243,37 +242,37 @@ function Prehled(p: {
   const rezervaceZapnute = ((p.config?.rezervace as { zapnuto?: boolean } | undefined)?.zapnuto) === true;
   const klicuFaktur = p.tokeny.filter((t) => !t.revoked_at && t.scopes.some((r) => r.startsWith("invoices:"))).length;
   const bezAdresy = !p.slug;
-  const mimoTarif: [DruhStavu, string] = ["vypnuto", "Není ve vašem tarifu"];
+  const mimoTarif: [DruhStavu, string] = ["vypnuto", tr("Není ve vašem tarifu")];
 
   const dlazdice: { nazev: string; popis: string; stav: [DruhStavu, string]; kam: Zalozka; videt: boolean }[] = [
     {
-      nazev: "Formulář objednávky opravy", popis: "Zákazník vyplní na vašem webu, objednávka přijde do Zakázek.", kam: "web", videt: true,
+      nazev: tr("Formulář objednávky opravy"), popis: tr("Zákazník vyplní na vašem webu, objednávka přijde do Zakázek."), kam: "web", videt: true,
       stav: !p.maFormular ? mimoTarif
-        : !formularZapnuty ? ["vypnuto", "Vypnuto"]
-        : bezAdresy ? ["pozor", "Chybí adresa servisu"]
-        : ["ok", p.objednavek30 !== null ? `Zapnuto · ${pocetObjednavek(p.objednavek30)}` : "Zapnuto"],
+        : !formularZapnuty ? ["vypnuto", tr("Vypnuto")]
+        : bezAdresy ? ["pozor", tr("Chybí adresa servisu")]
+        : ["ok", p.objednavek30 !== null ? `${tr("Zapnuto")} · ${pocetObjednavek(p.objednavek30)}` : tr("Zapnuto")],
     },
     {
-      nazev: "Online rezervace", popis: "Zákazník si vybere termín, rezervace přijde do Kalendáře.", kam: "web", videt: true,
-      stav: !rezervaceZapnute ? ["vypnuto", "Nenastaveno"] : bezAdresy ? ["pozor", "Chybí adresa servisu"] : ["ok", "Zapnuto"],
+      nazev: tr("Online rezervace"), popis: tr("Zákazník si vybere termín, rezervace přijde do Kalendáře."), kam: "web", videt: true,
+      stav: !rezervaceZapnute ? ["vypnuto", tr("Nenastaveno")] : bezAdresy ? ["pozor", tr("Chybí adresa servisu")] : ["ok", tr("Zapnuto")],
     },
     {
-      nazev: "Ceník na webu", popis: "Ceny oprav z jobi se na webu aktualizují samy.", kam: "web", videt: true,
-      stav: !p.maCenik ? mimoTarif : bezAdresy ? ["pozor", "Chybí adresa servisu"] : ["ok", "Zapnuto"],
+      nazev: tr("Ceník na webu"), popis: tr("Ceny oprav z jobi se na webu aktualizují samy."), kam: "web", videt: true,
+      stav: !p.maCenik ? mimoTarif : bezAdresy ? ["pozor", tr("Chybí adresa servisu")] : ["ok", tr("Zapnuto")],
     },
     {
-      nazev: "Sklad na webu / e-shopu", popis: "Dostupnost dílů a příslušenství.", kam: "web", videt: true,
-      stav: !p.maSklad ? ["vypnuto", "Součást doplňku API"] : bezAdresy ? ["pozor", "Chybí adresa servisu"] : ["ok", POPIS_REZIMU[p.rezim]],
+      nazev: tr("Sklad na webu / e-shopu"), popis: tr("Dostupnost dílů a příslušenství."), kam: "web", videt: true,
+      stav: !p.maSklad ? ["vypnuto", tr("Součást doplňku API")] : bezAdresy ? ["pozor", tr("Chybí adresa servisu")] : ["ok", trD(POPIS_REZIMU[p.rezim])],
     },
     {
-      nazev: "Faktury přes API", popis: "E-shop nebo účetní program vystaví a čte faktury.", kam: "napojeni", videt: p.maFakturyApi,
-      stav: klicuFaktur === 0 ? ["vypnuto", "Žádný klíč s oprávněním"] : ["ok", klicuFaktur === 1 ? "1 klíč" : `${klicuFaktur} klíče`],
+      nazev: tr("Faktury přes API"), popis: tr("E-shop nebo účetní program vystaví a čte faktury."), kam: "napojeni", videt: p.maFakturyApi,
+      stav: klicuFaktur === 0 ? ["vypnuto", tr("Žádný klíč s oprávněním")] : ["ok", trN(klicuFaktur, "{n} klíč", "{n} klíče", "{n} klíčů")],
     },
     {
-      nazev: "Upozornění na váš web", popis: "Jobi dá vašemu webu vědět o změnách.", kam: "upozorneni", videt: p.maUpozorneni,
-      stav: !p.webhook ? ["vypnuto", "Nenastaveno"]
-        : !p.webhook.aktivni ? ["pozor", "Pozastaveno"]
-        : ["ok", `Zapnuto · naposled ${kdy(p.webhook.posledni_uspech_at)}`],
+      nazev: tr("Upozornění na váš web"), popis: tr("Jobi dá vašemu webu vědět o změnách."), kam: "upozorneni", videt: p.maUpozorneni,
+      stav: !p.webhook ? ["vypnuto", tr("Nenastaveno")]
+        : !p.webhook.aktivni ? ["pozor", tr("Pozastaveno")]
+        : ["ok", `${tr("Zapnuto")} · ${tr("naposled {kdy}", { kdy: kdy(p.webhook.posledni_uspech_at) })}`],
     },
   ];
 
@@ -282,7 +281,7 @@ function Prehled(p: {
       <AdresaServisu activeServiceId={p.activeServiceId} slug={p.slug} chybaNacteni={p.chybaSlugu} onSlug={p.onSlug} />
 
       <Card>
-        <HlavickaKarty title="Co máte zapnuté" description="Klikněte na řádek a přejdete tam, kde se to nastavuje." />
+        <HlavickaKarty title={tr("Co máte zapnuté")} description={tr("Klikněte na řádek a přejdete tam, kde se to nastavuje.")} />
         <div data-tour="api-stav" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>
           {dlazdice.filter((d) => d.videt).map((d) => (
             <button
@@ -300,18 +299,20 @@ function Prehled(p: {
       </Card>
 
       <Card>
-        <HlavickaKarty title="Nevíte, co potřebujete?" />
+        <HlavickaKarty title={tr("Nevíte, co potřebujete?")} />
         <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
           <li>
-            Chcete na web formulář nebo ceník a nemáte programátora → záložka{" "}
-            <ZalozkaOdkaz onClick={() => p.onZalozka("web")}>Na váš web</ZalozkaOdkaz>: zkopírujete kód
-            a vložíte ho do webu (WordPress, Webnode, Shoptet…).
+            <Tr
+              t="Chcete na web formulář nebo ceník a nemáte programátora → záložka <a>Na váš web</a>: zkopírujete kód a vložíte ho do webu (WordPress, Webnode, Shoptet…)."
+              a={(o) => <ZalozkaOdkaz onClick={() => p.onZalozka("web")}>{o}</ZalozkaOdkaz>}
+            />
           </li>
           {p.maApi && (
             <li>
-              Programátor napojuje e-shop, vlastní web nebo účetnictví → záložka{" "}
-              <ZalozkaOdkaz onClick={() => p.onZalozka("napojeni")}>Napojení programů</ZalozkaOdkaz>: vytvoříte
-              mu klíč a pošlete odkaz na dokumentaci.
+              <Tr
+                t="Programátor napojuje e-shop, vlastní web nebo účetnictví → záložka <a>Napojení programů</a>: vytvoříte mu klíč a pošlete odkaz na dokumentaci."
+                a={(o) => <ZalozkaOdkaz onClick={() => p.onZalozka("napojeni")}>{o}</ZalozkaOdkaz>}
+              />
             </li>
           )}
         </ul>
@@ -320,7 +321,7 @@ function Prehled(p: {
   );
 }
 
-function ZalozkaOdkaz({ children, onClick }: { children: string; onClick: () => void }) {
+function ZalozkaOdkaz({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", font: "inherit" }}>
       {children}
@@ -344,55 +345,55 @@ function AdresaServisu({ activeServiceId, slug, chybaNacteni, onSlug }: { active
   const uloz = async () => {
     if (!activeServiceId || !supabase || chybaNacteni) return;
     if (chyba) { showToast(chyba, "error"); return; }
-    if (slug && !adresa && !await zeptejSe("Smazat adresu servisu? Ceník, formulář objednávky, rezervace i sklad na vašem webu přestanou fungovat.")) return;
-    if (slug && adresa && !await zeptejSe(`Změnit adresu z „${slug}“ na „${adresa}“? Kód, který už máte vložený na webu, přestane fungovat – vložte ho tam znovu.`)) return;
+    if (slug && !adresa && !await zeptejSe(tr("Smazat adresu servisu? Ceník, formulář objednávky, rezervace i sklad na vašem webu přestanou fungovat."))) return;
+    if (slug && adresa && !await zeptejSe(tr("Změnit adresu z „{slug}“ na „{adresa}“? Kód, který už máte vložený na webu, přestane fungovat – vložte ho tam znovu.", { slug, adresa }))) return;
     setUkladam(true);
     const { data: zmenene, error } = await (supabase.from("services") as never as { update: (v: unknown) => { eq: (a: string, b: string) => { select: (s: string) => Promise<{ data: unknown[] | null; error: { message: string } | null }> } } })
       .update({ public_slug: adresa || null }).eq("id", activeServiceId).select("id");
     setUkladam(false);
     if (error) {
-      showToast("Adresu se nepodařilo uložit – nejspíš ji už používá jiný servis.", "error");
+      showToast(tr("Adresu se nepodařilo uložit – nejspíš ji už používá jiný servis."), "error");
       return;
     }
     if (!zmenene?.length) {
-      showToast("Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení.", "error");
+      showToast(tr("Změna se neuložila – nemáte k ní oprávnění, nebo je servis jen pro čtení."), "error");
       return;
     }
     onSlug(adresa || null);
-    showToast("Adresa uložena", "success");
+    showToast(tr("Adresa uložena"), "success");
   };
 
   return (
     <Card>
       <HlavickaKarty
-        title="Adresa servisu"
-        description="Krátký název bez mezer, podle kterého váš web najde právě váš servis. Stejný pro formulář objednávky, rezervace, ceník, sklad i API."
-        right={slug ? <Stav druh="ok">Nastaveno</Stav> : <Stav druh="pozor">Nevyplněno</Stav>}
+        title={tr("Adresa servisu")}
+        description={tr("Krátký název bez mezer, podle kterého váš web najde právě váš servis. Stejný pro formulář objednávky, rezervace, ceník, sklad i API.")}
+        right={slug ? <Stav druh="ok">{tr("Nastaveno")}</Stav> : <Stav druh="pozor">{tr("Nevyplněno")}</Stav>}
       />
       {chybaNacteni ? (
-        <p style={{ ...stylPopis, color: stylChyba }}>Adresu se nepodařilo načíst – měnit ji teď nejde, ať se omylem nezruší.</p>
+        <p style={{ ...stylPopis, color: stylChyba }}>{tr("Adresu se nepodařilo načíst – měnit ji teď nejde, ať se omylem nezruší.")}</p>
       ) : (
         <div data-tour="api-adresa" style={{ display: "grid", gap: 6 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <input
               className="ui-input"
-              aria-label="Adresa servisu"
+              aria-label={tr("Adresa servisu")}
               value={zadani}
               onChange={(e) => setZadani(e.target.value)}
-              placeholder="nazev-servisu"
+              placeholder={tr("nazev-servisu")}
               spellCheck={false}
               maxLength={50}
               style={{ maxWidth: 280 }}
             />
-            <Tlacitko onClick={() => void uloz()} disabled={ukladam || !zmeneno || !!chyba} hlavni>{ukladam ? "Ukládám…" : "Uložit adresu"}</Tlacitko>
+            <Tlacitko onClick={() => void uloz()} disabled={ukladam || !zmeneno || !!chyba} hlavni>{ukladam ? tr("Ukládám…") : tr("Uložit adresu")}</Tlacitko>
           </div>
           {chyba && zadani.trim() ? (
             <span role="alert" style={{ fontSize: 12, color: stylChyba }}>{chyba}</span>
           ) : (
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>Malá písmena, číslice a pomlčky, např. „servis-brno“.</span>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Malá písmena, číslice a pomlčky, např. „servis-brno“.")}</span>
           )}
           {!slug && (
-            <span role="alert" style={{ fontSize: 13, color: stylChyba }}>Bez adresy se ceník, formulář, rezervace ani sklad na web nedostanou.</span>
+            <span role="alert" style={{ fontSize: 13, color: stylChyba }}>{tr("Bez adresy se ceník, formulář, rezervace ani sklad na web nedostanou.")}</span>
           )}
         </div>
       )}

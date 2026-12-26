@@ -14,6 +14,8 @@ import {
 } from "../../../supabase/functions/_shared/webServisu/nastaveni";
 import { vykresliWeb } from "../../../supabase/functions/_shared/webServisu/vykresli";
 import { HlavickaKarty, OdkazTlacitko, Stav, Tlacitko, stylChyba, stylPopis } from "./apiNastaveniUi";
+import { tr, trD, trText } from "../../i18n/preklad";
+import { vetaServeru } from "../../lib/vetyServeru";
 
 type Zarizeni = "pocitac" | "telefon";
 const SIRKA: Record<Zarizeni, number> = { pocitac: 1200, telefon: 390 };
@@ -21,10 +23,10 @@ const VYSKA_NAHLEDU = 620;
 const PRAZDNY_KATALOG: VerejnyKatalog = sestavKatalog({}, [], [], [], []);
 
 const PISMA: { value: PismoNadpisu; label: string }[] = [
-  { value: "sablona", label: "Podle šablony" },
-  { value: "bezpatkove", label: "Bezpatkové" },
-  { value: "patkove", label: "Patkové" },
-  { value: "technicke", label: "Technické" },
+  { value: "sablona", label: trText("Podle šablony") },
+  { value: "bezpatkove", label: trText("Bezpatkové") },
+  { value: "patkove", label: trText("Patkové") },
+  { value: "technicke", label: trText("Technické") },
 ];
 
 /**
@@ -84,7 +86,7 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
 
   const formularZapnuty = maFormular && nastaveniFormulare((config?.objednavky as Record<string, unknown> | undefined)?.formular).zapnuto;
   const rezervaceZapnute = nastaveniZConfigu(config?.rezervace).zapnuto;
-  const prekazka = prekazkaAdresyWebu(slug);
+  const prekazka = vetaServeru(prekazkaAdresyWebu(slug));
   const adresa = slug && !prekazka ? adresaWebu(slug) : null;
 
   // Náhled se překresluje se zpožděním, ať při psaní neproblikává.
@@ -111,12 +113,12 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
 
   const zahod = () => { setWeb(ulozene); setAkcentText(ulozene.akcent ?? ""); };
   // Rozepsané texty webu se při přepnutí sekce nesmí tiše zahodit.
-  useRegisterUnsaved({ dirty: zmeneno, save: async () => { if (!(await uloz())) throw new Error("Změny se neuložily."); }, discard: zahod });
+  useRegisterUnsaved({ dirty: zmeneno, save: async () => { if (!(await uloz())) throw new Error(tr("Změny se neuložily.")); }, discard: zahod });
 
   async function uloz() {
     if (!activeServiceId || config === null) return false;
     if (akcentText.trim() && !jeBarva(akcentText.trim())) {
-      showToast("Barva musí být ve tvaru #rrggbb, třeba #ff4f1a.", "error");
+      showToast(tr("Barva musí být ve tvaru #rrggbb, třeba #ff4f1a."), "error");
       return false;
     }
     const cisty = normalizujWeb(web);
@@ -128,11 +130,11 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
     const { error, hodnota } = await ulozZmenuCasti(activeServiceId, "web", ulozene, cisty);
     setUkladam(false);
     if (error) {
-      showToast(`Uložení se nepovedlo: ${error}`, "error");
+      showToast(tr("Uložení se nepovedlo: {error}", { error }), "error");
       return false;
     }
     onConfig({ ...config, web: hodnota ?? cisty });
-    showToast(cisty.zverejneno ? "Uloženo. Na webu se změna projeví do pěti minut." : "Uloženo. Web zatím není zveřejněný.", "success");
+    showToast(cisty.zverejneno ? tr("Uloženo. Na webu se změna projeví do pěti minut.") : tr("Uloženo. Web zatím není zveřejněný."), "success");
     return true;
   }
 
@@ -149,72 +151,71 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
     uprav({ faq: web.faq.map((o, x) => (x === i ? { ...o, ...zmena } : o)) });
 
   if (config === null) {
-    return <Card><div style={{ color: stylChyba, fontSize: 13 }}>Nastavení servisu se nepodařilo načíst, web teď nejde upravit. Zkuste stránku načíst znovu.</div></Card>;
+    return <Card><div style={{ color: stylChyba, fontSize: 13 }}>{tr("Nastavení servisu se nepodařilo načíst, web teď nejde upravit. Zkuste stránku načíst znovu.")}</div></Card>;
   }
 
   const stav = ulozene.zverejneno && !prekazka
-    ? <Stav druh="ok">Zveřejněný</Stav>
-    : ulozene.zverejneno ? <Stav druh="pozor">Chybí adresa</Stav> : <Stav druh="vypnuto">Nezveřejněný</Stav>;
+    ? <Stav druh="ok">{tr("Zveřejněný")}</Stav>
+    : ulozene.zverejneno ? <Stav druh="pozor">{tr("Chybí adresa")}</Stav> : <Stav druh="vypnuto">{tr("Nezveřejněný")}</Stav>;
 
   return (
     <div style={{ display: "grid", gap: "var(--space-4)", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", alignItems: "start" }}>
       <div style={{ display: "grid", gap: "var(--space-4)" }}>
         <Card>
           <HlavickaKarty
-            title="Web servisu"
-            description="Hotový web s vaším ceníkem, kontakty a objednávkou opravy. Ceník a kontakty se berou z jobi – co změníte tam, změní se i na webu."
+            title={tr("Web servisu")}
+            description={tr("Hotový web s vaším ceníkem, kontakty a objednávkou opravy. Ceník a kontakty se berou z jobi – co změníte tam, změní se i na webu.")}
             right={stav}
           />
           {prekazka ? (
             <div style={{ fontSize: 13, color: "#d97706", lineHeight: 1.6, marginBottom: 10 }}>
               {prekazka}{" "}
-              <button type="button" onClick={onNastavitAdresu} style={{ border: 0, background: "none", color: "var(--accent)", cursor: "pointer", padding: 0, font: "inherit", fontWeight: 600 }}>Otevřít Přehled</button>
+              <button type="button" onClick={onNastavitAdresu} style={{ border: 0, background: "none", color: "var(--accent)", cursor: "pointer", padding: 0, font: "inherit", fontWeight: 600 }}>{tr("Otevřít Přehled")}</button>
             </div>
           ) : (
             <p style={stylPopis}>
-              Adresa webu: <strong style={{ color: "var(--text)" }}>{adresa}</strong>
+              {tr("Adresa webu:")} <strong style={{ color: "var(--text)" }}>{adresa}</strong>
             </p>
           )}
           <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
             <Switch checked={web.zverejneno} onChange={(e) => uprav({ zverejneno: e.target.checked })} disabled={!!prekazka && !web.zverejneno} />
-            Zveřejnit web
+            {tr("Zveřejnit web")}
           </label>
           <p style={{ ...stylPopis, margin: "8px 0 0" }}>
-            Zveřejněním bude na internetu vidět název servisu, telefon, e-mail, adresy a otevírací doby poboček a veřejný ceník.
-            Dokud web nezveřejníte, adresa nic neukazuje.
+            {tr("Zveřejněním bude na internetu vidět název servisu, telefon, e-mail, adresy a otevírací doby poboček a veřejný ceník. Dokud web nezveřejníte, adresa nic neukazuje.")}
           </p>
-          {ulozene.zverejneno && adresa ? <div style={{ marginTop: 10 }}><OdkazTlacitko href={adresa}>Otevřít web</OdkazTlacitko></div> : null}
+          {ulozene.zverejneno && adresa ? <div style={{ marginTop: 10 }}><OdkazTlacitko href={adresa}>{tr("Otevřít web")}</OdkazTlacitko></div> : null}
         </Card>
 
         <Card>
-          <HlavickaKarty title="Vzhled" description="Šablona určuje rozvržení a celkový dojem; barvu, tvar tlačítek a písmo nadpisů si doladíte." />
+          <HlavickaKarty title={tr("Vzhled")} description={tr("Šablona určuje rozvržení a celkový dojem; barvu, tvar tlačítek a písmo nadpisů si doladíte.")} />
           <div style={{ display: "grid", gap: "var(--space-3)" }}>
-            <Field label="Šablona" hint={NAZVY_SABLON[web.sablona].popis}>
+            <Field label={tr("Šablona")} hint={trD(NAZVY_SABLON[web.sablona].popis)}>
               <Segmented
                 value={web.sablona}
-                options={SABLONY.map((s) => ({ value: s, label: NAZVY_SABLON[s].nazev }))}
+                options={SABLONY.map((s) => ({ value: s, label: trD(NAZVY_SABLON[s].nazev) }))}
                 onChange={(sablona) => uprav({ sablona })}
-                ariaLabel="Šablona webu"
+                ariaLabel={tr("Šablona webu")}
               />
             </Field>
-            <Field label="Hlavní barva" hint="Prázdné pole = barva šablony.">
+            <Field label={tr("Hlavní barva")} hint={tr("Prázdné pole = barva šablony.")}>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <ColorField
                   value={akcentText}
                   fallback={AKCENT_SABLONY[web.sablona]}
-                  ariaLabel="Hlavní barva webu"
+                  ariaLabel={tr("Hlavní barva webu")}
                   onChange={(hex) => { setAkcentText(hex); uprav({ akcent: jeBarva(hex) ? hex.toLowerCase() : null }); }}
                 />
-                {akcentText ? <Tlacitko onClick={() => { setAkcentText(""); uprav({ akcent: null }); }}>Barva šablony</Tlacitko> : null}
+                {akcentText ? <Tlacitko onClick={() => { setAkcentText(""); uprav({ akcent: null }); }}>{tr("Barva šablony")}</Tlacitko> : null}
               </div>
             </Field>
-            <Field label={`Zaoblení rohů: ${web.rohy} px`}>
+            <Field label={tr("Zaoblení rohů: {rohy} px", { rohy: web.rohy })}>
               {({ id }) => <input id={id} type="range" min={0} max={20} step={1} value={web.rohy} onChange={(e) => uprav({ rohy: Number(e.target.value) })} style={{ width: "100%" }} />}
             </Field>
-            <Field label="Písmo nadpisů">
+            <Field label={tr("Písmo nadpisů")}>
               {({ id }) => (
                 <Select id={id} value={web.pismo} onChange={(e) => uprav({ pismo: e.target.value as PismoNadpisu })}>
-                  {PISMA.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                  {PISMA.map((p) => <option key={p.value} value={p.value}>{trD(p.label)}</option>)}
                 </Select>
               )}
             </Field>
@@ -222,81 +223,81 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
         </Card>
 
         <Card>
-          <HlavickaKarty title="Texty" description="Prázdná pole doplní jobi z názvu a města servisu." />
+          <HlavickaKarty title={tr("Texty")} description={tr("Prázdná pole doplní jobi z názvu a města servisu.")} />
           <div style={{ display: "grid", gap: "var(--space-3)" }}>
-            <Field label="Čím se zabýváte" hint="Krátce, třeba „Servis telefonů a tabletů“.">
+            <Field label={tr("Čím se zabýváte")} hint={tr("Krátce, třeba „Servis telefonů a tabletů“.")}>
               {({ id }) => <Input id={id} value={web.obor} maxLength={MAX.obor} onChange={(e) => uprav({ obor: e.target.value })} />}
             </Field>
-            <Field label="Hlavní nadpis">
+            <Field label={tr("Hlavní nadpis")}>
               {({ id }) => <Input id={id} value={web.nadpis} maxLength={MAX.nadpis} onChange={(e) => uprav({ nadpis: e.target.value })} />}
             </Field>
-            <Field label="Text pod nadpisem">
+            <Field label={tr("Text pod nadpisem")}>
               {({ id }) => <Textarea id={id} rows={3} value={web.podtitul} maxLength={MAX.podtitul} onChange={(e) => uprav({ podtitul: e.target.value })} />}
             </Field>
-            <Field label="O nás" hint="Bez textu se sekce O nás na webu neukáže.">
+            <Field label={tr("O nás")} hint={tr("Bez textu se sekce O nás na webu neukáže.")}>
               {({ id }) => <Textarea id={id} rows={5} value={web.onas} maxLength={MAX.onas} onChange={(e) => uprav({ onas: e.target.value })} />}
             </Field>
           </div>
         </Card>
 
         <Card>
-          <HlavickaKarty title="Časté otázky" description="Otázka se na webu ukáže, jen když má i odpověď." />
+          <HlavickaKarty title={tr("Časté otázky")} description={tr("Otázka se na webu ukáže, jen když má i odpověď.")} />
           <div style={{ display: "grid", gap: "var(--space-3)" }}>
             {web.faq.map((o, i) => (
               <div key={i} style={{ display: "grid", gap: 6, paddingBottom: "var(--space-3)", borderBottom: "1px solid var(--border)" }}>
-                <Input value={o.q} maxLength={MAX.otazka} placeholder="Otázka" aria-label={`Otázka ${i + 1}`} onChange={(e) => upravOtazku(i, { q: e.target.value })} />
-                <Textarea rows={2} value={o.a} maxLength={MAX.odpoved} placeholder="Odpověď" aria-label={`Odpověď ${i + 1}`} onChange={(e) => upravOtazku(i, { a: e.target.value })} />
-                <div><Tlacitko onClick={() => uprav({ faq: web.faq.filter((_, x) => x !== i) })}>Odebrat</Tlacitko></div>
+                <Input value={o.q} maxLength={MAX.otazka} placeholder={tr("Otázka")} aria-label={tr("Otázka {i}", { i: i + 1 })} onChange={(e) => upravOtazku(i, { q: e.target.value })} />
+                <Textarea rows={2} value={o.a} maxLength={MAX.odpoved} placeholder={tr("Odpověď")} aria-label={tr("Odpověď {i}", { i: i + 1 })} onChange={(e) => upravOtazku(i, { a: e.target.value })} />
+                <div><Tlacitko onClick={() => uprav({ faq: web.faq.filter((_, x) => x !== i) })}>{tr("Odebrat")}</Tlacitko></div>
               </div>
             ))}
-            {web.faq.length < MAX.otazek ? <div><Tlacitko onClick={() => uprav({ faq: [...web.faq, { q: "", a: "" }] })}>Přidat otázku</Tlacitko></div> : null}
+            {web.faq.length < MAX.otazek ? <div><Tlacitko onClick={() => uprav({ faq: [...web.faq, { q: "", a: "" }] })}>{tr("Přidat otázku")}</Tlacitko></div> : null}
           </div>
         </Card>
 
         <Card>
-          <HlavickaKarty title="Sekce a pořadí" description="Úvod a patička jsou na webu vždy." />
+          <HlavickaKarty title={tr("Sekce a pořadí")} description={tr("Úvod a patička jsou na webu vždy.")} />
           <div style={{ display: "grid", gap: 6 }}>
             {web.poradi.map((k, i) => (
               <div key={k} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Switch checked={web.sekce[k]} onChange={(e) => uprav({ sekce: { ...web.sekce, [k]: e.target.checked } })} aria-label={NAZVY_SEKCI[k]} />
-                <span style={{ flex: 1, fontSize: 14 }}>{NAZVY_SEKCI[k]}</span>
-                <Tlacitko onClick={() => posun(k, -1)} disabled={i === 0}><span aria-label={`Posunout ${NAZVY_SEKCI[k]} výš`}>↑</span></Tlacitko>
-                <Tlacitko onClick={() => posun(k, 1)} disabled={i === web.poradi.length - 1}><span aria-label={`Posunout ${NAZVY_SEKCI[k]} níž`}>↓</span></Tlacitko>
+                <Switch checked={web.sekce[k]} onChange={(e) => uprav({ sekce: { ...web.sekce, [k]: e.target.checked } })} aria-label={trD(NAZVY_SEKCI[k])} />
+                <span style={{ flex: 1, fontSize: 14 }}>{trD(NAZVY_SEKCI[k])}</span>
+                <Tlacitko onClick={() => posun(k, -1)} disabled={i === 0}><span aria-label={tr("Posunout {sekce} výš", { sekce: trD(NAZVY_SEKCI[k]) })}>↑</span></Tlacitko>
+                <Tlacitko onClick={() => posun(k, 1)} disabled={i === web.poradi.length - 1}><span aria-label={tr("Posunout {sekce} níž", { sekce: trD(NAZVY_SEKCI[k]) })}>↓</span></Tlacitko>
               </div>
             ))}
           </div>
           <p style={{ ...stylPopis, margin: "12px 0 0" }}>
             {formularZapnuty && rezervaceZapnute
-              ? "Zákazník si na webu vybere: přijde osobně a zvolí termín (vaše online rezervace), nebo pošle objednávku formulářem."
+              ? tr("Zákazník si na webu vybere: přijde osobně a zvolí termín (vaše online rezervace), nebo pošle objednávku formulářem.")
               : formularZapnuty
-                ? "Objednává se formulářem objednávky. Když zapnete online rezervace (Komunikace se zákazníkem), přibude i výběr termínu."
+                ? tr("Objednává se formulářem objednávky. Když zapnete online rezervace (Komunikace se zákazníkem), přibude i výběr termínu.")
                 : rezervaceZapnute
-                  ? "Objednává se výběrem termínu z vašich online rezervací. Formulář objednávky (i pro zaslání poštou) zapnete v záložce Na váš web."
-                  : "Objednat na webu teď nejde: formulář objednávky i online rezervace máte vypnuté. Web ukazuje ceník a kontakty."}
+                  ? tr("Objednává se výběrem termínu z vašich online rezervací. Formulář objednávky (i pro zaslání poštou) zapnete v záložce Na váš web.")
+                  : tr("Objednat na webu teď nejde: formulář objednávky i online rezervace máte vypnuté. Web ukazuje ceník a kontakty.")}
           </p>
         </Card>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", position: "sticky", bottom: 0, padding: "10px 0", background: "var(--bg)" }}>
-          <Tlacitko hlavni onClick={() => void uloz()} disabled={!zmeneno || ukladam}>{ukladam ? "Ukládám…" : "Uložit web"}</Tlacitko>
-          {zmeneno ? <Tlacitko onClick={zahod} disabled={ukladam}>Zahodit změny</Tlacitko> : null}
-          {zmeneno ? <span style={{ fontSize: 13, color: "var(--muted)" }}>Neuložené změny</span> : null}
+          <Tlacitko hlavni onClick={() => void uloz()} disabled={!zmeneno || ukladam}>{ukladam ? tr("Ukládám…") : tr("Uložit web")}</Tlacitko>
+          {zmeneno ? <Tlacitko onClick={zahod} disabled={ukladam}>{tr("Zahodit změny")}</Tlacitko> : null}
+          {zmeneno ? <span style={{ fontSize: 13, color: "var(--muted)" }}>{tr("Neuložené změny")}</span> : null}
         </div>
       </div>
 
       <div style={{ position: "sticky", top: 12, display: "grid", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <div style={{ fontWeight: 800, fontSize: "var(--text-sm)" }}>Náhled</div>
+          <div style={{ fontWeight: 800, fontSize: "var(--text-sm)" }}>{tr("Náhled")}</div>
           <Segmented
             value={zarizeni}
-            options={[{ value: "pocitac", label: "Počítač" }, { value: "telefon", label: "Telefon" }]}
+            options={[{ value: "pocitac", label: tr("Počítač") }, { value: "telefon", label: tr("Telefon") }]}
             onChange={setZarizeni}
-            ariaLabel="Šířka náhledu"
+            ariaLabel={tr("Šířka náhledu")}
           />
         </div>
         <Nahled html={html} sirka={SIRKA[zarizeni]} />
-        {chybaDat ? <div style={{ fontSize: 12, color: stylChyba }}>Ceník se pro náhled nepodařilo načíst.</div> : null}
+        {chybaDat ? <div style={{ fontSize: 12, color: stylChyba }}>{tr("Ceník se pro náhled nepodařilo načíst.")}</div> : null}
         <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-          Náhled ukazuje i neuložené změny. Hledání v ceníku, formulář objednávky a rezervace v něm nefungují.
+          {tr("Náhled ukazuje i neuložené změny. Hledání v ceníku, formulář objednávky a rezervace v něm nefungují.")}
         </div>
       </div>
     </div>
@@ -320,7 +321,7 @@ function Nahled({ html, sirka }: { html: string; sirka: number }) {
     <div ref={obal} style={{ height: VYSKA_NAHLEDU, overflow: "hidden", border: "1px solid var(--border)", borderRadius: 12, background: "var(--panel-2)" }}>
       {html ? (
         <iframe
-          title="Náhled webu servisu"
+          title={tr("Náhled webu servisu")}
           sandbox=""
           srcDoc={html}
           style={{
@@ -329,7 +330,7 @@ function Nahled({ html, sirka }: { html: string; sirka: number }) {
           }}
         />
       ) : (
-        <div style={{ padding: 20, color: "var(--muted)", fontSize: 13 }}>Načítám náhled…</div>
+        <div style={{ padding: 20, color: "var(--muted)", fontSize: 13 }}>{tr("Načítám náhled…")}</div>
       )}
     </div>
   );
