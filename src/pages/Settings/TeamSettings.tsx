@@ -187,8 +187,8 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     if (!supabase || !activeServiceId) return;
     let zruseno = false;
     void (supabase as any).from("service_settings").select("config").eq("service_id", activeServiceId).maybeSingle()
-      .then(({ data }: { data: { config?: { pridelovani_technika?: unknown } } | null }) => {
-        if (!zruseno) setPridelovaniTechnika(data?.config?.pridelovani_technika !== false);
+      .then(({ data, error }: { data: { config?: { pridelovani_technika?: unknown } } | null; error: unknown }) => {
+        if (!zruseno && !error) setPridelovaniTechnika(data?.config?.pridelovani_technika !== false);
       });
     return () => { zruseno = true; };
   }, [activeServiceId]);
@@ -196,7 +196,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
     if (!supabase || !activeServiceId) return;
     setPridelovaniTechnika(zapnuto);
     const { error } = await (supabase as any).rpc("update_service_settings", { p_service_id: activeServiceId, p_patch: { config: { pridelovani_technika: zapnuto } } });
-    if (error) { showToast(tr("Nastavení se nepodařilo uložit"), "error"); return; }
+    if (error) { setPridelovaniTechnika(!zapnuto); showToast(tr("Nastavení se nepodařilo uložit"), "error"); return; }
     window.dispatchEvent(new CustomEvent("jobsheet:ui-updated"));
   };
   const { session } = useAuth();

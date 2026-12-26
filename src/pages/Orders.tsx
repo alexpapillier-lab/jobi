@@ -1345,7 +1345,9 @@ export default function Orders({
       .select("id,code,loaner")
       .eq("service_id", activeServiceId)
       .is("deleted_at", null)
-      .not("loaner", "is", null)
+      .not("loaner->>katalogId", "is", null)
+      // Vrácené vynechá už server: jinak by po 500 zápůjčkách nevrácené zařízení ze seznamu vypadlo.
+      .is("loaner->>vraceno", null)
       .limit(500)
       .then(({ data }: { data: any[] | null }) => {
         if (zruseno || !Array.isArray(data)) return;

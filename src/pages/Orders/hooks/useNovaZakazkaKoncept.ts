@@ -335,7 +335,9 @@ export function useNovaZakazkaKoncept({
       .or(ors.join(","))
       .order("name", { ascending: true })
       .limit(16);
-    if (error || !Array.isArray(data)) return [];
+    // Výpadek není „takový zákazník tu není“ – našeptávač ho ohlásí.
+    if (error) throw error;
+    if (!Array.isArray(data)) return [];
     // „Jan“ má nabídnout Jana Nováka dřív než Aramise Tochjana: nejdřív
     // shoda na začátku jména, pak na začátku slova, pak zbytek.
     const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

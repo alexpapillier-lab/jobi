@@ -1000,7 +1000,8 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           .or(ors.join(","))
           .order("name", { ascending: true })
           .limit(16);
-        if (error || !data) return [];
+        if (error) throw error;
+        if (!data) return [];
         const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const needle = fold(safe);
         const rank = (c: { name: string; company: string | null }) => {
@@ -1025,7 +1026,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
           }));
       } catch (e) {
         reportSilent({ code: "invoices.customer_search_failed", error: e, source: "Invoices.searchCustomers" });
-        return [];
+        throw e;
       }
     },
     [activeServiceId],

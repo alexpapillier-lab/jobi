@@ -1025,6 +1025,9 @@ export async function napovezZminky(serviceId: string, dotaz: string): Promise<N
       .limit(8),
     k.from("customers").select("id, name, phone").eq("service_id", serviceId).or(podminkyZaznamu(sloupce.zakaznici, d)).limit(5),
   ]);
+  // Výpadek není „nic nenalezeno“ – volající ho pozná podle výjimky.
+  if (zakazky.error) throw zakazky.error;
+  if (zakaznici.error) throw zakaznici.error;
   const vysledek: NapovedaZminky[] = [];
   for (const t of ((zakazky.data ?? []) as Record<string, unknown>[])) {
     vysledek.push({ typ: "zakazka", id: String(t.id), popis: String(t.code ?? ""), detail: [t.customer_name, t.title].filter(Boolean).join(" · ") });
