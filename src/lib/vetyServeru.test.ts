@@ -13,8 +13,8 @@ afterEach(() => { nastavSlovnikProTest(null); vi.restoreAllMocks(); });
 describe("věty ze serveru", () => {
   it("všechny server opravdu píše", () => {
     const server = [
-      ...["api-tokens-manage/index", "api-webhooks/index", "statistics-report-send/index", "_shared/pristup", "_shared/tokeny", "_shared/webServisu/nastaveni", "password-reset-request/index", "password-reset-confirm/index", "invite-info/index", "invite-accept/index", "service-create/index", "ares-firma/index"].map((s) => `supabase/functions/${s}.ts`),
-      ...readdirSync("supabase/migrations").filter((s) => /api_objednavky|webhooky_jedna_adresa/.test(s)).map((s) => `supabase/migrations/${s}`),
+      ...["api-tokens-manage/index", "api-webhooks/index", "statistics-report-send/index", "_shared/pristup", "_shared/tokeny", "_shared/webServisu/nastaveni", "password-reset-request/index", "password-reset-confirm/index", "invite-info/index", "invite-accept/index", "service-create/index", "ares-firma/index", "jobi-faktury/index"].map((s) => `supabase/functions/${s}.ts`),
+      ...readdirSync("supabase/migrations").filter((s) => /api_objednavky|webhooky_jedna_adresa|fakturace_automat|vynucovani_tarifu|platba_servisu_nahlaseni/.test(s)).map((s) => `supabase/migrations/${s}`),
     ].map((s) => readFileSync(s, "utf8")).join("\n").replace(/\$\{typeof r\.expires_at .*?: ""\}/, ""); // datum ve větě být nemusí
     for (const v of [...VETY_SERVERU, ...MODULY_API]) expect(server, v).toContain(v);
     for (const v of SABLONY_SERVERU) expect(server, v).toContain(v.split(/\{\w+\}/).at(-1)!);
@@ -38,6 +38,12 @@ describe("věty ze serveru", () => {
     expect(vetaServeru("Pozvánka vypršela. Požádejte toho, kdo vás zval, ať ji pošle znovu.")).toBe("The invitation has expired. Ask the person who invited you to send it again.");
     expect(vetaServeru("Pozvánka je pro a@example.test, ale jste přihlášeni jako jiný účet. Odhlaste se a přihlaste se (nebo zaregistrujte) adresou z pozvánky.")).toBe("The invitation is for a@example.test, but you’re signed in as another account. Sign out, then sign in (or sign up) with the invited email address.");
     expect(vetaServeru("Máte už 3 servisy. Další vám na požádání založíme.")).toBe("You already have 3 shops. We can set up another one for you on request.");
+  });
+  it("anglicky přeloží předplatné a limity tarifu", () => {
+    anglicky();
+    expect(vetaServeru("Účetní Integrace nelze k tarifu Enterprise dokoupit.")).toBe("Accounting integrations can’t be added to the Enterprise plan.");
+    expect(vetaServeru("Tarif umožňuje nejvýš 1 aktivních členů, vybráno je 3.")).toBe("The plan’s active member limit is 1; you’ve selected 3.");
+    expect(vetaServeru("Tarif umožňuje nejvýš 2 aktivních poboček, vybráno je 3.")).toBe("The plan’s active branch limit is 2; you’ve selected 3.");
   });
   it("přeloží každé období, které server k reportu uloží", () => {
     anglicky();

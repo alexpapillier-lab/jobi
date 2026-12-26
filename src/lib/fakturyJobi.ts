@@ -10,6 +10,7 @@
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "./supabaseClient";
 import { stahnoutSoubor } from "./stahnoutSoubor";
 import { nazevMesice, posunKlicMesice } from "./odmeny";
+import { tr, trText, type TextKPrekladu } from "../i18n/preklad";
 
 import { TARIFY as CENIK_TARIFY, CENA_POBOCKY, CENA_SMS_BALICKU, SLEVA_ROCNI_PCT, cenaMesicne, cenaRocni, nazevTarifu, type DoplnekKod, type TarifKod } from "./cenik";
 
@@ -17,7 +18,7 @@ export type { TarifKod, DoplnekKod };
 export { CENA_POBOCKY, CENA_SMS_BALICKU, SLEVA_ROCNI_PCT, cenaRocni, nazevTarifu };
 
 /** Tarify z ceníku (src/lib/cenik.ts) – musí sedět s jobi_predplatne_cena v databázi. */
-export const TARIFY: Array<{ kod: TarifKod; nazev: string; cena: number; popis: string }> =
+export const TARIFY: Array<{ kod: TarifKod; nazev: string; cena: number; popis: TextKPrekladu }> =
   CENIK_TARIFY.map((t) => ({ kod: t.kod, nazev: t.nazev, cena: t.cena, popis: t.proKoho }));
 
 /** Měsíční cena podle ceníku včetně doplňků (doplněk v ceně tarifu se neúčtuje). */
@@ -42,11 +43,11 @@ export type StavZobrazeni = StavFaktury | "po_splatnosti";
 
 export type DruhFaktury = "predplatne" | "doplatek" | "jednorazova" | "opravna";
 
-export const POPIS_DRUHU_FAKTURY: Record<DruhFaktury, string> = {
-  predplatne: "Předplatné",
-  doplatek: "Doplatek",
-  jednorazova: "Jednorázová",
-  opravna: "Opravný doklad",
+export const POPIS_DRUHU_FAKTURY: Record<DruhFaktury, TextKPrekladu> = {
+  predplatne: trText("Předplatné"),
+  doplatek: trText("Doplatek"),
+  jednorazova: trText("Jednorázová"),
+  opravna: trText("Opravný doklad"),
 };
 
 export type FakturaJobi = {
@@ -81,12 +82,12 @@ export type FakturaJobi = {
   zaplaceno: string | null;
 };
 
-export const POPIS_STAVU_FAKTURY: Record<StavZobrazeni, string> = {
-  vystavena: "Vystavená",
-  odeslana: "Odeslaná",
-  zaplacena: "Zaplacená",
-  stornovana: "Stornovaná",
-  po_splatnosti: "Po splatnosti",
+export const POPIS_STAVU_FAKTURY: Record<StavZobrazeni, TextKPrekladu> = {
+  vystavena: trText("Vystavená"),
+  odeslana: trText("Odeslaná"),
+  zaplacena: trText("Zaplacená"),
+  stornovana: trText("Stornovaná"),
+  po_splatnosti: trText("Po splatnosti"),
 };
 
 /** „Po splatnosti“ se neukládá – je to nezaplacená faktura po dni splatnosti. */
@@ -107,7 +108,7 @@ async function token(): Promise<string | null> {
 
 async function volej(telo: Record<string, unknown>): Promise<Response> {
   const t = await token();
-  if (!t || !supabaseUrl || !supabaseAnonKey) throw new Error("Nejste přihlášeni.");
+  if (!t || !supabaseUrl || !supabaseAnonKey) throw new Error(tr("Nejste přihlášeni."));
   return supabaseFetch(`${supabaseUrl}/functions/v1/jobi-faktury`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}`, apikey: supabaseAnonKey },
@@ -117,7 +118,7 @@ async function volej(telo: Record<string, unknown>): Promise<Response> {
 
 async function chybaZOdpovedi(r: Response): Promise<string> {
   const j = await r.json().catch(() => null) as { error?: string } | null;
-  return j?.error || `Chyba ${r.status}`;
+  return j?.error || tr("Chyba {status}", { status: r.status });
 }
 
 /** Stáhne PDF faktury (majitel aplikace, nebo vlastník/admin servisu). */
@@ -207,7 +208,7 @@ export async function pozadatOTarif(serviceId: string, tarif: TarifKod, email: s
 
 /** Náhled objednávky bez zápisu: co se stane a kolik se zaplatí. */
 export async function nahledObjednavky(serviceId: string, tarif: TarifKod, volby: VolbyPredplatneho = {}): Promise<PlanObjednavky> {
-  if (!supabase) throw new Error("Nejste přihlášeni.");
+  if (!supabase) throw new Error(tr("Nejste přihlášeni."));
   // deno-lint-ignore no-explicit-any
   const { data, error } = await (supabase as any).rpc("jobi_predplatne_objednat", {
     p_service_id: serviceId, p_tarif: tarif, p_pobocky: volby.pobocky ?? 0, p_sms: volby.sms ?? 0,
@@ -225,7 +226,7 @@ export async function zrusitPredplatne(serviceId: string, zrusit = true): Promis
 // ── Owner: automat, platby, kredity, jednorázové služby, přehled ────────────
 // deno-lint-ignore no-explicit-any
 async function rpc<T = any>(nazev: string, args: Record<string, unknown>): Promise<T> {
-  if (!supabase) throw new Error("Nejste přihlášeni.");
+  if (!supabase) throw new Error(tr("Nejste přihlášeni."));
   // deno-lint-ignore no-explicit-any
   const { data, error } = await (supabase as any).rpc(nazev, args);
   if (error) throw new Error(error.message);
@@ -251,12 +252,14 @@ export async function fakturaceAutomatNasazena(): Promise<boolean> {
 
 export type RezimAutomatu = "vypnuto" | "nahled" | "ostry";
 export type RezimServisu = "standard" | "individualni" | "interni" | "testovaci";
+// bez-prekladu-od: interní přehled majitele aplikace
 export const POPIS_REZIMU_SERVISU: Record<RezimServisu, string> = {
   standard: "Standardní (ceník)",
   individualni: "Individuální",
   interni: "Interní",
   testovaci: "Testovací",
 };
+// bez-prekladu-do
 
 /** Klíč idempotence: opakované kliknutí / požadavek nezapíše platbu dvakrát. */
 export function novyKlic(): string {
@@ -326,6 +329,7 @@ export function csvPole(v: unknown): string {
   return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 }
 
+// bez-prekladu-od: účetní export majitele aplikace
 export function exportDoCsv(d: ExportData): { faktury: string; platby: string } {
   const r = (pole: unknown[]) => pole.map(csvPole).join(";");
   const faktury = [
@@ -339,6 +343,7 @@ export function exportDoCsv(d: ExportData): { faktury: string; platby: string } 
   ].join("\r\n");
   return { faktury: "\uFEFF" + faktury, platby: "\uFEFF" + platby };
 }
+// bez-prekladu-do
 
 export async function exportUcetnictvi(od: string, doDne: string): Promise<void> {
   const d = await rpc<ExportData>("jobi_fakturace_export", { p_od: od, p_do: doDne });

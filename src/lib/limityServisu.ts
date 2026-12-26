@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { tr, trN } from "../i18n/preklad";
 
 /**
  * Limity tarifu (aktivní členové a pobočky) a výběr, kdo zůstane aktivní.
@@ -65,24 +66,29 @@ export function vychoziVyber(l: LimityServisu, jaUserId: string | null): { cleno
   };
 }
 
+/** Kolik členů tarif dovoluje, do věty „Tarif dovoluje … a …“; null = bez omezení. */
+export const clenuVeVete = (n: number | null) => (n == null ? tr("neomezeně členů") : trN(n, "jednoho aktivního člena", "{n} aktivní členy", "{n} aktivních členů"));
+/** Totéž pro pobočky. */
+export const pobocekVeVete = (n: number | null) => (n == null ? tr("neomezeně poboček") : trN(n, "jednu pobočku", "{n} pobočky", "{n} poboček"));
+
 /** Proč výběr ještě nejde uložit; null = jde. Stejná pravidla jako servis_vyber_aktivni. */
 export function chybaVyberu(l: LimityServisu, clenove: string[], pobocky: string[], jaUserId: string | null, jsemRoot = false): string | null {
   if (l.limitClenu != null && clenove.length > l.limitClenu) {
-    return l.limitClenu === 1 ? "Tarif dovoluje jednoho aktivního člena." : `Tarif dovoluje nejvýš ${l.limitClenu} aktivních členů.`;
+    return trN(l.limitClenu, "Tarif dovoluje jednoho aktivního člena.", "Tarif dovoluje nejvýš {n} aktivní členy.", "Tarif dovoluje nejvýš {n} aktivních členů.");
   }
   if (l.limitPobocek != null && pobocky.length > l.limitPobocek) {
-    return l.limitPobocek === 1 ? "Tarif dovoluje jednu pobočku." : `Tarif dovoluje nejvýš ${l.limitPobocek} poboček.`;
+    return trN(l.limitPobocek, "Tarif dovoluje jednu pobočku.", "Tarif dovoluje nejvýš {n} pobočky.", "Tarif dovoluje nejvýš {n} poboček.");
   }
   const vlastnici = (l.clenove ?? []).filter((c) => c.role === "owner").map((c) => c.userId);
-  if (vlastnici.length > 0 && !clenove.some((id) => vlastnici.includes(id))) return "Aktivní musí zůstat aspoň jeden vlastník.";
-  if (!jsemRoot && jaUserId && !clenove.includes(jaUserId)) return "Sebe pozastavit nemůžete – vyberte se mezi aktivní.";
+  if (vlastnici.length > 0 && !clenove.some((id) => vlastnici.includes(id))) return tr("Aktivní musí zůstat aspoň jeden vlastník.");
+  if (!jsemRoot && jaUserId && !clenove.includes(jaUserId)) return tr("Sebe pozastavit nemůžete – vyberte se mezi aktivní.");
   const vychozi = (l.pobocky ?? []).find((p) => p.vychozi);
-  if (vychozi && !pobocky.includes(vychozi.id)) return "Výchozí pobočka musí zůstat aktivní.";
+  if (vychozi && !pobocky.includes(vychozi.id)) return tr("Výchozí pobočka musí zůstat aktivní.");
   return null;
 }
 
 export async function nactiLimity(serviceId: string): Promise<LimityServisu> {
-  if (!supabase) throw new Error("Chybí připojení k databázi.");
+  if (!supabase) throw new Error(tr("Chybí připojení k databázi."));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC není v generovaných typech
   const { data, error } = await (supabase as any).rpc("servis_limity", { p_service_id: serviceId });
   if (error) throw error;
@@ -90,7 +96,7 @@ export async function nactiLimity(serviceId: string): Promise<LimityServisu> {
 }
 
 export async function ulozitVyber(serviceId: string, clenove: string[] | null, pobocky: string[] | null): Promise<LimityServisu> {
-  if (!supabase) throw new Error("Chybí připojení k databázi.");
+  if (!supabase) throw new Error(tr("Chybí připojení k databázi."));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC není v generovaných typech
   const { data, error } = await (supabase as any).rpc("servis_vyber_aktivni", {
     p_service_id: serviceId,

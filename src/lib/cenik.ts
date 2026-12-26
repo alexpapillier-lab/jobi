@@ -11,6 +11,13 @@
  * Obchodní zadání: 7. 12. 2026 (jobi-interni:docs/TARIFY_DOPLNKY.md).
  */
 
+/**
+ * Označí text pro slovník (jako `trText` z i18n/preklad). Ceník čtou i skripty
+ * nápovědy a webu přímo v Node, proto nesmí nic z aplikace načítat. Texty
+ * zůstávají česky, přeloží je až obrazovka přes `trD`.
+ */
+const trText = (cs: string): string => cs;
+
 export type TarifKod = "starter" | "business" | "enterprise";
 export type DoplnekKod = "web" | "ucetni" | "api";
 
@@ -28,11 +35,13 @@ export type Tarif = {
   pobockyNavic: boolean;
 };
 
+// bez-prekladu-od: názvy tarifů
 export const TARIFY: Tarif[] = [
-  { kod: "starter", nazev: "Starter", proKoho: "Pro samostatné techniky", cena: 590, uzivatelu: 1, pobocekVCene: 1, smsVCene: 0, pobockyNavic: false },
-  { kod: "business", nazev: "Business", proKoho: "Pro servisní týmy", cena: 1490, uzivatelu: null, pobocekVCene: 1, smsVCene: 300, pobockyNavic: true },
-  { kod: "enterprise", nazev: "Enterprise", proKoho: "Pro servisní sítě a pokročilé integrace", cena: 2490, uzivatelu: null, pobocekVCene: 2, smsVCene: 600, pobockyNavic: true },
+  { kod: "starter", nazev: "Starter", proKoho: trText("Pro samostatné techniky"), cena: 590, uzivatelu: 1, pobocekVCene: 1, smsVCene: 0, pobockyNavic: false },
+  { kod: "business", nazev: "Business", proKoho: trText("Pro servisní týmy"), cena: 1490, uzivatelu: null, pobocekVCene: 1, smsVCene: 300, pobockyNavic: true },
+  { kod: "enterprise", nazev: "Enterprise", proKoho: trText("Pro servisní sítě a pokročilé integrace"), cena: 2490, uzivatelu: null, pobocekVCene: 2, smsVCene: 600, pobockyNavic: true },
 ];
+// bez-prekladu-do
 
 export const CENA_POBOCKY = 490;
 export const CENA_SMS_BALICKU = 249;
@@ -66,19 +75,19 @@ export const MODULY_TYM = ["tym", "vice_ico", "pdf_reporty"] as const;
 
 export const DOPLNKY: Doplnek[] = [
   {
-    kod: "web", nazev: "Jobi Web", cena: 199, dokoupitK: ["starter"], vCene: ["business", "enterprise"],
+    kod: "web", nazev: trText("Jobi Web"), cena: 199, dokoupitK: ["starter"], vCene: ["business", "enterprise"],
     moduly: [...MODULY_WEB],
-    popis: "Hotové formuláře, ceník a rezervace pro vlastní web servisu.",
+    popis: trText("Hotové formuláře, ceník a rezervace pro vlastní web servisu."),
   },
   {
-    kod: "ucetni", nazev: "Účetní integrace", cena: 199, dokoupitK: ["starter"], vCene: ["business", "enterprise"],
+    kod: "ucetni", nazev: trText("Účetní integrace"), cena: 199, dokoupitK: ["starter"], vCene: ["business", "enterprise"],
     moduly: ["accounting"],
-    popis: "Export faktur do iDokladu a Fakturoidu.",
+    popis: trText("Export faktur do iDokladu a Fakturoidu."),
   },
   {
-    kod: "api", nazev: "API a webhooky", cena: 490, dokoupitK: ["business"], vCene: ["enterprise"],
+    kod: "api", nazev: trText("API a webhooky"), cena: 490, dokoupitK: ["business"], vCene: ["enterprise"],
     moduly: [...MODULY_API],
-    popis: "Vlastní integrace s e-shopy, externími systémy a individuálně vyvíjenými řešeními, včetně vystavování faktur.",
+    popis: trText("Vlastní integrace s e-shopy, externími systémy a individuálně vyvíjenými řešeními, včetně vystavování faktur."),
   },
 ];
 
@@ -130,11 +139,11 @@ export type Polozka = { kod: string; nazev: string; mnozstvi: number; cena: numb
 export function rozpisCeny(p: Predplatne): { polozky: Polozka[]; mesicne: number } {
   const t = tarif(p.tarif);
   if (!t) return { polozky: [], mesicne: 0 };
-  const polozky: Polozka[] = [{ kod: t.kod, nazev: `Tarif ${t.nazev}`, mnozstvi: 1, cena: t.cena }];
+  const polozky: Polozka[] = [{ kod: t.kod, nazev: `Tarif ${t.nazev}`, mnozstvi: 1, cena: t.cena }]; // bez-prekladu: na obrazovce překládá SubscriptionSettings
   const pobocky = t.pobockyNavic ? Math.max(0, Math.floor(p.pobocky ?? 0)) : 0;
-  if (pobocky > 0) polozky.push({ kod: "pobocka", nazev: "Další pobočka", mnozstvi: pobocky, cena: CENA_POBOCKY * pobocky });
+  if (pobocky > 0) polozky.push({ kod: "pobocka", nazev: trText("Další pobočka"), mnozstvi: pobocky, cena: CENA_POBOCKY * pobocky });
   const sms = Math.max(0, Math.floor(p.sms ?? 0));
-  if (sms > 0) polozky.push({ kod: "sms", nazev: `${SMS_V_BALICKU} SMS segmentů`, mnozstvi: sms, cena: CENA_SMS_BALICKU * sms });
+  if (sms > 0) polozky.push({ kod: "sms", nazev: `${SMS_V_BALICKU} SMS segmentů`, mnozstvi: sms, cena: CENA_SMS_BALICKU * sms }); // bez-prekladu: na obrazovce překládá SubscriptionSettings
   const zdarma = new Set(p.zdarma ?? []);
   for (const k of normalizujDoplnky(t.kod, p.doplnky)) {
     const d = doplnek(k)!;
@@ -217,7 +226,7 @@ export function doporuceniTarifu(p: Predplatne): Doporuceni | null {
     if (doplnky.some((k) => !doplnekKDokoupeni(vyssi.kod, k))) continue;
     const mesicne = cenaMesicne({ tarif: vyssi.kod, sms, pobocky, doplnky });
     if (mesicne <= soucasne && (!nejlepsi || mesicne < nejlepsi.mesicne)) {
-      const navic = vyssi.kod === "business" ? "neomezený počet uživatelů, týmové funkce, 300 SMS" : "API a webhooky, 2 pobočky, 600 SMS, souhrnné statistiky";
+      const navic = vyssi.kod === "business" ? trText("neomezený počet uživatelů, týmové funkce, 300 SMS") : trText("API a webhooky, 2 pobočky, 600 SMS, souhrnné statistiky");
       nejlepsi = { tarif: vyssi.kod, mesicne, soucasne, uspora: soucasne - mesicne, proc: navic };
     }
   }
@@ -226,48 +235,48 @@ export function doporuceniTarifu(p: Predplatne): Doporuceni | null {
 
 /** Názvy nároků pro přehledy (Předplatné, Owner panel). */
 export const NAZEV_MODULU: Record<string, string> = {
-  access: "Práce v aplikaci",
-  invoices: "Fakturace",
-  accounting: "Účetní integrace (iDoklad, Fakturoid)",
-  sms: "SMS zákazníkům",
-  branches: "Pobočky",
-  members: "Limit uživatelů",
-  web_formulare: "Jobi Web – formulář zaslání zařízení",
-  web_cenik: "Jobi Web – ceník oprav na webu",
-  rezervace_ceny: "Jobi Web – rezervace s výběrem opravy a ceny",
-  web_stranky: "Jobi Web – hotový web servisu",
-  api_catalog: "API – ceník, katalog, objednávky, faktury, webhooky",
-  api_inventory: "API – sklad",
-  tym: "Týmové funkce (chat, odměny, PIN, oprávnění)",
-  vice_ico: "Více IČO",
-  pdf_reporty: "Automatické PDF reporty statistik",
-  consolidated: "Souhrnné statistiky více servisů",
-  motiv_zl: "Vzhled „Zakázkový list“",
+  access: trText("Práce v aplikaci"),
+  invoices: trText("Fakturace"),
+  accounting: trText("Účetní integrace (iDoklad, Fakturoid)"),
+  sms: trText("SMS zákazníkům"),
+  branches: trText("Pobočky"),
+  members: trText("Limit uživatelů"),
+  web_formulare: trText("Jobi Web – formulář zaslání zařízení"),
+  web_cenik: trText("Jobi Web – ceník oprav na webu"),
+  rezervace_ceny: trText("Jobi Web – rezervace s výběrem opravy a ceny"),
+  web_stranky: trText("Jobi Web – hotový web servisu"),
+  api_catalog: trText("API – ceník, katalog, objednávky, faktury, webhooky"),
+  api_inventory: trText("API – sklad"),
+  tym: trText("Týmové funkce (chat, odměny, PIN, oprávnění)"),
+  vice_ico: trText("Více IČO"),
+  pdf_reporty: trText("Automatické PDF reporty statistik"),
+  consolidated: trText("Souhrnné statistiky více servisů"),
+  motiv_zl: trText("Vzhled „Zakázkový list“"),
 };
 
 /** Co je v tarifu (pro přehled v Předplatném a na webu). */
 export const FUNKCE_TARIFU: Record<TarifKod, string[]> = {
   starter: [
-    "Neomezené zakázky, reklamace a záruky",
-    "Zákazníci, kalendář, vlastní stavy a povinná pole",
-    "Fotodokumentace, podpisy, hodinová práce, zápůjčky",
-    "Zákaznický portál, nabídky, automatizace a e-maily",
-    "Dokumenty, šablony, JobiDocs, fakturace a pokladna",
-    "Kompletní sklad, inventury, objednávky dodavatelům",
-    "Statistiky servisu, základní online rezervace",
+    trText("Neomezené zakázky, reklamace a záruky"),
+    trText("Zákazníci, kalendář, vlastní stavy a povinná pole"),
+    trText("Fotodokumentace, podpisy, hodinová práce, zápůjčky"),
+    trText("Zákaznický portál, nabídky, automatizace a e-maily"),
+    trText("Dokumenty, šablony, JobiDocs, fakturace a pokladna"),
+    trText("Kompletní sklad, inventury, objednávky dodavatelům"),
+    trText("Statistiky servisu, základní online rezervace"),
   ],
   business: [
-    "Vše ze Starteru",
-    "Neomezený počet uživatelů, 300 SMS měsíčně",
-    "Týmový chat, odměny, PIN, pokročilá oprávnění",
-    "Více IČO, automatické PDF reporty",
-    "iDoklad a Fakturoid, jobi Web v ceně",
-    "Další pobočky, sklady a přesuny mezi pobočkami",
+    trText("Vše ze Starteru"),
+    trText("Neomezený počet uživatelů, 300 SMS měsíčně"),
+    trText("Týmový chat, odměny, PIN, pokročilá oprávnění"),
+    trText("Více IČO, automatické PDF reporty"),
+    trText("iDoklad a Fakturoid, jobi Web v ceně"),
+    trText("Další pobočky, sklady a přesuny mezi pobočkami"),
   ],
   enterprise: [
-    "Vše z Businessu",
-    "Dvě pobočky v ceně, 600 SMS měsíčně",
-    "API a webhooky v ceně",
-    "Souhrnné statistiky více servisů",
+    trText("Vše z Businessu"),
+    trText("Dvě pobočky v ceně, 600 SMS měsíčně"),
+    trText("API a webhooky v ceně"),
+    trText("Souhrnné statistiky více servisů"),
   ],
 };

@@ -5,6 +5,7 @@
  * připomínka (edge funkce platby-pripominka má stejnou logiku v Deno –
  * když se tu něco změní, změnit i tam).
  */
+import { datumText } from "../i18n/format";
 
 export type PlatbaServisu = {
   serviceId: string;
@@ -59,6 +60,7 @@ export function stavPlatby(p: PlatbaServisu, dnes: Date): StavPlatby {
   return dni > 3 ? "po_splatnosti" : "splatne";
 }
 
+// bez-prekladu-od: interní přehled majitele aplikace
 export const POPIS_STAVU: Record<StavPlatby, string> = {
   neaktivni: "neplatí",
   zaplaceno: "zaplaceno",
@@ -66,6 +68,7 @@ export const POPIS_STAVU: Record<StavPlatby, string> = {
   splatne: "k zaplacení",
   po_splatnosti: "po splatnosti",
 };
+// bez-prekladu-do
 
 /** Součet měsíčních plateb aktivních servisů. */
 export function mesicniPrijem(seznam: PlatbaServisu[]): number {
@@ -86,7 +89,7 @@ export function prevedPlatbu(raw: unknown): PlatbaServisu {
   const cislo = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   return {
     serviceId: String(o.serviceId ?? ""),
-    nazev: typeof o.nazev === "string" && o.nazev ? o.nazev : "Servis",
+    nazev: typeof o.nazev === "string" && o.nazev ? o.nazev : "Servis", // bez-prekladu: interní přehled majitele aplikace
     aktivniServis: o.aktivniServis !== false,
     cenaMesicne: cislo(o.cenaMesicne),
     denPlatby: Math.min(28, Math.max(1, cislo(o.denPlatby) || 1)),
@@ -136,7 +139,7 @@ export function prevedPlatbuMehoServisu(r: unknown): PlatbaMehoServisu | null {
 export function nazevObdobi(obdobi: string): string {
   const [r, m] = obdobi.split("-").map(Number);
   if (!r || !m) return obdobi;
-  return new Date(r, m - 1, 1).toLocaleDateString("cs-CZ", { month: "long", year: "numeric" });
+  return datumText(new Date(r, m - 1, 1), { month: "long", year: "numeric" });
 }
 
 /**
