@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import napoveda from "../web/napoveda/index.json" with { type: "json" };
 import { PRUVODCI } from "../src/lib/pruvodci";
 import { SERVIS, UZIVATEL, type Tabulky } from "./mock/backend";
 import { den, klik, prohlidka, zakladniData, type Scena } from "./mock/preklad";
@@ -31,7 +32,7 @@ const spust = (page: Page, id: string, krok = 0) => page.evaluate((d) => window.
 const NEDOSTUPNE = new Set(["provize"]);
 const skupiny = Array.from({ length: 8 }, (_, i) => PRUVODCI.filter((p) => !NEDOSTUPNE.has(p.id)).filter((_p, j) => j % 8 === i));
 skupiny.forEach((skupina, i) => {
-  prohlidka(`pruvodci-${i + 1}`, { data: priprav, server: (page) => znaPruvodce(page), prevedeno: BUBLINA, nejmene: skupina.length }, async ({ page, krok, vzhled, zarizeni }) => {
+  prohlidka(`pruvodci-${i + 1}`, { data: priprav, server: (page) => znaPruvodce(page), prevedeno: BUBLINA, nejmene: skupina.length, vlastni: ["Česká pošta"] }, async ({ page, krok, vzhled, zarizeni }) => {
     const bublina = page.locator(BUBLINA);
     const cely = VSE && (vzhled === "novy") === (zarizeni === "telefon");
     for (const p of skupina) {
@@ -51,6 +52,8 @@ skupiny.forEach((skupina, i) => {
 
 const PANEL = '[role="dialog"]:has(input[type="search"])';
 const HLASKY = "[data-hlasky]";
+/** Články na webu jsou jen česky a panel to anglicky říká. */
+const navody = napoveda.clanky.flatMap((c) => [c.nazev, c.shrnuti]);
 const oznameni = [
   { id: "o1", typ: "udrzba", nazev: "Výpadek v noci", text: "V sobotu od 22:00 do 23:00.", odkaz: "https://appjobi.com/novinky", zobrazit_od: den(-1, 8), zobrazit_do: den(3, 8) },
   { id: "o2", typ: "novinka", nazev: "Nový kalendář", text: "Termíny na jednom místě.", odkaz: null, zobrazit_od: den(-2, 8), zobrazit_do: den(3, 8) },
@@ -74,7 +77,7 @@ async function otevri(s: Scena): Promise<void> {
 prohlidka("napoveda-panel", {
   data: priprav, server, nejmene: 11, prevedeno: `${PANEL}, ${HLASKY}, [role=region]`,
   // Návody na webu jsou česky, v panelu se ukazují pod svým názvem; oznámení píše Jobi.
-  vlastni: oznameni.flatMap((o) => [o.nazev, o.text]),
+  vlastni: [...oznameni.flatMap((o) => [o.nazev, o.text]), ...navody],
 }, async (s) => {
   const { page, krok, prejdi } = s;
   await krok("oznameni");

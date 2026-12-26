@@ -10,6 +10,8 @@ import { zdrojeZIndexu } from "../lib/napovedaZdroje";
 import { otevriVProhlizeci } from "../lib/platform";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { tr } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 /**
  * Panel nápovědy (otazník v postranním panelu).
  *
@@ -223,11 +225,11 @@ export function NapovedaPanel({
         if (telo?.error === "nenastaveno") {
           setAgentVypnuty(true);
           try { localStorage.setItem(KLIC_NENASTAVENO, String(Date.now())); } catch { /* ignorovat */ }
-          setZpravy((z) => [...z, { role: "assistant", content: "Agent nápovědy zatím není zapnutý. Použijte průvodce výše, nebo napište na info@appjobi.com." }]);
+          setZpravy((z) => [...z, { role: "assistant", content: tr("Agent nápovědy zatím není zapnutý. Použijte průvodce výše, nebo napište na info@appjobi.com.") }]);
           return;
         }
-        const detail = telo?.detail ?? telo?.error ?? error?.message ?? "Neznámá chyba";
-        setZpravy((z) => [...z, { role: "assistant", content: `Nepodařilo se odpovědět: ${detail}` }]);
+        const detail = telo?.detail ?? telo?.error ?? error?.message ?? tr("Neznámá chyba");
+        setZpravy((z) => [...z, { role: "assistant", content: tr("Nepodařilo se odpovědět: {detail}", { detail }) }]);
         return;
       }
       const akce = Array.isArray(d.akce) ? d.akce : [];
@@ -235,7 +237,7 @@ export function NapovedaPanel({
       setZpravy((z) => [...z, { role: "assistant", content: String(d.odpoved ?? ""), akce, zdroje }]);
       provedAkce(akce);
     } catch (e) {
-      setZpravy((z) => [...z, { role: "assistant", content: `Nepodařilo se odpovědět: ${textChyby(e)}` }]);
+      setZpravy((z) => [...z, { role: "assistant", content: tr("Nepodařilo se odpovědět: {detail}", { detail: textChyby(e) }) }]);
     } finally {
       setPosilam(false);
     }
@@ -251,7 +253,7 @@ export function NapovedaPanel({
   return (
     <div
       role="dialog"
-      aria-label="Průvodce a nápověda"
+      aria-label={tr("Průvodce a nápověda")}
       style={{
         position: "fixed",
         zIndex: 1180,
@@ -268,8 +270,8 @@ export function NapovedaPanel({
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderBottom: border }}>
-        <div style={{ fontWeight: 900, fontSize: 14, flex: 1 }}>Průvodce a nápověda</div>
-        <button type="button" onClick={onClose} aria-label="Zavřít nápovědu" style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 4, display: "inline-flex" }}>
+        <div style={{ fontWeight: 900, fontSize: 14, flex: 1 }}>{tr("Průvodce a nápověda")}</div>
+        <button type="button" onClick={onClose} aria-label={tr("Zavřít nápovědu")} style={{ border: "none", background: "transparent", color: "var(--muted)", cursor: "pointer", padding: 4, display: "inline-flex" }}>
           <XIcon size={16} />
         </button>
       </div>
@@ -289,8 +291,8 @@ export function NapovedaPanel({
               setDotaz("");
             }
           }}
-          placeholder="Hledat v nápovědě…"
-          aria-label="Hledat v nápovědě"
+          placeholder={tr("Hledat v nápovědě…")}
+          aria-label={tr("Hledat v nápovědě")}
           style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px 9px 34px", borderRadius: 12, border, background: "var(--panel-2)", color: "var(--text)", font: "inherit", fontSize: 13, outline: "none" }}
         />
       </div>
@@ -298,13 +300,12 @@ export function NapovedaPanel({
       <div ref={seznamRef} style={{ overflowY: "auto", padding: 12, display: "grid", gap: 8, flex: 1, minHeight: 0 }}>
         {hleda && vysledky.length === 0 && clanky.length === 0 && (
           <div style={{ fontSize: 13, color: "var(--muted)", padding: "6px 2px", display: "grid", gap: 8 }}>
-            <span>Nic nenalezeno. Zkuste jiné slovo – třeba „tisk“, „sleva“ nebo „pozvat“.</span>
+            <span>{tr("Nic nenalezeno. Zkuste jiné slovo – třeba „tisk“, „sleva“ nebo „pozvat“.")}</span>
             <span>
-              Pořád nevíte? Napište nám přes{" "}
-              <button type="button" onClick={() => { onClose(); onOtevritNastaveni("about_help"); }} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", font: "inherit", cursor: "pointer", textDecoration: "underline" }}>
-                Nahlásit chybu / dotaz
-              </button>
-              .
+              <Tr
+                t="Pořád nevíte? Napište nám přes <a>Nahlásit chybu / dotaz</a>."
+                a={(o) => <button type="button" onClick={() => { onClose(); onOtevritNastaveni("about_help"); }} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", font: "inherit", cursor: "pointer", textDecoration: "underline" }}>{o}</button>}
+              />
             </span>
           </div>
         )}
@@ -321,16 +322,16 @@ export function NapovedaPanel({
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{v.pruvodce.nazev}</span>
                 <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  <span style={{ color: "var(--muted)", fontWeight: 500 }}>Průvodce › </span>{krok.title}
+                  <span style={{ color: "var(--muted)", fontWeight: 500 }}>{tr("Průvodce ›")} </span>{krok.title}
                 </span>
               </span>
-              <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>Spustit ›</span>
+              <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>{tr("Spustit ›")}</span>
             </button>
           );
         })}
         {hleda && clanky.length > 0 && (
           <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", padding: "6px 2px 0" }}>
-            Návody na appjobi.com{!online && " – teď jste offline, otevřou se po připojení"}
+            {online ? tr("Návody na appjobi.com") : tr("Návody na appjobi.com – teď jste offline, otevřou se po připojení")}
           </div>
         )}
         {hleda && clanky.map((v) => (
@@ -343,46 +344,46 @@ export function NapovedaPanel({
           >
             <span style={{ minWidth: 0 }}>
               <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                <span style={{ color: "var(--muted)", fontWeight: 500 }}>Návod › </span>{v.dokument.nazev}
+                <span style={{ color: "var(--muted)", fontWeight: 500 }}>{tr("Návod ›")} </span>{v.dokument.nazev}
               </span>
               {v.sekce && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.sekce.nadpis}</span>}
             </span>
-            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>Otevřít ↗</span>
+            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>{tr("Otevřít ↗")}</span>
           </button>
         ))}
         {!hleda && pruvodciMista.map((p, i) => (
           <button key={p.id} type="button" style={tlacitko} onClick={() => { onClose(); onSpustitPruvodce(p.id); }} title={p.popis}>
             <span>
-              {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{pruvodciMista.length > 1 ? "Průvodci k této stránce" : "Průvodce touto stránkou"}</span>}
+              {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{pruvodciMista.length > 1 ? tr("Průvodci k této stránce") : tr("Průvodce touto stránkou")}</span>}
               {p.nazev}
             </span>
-            <span style={{ color: "var(--accent)" }}>Spustit ›</span>
+            <span style={{ color: "var(--accent)" }}>{tr("Spustit ›")}</span>
           </button>
         ))}
         {!hleda && clankyMista.map((c, i) => (
           <button key={`misto:${c.id}`} type="button" style={tlacitko} title={c.shrnuti} onClick={() => otevriClanek(c)}>
             <span style={{ minWidth: 0 }}>
-              {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>Návody k této obrazovce{!online && " – po připojení"}</span>}
+              {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{online ? tr("Návody k této obrazovce") : tr("Návody k této obrazovce – po připojení")}</span>}
               <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nazev}</span>
             </span>
-            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>Otevřít ↗</span>
+            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>{tr("Otevřít ↗")}</span>
           </button>
         ))}
         {!hleda && novinky.slice(0, 3).map((p) => (
           <div key={p.id} style={{ display: "flex", alignItems: "stretch", gap: 4 }}>
             <button type="button" style={{ ...tlacitko, flex: 1, background: "var(--accent-soft)", borderColor: "var(--accent)" }} onClick={() => { onClose(); onSpustitPruvodce(p.id); }}>
               <span>
-                <span style={{ display: "block", fontSize: 11, color: "var(--accent)", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" }}>Novinka</span>
+                <span style={{ display: "block", fontSize: 11, color: "var(--accent)", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" }}>{tr("Novinka")}</span>
                 {p.nazev}
                 <span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>{p.popis}</span>
               </span>
-              <span style={{ color: "var(--accent)" }}>Projít ›</span>
+              <span style={{ color: "var(--accent)" }}>{tr("Projít ›")}</span>
             </button>
             {onZavritNovinky && (
               <button
                 type="button"
-                aria-label={`Zavřít novinku ${p.nazev}`}
-                title="Zavřít – průvodce zůstane mezi všemi průvodci"
+                aria-label={tr("Zavřít novinku {nazev}", { nazev: p.nazev })}
+                title={tr("Zavřít – průvodce zůstane mezi všemi průvodci")}
                 onClick={() => onZavritNovinky([p.id])}
                 style={{ flexShrink: 0, width: 32, border, borderRadius: 12, background: "var(--panel-2)", color: "var(--muted)", fontSize: 17, lineHeight: 1, cursor: "pointer", fontFamily: "inherit" }}
               >
@@ -397,12 +398,12 @@ export function NapovedaPanel({
             onClick={() => onZavritNovinky()}
             style={{ alignSelf: "flex-end", border: "none", background: "transparent", color: "var(--muted)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: "2px 4px", fontFamily: "inherit" }}
           >
-            Zavřít všechny novinky ({novinky.length})
+            {tr("Zavřít všechny novinky ({pocet})", { pocet: novinky.length })}
           </button>
         )}
         {!hleda && (
           <button type="button" style={{ ...tlacitko, background: "transparent" }} onClick={() => { onClose(); onVsichniPruvodci(); }}>
-            <span>Všichni průvodci a novinky</span>
+            <span>{tr("Všichni průvodci a novinky")}</span>
             <span style={{ color: "var(--muted)" }}>{stav.dostupne.length}</span>
           </button>
         )}
@@ -425,7 +426,7 @@ export function NapovedaPanel({
                 <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {z.akce.map((a, j) => (
                     <button key={j} type="button" onClick={() => provedAkce([a])} style={{ padding: "4px 10px", borderRadius: 999, border: "1px solid var(--accent)", background: "transparent", color: "var(--accent)", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                      {a.typ === "spustit_pruvodce" ? "Spustit průvodce znovu" : a.typ === "otevrit_nastaveni" ? "Otevřít nastavení" : "Otevřít stránku"}
+                      {a.typ === "spustit_pruvodce" ? tr("Spustit průvodce znovu") : a.typ === "otevrit_nastaveni" ? tr("Otevřít nastavení") : tr("Otevřít stránku")}
                     </button>
                   ))}
                 </div>
@@ -433,7 +434,7 @@ export function NapovedaPanel({
             </div>
           </div>
         ))}
-        {posilam && <div style={{ fontSize: 12, color: "var(--muted)" }}>Hledám odpověď…</div>}
+        {posilam && <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Hledám odpověď…")}</div>}
       </div>
 
       {!agentVypnuty && (
@@ -448,16 +449,16 @@ export function NapovedaPanel({
                 void odeslat();
               }
             }}
-            placeholder="Zeptejte se, jak se v jobi něco dělá…"
+            placeholder={tr("Zeptejte se, jak se v jobi něco dělá…")}
             rows={1}
-            aria-label="Dotaz na nápovědu"
+            aria-label={tr("Dotaz na nápovědu")}
             style={{ flex: 1, resize: "none", padding: "9px 12px", borderRadius: 12, border, background: "var(--panel-2)", color: "var(--text)", font: "inherit", fontSize: 13, lineHeight: 1.35, outline: "none", maxHeight: 120 }}
           />
           <button
             type="button"
             onClick={() => void odeslat()}
             disabled={!text.trim() || posilam}
-            aria-label="Odeslat dotaz"
+            aria-label={tr("Odeslat dotaz")}
             style={{ border: "none", borderRadius: 12, width: 38, height: 38, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#fff", background: text.trim() && !posilam ? "linear-gradient(135deg, var(--accent), var(--accent-hover))" : "color-mix(in srgb, var(--accent) 45%, var(--panel))", flex: "0 0 auto" }}
           >
             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -467,7 +468,7 @@ export function NapovedaPanel({
         </div>
       )}
       <div style={{ padding: "0 12px 8px", fontSize: 11, color: "var(--muted)" }}>
-        {agentVypnuty ? "Nenašli jste odpověď? Napište nám v Nastavení → Nápověda a podpora." : "Odpovídá z nápovědy jobi; nevidí vaše zakázky ani zákazníky."}
+        {agentVypnuty ? tr("Nenašli jste odpověď? Napište nám v Nastavení → Nápověda a podpora.") : tr("Odpovídá z nápovědy jobi; nevidí vaše zakázky ani zákazníky.")}
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ import { demoStopa, smazatDemoData } from "../../lib/demoData";
 import { otevriVProhlizeci } from "../../lib/platform";
 import { KAPITOLY } from "../../lib/napovedaOdkazy";
 import { datumText } from "../../i18n/format";
-import { tr } from "../../i18n/preklad";
+import { tr, trD } from "../../i18n/preklad";
 
 /**
  * Nastavení → Moje aplikace → Nápověda a podpora.
@@ -174,7 +174,7 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
                 cursor: "pointer",
               }}
             >
-              {k.nazev}
+              {trD(k.nazev)}
             </button>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { tr, trD, trText } from "../i18n/preklad";
 
 type JobiDocsGuideModalProps = {
   open: boolean;
@@ -7,13 +8,13 @@ type JobiDocsGuideModalProps = {
 };
 
 const STEPS_JOBIDOCS = [
-  "Vyberte výchozí tiskárnu pro tisk dokumentů.",
-  "V části Značka nahrajte logo a razítko a zvolte vzhled a barvu dokumentů (Moderní, Strohý nebo Formulář).",
-  "V části Dokumenty upravte, co je na jednotlivých dokladech: údaje, texty a podpisy.",
+  trText("Vyberte výchozí tiskárnu pro tisk dokumentů."),
+  trText("V části Značka nahrajte logo a razítko a zvolte vzhled a barvu dokumentů (Moderní, Strohý nebo Formulář)."),
+  trText("V části Dokumenty upravte, co je na jednotlivých dokladech: údaje, texty a podpisy."),
 ];
 
 const STEPS_JOBI = [
-  "V Nastavení → JobiDocs a automatický tisk nastavte, které doklady se mají tisknout samy při vytvoření zakázky nebo změně stavu.",
+  trText("V Nastavení → JobiDocs a automatický tisk nastavte, které doklady se mají tisknout samy při vytvoření zakázky nebo změně stavu."),
 ];
 
 export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
@@ -61,13 +62,13 @@ export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ fontWeight: 900, fontSize: 18, marginBottom: 8, color: "var(--text)" }}>
-          Nastavení JobiDocs
+          {tr("Nastavení JobiDocs")}
         </div>
         <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 16, lineHeight: 1.45 }}>
-          JobiDocs je připojen. Zde je přehled, co kde nastavit:
+          {tr("JobiDocs je připojen. Zde je přehled, co kde nastavit:")}
         </p>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>
-          V aplikaci JobiDocs:
+          {tr("V aplikaci JobiDocs:")}
         </div>
         <ul
           style={{
@@ -81,12 +82,12 @@ export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
         >
           {STEPS_JOBIDOCS.map((text, i) => (
             <li key={i} style={{ marginBottom: 4 }}>
-              {text}
+              {trD(text)}
             </li>
           ))}
         </ul>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>
-          V jobi:
+          {tr("V jobi:")}
         </div>
         <ul
           style={{
@@ -100,7 +101,7 @@ export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
         >
           {STEPS_JOBI.map((text, i) => (
             <li key={i} style={{ marginBottom: 4 }}>
-              {text}
+              {trD(text)}
             </li>
           ))}
         </ul>
@@ -119,7 +120,7 @@ export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
               cursor: "pointer",
             }}
           >
-            Rozumím
+            {tr("Rozumím")}
           </button>
         </div>
       </div>

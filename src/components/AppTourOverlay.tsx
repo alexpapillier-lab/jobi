@@ -15,6 +15,7 @@ import {
 } from "./icons";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { umistiBublinu, type Obdelnik, type UmisteniBubliny } from "../lib/umisteniBubliny";
+import { tr } from "../i18n/preklad";
 
 export type TourStep = {
   page: NavKey;
@@ -269,20 +270,20 @@ function BublinaPruvodce({ cil, step, stepIndex, celkem, onNext, onPrev, onClose
       className="pv-bublina"
       data-strana={misto?.strana ?? "volne"}
       role="dialog"
-      aria-label={`Průvodce: ${step.title}`}
+      aria-label={tr("Průvodce: {title}", { title: step.title })}
       style={{ left: misto?.x ?? 0, top: misto?.y ?? 0, visibility: misto ? "visible" : "hidden" }}
     >
       {sipka && <span className="pv-bublina__sipka" style={sipka} aria-hidden="true" />}
       <div className="pv-bublina__hlava">
         <h3>{step.title}</h3>
-        <button type="button" className="pv-bublina__x" onClick={onClose} aria-label="Zavřít průvodce" title="Zavřít (Esc)">×</button>
+        <button type="button" className="pv-bublina__x" onClick={onClose} aria-label={tr("Zavřít průvodce")} title={tr("Zavřít (Esc)")}>×</button>
       </div>
       <p>{step.description}</p>
       <div className="pv-bublina__postup" aria-hidden="true"><i style={{ width: `${((stepIndex + 1) / celkem) * 100}%` }} /></div>
       <div className="pv-bublina__pata">
-        <span className="pv-bublina__kolik">{stepIndex + 1} z {celkem}{onPozdeji && !posledni && stepIndex > 0 ? <> · <button type="button" className="pv-bublina__pozdeji" onClick={onPozdeji} title="Průvodce si zapamatuje krok; pokračovat jde z Oznámení">Později</button></> : null}</span>
-        {stepIndex > 0 && <button type="button" className="pv-bublina__tl" onClick={onPrev}>Zpět</button>}
-        <button type="button" className="pv-bublina__tl pv-bublina__tl--hlavni" onClick={posledni ? onClose : onNext}>{posledni ? "Hotovo" : "Další"}</button>
+        <span className="pv-bublina__kolik">{tr("{krok} z {celkem}", { krok: stepIndex + 1, celkem })}{onPozdeji && !posledni && stepIndex > 0 ? <> · <button type="button" className="pv-bublina__pozdeji" onClick={onPozdeji} title={tr("Průvodce si zapamatuje krok; pokračovat jde z Oznámení")}>{tr("Později")}</button></> : null}</span>
+        {stepIndex > 0 && <button type="button" className="pv-bublina__tl" onClick={onPrev}>{tr("Zpět")}</button>}
+        <button type="button" className="pv-bublina__tl pv-bublina__tl--hlavni" onClick={posledni ? onClose : onNext}>{posledni ? tr("Hotovo") : tr("Další")}</button>
       </div>
     </div>
   );
@@ -376,7 +377,7 @@ export function AppTourOverlay({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Zavřít průvodce"
+              aria-label={tr("Zavřít průvodce")}
               style={{
                 background: "none",
                 border: "none",
@@ -457,7 +458,7 @@ export function AppTourOverlay({
               padding: "4px 0",
             }}
           >
-            Přeskočit průvodce
+            {tr("Přeskočit průvodce")}
           </button>
           {/* Odložení: krok se zapamatuje a pokračuje se z Oznámení. Stejné jako v novém vzhledu. */}
           {onPozdeji && !isFirst && stepIndex < steps.length - 1 && (
@@ -465,10 +466,10 @@ export function AppTourOverlay({
               type="button"
               data-pruvodce-pozdeji=""
               onClick={onPozdeji}
-              title="Průvodce si zapamatuje krok; pokračovat jde z Oznámení"
+              title={tr("Průvodce si zapamatuje krok; pokračovat jde z Oznámení")}
               style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 13, cursor: "pointer", fontWeight: 500, padding: "4px 0", textDecoration: "underline" }}
             >
-              Později
+              {tr("Později")}
             </button>
           )}
         </span>
@@ -488,7 +489,7 @@ export function AppTourOverlay({
                 fontSize: 14,
               }}
             >
-              ← Zpět
+              {tr("← Zpět")}
             </button>
           )}
           {isLast ? (
@@ -507,7 +508,7 @@ export function AppTourOverlay({
                 boxShadow: "0 4px 14px var(--accent-glow)",
               }}
             >
-              Hotovo
+              {tr("Hotovo")}
             </button>
           ) : (
             <button
@@ -525,7 +526,7 @@ export function AppTourOverlay({
                 boxShadow: "0 4px 14px var(--accent-glow)",
               }}
             >
-              Další →
+              {tr("Další →")}
             </button>
           )}
         </div>

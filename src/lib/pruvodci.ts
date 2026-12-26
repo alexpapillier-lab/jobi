@@ -19,6 +19,7 @@
 import { useSyncExternalStore } from "react";
 import type { NavKey } from "../layout/Sidebar";
 import type { TourStep } from "../components/AppTourOverlay";
+import { trD } from "../i18n/preklad";
 
 export type KontextPruvodcu = {
   admin: boolean;
@@ -784,8 +785,18 @@ export const PRUVODCI: Pruvodce[] = [
   },
 ];
 
+/**
+ * Průvodce v jazyce rozhraní. Katalog zůstává česky a bez obalení, protože z něj
+ * čte i generátor veřejné nápovědy; překlad všech textů hlídá `preklad:kontrola`
+ * (scripts/preklad/sdilene.json).
+ */
+export function prelozPruvodce(p: Pruvodce): Pruvodce {
+  return { ...p, nazev: trD(p.nazev), popis: trD(p.popis), kroky: p.kroky.map((k) => ({ ...k, title: trD(k.title), description: trD(k.description) })) };
+}
+
+/** Průvodci, které má uživatel k dispozici, rovnou v jazyce rozhraní. */
 export function dostupniPruvodci(k: KontextPruvodcu): Pruvodce[] {
-  return PRUVODCI.filter((p) => (p.dostupny ? p.dostupny(k) : true) && p.kroky.length > 0);
+  return PRUVODCI.filter((p) => (p.dostupny ? p.dostupny(k) : true) && p.kroky.length > 0).map(prelozPruvodce);
 }
 
 /**
