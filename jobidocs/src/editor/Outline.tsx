@@ -8,6 +8,8 @@ import { klavesaJakoKlik } from "../components/klavesy";
 import { SLOT_LABELS, type Block, type SlotName, type Template } from "../../core/index";
 import type { Selection } from "./Canvas";
 import { blockLabel, slotItemLabel, BLOCK_TYPE_LABELS } from "./templateOps";
+import { tr } from "../../../src/i18n/preklad";
+import { popisekJadra } from "./prekladDokumentu";
 
 type Props = {
   template: Template;
@@ -31,8 +33,8 @@ export function Outline({ template, selection, onSelect, onMoveBlock, onAddBlock
     slots.map((slot) => (
       <div key={slot}>
         <div className={`ol-slot ${isSel("slot", slot) ? "active" : ""}`} onClick={() => onSelect({ kind: "slot", id: slot })} role="button" tabIndex={0} onKeyDown={klavesaJakoKlik}>
-          <span>{SLOT_LABELS[slot]}</span>
-          <button type="button" className="icon-btn count" title="Přidat prvek" onClick={(e) => { e.stopPropagation(); onAddSlotItem(slot); }}>
+          <span>{popisekJadra(SLOT_LABELS[slot])}</span>
+          <button type="button" className="icon-btn count" title={tr("Přidat prvek")} onClick={(e) => { e.stopPropagation(); onAddSlotItem(slot); }}>
             +
           </button>
         </div>
@@ -80,11 +82,11 @@ export function Outline({ template, selection, onSelect, onMoveBlock, onAddBlock
             setDragId(null);
             setOver(null);
           }}
-          title={hiddenPrint ? "Tiskne se jen když jsou data" : undefined}
+          title={hiddenPrint ? tr("Tiskne se jen když jsou data") : undefined}
         >
           {!nested && <span className="ol-grip">⋮⋮</span>}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{blockLabel(b)}</span>
-          <span className="ol-type">{BLOCK_TYPE_LABELS[b.type]}</span>
+          <span className="ol-type">{popisekJadra(BLOCK_TYPE_LABELS[b.type])}</span>
         </div>
         {b.type === "columns" && (
           <>
@@ -98,22 +100,22 @@ export function Outline({ template, selection, onSelect, onMoveBlock, onAddBlock
 
   return (
     <div className="ed-pane">
-      <div className="ed-pane-head">Osnova</div>
+      <div className="ed-pane-head">{tr("Osnova")}</div>
       <div className="ed-pane-body">
         <div className="ol-group">
-          <div className="ol-group-title">Hlavička</div>
+          <div className="ol-group-title">{tr("Hlavička")}</div>
           {renderSlotGroup(HEADER_SLOTS)}
         </div>
         <div className="ol-group">
-          <div className="ol-group-title">Obsah</div>
+          <div className="ol-group-title">{tr("Obsah")}</div>
           {template.blocks.map((b, i) => renderBlock(b, i))}
-          {template.blocks.length === 0 && <div className="ol-slot">Dokument nemá žádné bloky.</div>}
+          {template.blocks.length === 0 && <div className="ol-slot">{tr("Dokument nemá žádné bloky.")}</div>}
           <button type="button" className="ol-add" onClick={onAddBlock}>
-            + Přidat blok
+            {tr("+ Přidat blok")}
           </button>
         </div>
         <div className="ol-group">
-          <div className="ol-group-title">Spodek stránky</div>
+          <div className="ol-group-title">{tr("Spodek stránky")}</div>
           {renderSlotGroup(BOTTOM_SLOTS)}
         </div>
       </div>

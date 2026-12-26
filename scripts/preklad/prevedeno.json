@@ -1,4 +1,7 @@
 [
+  "jobidocs/src/editor/",
+  "jobidocs/src/pages/BrandPage.tsx",
+  "jobidocs/src/storage/types.ts",
   "src/App.tsx",
   "src/auth/AuthProvider.tsx",
   "src/components/AppTourOverlay.tsx",

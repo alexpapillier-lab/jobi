@@ -6,6 +6,8 @@
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { SlotName } from "../../core/index";
+import { prelozNahled } from "./prekladDokumentu";
+import { tr } from "../../../src/i18n/preklad";
 
 export type Selection = { kind: "none" } | { kind: "block"; id: string } | { kind: "slotItem"; id: string } | { kind: "slot"; id: SlotName };
 
@@ -115,6 +117,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ html, se
       switch (m.type) {
         case "ready":
           readyRef.current = true;
+          prelozNahled(frameRef.current?.contentDocument);
           postSelection(selectionRef.current);
           syncHeight();
           if (rootRef.current) rootRef.current.scrollTop = scrollRef.current;
@@ -185,7 +188,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ html, se
     <div className="cv-root" ref={rootRef}>
       <div style={{ height: frameHeight * scale, width: CONTENT_WIDTH_PX * scale, margin: "0 auto", position: "relative" }}>
         <div className="cv-scale" style={{ transform: `scale(${scale})`, width: CONTENT_WIDTH_PX, position: "absolute", left: 0, top: 0 }}>
-          <iframe ref={frameRef} className="cv-frame" title="Náhled dokumentu" srcDoc={html} style={{ width: CONTENT_WIDTH_PX, height: frameHeight }} onLoad={syncHeight} />
+          <iframe ref={frameRef} className="cv-frame" title={tr("Náhled dokumentu")} srcDoc={html} style={{ width: CONTENT_WIDTH_PX, height: frameHeight }} onLoad={syncHeight} />
         </div>
       </div>
     </div>

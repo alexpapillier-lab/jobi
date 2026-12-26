@@ -5,7 +5,10 @@ import path from "path";
 export default defineConfig({
   plugins: [react()],
   base: "./",
+  // Slovník a formátování má editor společné s Jobi (../src/i18n).
+  server: { fs: { allow: [".."] } },
   resolve: {
+    dedupe: ["react", "react-dom"],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },

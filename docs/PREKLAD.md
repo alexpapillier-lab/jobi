@@ -50,7 +50,8 @@ Kdo změní český text v převedené části, změní i klíč: kontrola si ř
 ### Co zůstává česky i v převedeném souboru
 
 - Text ukládaný do databáze (poznámka zakázky z objednávky): čtou ho i kolegové s jiným jazykem. Řádek nese `bez-prekladu: důvod`, celý úsek `bez-prekladu-od: důvod` až `bez-prekladu-do`.
-- Texty ze souborů společných se serverem (`supabase/functions/_shared`) se překládají při zobrazení přes `trD`; konstanty a funkce vyjmenovává `scripts/preklad/sdilene.json`.
+- Texty ze souborů společných se serverem (`supabase/functions/_shared`, `jobidocs/core`) se překládají při zobrazení přes `trD`; konstanty a funkce vyjmenovává `scripts/preklad/sdilene.json` (`KONSTANTA.vlastnost` hlídá jen tuhle vlastnost).
+- Editor šablon: překládá se ovládání, obsah dokladu zůstává česky. Popisky uvnitř náhledu překládá v hotovém rámu `jobidocs/src/editor/prekladDokumentu.ts`, jádro `jobidocs/core` se nemění.
 - Stavy zakázek pojmenovává servis, nepřekládají se. Karty na stránce Dnes navíc poznávají „hotovo“ a „čeká na díl“ podle českých slov v názvu nebo klíči (`src/lib/dnes.ts`): servis s anglickými názvy stavů potřebuje roli stavu uloženou v nastavení (krok 7).
 
 ## Export a import překladů

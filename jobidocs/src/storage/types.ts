@@ -15,6 +15,7 @@
  * a naopak.
  */
 import type { DocType, DocumentData, DocumentsV2, SampleKind } from "../../core/index";
+import { tr } from "../../../src/i18n/preklad";
 
 export type ServiceEntry = { service_id: string; service_name: string; role: string };
 
@@ -79,7 +80,7 @@ export type DocumentsStorage = {
 export type ChybaUlozeni = Error & { status?: number; body?: { version?: number; updated_at?: string | null } };
 
 export function chybaKonfliktu(version: number, updated_at: string | null = null): ChybaUlozeni {
-  const err = new Error("Šablonu mezitím změnil někdo jiný.") as ChybaUlozeni;
+  const err = new Error(tr("Šablonu mezitím změnil někdo jiný.")) as ChybaUlozeni;
   err.status = 409;
   err.body = { version, updated_at };
   return err;

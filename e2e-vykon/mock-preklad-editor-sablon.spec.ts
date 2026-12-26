@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { VARIABLES } from "../jobidocs/core/variables";
 import { SERVIS, type Tabulky } from "./mock/backend";
 import { den, klik, krokBezHlasek, prohlidka, zakladniData } from "./mock/preklad";
 
@@ -8,7 +9,11 @@ import { den, klik, krokBezHlasek, prohlidka, zakladniData } from "./mock/prekla
  */
 const hlavicky = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 /** Texty dokladu, které editor cituje nebo ukazuje jako hodnotu. */
-const Z_DOKLADU = ["Fotodokumentace", "Zakázkový list", "Stav zakázky sledujte online – načtěte QR kód.", "Strana 1 / 2", "Provedené opravy", "Platební údaje", "Podpis zákazníka", "Razítko a podpis technika", "Ohodnoťte náš servis", "Záruka", "Nadpis", "Štítek", "Číslo dokumentu (zakázky)", "Zařízení", "Zákazník"];
+const Z_DOKLADU = [
+  "Fotodokumentace", "Zakázkový list", "Stav zakázky sledujte online – načtěte QR kód.", "Strana 1 / 2", "Zákazník", "Zařízení", "Zakázka", "Předáním zařízení do servisu zák…",
+  "Zákazník – předání do opravy", "Za servis převzal", "Zákazník – vyzvednutí z opravy", "Nadpis", "Štítek", "Záruka", "Provedené opravy", "Platební údaje", "Podpis zákazníka", "Razítko a podpis technika",
+  ...VARIABLES.map((v) => v.sample),
+];
 
 function data(): Tabulky {
   const d = zakladniData();

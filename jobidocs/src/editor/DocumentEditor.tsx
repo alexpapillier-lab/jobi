@@ -16,6 +16,9 @@ import { Canvas, type CanvasEvent, type CanvasHandle, type FitInfo, type Selecti
 import { Inspector } from "./Inspector";
 import { Outline } from "./Outline";
 import { addRowAfter, addSlotItem, addToColumn, applyEdit, createBlock, createSlotItem, deleteRow, duplicateBlock, findBlock, insertBlock, moveBlock, moveBlockBy, moveRow, moveSlotItem, removeBlock, removeSlotItem, updateBlock, updateSlotItem } from "./templateOps";
+import { tr, trN } from "../../../src/i18n/preklad";
+import { casText, datumCasText } from "../../../src/i18n/format";
+import { popisekJadra } from "./prekladDokumentu";
 
 type Props = {
   serviceId: string;
@@ -216,7 +219,7 @@ export function DocumentEditor(p: Props) {
       const msg = await storage.testPrint(printRequest());
       if (msg) p.onToast(msg);
     } catch (e) {
-      p.onToast(`Tisk se nezdařil: ${e instanceof Error ? e.message : String(e)}`, "error");
+      p.onToast(tr("Tisk se nezdařil: {msg}", { msg: e instanceof Error ? e.message : String(e) }), "error");
     } finally {
       setBusy(null);
     }
@@ -228,7 +231,7 @@ export function DocumentEditor(p: Props) {
       const msg = await storage.savePdf(printRequest());
       if (msg) p.onToast(msg);
     } catch (e) {
-      p.onToast(`PDF se nezdařilo: ${e instanceof Error ? e.message : String(e)}`, "error");
+      p.onToast(tr("PDF se nezdařilo: {msg}", { msg: e instanceof Error ? e.message : String(e) }), "error");
     } finally {
       setBusy(null);
     }
@@ -272,8 +275,8 @@ export function DocumentEditor(p: Props) {
       <div className="doc-type-tabs" style={{ marginBottom: 0 }} data-tour="sablony-typy">
         {DOC_TYPES.map((dt) => (
           <button key={dt} type="button" className={dt === docType ? "active" : ""} onClick={() => setDocType(dt)}>
-            {DOC_TYPE_LABELS[dt]}
-            {docs.templates[dt] ? <span className="tab-dot" title="Upravená šablona" /> : null}
+            {popisekJadra(DOC_TYPE_LABELS[dt])}
+            {docs.templates[dt] ? <span className="tab-dot" title={tr("Upravená šablona")} /> : null}
           </button>
         ))}
       </div>
@@ -281,27 +284,27 @@ export function DocumentEditor(p: Props) {
       {p.draft && (
         <div className="draft-banner">
           <span>
-            Máte neuloženou rozpracovanou verzi z {new Date(p.draft.at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}.
+            {tr("Máte neuloženou rozpracovanou verzi z {kdy}.", { kdy: datumCasText(new Date(p.draft.at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) })}
           </span>
           <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={p.onRestoreDraft}>
-            Obnovit
+            {tr("Obnovit", undefined, "editor dokumentů")}
           </button>
           <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={p.onDiscardDraft}>
-            Zahodit
+            {tr("Zahodit")}
           </button>
         </div>
       )}
 
       <div className="ed-toolbar">
-        <button type="button" className={`ui-btn ui-btn-sm ${outlineOpen ? "" : "ui-btn-ghost"}`} onClick={() => setOutlineOpen((o) => !o)} title="Osnova dokumentu">
-          ☰ Osnova
+        <button type="button" className={`ui-btn ui-btn-sm ${outlineOpen ? "" : "ui-btn-ghost"}`} onClick={() => setOutlineOpen((o) => !o)} title={tr("Osnova dokumentu")}>
+          {`☰ ${tr("Osnova")}`}
         </button>
-        <select className="ui-select" style={{ width: "auto" }} value={sample} onChange={(e) => setSample(e.target.value)} title="Jaká data se ukážou v náhledu">
-          <option value="short">Ukázková zakázka</option>
-          <option value="long">Dlouhá zakázka (test rozsahu)</option>
-          <option value="placeholders">Názvy polí místo dat</option>
+        <select className="ui-select" style={{ width: "auto" }} value={sample} onChange={(e) => setSample(e.target.value)} title={tr("Jaká data se ukážou v náhledu")}>
+          <option value="short">{tr("Ukázková zakázka")}</option>
+          <option value="long">{tr("Dlouhá zakázka (test rozsahu)")}</option>
+          <option value="placeholders">{tr("Názvy polí místo dat")}</option>
           {recent.length > 0 && (
-            <optgroup label="Skutečné z jobi">
+            <optgroup label={tr("Skutečné z jobi")}>
               {recent.map((r) => (
                 <option key={r.id} value={`recent:${r.id}`}>
                   {r.label}
@@ -310,45 +313,45 @@ export function DocumentEditor(p: Props) {
             </optgroup>
           )}
         </select>
-        <select className="ui-select" style={{ width: "auto" }} value={String(zoom)} onChange={(e) => setZoom(e.target.value === "fit" ? "fit" : (Number(e.target.value) as Zoom))} title="Zvětšení">
-          <option value="fit">Přizpůsobit šířce</option>
+        <select className="ui-select" style={{ width: "auto" }} value={String(zoom)} onChange={(e) => setZoom(e.target.value === "fit" ? "fit" : (Number(e.target.value) as Zoom))} title={tr("Zvětšení")}>
+          <option value="fit">{tr("Přizpůsobit šířce")}</option>
           <option value="50">50 %</option>
           <option value="75">75 %</option>
           <option value="100">100 %</option>
           <option value="125">125 %</option>
         </select>
         {fit && (
-          <span className={`ed-status ${fit.overflow ? "err" : ""}`} title="Kolik stran dokument s těmito daty zabere">
-            {fit.pages === 1 ? "1 strana" : fit.pages < 5 ? `${fit.pages} strany` : `${fit.pages} stran`}
-            {fit.fontSize !== template.page.fontSize ? ` · písmo zmenšeno na ${fit.fontSize} pt` : ""}
-            {fit.overflow ? " · přetéká na další stranu" : ""}
+          <span className={`ed-status ${fit.overflow ? "err" : ""}`} title={tr("Kolik stran dokument s těmito daty zabere")}>
+            {trN(fit.pages, "{n} strana", "{n} strany", "{n} stran")}
+            {fit.fontSize !== template.page.fontSize ? ` · ${tr("písmo zmenšeno na {velikost} pt", { velikost: fit.fontSize })}` : ""}
+            {fit.overflow ? ` · ${tr("přetéká na další stranu")}` : ""}
           </span>
         )}
         <span className="spacer" />
-        <button type="button" className="ui-btn ui-btn-sm" onClick={p.undo} disabled={!p.canUndo} title="Zpět (⌘Z)">
+        <button type="button" className="ui-btn ui-btn-sm" onClick={p.undo} disabled={!p.canUndo} title={tr("Zpět (⌘Z)")}>
           ↩
         </button>
-        <button type="button" className="ui-btn ui-btn-sm" onClick={p.redo} disabled={!p.canRedo} title="Znovu (⇧⌘Z)">
+        <button type="button" className="ui-btn ui-btn-sm" onClick={p.redo} disabled={!p.canRedo} title={tr("Znovu (⇧⌘Z)")}>
           ↪
         </button>
         {isCustomized && (
-          <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setResetConfirm(true)} title="Vrátit výchozí šablonu tohoto dokumentu">
-            Výchozí šablona
+          <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setResetConfirm(true)} title={tr("Vrátit výchozí šablonu tohoto dokumentu")}>
+            {tr("Výchozí šablona")}
           </button>
         )}
         <button type="button" className="ui-btn ui-btn-sm" onClick={savePdf} disabled={busy != null}>
-          {busy === "pdf" ? "Ukládám…" : "Uložit PDF"}
+          {busy === "pdf" ? tr("Ukládám…") : tr("Uložit PDF")}
         </button>
-        <button type="button" className="ui-btn ui-btn-sm" onClick={testPrint} disabled={busy != null} title={storage.kind === "web" ? "Otevře tiskový dialog prohlížeče s ukázkou" : undefined}>
-          {busy === "print" ? "Tisknu…" : "Zkušební tisk"}
+        <button type="button" className="ui-btn ui-btn-sm" onClick={testPrint} disabled={busy != null} title={storage.kind === "web" ? tr("Otevře tiskový dialog prohlížeče s ukázkou") : undefined}>
+          {busy === "print" ? tr("Tisknu…") : tr("Zkušební tisk")}
         </button>
-        <button type="button" data-tour="sablony-ulozit" className={`ui-btn ${p.dirty ? "ui-btn-primary" : ""}`} onClick={() => void p.onSave()} disabled={!p.dirty || p.save.status === "saving" || !p.canManage} title={!p.canManage ? "Nemáte oprávnění měnit dokumenty" : "Uložit (⌘S)"}>
-          {p.save.status === "saving" ? "Ukládám…" : "Uložit"}
+        <button type="button" data-tour="sablony-ulozit" className={`ui-btn ${p.dirty ? "ui-btn-primary" : ""}`} onClick={() => void p.onSave()} disabled={!p.dirty || p.save.status === "saving" || !p.canManage} title={!p.canManage ? tr("Nemáte oprávnění měnit dokumenty") : tr("Uložit (⌘S)")}>
+          {p.save.status === "saving" ? tr("Ukládám…") : tr("Uložit")}
         </button>
         {renderSaveStatus(p.save, p.dirty, p.lastSaved)}
       </div>
 
-      {!p.canManage && <div className="ed-status err">Nemáte oprávnění měnit nastavení dokumentů. Změny si můžete prohlédnout, ale neuloží se.</div>}
+      {!p.canManage && <div className="ed-status err">{tr("Nemáte oprávnění měnit nastavení dokumentů. Změny si můžete prohlédnout, ale neuloží se.")}</div>}
 
       <div className={`ed-panes ${outlineOpen ? "" : "no-outline"} ${inspectorOpen ? "" : "no-inspector"}`}>
         {outlineOpen && (
@@ -363,7 +366,7 @@ export function DocumentEditor(p: Props) {
         )}
         <div className="ed-pane" style={{ position: "relative" }} data-tour="sablony-nahled">
           <Canvas ref={canvasRef} html={html} selection={selection} zoom={zoom} onEvent={onCanvasEvent} />
-          <div className="cv-hint">Klik = vybrat · další klik = psát · ⋮⋮ = táhnout · „+“ mezi bloky = vložit</div>
+          <div className="cv-hint">{tr("Klik = vybrat · další klik = psát · ⋮⋮ = táhnout · „+“ mezi bloky = vložit")}</div>
         </div>
         {inspectorOpen && (
           <Inspector
@@ -391,7 +394,7 @@ export function DocumentEditor(p: Props) {
           />
         )}
         {!inspectorOpen && (
-          <button type="button" className="ed-open-inspector" onClick={() => setInspectorOpen(true)} title="Zobrazit vlastnosti">
+          <button type="button" className="ed-open-inspector" onClick={() => setInspectorOpen(true)} title={tr("Zobrazit vlastnosti")}>
             ⚙
           </button>
         )}
@@ -399,7 +402,7 @@ export function DocumentEditor(p: Props) {
 
       {addBlock && (
         <AddBlockDialog
-          title={addBlock.column ? `Přidat blok do ${addBlock.column.side === "left" ? "levého" : "pravého"} sloupce` : addBlock.index != null ? "Vložit blok sem" : "Přidat blok"}
+          title={addBlock.column ? (addBlock.column.side === "left" ? tr("Přidat blok do levého sloupce") : tr("Přidat blok do pravého sloupce")) : addBlock.index != null ? tr("Vložit blok sem") : tr("Přidat blok")}
           onPick={pickBlockType}
           onClose={() => setAddBlock(null)}
         />
@@ -417,16 +420,16 @@ export function DocumentEditor(p: Props) {
       )}
       {resetConfirm && (
         <div className="dlg-backdrop" onClick={() => setResetConfirm(false)}>
-          <div className="dlg" role="alertdialog" aria-modal="true" aria-label="Vrátit výchozí šablonu?" onClick={(e) => e.stopPropagation()}>
+          <div className="dlg" role="alertdialog" aria-modal="true" aria-label={tr("Vrátit výchozí šablonu?")} onClick={(e) => e.stopPropagation()}>
             <DialogKeys onClose={() => setResetConfirm(false)} />
-            <h3>Vrátit výchozí šablonu?</h3>
-            <p>Vaše úpravy dokumentu „{DOC_TYPE_LABELS[docType]}“ se nahradí výchozí šablonou JobiDocs. Ostatní dokumenty ani Značka se nezmění. Změnu lze vzít zpět tlačítkem Zpět, dokud neuložíte.</p>
+            <h3>{tr("Vrátit výchozí šablonu?")}</h3>
+            <p>{tr("Vaše úpravy dokumentu „{dokument}“ se nahradí výchozí šablonou JobiDocs. Ostatní dokumenty ani Značka se nezmění. Změnu lze vzít zpět tlačítkem Zpět, dokud neuložíte.", { dokument: popisekJadra(DOC_TYPE_LABELS[docType]) })}</p>
             <div className="actions">
               <button type="button" className="ui-btn" onClick={() => setResetConfirm(false)}>
-                Zrušit
+                {tr("Zrušit")}
               </button>
               <button type="button" className="ui-btn ui-btn-danger" onClick={resetTemplate}>
-                Vrátit výchozí
+                {tr("Vrátit výchozí")}
               </button>
             </div>
           </div>
@@ -438,11 +441,11 @@ export function DocumentEditor(p: Props) {
 }
 
 function renderSaveStatus(save: SaveState, dirty: boolean, last: Props["lastSaved"]) {
-  if (save.status === "saving") return <span className="ed-status">Ukládám…</span>;
-  if (save.status === "error") return <span className="ed-status err">Uložení selhalo: {save.message}</span>;
-  if (dirty) return <span className="ed-status dirty">● Neuložené změny</span>;
-  if (save.status === "saved") return <span className="ed-status ok">Uloženo {save.to === "supabase" ? "pro celý servis" : "jen v tomto počítači"} · {new Date(save.at).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}</span>;
-  if (last?.updated_at) return <span className="ed-status">Naposledy uloženo {new Date(last.updated_at).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</span>;
-  if (last?.source === "default") return <span className="ed-status">Výchozí šablony</span>;
+  if (save.status === "saving") return <span className="ed-status">{tr("Ukládám…")}</span>;
+  if (save.status === "error") return <span className="ed-status err">{tr("Uložení selhalo: {message}", { message: save.message })}</span>;
+  if (dirty) return <span className="ed-status dirty">{`● ${tr("Neuložené změny")}`}</span>;
+  if (save.status === "saved") return <span className="ed-status ok">{save.to === "supabase" ? tr("Uloženo pro celý servis · {cas}", { cas: casText(new Date(save.at)) }) : tr("Uloženo jen v tomto počítači · {cas}", { cas: casText(new Date(save.at)) })}</span>;
+  if (last?.updated_at) return <span className="ed-status">{tr("Naposledy uloženo {kdy}", { kdy: datumCasText(new Date(last.updated_at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) })}</span>;
+  if (last?.source === "default") return <span className="ed-status">{tr("Výchozí šablony")}</span>;
   return null;
 }
