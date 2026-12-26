@@ -1,5 +1,5 @@
+import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import * as promenne from "../jobidocs/core/variables";
 import { SERVIS, type Tabulky } from "./mock/backend";
 import { den, klik, krokBezHlasek, prohlidka, zakladniData } from "./mock/preklad";
 
@@ -8,13 +8,14 @@ import { den, klik, krokBezHlasek, prohlidka, zakladniData } from "./mock/prekla
  * co se tiskne zákazníkovi, zůstává česky – hlídá to kontrola uloženého obsahu.
  */
 const hlavicky = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
-// Složka jobidocs není ES modul: Node 20 v CI vydá její exporty jen jako `default`.
-const { VARIABLES } = (promenne as { default?: typeof promenne }).default ?? promenne;
+// Složka jobidocs není ES modul a Node 20 v CI ji neumí importovat, ukázky se proto čtou z textu souboru.
+const UKAZKY = [...readFileSync("jobidocs/core/variables.ts", "utf8").matchAll(/ sample: ("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]) as string);
+if (UKAZKY.length < 50) throw new Error("Ukázky údajů se v jobidocs/core/variables.ts nenašly.");
 /** Texty dokladu, které editor cituje nebo ukazuje jako hodnotu. */
 const Z_DOKLADU = [
   "Fotodokumentace", "Zakázkový list", "Stav zakázky sledujte online – načtěte QR kód.", "Strana 1 / 2", "Zákazník", "Zařízení", "Zakázka", "Předáním zařízení do servisu zák…",
   "Zákazník – předání do opravy", "Za servis převzal", "Zákazník – vyzvednutí z opravy", "Nadpis", "Štítek", "Záruka", "Provedené opravy", "Platební údaje", "Podpis zákazníka", "Razítko a podpis technika",
-  ...VARIABLES.map((v) => v.sample),
+  ...UKAZKY,
 ];
 
 function data(): Tabulky {
