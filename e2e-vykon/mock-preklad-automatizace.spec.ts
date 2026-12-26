@@ -58,8 +58,13 @@ async function server(page: Page): Promise<void> {
 const PREVEDENO = ".settings-obsah, [role=dialog], [role=alertdialog], [role=alert], [role=status]";
 /** Texty zpráv pro zákazníky a názvy, které se ukládají: řídí se zemí servisu, ne jazykem člověka. */
 const VLASTNI = [
-  "Dobrý den", "Děkujeme", "Připomínka vyzvednutí", "Nabídka bez odpovědi", "Hotovo k vyzvednutí", "Cena opravy", "Kde nás najdete", "Skladné", "Moje připomínka (kopie)", "Kde jsme (kopie)",
-  "Jan Novák", "Připraveno k vyzvednutí", "Výměna displeje", "Ukázkový servis Praha", "Dlouhá 12, 110 00 Praha", "Zakázka se přepne do stavu „Hotovo“ → Poslat SMS zákazníkovi",
+  "Připomínka vyzvednutí", "Nabídka bez odpovědi", "Hotovo k vyzvednutí", "Cena opravy", "Kde nás najdete", "Skladné", "Moje připomínka (kopie)", "Kde jsme (kopie)",
+  "Jan Novák", "Připraveno k vyzvednutí", "Výměna displeje", "Ukázkový servis Praha", "Dlouhá 12, 110 00 Praha", "“Osobně”", "“Poštou”",
+  // Vzory zpráv a jejich začátky, podle kterých se pojmenuje rychlá odpověď.
+  "Dobrý den, zakázka {{code}} ({{device_label}}) je připravena k vyzvednutí už {{days}} dní", "Čekáme na vaše schválení nabídky k zakázce", "Dobrý den, zakázka {{code}} ({{device_label}}) je hotová k vyzvednutí",
+  "Dobrý den, oprava zařízení {{device_label}} (zakázka {{code}}) vyjde na", "Dejte nám prosím vědět, zda ji máme provést", "Najdete nás na adrese", "Dobrý den, zakázka {{code}} ({{device_l…",
+  "Dobrý den, zakázka {{code}} je hotová", "Dobrý den, zakázka {{code}} je ve stavu", "Zakázka {{code}} – {{status}}", "Vaše zakázka {{code}} čeká", "Dobrý den",
+  "děkujeme, že jste opravu svěřili", "Budeme moc rádi za krátké hodnocení", "děkujeme, že jste opravu zařízení", "svěřili nám. Pokud jste byli spokojeni, moc nám pomůže krátké hodnocení", "Děkujeme",
 ];
 const otevri = async (s: Scena) => { await s.prejdi("settings", { subsection: "service_basic" }); await s.prejdi("settings", { subsection: "communication_automations" }); await s.page.waitForTimeout(400); };
 const karta = (page: Page, jmeno: string) => page.locator(`[data-tour="${jmeno}"]`).last();

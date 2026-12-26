@@ -24,6 +24,7 @@ import {
   sablonaSOdkazem,
   vychoziVydaneStavy,
 } from "../../supabase/functions/_shared/recenze";
+import { tr, trText } from "../i18n/preklad";
 
 export {
   DUVOD_Z_WEBOVE_OBJEDNAVKY,
@@ -69,7 +70,8 @@ export type RecenzeDraft = {
   emailBody: string;
 };
 
-export const NAZEV_PRAVIDLA_RECENZE = "Žádost o recenzi";
+/** Ukládá se jako název pravidla, proto česky; na obrazovku přes `nazevPravidla`. */
+export const NAZEV_PRAVIDLA_RECENZE = trText("Žádost o recenzi");
 
 export function vychoziRecenzeDraft(stavy: Stav[]): RecenzeDraft {
   return {
@@ -131,16 +133,16 @@ export function zpozdeniHodin(value: string, unit: JednotkaZpozdeni): number | n
 
 export function validujRecenzi(d: RecenzeDraft): string[] {
   const chyby: string[] = [];
-  if (!normalizujOdkazRecenze(d.reviewUrl)) chyby.push("Vyplňte platný odkaz na recenze (https://…).");
-  if (zpozdeniHodin(d.delayValue, d.delayUnit) == null) chyby.push("Zpoždění musí být 0 až 60 dní.");
+  if (!normalizujOdkazRecenze(d.reviewUrl)) chyby.push(tr("Vyplňte platný odkaz na recenze (https://…)."));
+  if (zpozdeniHodin(d.delayValue, d.delayUnit) == null) chyby.push(tr("Zpoždění musí být 0 až 60 dní."));
   if (!(Number.isInteger(d.fromHour) && Number.isInteger(d.toHour) && d.fromHour >= 0 && d.toHour <= 24 && d.fromHour < d.toHour)) {
-    chyby.push("Denní okno: „od“ musí být dřív než „do“.");
+    chyby.push(tr("Denní okno: „od“ musí být dřív než „do“."));
   }
   const limit = Number(d.limitDays);
-  if (!d.limitDays.trim() || !Number.isInteger(limit) || limit < 0 || limit > 3650) chyby.push("Limit dní musí být celé číslo 0 až 3650.");
-  if (!d.statusKeys.length) chyby.push("Vyberte aspoň jeden stav, který znamená vydání.");
-  if (!d.smsTemplate.trim()) chyby.push("Vyplňte text SMS.");
-  if (!d.emailSubject.trim() || !d.emailBody.trim()) chyby.push("Vyplňte předmět i text e-mailu (pro zákazníky bez telefonu).");
+  if (!d.limitDays.trim() || !Number.isInteger(limit) || limit < 0 || limit > 3650) chyby.push(tr("Limit dní musí být celé číslo 0 až 3650."));
+  if (!d.statusKeys.length) chyby.push(tr("Vyberte aspoň jeden stav, který znamená vydání."));
+  if (!d.smsTemplate.trim()) chyby.push(tr("Vyplňte text SMS."));
+  if (!d.emailSubject.trim() || !d.emailBody.trim()) chyby.push(tr("Vyplňte předmět i text e-mailu (pro zákazníky bez telefonu)."));
   return chyby;
 }
 
@@ -252,7 +254,7 @@ export async function ulozNeposilatRecenze(
   serviceId: string,
   hodnota: boolean,
 ): Promise<{ ok: true; version: number | null } | { ok: false; error: unknown }> {
-  if (!supabase) return { ok: false, error: new Error("Supabase není k dispozici") };
+  if (!supabase) return { ok: false, error: new Error(tr("Supabase není k dispozici")) };
   const { data, error } = await (supabase.from("customers") as any)
     .update({ neposilat_zadost_o_recenzi: hodnota })
     .eq("id", customerId)
@@ -260,7 +262,7 @@ export async function ulozNeposilatRecenze(
     .select("version")
     .maybeSingle();
   if (error) return { ok: false, error };
-  if (!data) return { ok: false, error: new Error("Zákazníka nelze upravit (chybí oprávnění, nebo byl smazán).") };
+  if (!data) return { ok: false, error: new Error(tr("Zákazníka nelze upravit (chybí oprávnění, nebo byl smazán).")) };
   const v = (data as { version?: unknown }).version;
   return { ok: true, version: typeof v === "number" ? v : null };
 }

@@ -44,7 +44,7 @@ const STATUS_HINT_LABELS: Record<ActionType, string> = {
 function hintForRule(rule: AutomationRule, statusLabel?: (key: string) => string): string {
   const a = rule.action;
   if (a.type === "set_status" && statusLabel) return tr("Přepne se stav na „{status_key}“", { status_key: statusLabel(a.status_key) });
-  return (STATUS_HINT_LABELS[a.type] && trD(STATUS_HINT_LABELS[a.type])) ?? ACTION_LABELS[a.type] ?? rule.name;
+  return (STATUS_HINT_LABELS[a.type] && trD(STATUS_HINT_LABELS[a.type])) ?? (ACTION_LABELS[a.type] && trD(ACTION_LABELS[a.type])) ?? rule.name;
 }
 
 export type StatusActionsState = {
