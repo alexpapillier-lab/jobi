@@ -103,6 +103,11 @@ export default function Zasilky({
   /* Prázdná zásilka (díly, nářadí, dokumenty) jde odeslat, ale až po potvrzení. */
   const [potvrditPrazdnou, setPotvrditPrazdnou] = useState(false);
 
+  /* Pro který servis už je nastavení dopravce načtené. Po výpadku zůstane
+     prázdné a zkusí se to při dalším načtení zásilek – jinak by objednání
+     u dopravce zmizelo, dokud se stránka neotevře znovu. */
+  const dopravciNacteni = useRef<{ dpd?: string; ppl?: string }>({});
+
   /* Při přepnutí servisu začít načisto. */
   useEffect(() => {
     setZasilky([]);
@@ -115,11 +120,7 @@ export default function Zasilky({
     setDpd(null);
     setPpl(null);
     setNastaveni(normalizujNastaveniZasilek(undefined));
-    if (!activeServiceId) return;
-    let zruseno = false;
-    void nactiNastaveniDpd(activeServiceId).then((n) => { if (!zruseno) setDpd(n); });
-    void nactiNastaveniPpl(activeServiceId).then((n) => { if (!zruseno) setPpl(n); });
-    return () => { zruseno = true; };
+    dopravciNacteni.current = {};
   }, [activeServiceId]);
 
   useEffect(() => {
@@ -139,9 +140,20 @@ export default function Zasilky({
   const servisRef = useRef(activeServiceId);
   useEffect(() => { servisRef.current = activeServiceId; }, [activeServiceId]);
 
+  const nactiDopravce = useCallback((servis: string) => {
+    const hotovo = dopravciNacteni.current;
+    if (hotovo.dpd !== servis) {
+      void nactiNastaveniDpd(servis).then((n) => { if (servisRef.current === servis) { dopravciNacteni.current.dpd = servis; setDpd(n); } }, () => undefined);
+    }
+    if (hotovo.ppl !== servis) {
+      void nactiNastaveniPpl(servis).then((n) => { if (servisRef.current === servis) { dopravciNacteni.current.ppl = servis; setPpl(n); } }, () => undefined);
+    }
+  }, []);
+
   const nacti = useCallback(async () => {
     if (!activeServiceId || !supabase) return;
     const servis = activeServiceId;
+    nactiDopravce(servis);
     try {
       const z = await nactiZasilky(servis);
       const zive = new Set(sbirejVse(z.filter((x) => x.status === "draft" || x.status === "sent")));
@@ -167,7 +179,7 @@ export default function Zasilky({
     } finally {
       if (servisRef.current === servis) setNacitam(false);
     }
-  }, [activeServiceId]);
+  }, [activeServiceId, nactiDopravce]);
 
   /* Realtime: obnovit se zpožděním (dávka změn = jedno načtení) a jen když
      je stránka vidět; jinak si poznamenat a načíst po návratu. */

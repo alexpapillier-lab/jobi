@@ -65,12 +65,12 @@ function mapNastaveni(r: Record<string, any>): NastaveniDpd {
   return { serviceId: String(r.service_id), zapnuto: !!r.zapnuto, dsw: r.dsw ?? null, testovaci: !!r.testovaci, maKlic: !!r.ma_klic, updatedAt: r.updated_at ?? null };
 }
 
-/** Je přeprava pro servis zapnutá? Bez řádku (nebo bez přístupu) = ne. */
+/** Je přeprava pro servis zapnutá? Bez řádku (nebo bez přístupu) = ne. Výpadek vyhodí chybu – „nevím“ není „vypnuto“. */
 export async function nactiNastaveniDpd(serviceId: string): Promise<NastaveniDpd | null> {
   if (!supabase) return null;
   const { data, error } = await (supabase.from("preprava_dpd") as any).select("service_id, zapnuto, dsw, testovaci, ma_klic, updated_at").eq("service_id", serviceId).maybeSingle();
-  if (error || !data) return null;
-  return mapNastaveni(data);
+  if (error) throw new Error(error.message);
+  return data ? mapNastaveni(data) : null;
 }
 
 /** Všechna nastavení (Owner – root owner vidí všechny servisy). */
