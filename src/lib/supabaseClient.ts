@@ -6,7 +6,7 @@ import { zachytChybuOAuthWeb } from "./chybaOAuth";
 
 import { vycistiSdilene, zapomenSdilene } from "./sdileneCteni";
 import { textChyby } from "../utils/errorNormalizer";
-import { tr } from "../i18n/preklad";
+import { tr, trText } from "../i18n/preklad";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 // Veřejný klíč Supabase: nový publishable (sb_publishable_…), dokud ho build
 // nemá, starý anon JWT. Proměnná se jmenuje „anon“ z historických důvodů.
@@ -125,7 +125,8 @@ function posliSupabase(input: RequestInfo | URL, init?: RequestInit): Promise<Re
         // bez-prekladu: konzole
         devWarn(`${LOG} skipping – previous load failed. Zkuste „Zkusit znovu“ nebo přepnout záložku a vrátit se.`);
         return Promise.reject(
-          new Error(tr("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby."))
+          // Zůstává česky: podle znění se pozná (Toast, QR odkaz na focení) a přeloží ho až hláška.
+          new Error(trText("Nelze načíst síťový modul. Restartujte aplikaci (Úpravy → ukončit a znovu spustit jobi), nebo zkuste „Zkusit znovu“ na obrazovce chyby."))
         );
       }
       // 1) Načíst plugin – selhání je trvalé (tauriFetchLoadFailed), vyžaduje restart

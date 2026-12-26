@@ -156,7 +156,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
             return (
               <div key={p} style={{ border: "1px solid var(--border)", borderRadius: 10, background: "var(--panel-2)", padding: "10px 12px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ fontWeight: 700, color: "var(--text)", flex: 1, minWidth: 0 }}>{PROVIDER_LABELS[p]}</span>
+                  <span style={{ fontWeight: 700, color: "var(--text)", flex: "1 0 auto" }}>{PROVIDER_LABELS[p]}</span>
                   {pripojeno && (
                     <Pill color={row?.last_error ? "var(--danger-text)" : "var(--success-text, #16a34a)"}>
                       {row?.last_error ? tr("Chyba připojení") : tr("Připojeno")}
