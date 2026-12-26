@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { useCallback } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { showToast } from "../../components/Toast";
@@ -22,7 +23,7 @@ export function useOdmenyAkce(activeServiceId: string | null, data: Prehled | nu
 
   const smazRucni = useCallback(async (r: RucniOdmena) => {
     if (!supabase) return;
-    if (!window.confirm(tr("Smazat ruční odměnu „{pravidlo}“ ({castka})?", { pravidlo: r.pravidlo, castka: kc(r.castka) }))) return;
+    if (!await zeptejSe(tr("Smazat ruční odměnu „{pravidlo}“ ({castka})?", { pravidlo: r.pravidlo, castka: kc(r.castka) }))) return;
     // deno-lint-ignore no-explicit-any
     const { data: smazane, error } = await (supabase as any).from("odmeny_rucni").delete().eq("id", r.id).select("id");
     if (error) { showToast(tr("Smazání selhalo: {message}", { message: error.message }), "error"); return; }

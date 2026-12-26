@@ -1,3 +1,4 @@
+import { zeptejSe } from "../lib/potvrzeni";
 import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
 import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type ReactNode } from "react";
@@ -2486,8 +2487,8 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   variant="ghost"
                   size="sm"
                   style={{ marginTop: "var(--space-2)" }}
-                  onClick={() => {
-                    if (!window.confirm(tr("Zapomenout ruční pořadí zakázek? Zakázky se seřadí zase od nejnovější."))) return;
+                  onClick={async () => {
+                    if (!await zeptejSe(tr("Zapomenout ruční pořadí zakázek? Zakázky se seřadí zase od nejnovější."))) return;
                     zrusitVsechnoPoradi();
                     hintRucniPoradi.show();
                   }}

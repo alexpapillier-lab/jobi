@@ -31,13 +31,14 @@ export async function najdiReklamace(serviceId: string, dotaz: string): Promise<
   const { supabase } = await import("./supabaseClient");
   const d = dotaz.trim();
   if (!supabase || !d) return [];
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("warranty_claims")
     .select("id, code, source_ticket_id, customer_name, device_label")
     .eq("service_id", serviceId)
     .or(podminkyZaznamu(sloupceHledani(d).reklamace, d))
     .order("created_at", { ascending: false })
     .limit(5);
+  if (error) throw error;
   return ((data ?? []) as { id: string; code: string | null; customer_name: string | null; device_label: string | null }[]).map((r) => ({
     typ: "reklamace", id: r.id, popis: r.code ?? "", detail: [r.customer_name, r.device_label].filter(Boolean).join(" · "),
   }));

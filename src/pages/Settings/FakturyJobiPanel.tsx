@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
@@ -208,8 +209,8 @@ export function FakturyJobiPanel() {
   /** Další období předplatného (navazuje na poslední zaplacené, ne na kalendářní měsíc). */
   const vystav = useCallback(async (s: ServisFakturace) => {
     const chybi = chybiUdaje(s);
-    if (chybi.length > 0 && !window.confirm(`${s.nazev}: chybí ${chybi.join(", ")}. Vystavit fakturu i tak?`)) return;
-    if (automat && !window.confirm(`${s.nazev}: vystavit fakturu za další období předplatného? Vystavený doklad už nejde změnit, jen stornovat nebo opravit dobropisem.`)) return;
+    if (chybi.length > 0 && !await zeptejSe(`${s.nazev}: chybí ${chybi.join(", ")}. Vystavit fakturu i tak?`)) return;
+    if (automat && !await zeptejSe(`${s.nazev}: vystavit fakturu za další období předplatného? Vystavený doklad už nejde změnit, jen stornovat nebo opravit dobropisem.`)) return;
     setPrace(`vystav:${s.serviceId}`);
     try {
       let f: FakturaJobi;
@@ -280,7 +281,7 @@ export function FakturyJobiPanel() {
 
   const nastavRezim = useCallback(async (s: ServisFakturace, rezim: RezimServisu, automat: boolean) => {
     if (automat && rezim !== "standard" && rezim !== "individualni") automat = false;
-    if (automat && !window.confirm(`${s.nazev}: zapnout automatickou fakturaci? Faktury a upomínky pak půjdou bez schvalování (až bude hlavní vypínač v ostrém režimu).`)) return;
+    if (automat && !await zeptejSe(`${s.nazev}: zapnout automatickou fakturaci? Faktury a upomínky pak půjdou bez schvalování (až bude hlavní vypínač v ostrém režimu).`)) return;
     try {
       await nastavitRezimServisu(s.serviceId, rezim, automat);
       void nacti();
@@ -290,7 +291,7 @@ export function FakturyJobiPanel() {
   }, [nacti]);
 
   const odesli = useCallback(async (f: FakturaJobi, potvrdit = true) => {
-    if (potvrdit && !window.confirm(`Poslat fakturu ${f.cislo} na ${f.email || "e-mail servisu"}?`)) return false;
+    if (potvrdit && !await zeptejSe(`Poslat fakturu ${f.cislo} na ${f.email || "e-mail servisu"}?`)) return false;
     setPrace(`odeslat:${f.id}`);
     try {
       const kam = await odeslatFakturu(f.id);
@@ -306,7 +307,7 @@ export function FakturyJobiPanel() {
 
   const odesliVse = useCallback(async () => {
     if (kOdeslani.length === 0) return;
-    if (!window.confirm(`Poslat e-mailem ${kOdeslani.length} faktur (${kOdeslani.map((f) => `${f.cislo} → ${f.email || "?"}`).join(", ")})?`)) return;
+    if (!await zeptejSe(`Poslat e-mailem ${kOdeslani.length} faktur (${kOdeslani.map((f) => `${f.cislo} → ${f.email || "?"}`).join(", ")})?`)) return;
     let ok = 0;
     for (const f of kOdeslani) {
       // Postupně – PDF na Cloudflare zvládne jeden požadavek za ~10 s.
@@ -318,8 +319,8 @@ export function FakturyJobiPanel() {
 
   const nastavStav = useCallback(async (f: FakturaJobi, stav: "zaplacena" | "nezaplacena" | "stornovana") => {
     if (!supabase) return;
-    if (stav === "stornovana" && !window.confirm(`Stornovat fakturu ${f.cislo}? Číslo zůstane v řadě, servis za období můžete vyfakturovat znovu.`)) return;
-    if (stav === "nezaplacena" && !window.confirm(`Zrušit platby u faktury ${f.cislo}? Platby se označí jako zrušené (v auditu zůstanou) a přístup se přepočítá.`)) return;
+    if (stav === "stornovana" && !await zeptejSe(`Stornovat fakturu ${f.cislo}? Číslo zůstane v řadě, servis za období můžete vyfakturovat znovu.`)) return;
+    if (stav === "nezaplacena" && !await zeptejSe(`Zrušit platby u faktury ${f.cislo}? Platby se označí jako zrušené (v auditu zůstanou) a přístup se přepočítá.`)) return;
     // deno-lint-ignore no-explicit-any
     const { error } = await (supabase as any).rpc("jobi_faktura_nastav_stav", { p_id: f.id, p_stav: stav, p_datum: null });
     if (error) { showToast(error.message, "error"); return; }
@@ -333,7 +334,7 @@ export function FakturyJobiPanel() {
    */
   const prevestNaFakturaci = useCallback(async (s: ServisFakturace) => {
     if (!supabase) return;
-    if (!window.confirm(
+    if (!await zeptejSe(
       `${s.nazev} má trvalý ruční přístup – funguje i bez zaplacení faktur.\n\n` +
       "Převést přístup na fakturaci? Od teď bude servis fungovat jen se zaplacenou fakturou (po splatnosti ještě po dobu tolerance). " +
       "Ostatní individuální podmínky zůstanou. Převod jde vrátit.",
@@ -350,7 +351,7 @@ export function FakturyJobiPanel() {
 
   const vratitRucni = useCallback(async (s: ServisFakturace) => {
     if (!supabase) return;
-    if (!window.confirm(`Vrátit servisu ${s.nazev} původní ruční nároky (přístup bez ohledu na platby)?`)) return;
+    if (!await zeptejSe(`Vrátit servisu ${s.nazev} původní ruční nároky (přístup bez ohledu na platby)?`)) return;
     setPrace(`prevod:${s.serviceId}`);
     // deno-lint-ignore no-explicit-any
     const { error } = await (supabase as any).rpc("jobi_vratit_rucni_naroky", { p_service_id: s.serviceId });
@@ -614,7 +615,7 @@ export function FakturyJobiPanel() {
                               ? (
                                 <div style={{ fontSize: 11, color: "#b45309" }}>
                                   individuální cena · ceník {kc(cenik)}{" "}
-                                  <button type="button" onClick={() => { if (window.confirm(`${s.nazev}: nahradit individuální cenu ${kc(s.cenaMesicne)} cenou podle ceníku ${kc(cenik)}?`)) void ulozServis(s, { prepocitat: true }); }} style={{ fontSize: 11, padding: "0 4px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer" }}>
+                                  <button type="button" onClick={async () => { if (await zeptejSe(`${s.nazev}: nahradit individuální cenu ${kc(s.cenaMesicne)} cenou podle ceníku ${kc(cenik)}?`)) void ulozServis(s, { prepocitat: true }); }} style={{ fontSize: 11, padding: "0 4px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer" }}>
                                     přepočítat
                                   </button>
                                 </div>

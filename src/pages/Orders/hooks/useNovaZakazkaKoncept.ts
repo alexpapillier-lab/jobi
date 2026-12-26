@@ -8,6 +8,7 @@
  * zakázky (createTicket) zůstává v kontejneru – spojuje koncept s useOrderActions,
  * pobočkami a rezervací dílů; sem míří přes createTicketRef (⌘/Ctrl+Enter).
  */
+import { zeptejSe } from "../../../lib/potvrzeni";
 import { podminkyHledani } from "../../../lib/bezDiakritiky";
 import { chybyHodnot, type TypZarizeni } from "../../../../supabase/functions/_shared/obory";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
@@ -178,17 +179,9 @@ export function useNovaZakazkaKoncept({
     // Rozepsanou zakázku nepřepisovat bez dotazu.
     // Pojistka: rezervace patří ke svému servisu, i kdyby záměr přežil přepnutí.
     const r = newOrderPrefill.rezervace && newOrderPrefill.rezervace.service_id === activeServiceId ? newOrderPrefill.rezervace : undefined;
-    if (r && isDraftDirty(newDraft) && !window.confirm(tr("Máte rozepsanou novou zakázku. Nahradit ji údaji z rezervace?"))) {
-      onNewOrderPrefillConsumed();
-      return;
-    }
     // Objednávka z webu (API, formulář): stejná cesta, mapování v lib/objednavky.
     const o = newOrderPrefill.objednavka && newOrderPrefill.objednavka.service_id === activeServiceId ? newOrderPrefill.objednavka : undefined;
-    if (o) {
-      if (isDraftDirty(newDraft) && !window.confirm(tr("Máte rozepsanou novou zakázku. Nahradit ji údaji z objednávky {externi_cislo}?", { externi_cislo: o.externi_cislo }))) {
-        onNewOrderPrefillConsumed();
-        return;
-      }
+    const vyplnObjednavku = (o: NonNullable<NonNullable<OrdersProps["newOrderPrefill"]>["objednavka"]>) => {
       const vychozi = defaultDraft().devices[0];
       const cen = o.repair_id ? devicesData.repairs.find((x) => x.id === o.repair_id) : undefined;
       setNewDraft((prev) => objednavkaNaKoncept(o, {
@@ -199,10 +192,8 @@ export function useNovaZakazkaKoncept({
         pridalUserId: session?.user?.id ?? undefined,
         branchIdDefault: prev.branchId,
       }));
-      onNewOrderPrefillConsumed();
-      return;
-    }
-    if (r) {
+    };
+    const vyplnRezervaci = (r: NonNullable<NonNullable<OrdersProps["newOrderPrefill"]>["rezervace"]>) => {
       setNewDraft((prev) => ({
         ...defaultDraft(),
         branchId: prev.branchId,
@@ -230,8 +221,18 @@ export function useNovaZakazkaKoncept({
         }],
         rezervaceId: r.id,
       }));
+    };
+    const vypln = () => { if (o) vyplnObjednavku(o); else if (r) vyplnRezervaci(r); };
+    if ((o || r) && isDraftDirty(newDraft)) {
+      // Záměr se spotřebuje před otázkou, aby se při překreslení neptala podruhé.
+      onNewOrderPrefillConsumed();
+      void zeptejSe(o
+        ? tr("Máte rozepsanou novou zakázku. Nahradit ji údaji z objednávky {externi_cislo}?", { externi_cislo: o.externi_cislo })
+        : tr("Máte rozepsanou novou zakázku. Nahradit ji údaji z rezervace?")).then((ano) => { if (ano) vypln(); });
+      return;
     }
-    if (!newOrderPrefill.customerId) onNewOrderPrefillConsumed();
+    vypln();
+    if (o || !newOrderPrefill.customerId) onNewOrderPrefillConsumed();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- devicesData jen pro dohledání opravy z ceníku v okamžiku předvyplnění
   }, [newOrderPrefill, onNewOrderPrefillConsumed]);
 
@@ -255,7 +256,7 @@ export function useNovaZakazkaKoncept({
         const rozepsany = newDraftRef.current;
         if (konceptJinehoZakaznika(rozepsany, zakaznik)) {
           const koho = rozepsany.customerName.trim() || tr("jiného zákazníka");
-          if (window.confirm(tr("Máte rozepsanou zakázku ({koho}). Zahodit ji a začít novou pro zákazníka {name}?", { koho, name: zakaznik.name ?? "" }))) {
+          if (await zeptejSe(tr("Máte rozepsanou zakázku ({koho}). Zahodit ji a začít novou pro zákazníka {name}?", { koho, name: zakaznik.name ?? "" }))) {
             discardNewOrderRef.current();
             setNewDraft((prev) => konceptSeZakaznikem({ ...defaultDraft(), branchId: prev.branchId }, zakaznik));
           }
@@ -335,7 +336,9 @@ export function useNovaZakazkaKoncept({
       .or(ors.join(","))
       .order("name", { ascending: true })
       .limit(16);
-    if (error || !Array.isArray(data)) return [];
+    // Výpadek není „takový zákazník tu není“ – našeptávač ho ohlásí.
+    if (error) throw error;
+    if (!Array.isArray(data)) return [];
     // „Jan“ má nabídnout Jana Nováka dřív než Aramise Tochjana: nejdřív
     // shoda na začátku jména, pak na začátku slova, pak zbytek.
     const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -594,7 +595,7 @@ function Certifikat({ nastaveni: n, dni, zajistiNastaveni, onZmena, nazev }: { n
   };
   const smazat = async () => {
     if (!n) return;
-    if (!window.confirm("Smazat certifikát EET? Tržby této firmy se pak nebudou odesílat, dokud nenahrajete nový.")) return;
+    if (!await zeptejSe("Smazat certifikát EET? Tržby této firmy se pak nebudou odesílat, dokud nenahrajete nový.")) return;
     try {
       await smazatCertifikatEet(n.id);
       await onZmena();

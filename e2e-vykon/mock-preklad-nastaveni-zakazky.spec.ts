@@ -66,15 +66,6 @@ const hlavicky = { "access-control-allow-origin": "*" };
 async function server(page: Page, data: Tabulky): Promise<void> {
   const r: Rizeni = { vypadek: new Set(), konflikt: false };
   rizeni.set(page, r);
-  // Okno prohlížeče s otázkou není v textech stránky; otázka se proto vypíše dolů.
-  await page.addInitScript(() => {
-    window.prompt = (otazka) => {
-      let e = document.getElementById("test-dotaz");
-      if (!e) { e = document.createElement("div"); e.id = "test-dotaz"; e.style.cssText = "position:fixed;left:0;bottom:0;z-index:99999;background:#fff;color:#000"; document.body.append(e); }
-      e.textContent = otazka ?? "";
-      return "Zkouška ěš";
-    };
-  });
   await page.route(/\/rest\/v1\/(service_settings|tickets|pripominky_servisu|rpc\/(update_service_settings|nastaveni_otisk|obor_pridat|pripominka_\w+))(\?|$)/, (route) => {
     const req = route.request(), u = new URL(req.url()), co = u.pathname.split("/").pop()!;
     if (req.method() === "OPTIONS") return route.fallback();
@@ -111,7 +102,7 @@ for (const s of Object.values(SABLONY)) seber({ ...s, nazev: "", popis: "" });
 seber(VYCHOZI_KONTROLY); seber(getDefaultDeviceOptions());
 const vlastni = [...OBOROVE, PRIPOMINKY_VYCHOZI.text, PRIPOMINKY_VYCHOZI.predmet, "Nová šablona", "Základní funkce zařízení", "Petr Bývalý", "Bez souhlasu", "Zkouška ěš", "Na pobočce", "Poštou", "Osobně"];
 
-const PREVEDENO = ".settings-obsah > .ui-card:not(:has([data-tour=settings-povinny-telefon])), .settings-obsah > div > .ui-card, .nast-vypadek, [role=dialog], [role=alertdialog], [data-hlasky], #test-dotaz";
+const PREVEDENO = ".settings-obsah > .ui-card:not(:has([data-tour=settings-povinny-telefon])), .settings-obsah > div > .ui-card, .nast-vypadek, [role=dialog], [role=alertdialog], [data-hlasky]";
 const bezHlasek = async ({ page, zkus }: Scena) => { while (await zkus("[data-hlasky] [title]")) await page.waitForTimeout(300); };
 const otevri = async (s: Scena, sekce: string) => { await bezHlasek(s); await s.prejdi("settings", { subsection: sekce }); await s.page.waitForTimeout(300); };
 /** Krok a hned další snímky níž, když se sekce nevejde na obrazovku. */
@@ -195,11 +186,16 @@ prohlidka("nastaveni-zakazky", { data: () => priprav(plne()), server, prevedeno:
   await krok("typy-prazdne");
   r.vypadek.add("update_service_settings");
   await obsah(s).locator(".ui-card button").filter({ hasText: /^\+/ }).last().click();
+  await krok("typy-nove-pole-nazev");
+  await page.keyboard.type("Zkouška ěš");
+  await page.keyboard.press("Enter");
   await krok("typy-nove-pole");
   await obsah(s).locator(".ui-card button").filter({ hasText: /^\+/ }).first().click();
+  await krok("typy-novy-typ-nazev");
+  await page.keyboard.type("Zkouška ěš");
+  await page.keyboard.press("Enter");
   await krok("typy-novy-typ");
   r.vypadek.clear();
-  await page.evaluate(() => document.getElementById("test-dotaz")?.remove());
 
   await otevri(s, "orders_nahradni");
   await cely(s, "nahradni");

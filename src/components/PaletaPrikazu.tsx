@@ -37,7 +37,10 @@ export function PaletaPrikazu({ prikazy, serviceId, onVyber }: { prikazy: Prikaz
      na které odpovídají – pozdní odpověď na starší text se nezobrazí. */
   const hledany = dotaz.trim();
   const [zaznamy, setZaznamy] = useState<{ dotaz: string; servis: string; polozky: Prikaz[] } | null>(null);
+  /** Dotaz, který kvůli výpadku nedostal odpověď. */
+  const [nehledano, setNehledano] = useState<string | null>(null);
   useEffect(() => {
+    setNehledano(null);
     if (!otevreno || !serviceId || hledany.length < MIN_DOTAZ_ZAZNAMU) return;
     let zruseno = false;
     const t = window.setTimeout(() => {
@@ -47,7 +50,8 @@ export function PaletaPrikazu({ prikazy, serviceId, onVyber }: { prikazy: Prikaz
       ])
         .then((z) => z.flat())
         .then((z) => { if (!zruseno) setZaznamy({ dotaz: hledany, servis: serviceId, polozky: prikazyZeZaznamu(z) }); })
-        .catch(() => { /* Bez spojení zůstává hledání v seznamu zakázek. */ });
+        // Bez spojení zůstává hledání v seznamu zakázek; prázdný výsledek ale neznamená „není tu“.
+        .catch(() => { if (!zruseno) setNehledano(hledany); });
     }, 250);
     return () => { zruseno = true; window.clearTimeout(t); };
   }, [otevreno, serviceId, hledany]);
@@ -107,6 +111,11 @@ export function PaletaPrikazu({ prikazy, serviceId, onVyber }: { prikazy: Prikaz
             </div>
           ))}
         </div>
+        {nehledano !== null && nehledano === hledany && (
+          <div role="status" style={{ padding: "8px 14px", fontSize: 13, color: "var(--warning-text)" }}>
+            {tr("Zakázky a zákazníky se teď nepodařilo prohledat. Zkontrolujte připojení a zkuste to znovu.")}
+          </div>
+        )}
         <div className="app-paleta__napoveda">{tr("↑↓ výběr · Enter otevřít · Esc zavřít")}</div>
       </div>
     </div>,

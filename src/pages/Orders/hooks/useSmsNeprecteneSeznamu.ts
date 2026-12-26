@@ -77,11 +77,12 @@ export function useSmsNeprecteneSeznamu({ smsAvailable, activeServiceId, tickets
     (async () => {
       const convsByTicket: { id: string; ticket_id: string | null; customer_phone: string }[] = [];
       for (let i = 0; i < ticketIds.length; i += chunk) {
-        const { data } = await client
+        const { data, error } = await client
           .from("sms_conversations")
           .select("id, ticket_id, customer_phone")
           .eq("service_id", activeServiceId)
           .in("ticket_id", ticketIds.slice(i, i + chunk));
+        if (error) return; // Výpadek: zůstanou poslední známé počty.
         convsByTicket.push(...((data ?? []) as typeof convsByTicket));
       }
       const phones = [
@@ -89,11 +90,12 @@ export function useSmsNeprecteneSeznamu({ smsAvailable, activeServiceId, tickets
       ];
       const convsByPhone: { id: string; ticket_id: string | null; customer_phone: string }[] = [];
       for (let i = 0; i < phones.length; i += chunk) {
-        const { data } = await client
+        const { data, error } = await client
           .from("sms_conversations")
           .select("id, ticket_id, customer_phone")
           .eq("service_id", activeServiceId)
           .in("customer_phone", phones.slice(i, i + chunk));
+        if (error) return;
         for (const row of data ?? []) {
           convsByPhone.push(row as (typeof convsByPhone)[number]);
         }
@@ -110,13 +112,13 @@ export function useSmsNeprecteneSeznamu({ smsAvailable, activeServiceId, tickets
       const countByConv: Record<string, number> = {};
       for (let i = 0; i < convIds.length; i += chunk) {
         const slice = convIds.slice(i, i + chunk);
-        const { data: messages } = await client
+        const { data: messages, error } = await client
           .from("sms_messages")
           .select("conversation_id")
           .in("conversation_id", slice)
           .eq("direction", "inbound")
           .is("read_at", null);
-        if (cancelled) return;
+        if (cancelled || error) return;
         (messages ?? []).forEach((m) => {
           countByConv[m.conversation_id] = (countByConv[m.conversation_id] ?? 0) + 1;
         });

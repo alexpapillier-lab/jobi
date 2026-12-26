@@ -233,14 +233,19 @@ export async function nactiPromenne(input: {
   let pobocka: Pobocka | null = null;
 
   if (db && input.ticketId) {
-    const { data } = await db.from("tickets").select(SLOUPCE_ZAKAZKY).eq("id", input.ticketId).eq("service_id", input.serviceId).maybeSingle();
+    // Výpadek není „údaj chybí“: bez zakázky by v textu zůstaly díry, bez
+    // pobočky by zákazník dostal adresu a telefon hlavní provozovny.
+    const { data, error } = await db.from("tickets").select(SLOUPCE_ZAKAZKY).eq("id", input.ticketId).eq("service_id", input.serviceId).maybeSingle();
+    if (error) throw error;
     zakazka = (data as Zakazka | null) ?? null;
     if (zakazka?.status) {
-      const { data: s } = await db.from("service_statuses").select("label").eq("service_id", input.serviceId).eq("key", zakazka.status).maybeSingle();
+      const { data: s, error: chybaStavu } = await db.from("service_statuses").select("label").eq("service_id", input.serviceId).eq("key", zakazka.status).maybeSingle();
+      if (chybaStavu) throw chybaStavu;
       stavLabel = (s as { label?: string } | null)?.label ?? null;
     }
     if (zakazka?.branch_id) {
-      const { data: b } = await db.from("branches").select("phone, address_street, address_city, address_zip").eq("id", zakazka.branch_id).maybeSingle();
+      const { data: b, error: chybaPobocky } = await db.from("branches").select("phone, address_street, address_city, address_zip").eq("id", zakazka.branch_id).maybeSingle();
+      if (chybaPobocky) throw chybaPobocky;
       pobocka = (b as Pobocka | null) ?? null;
     }
   }

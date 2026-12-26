@@ -7,6 +7,7 @@
  *
  * Logika bez Reactu je v src/lib/reklamacePrijem.ts.
  */
+import { zeptejSe } from "../../../lib/potvrzeni";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "../../../lib/supabaseClient";
 import { showToast } from "../../../components/Toast";
@@ -141,13 +142,13 @@ export function useNovaReklamaceKoncept({
    * Otevře okno. Se zakázkou (nabídka „…“ v detailu) ji rovnou předvyplní;
    * rozepsanou reklamaci (k jiné zakázce nebo bez zakázky) nepřepíše bez dotazu.
    */
-  const otevri = useCallback((zakazka?: TicketEx | null) => {
+  const otevri = useCallback(async (zakazka?: TicketEx | null) => {
     setSubmitAttempted(false);
     setOtevreno(true);
     if (!zakazka || koncept.zdroj?.ticketId === zakazka.id) return;
     if (rozepsany) {
       const co = koncept.zdroj?.kod ? tr("reklamaci k zakázce {kod}", { kod: koncept.zdroj.kod }) : tr("reklamaci");
-      if (!window.confirm(tr("Máte rozepsanou {co}. Nahradit ji reklamací k zakázce {code}?", { co, code: zakazka.code ?? "" }))) return;
+      if (!await zeptejSe(tr("Máte rozepsanou {co}. Nahradit ji reklamací k zakázce {code}?", { co, code: zakazka.code ?? "" }))) return;
       void vyberZdroj(zakazka, true);
       return;
     }
@@ -160,14 +161,14 @@ export function useNovaReklamaceKoncept({
    * kandidáti se nabídnou nahoře ve výběru. Pobočka zůstává ta objednávky
    * (kam zařízení přijelo), i když je původní zakázka z jiné.
    */
-  const otevriZObjednavky = useCallback((o: WebObjednavka, n: { kandidati: TicketEx[]; jista: TicketEx | null }, branchIdDefault: string | null) => {
+  const otevriZObjednavky = useCallback(async (o: WebObjednavka, n: { kandidati: TicketEx[]; jista: TicketEx | null }, branchIdDefault: string | null) => {
     setSubmitAttempted(false);
     setOtevreno(true);
     setNavrhy(n.kandidati);
     if (koncept.objednavka?.id === o.id) return;
     if (rozepsany) {
       const co = koncept.objednavka ? tr("reklamaci z objednávky {cislo}", { cislo: koncept.objednavka.cislo }) : koncept.zdroj?.kod ? tr("reklamaci k zakázce {kod}", { kod: koncept.zdroj.kod }) : tr("reklamaci");
-      if (!window.confirm(tr("Máte rozepsanou {co}. Nahradit ji reklamací z objednávky {externi_cislo}?", { co, externi_cislo: o.externi_cislo }))) return;
+      if (!await zeptejSe(tr("Máte rozepsanou {co}. Nahradit ji reklamací z objednávky {externi_cislo}?", { co, externi_cislo: o.externi_cislo }))) return;
     }
     const zObjednavky = objednavkaNaKonceptReklamace(o, vychoziKoncept(vychoziPrevzeti()), branchIdDefault);
     zahodFoceni();
@@ -189,7 +190,7 @@ export function useNovaReklamaceKoncept({
     if (koncept.prijata?.ticketId === t.id) return;
     if (rozepsany) {
       const co = koncept.prijata?.kod ? tr("reklamaci ze zakázky {kod}", { kod: koncept.prijata.kod }) : koncept.zdroj?.kod ? tr("reklamaci k zakázce {kod}", { kod: koncept.zdroj.kod }) : tr("reklamaci");
-      if (!window.confirm(tr("Máte rozepsanou {co}. Nahradit ji reklamací ze zakázky {code}?", { co, code: t.code ?? "" }))) return;
+      if (!await zeptejSe(tr("Máte rozepsanou {co}. Nahradit ji reklamací ze zakázky {code}?", { co, code: t.code ?? "" }))) return;
     }
     zahodFoceni();
     setNacitamZdroj(true);
@@ -242,8 +243,8 @@ export function useNovaReklamaceKoncept({
   }, [activeServiceId, vycisti]);
 
   /** Zrušit: zahodí koncept – rozepsaný jen po potvrzení. */
-  const zahod = useCallback(() => {
-    if (rozepsany && !window.confirm(tr("Zahodit rozepsanou reklamaci? Vyplněné údaje i přijímací fotky se ztratí."))) return;
+  const zahod = useCallback(async () => {
+    if (rozepsany && !await zeptejSe(tr("Zahodit rozepsanou reklamaci? Vyplněné údaje i přijímací fotky se ztratí."))) return;
     vycisti();
     setOtevreno(false);
   }, [rozepsany, vycisti]);

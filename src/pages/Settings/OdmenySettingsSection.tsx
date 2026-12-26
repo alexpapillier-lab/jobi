@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Advanced, Button, Card, Input, SettingRow, SettingRows, Switch, useSavedHint } from "../../components/ui";
@@ -112,8 +113,8 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
   const uprav = (id: string, zmena: Partial<PravidloOdmeny>) => {
     void ulozit({ ...nastaveni, pravidla: nastaveni.pravidla.map((p) => (p.id === id ? { ...p, ...zmena } : p)) });
   };
-  const smazat = (id: string) => {
-    if (!window.confirm(tr("Smazat pravidlo? Vyplacené měsíce zůstanou beze změny, nevyplacené se přepočítají bez něj."))) return;
+  const smazat = async (id: string) => {
+    if (!await zeptejSe(tr("Smazat pravidlo? Vyplacené měsíce zůstanou beze změny, nevyplacené se přepočítají bez něj."))) return;
     void ulozit({ ...nastaveni, pravidla: nastaveni.pravidla.filter((p) => p.id !== id) });
   };
   const posun = (id: string, smer: -1 | 1) => {
