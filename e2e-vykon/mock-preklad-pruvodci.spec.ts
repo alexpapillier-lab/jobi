@@ -32,7 +32,7 @@ const spust = (page: Page, id: string, krok = 0) => page.evaluate((d) => window.
 const NEDOSTUPNE = new Set(["provize"]);
 const skupiny = Array.from({ length: 8 }, (_, i) => PRUVODCI.filter((p) => !NEDOSTUPNE.has(p.id)).filter((_p, j) => j % 8 === i));
 skupiny.forEach((skupina, i) => {
-  prohlidka(`pruvodci-${i + 1}`, { data: priprav, server: (page) => znaPruvodce(page), prevedeno: BUBLINA, nejmene: skupina.length, vlastni: ["Česká pošta"] }, async ({ page, krok, vzhled, zarizeni }) => {
+  prohlidka(`pruvodci-${i + 1}`, { data: priprav, server: (page) => znaPruvodce(page), prevedeno: BUBLINA, nejmene: skupina.length, vlastni: ["Česká pošta", "Zásilkovna"] }, async ({ page, krok, vzhled, zarizeni }) => {
     const bublina = page.locator(BUBLINA);
     const cely = VSE && (vzhled === "novy") === (zarizeni === "telefon");
     for (const p of skupina) {
@@ -53,7 +53,7 @@ skupiny.forEach((skupina, i) => {
 const PANEL = '[role="dialog"]:has(input[type="search"])';
 const HLASKY = "[data-hlasky]";
 /** Články na webu jsou jen česky a panel to anglicky říká. */
-const navody = napoveda.clanky.flatMap((c) => [c.nazev, c.shrnuti]);
+const navody = napoveda.clanky.flatMap((c) => [c.nazev, c.shrnuti, ...c.sekce.map((s) => s.nadpis)].filter(Boolean));
 const oznameni = [
   { id: "o1", typ: "udrzba", nazev: "Výpadek v noci", text: "V sobotu od 22:00 do 23:00.", odkaz: "https://appjobi.com/novinky", zobrazit_od: den(-1, 8), zobrazit_do: den(3, 8) },
   { id: "o2", typ: "novinka", nazev: "Nový kalendář", text: "Termíny na jednom místě.", odkaz: null, zobrazit_od: den(-2, 8), zobrazit_do: den(3, 8) },
