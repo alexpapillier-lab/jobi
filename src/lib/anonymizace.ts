@@ -27,6 +27,10 @@
  *    vymáhat a k tomu kontakt patří.
  *  - Zakázky bez karty zákazníka (jméno a telefon jen na zakázce) se
  *    posuzují každá sama za sebe podle stejných pravidel.
+ *  - Reklamace bez karty i bez zdrojové zakázky taky každá sama za sebe
+ *    (`anonymizace_kandidati_reklamace`, migrace 20270225130000), ale jen
+ *    když je majitel aplikace povolil. Výchozí je vypnuto. Reklamace
+ *    převedená na zakázku čeká, až bude anonymizovaná ta zakázka.
  */
 import { trN } from "../i18n/preklad";
 
@@ -114,6 +118,12 @@ export type ZakazkaK = {
 };
 
 export type ReklamaceK = {
+  /** Jen pro reklamace bez karty i zakázky – pod ním se vrátí ve výsledku. */
+  id?: string;
+  /** Převod na zakázku („Není to reklamace“): je ta zakázka už anonymizovaná? Nepřevedená = nevyplněno. */
+  prevedenaZakazkaAnonymni?: boolean;
+  /** Je na ní ještě co anonymizovat? Výchozí ano. */
+  maOsobniUdaje?: boolean;
   customerId: string | null;
   sourceTicketId?: string | null;
   createdAt: string;
@@ -137,6 +147,8 @@ export type DuvodVylouceni = "otevrena_zakazka" | "nezaplacena_faktura" | "nedav
 export type VysledekVyberu = {
   zakaznici: Array<{ id: string; posledniAktivita: Date }>;
   zakazkyBezKarty: string[];
+  /** Reklamace bez karty i bez zdrojové zakázky; prázdné, dokud nejsou povolené. */
+  reklamaceBezKarty: string[];
   /** Proč zákazník kandidátem není – pro test a pro vysvětlení v UI. */
   vylouceni: Array<{ id: string; duvod: DuvodVylouceni }>;
 };
@@ -169,6 +181,8 @@ export function vyberKandidaty(vstup: {
   zakazky: ZakazkaK[];
   reklamace?: ReklamaceK[];
   faktury?: FakturaK[];
+  /** Vypínač majitele aplikace (app_nastaveni.anonymizace_reklamaci_bez_karty). */
+  reklamaceBezKartyPovolene?: boolean;
   poLetech: number;
   ted: Date;
 }): VysledekVyberu {
@@ -200,7 +214,7 @@ export function vyberKandidaty(vstup: {
     pridej(komu, nejpozdeji(f.issueDate), false, jeNezaplacena(f));
   }
 
-  const vysledek: VysledekVyberu = { zakaznici: [], zakazkyBezKarty: [], vylouceni: [] };
+  const vysledek: VysledekVyberu = { zakaznici: [], zakazkyBezKarty: [], reklamaceBezKarty: [], vylouceni: [] };
 
   for (const c of vstup.zakaznici) {
     if (c.anonymizovano) {
@@ -234,6 +248,17 @@ export function vyberKandidaty(vstup: {
     const reklamaceZakazky = reklamace.filter((r) => r.sourceTicketId === z.id);
     if (reklamaceZakazky.some((r) => r.otevrena || (nejpozdeji(r.createdAt, r.receivedAt, r.releasedAt, r.completedAt) ?? 0) >= hranice)) continue;
     vysledek.zakazkyBezKarty.push(z.id);
+  }
+
+  // Reklamace bez karty i bez zdrojové zakázky – každá sama za sebe, jen s povolením.
+  if (vstup.reklamaceBezKartyPovolene) {
+    for (const r of reklamace) {
+      if (!r.id || r.customerId || r.sourceTicketId || r.maOsobniUdaje === false) continue;
+      if (r.prevedenaZakazkaAnonymni === undefined ? r.otevrena : !r.prevedenaZakazkaAnonymni) continue;
+      const posledni = nejpozdeji(r.createdAt, r.receivedAt, r.releasedAt, r.completedAt);
+      if (posledni == null || posledni >= hranice) continue;
+      vysledek.reklamaceBezKarty.push(r.id);
+    }
   }
 
   return vysledek;
