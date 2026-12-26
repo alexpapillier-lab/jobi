@@ -81,6 +81,17 @@ if (psql("select to_regclass('testy.izo_radky') is not null") === "t") {
 }
 psqlSoubor(join(KOREN, "supabase/tests/izolace_servisu.sql"), ["-v", "izo_jen_seed=1"]);
 
+// Plánované úlohy databáze v testu neběží: jejich změny u servisu B (třeba
+// přepočet provizí v 50. minutě) by se připsaly funkci, která se zrovna volá.
+if (psql("select to_regclass('cron.job') is not null") === "t") {
+  psql("update cron.job set active = false");
+  const bezi = Number(psql("select count(*) from cron.job where active"));
+  if (bezi > 0) {
+    console.error(`CHYBA: ${bezi} plánovaných úloh se nepodařilo vypnout.`);
+    process.exit(1);
+  }
+}
+
 // Veřejné adresy servisů (katalog, objednávka, rezervace) a API token servisu A.
 const API_TOKEN_A = `jobi_izo${randomBytes(16).toString("hex")}`;
 psql(`
