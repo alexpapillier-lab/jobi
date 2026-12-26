@@ -10,7 +10,7 @@ const odpovedi = new WeakMap<Page, Map<string, Odpoved>>();
 
 const token = (id: string, name: string, scopes: string[], zmena: Record<string, unknown> = {}) => ({ id, name, scopes, last_used_at: den(-1, 14), revoked_at: null, created_at: den(-20, 9), ...zmena });
 const TOKENY = [
-  token("k1", "Web servisu", ["orders", "catalog:write"]),
+  token("k1", "Eshop 2", ["orders", "catalog:write"]),
   token("k2", "E-shop", ["inventory:write"], { last_used_at: null }),
   token("k3", "Ucto", ["invoices:read", "invoices:write"]),
   token("k4", "Old shop", ["orders"], { revoked_at: den(-3, 9) }),
@@ -72,6 +72,8 @@ async function server(page: Page): Promise<void> {
     return route.fulfill({ status: pokyn === "list" ? 200 : r.status ?? 200, headers: hlavicky, contentType: "application/json", body: JSON.stringify(telo) });
   };
   await page.route(/\/(rest|functions)\/v1\//, vyrid);
+  // Písma náhledu webu jdou z internetu; bez nich je snímek pokaždé stejný.
+  await page.route("https://appjobi.com/fonts/**", (route) => route.abort());
   await page.route("https://api.appjobi.com/**", (route) => route.fulfill({ status: 200, headers: { ...hlavicky, "x-jobi-cache": "HIT" }, contentType: "application/json", body: "{\"brands\":[]}" }));
 }
 
@@ -89,7 +91,7 @@ let poradi = 0;
 
 const PREVEDENO = ".settings-obsah, [role=dialog], [role=alertdialog], [role=alert], [role=status]";
 /** Ukázky kódu pro programátora a příklady hodnot, které si píše servis sám. */
-const VLASTNI = ["Jan Novák", "Prasklý displej", "Zásilkovna", "servis-brno", "nazev-servisu"];
+const VLASTNI = ["Jan Novák", "Prasklý displej", "Zásilkovna"];
 const otevri = async (s: Scena, kam: string) => { await s.prejdi("settings", { subsection: "service_basic" }); await s.prejdi("settings", { subsection: kam }); await s.page.waitForTimeout(400); };
 const zalozka = async (s: Scena, jmeno: string) => { await klik(s.page.locator(`[data-tour="api-zalozka-${jmeno}"]`).last()); await s.page.waitForTimeout(400); };
 const cast = (page: Page, jmeno: string) => page.locator(`[data-tour="${jmeno}"]`).last();
@@ -142,7 +144,7 @@ prohlidka("web-api", { data: plno, server, vlastni: VLASTNI, prevedeno: PREVEDEN
   await zalozka(s, "napojeni"); await rozbal(page); await krok("napojeni");
   const novy = cast(page, "api-token"); await novy.scrollIntoViewIfNeeded(); await krok("klice");
   await novy.locator("input.ui-input").fill("Pokus"); await novy.locator("input[type=checkbox]").first().check();
-  for (const [i, error] of ["Servis má už 10 platných tokenů. Nepoužívané odvolej.", "Tokeny smí spravovat jen majitel nebo admin servisu", "Veřejné API (ceník) není pro tento servis aktivní."].entries()) {
+  for (const [i, error] of ["Servis má už 10 platných tokenů. Nepoužívané odvolej.", "Tokeny smí spravovat jen majitel nebo admin servisu", "Veřejné API – ceník není pro tento servis aktivní."].entries()) {
     o.set("POST functions/v1/api-tokens-manage", { status: 400, telo: { error } }); await klik(novy.locator("button")); await krok(`klic-chyba-${i}`);
   }
   o.set("POST functions/v1/api-tokens-manage", { status: 500, telo: {} }); await klik(novy.locator("button")); await krok("klic-chyba-bez-textu");
@@ -212,6 +214,7 @@ prohlidka("report-statistik", { data: report, server, vlastni: VLASTNI, preveden
   await zkus.scrollIntoViewIfNeeded(); await krok("vyzkouset");
   const novy = prijemci.locator("input");
   for (const [jmeno, adresa] of [["neplatny", "nesmysl@x"], ["pridany", "druhy@example.test"]]) { await novy.fill(adresa); await klik(prijemci.locator("button[type=submit]")); await page.waitForTimeout(300); await krok(`prijemce-${jmeno}`); }
+  await page.waitForTimeout(2500); // „Uloženo“ u nadpisu zmizí po čase
   await klik(tl.nth(0)); await krok("ukazka-prazdna");
   o.set(F, { telo: { ok: true, pdf_base64: "JVBERi0=", filename: "r.pdf", obdobi: "Listopad 2026" } }); await klik(tl.nth(0)); await krok("ukazka");
   o.set(F, { telo: { ok: true, sent_to: ["vykon@jobi.test"], obdobi: "Listopad 2026" } }); await klik(tl.nth(1)); await krok("zkusebni");
@@ -225,6 +228,7 @@ prohlidka("report-statistik", { data: report, server, vlastni: VLASTNI, preveden
   await klik(volby.last()); await page.waitForTimeout(300); await krok("tydne");
   await klik(zkus.locator(".ui-segmented button").last()); await klik(tl.nth(2)); await krok("poslat-dotaz-tyden");
   await page.locator("[role=dialog] button, [role=alertdialog] button").filter({ visible: true }).first().click();
+  await page.waitForTimeout(2500);
   o.set("POST rest/v1/rpc/update_service_settings", { status: 400, telo: { message: "timeout" } }); await klik(volby.first()); await page.waitForTimeout(300); await krok("ulozit-chyba"); o.delete("POST rest/v1/rpc/update_service_settings");
   data.statistiky_report_odeslani = [];
   for (const [jmeno, r] of [["bez-prijemcu", { zapnuto: true, frekvence: "tydne", emaily: [], hodina: 6 }], ["vypnuto", { zapnuto: false, emaily: Array.from({ length: 10 }, (_, i) => `p${i}@example.test`) }]] as const) {

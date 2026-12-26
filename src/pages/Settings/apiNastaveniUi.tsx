@@ -2,6 +2,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { showToast } from "../../components/Toast";
 import { zkopirovat } from "../../lib/schranka";
 import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch } from "../../lib/supabaseClient";
+import { tr } from "../../i18n/preklad";
+import { jazyk } from "../../i18n/jazyk";
+import { datumCasText } from "../../i18n/format";
 
 /** Sdílené kousky záložek Nastavení → Jobi Web a API. */
 
@@ -16,16 +19,17 @@ export const stylChyba = "rgba(239,68,68,0.95)";
 
 export async function zkopiruj(text: string): Promise<void> {
   try {
-    if (!(await zkopirovat(text))) throw new Error("Zápis do schránky se nepovedl");
-    showToast("Zkopírováno", "success");
+    if (!(await zkopirovat(text))) throw new Error(tr("Zápis do schránky se nepovedl"));
+    showToast(tr("Zkopírováno"), "success");
   } catch {
-    showToast("Kopírování se nepodařilo, označte text ručně.", "error");
+    showToast(tr("Kopírování se nepodařilo, označte text ručně."), "error");
   }
 }
 
 export function kdy(x: string | null): string {
-  if (!x) return "nikdy";
-  return new Date(x).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" });
+  if (!x) return tr("nikdy");
+  return jazyk() === "cs" ? datumCasText(new Date(x), { dateStyle: "short", timeStyle: "short" })
+    : datumCasText(new Date(x), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Nadpis karty s popisem a stavem vpravo. */
@@ -55,12 +59,12 @@ export function Stav({ druh, children }: { druh: DruhStavu; children: ReactNode 
 }
 
 /** Blok kódu s tlačítkem Kopírovat. */
-export function KodKeZkopirovani({ kod, popisek = "Kopírovat kód", dalsi }: { kod: string; popisek?: string; dalsi?: ReactNode }) {
+export function KodKeZkopirovani({ kod, popisek, dalsi }: { kod: string; popisek?: string; dalsi?: ReactNode }) {
   return (
     <div style={{ display: "grid", gap: 8 }}>
       <pre style={stylKod}>{kod}</pre>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Tlacitko onClick={() => void zkopiruj(kod)}>{popisek}</Tlacitko>
+        <Tlacitko onClick={() => void zkopiruj(kod)}>{popisek ?? tr("Kopírovat kód")}</Tlacitko>
         {dalsi}
       </div>
     </div>
@@ -107,13 +111,13 @@ export function OdkazTlacitko({ href, children }: { href: string; children: Reac
 
 /** Volání edge funkce api-tokens-manage (seznam, vytvoření a odvolání tokenu). */
 export async function volejSpravuTokenu(telo: Record<string, unknown>) {
-  if (!supabase || !supabaseAnonKey) return { stav: 0, data: { error: "Chybí konfigurace Supabase" } };
+  if (!supabase || !supabaseAnonKey) return { stav: 0, data: { error: tr("Chybí konfigurace Supabase") } };
   // refreshSession stejně jako v EntitlementsPanel – v desktopu getSession()
   // často vrátí prošlý token a funkce pak odpoví 401.
   const { data: obnovena } = await supabase.auth.refreshSession();
   const jwt = obnovena?.session?.access_token
     ?? (await supabase.auth.getSession()).data?.session?.access_token;
-  if (!jwt) return { stav: 401, data: { error: "Nejste přihlášeni" } };
+  if (!jwt) return { stav: 401, data: { error: tr("Nejste přihlášeni") } };
 
   const r = await supabaseFetch(`${supabaseUrl}/functions/v1/api-tokens-manage`, {
     method: "POST",

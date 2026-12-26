@@ -8,6 +8,7 @@
  */
 import { trD, trText, type TextKPrekladu } from "../i18n/preklad";
 import { jazyk } from "../i18n/jazyk";
+import { prekladacVet } from "./vetyServeru";
 import { DRUH_PREDANI_LABELS } from "../../supabase/functions/_shared/zpusobPredani";
 
 /** Celé věty bez proměnných; že je server opravdu píše, hlídá test. */
@@ -79,20 +80,7 @@ const HODNOTY: Record<string, (cesky: string) => string> = {
   povolene: (t) => t.split(", ").map(druhPredani).join(", "),
   co: (t) => preloz(t),
 };
-const VZORY = SABLONY_BEHU.map((sablona) => ({
-  sablona,
-  jmena: [...sablona.matchAll(/\{(\w+)\}/g)].map((m) => m[1]),
-  vzor: new RegExp(`^${sablona.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+\}/g, "([\\s\\S]+?)")}$`),
-}));
-
-function preloz(text: string): string {
-  if (VETY_BEHU.includes(text)) return trD(text);
-  for (const { sablona, jmena, vzor } of VZORY) {
-    const m = text.match(vzor);
-    if (m) return trD(sablona, Object.fromEntries(jmena.map((j, i) => [j, HODNOTY[j]?.(m[i + 1]) ?? m[i + 1]])));
-  }
-  return text;
-}
+const preloz = prekladacVet(VETY_BEHU, SABLONY_BEHU, HODNOTY);
 
 /** Vysvětlení z historie; česky beze změny. Na začátku může být „event:<id> “. */
 export function detailBehu(detail: string | null): string | null {
