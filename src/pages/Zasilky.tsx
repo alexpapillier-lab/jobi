@@ -148,15 +148,16 @@ export default function Zasilky({
       const chybi = sbirejVse(z).filter((id) => zive.has(id) || !zakazkyRef.current.has(id));
       const [nove, dpdMapa, pplMapa] = await Promise.all([
         nactiZakazkyPodleId(servis, chybi),
-        // Objednávky DPD a PPL jen čtou; když selžou, zásilky se ukážou i bez nich.
-        nactiObjednavkyDpd(servis).catch(() => new Map<string, ObjednavkaDpd>()),
-        nactiZasilkyPpl(servis).catch(() => new Map<string, ZasilkaPpl>()),
+        // Když objednávky dopravců selžou, zásilky se ukážou i bez nich a zůstane poslední známý stav
+        // (prázdná mapa by z objednané zásilky udělala neobjednanou).
+        nactiObjednavkyDpd(servis).catch(() => null),
+        nactiZasilkyPpl(servis).catch(() => null),
       ]);
       if (servisRef.current !== servis) return; // odpověď předchozího servisu
       setZasilky(z);
       setZakazky((prev) => { const m = new Map(prev); for (const t of nove) m.set(t.id, t); return m; });
-      setObjednavkyDpd(dpdMapa);
-      setZasilkyPpl(pplMapa);
+      if (dpdMapa) setObjednavkyDpd(dpdMapa);
+      if (pplMapa) setZasilkyPpl(pplMapa);
       setVerze((v) => v + 1);
       setNenacteno(false);
     } catch (error) {

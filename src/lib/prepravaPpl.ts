@@ -92,9 +92,10 @@ export async function ulozNastaveniPpl(v: { serviceId: string; zapnuto: boolean;
 export async function nactiZasilkyPpl(serviceId: string): Promise<Map<string, ZasilkaPpl>> {
   const out = new Map<string, ZasilkaPpl>();
   if (!supabase) return out;
-  const { data, error } = await (supabase.from("ticket_shipment_ppl") as any).select(SLOUPCE).eq("service_id", serviceId).order("created_at", { ascending: true }).limit(2000);
+  const { data, error } = await (supabase.from("ticket_shipment_ppl") as any).select(SLOUPCE).eq("service_id", serviceId).order("created_at", { ascending: false }).limit(1000);
   if (error) throw new Error(error.message);
-  for (const r of (data ?? []) as Record<string, any>[]) {
+  // Databáze vrací nejvýš 1000 řádků: berou se nejnovější a projdou se od nejstaršího.
+  for (const r of ((data ?? []) as Record<string, any>[]).reverse()) {
     const o = mapZasilkaPpl(r);
     const dosavadni = out.get(o.shipmentId);
     if (!dosavadni || !jeZiva(dosavadni) || jeZiva(o)) out.set(o.shipmentId, o);
