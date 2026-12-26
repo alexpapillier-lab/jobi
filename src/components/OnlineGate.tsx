@@ -3,6 +3,7 @@ import { supabase, supabaseUrl, supabaseAnonKey, supabaseFetch, resetTauriFetchS
 
 import { textChyby } from "../utils/errorNormalizer";
 import { dalsiPokusZaMs, textOdpoctu } from "../lib/opakovaniPripojeni";
+import { tr } from "../i18n/preklad";
 type OnlineGateProps = {
   children: React.ReactNode;
 };
@@ -19,12 +20,12 @@ function getConnectionErrorMessage(err: unknown): string {
     lower.includes("bad gateway") ||
     lower.includes("maintenance") ||
     lower.includes("restoring") ||
-    lower.includes("dočasně nedostupn")
+    lower.includes("dočasně nedostupn") // bez-prekladu: česká hláška ze serveru
   ) {
-    return "Cloud je dočasně nedostupný (pravděpodobně probíhá obnova projektu). Zkuste to za několik minut.";
+    return tr("Cloud je dočasně nedostupný (pravděpodobně probíhá obnova projektu). Zkuste to za několik minut.");
   }
   if (lower.includes("timeout")) {
-    return "Kontrola připojení trvá příliš dlouho. Zkuste to znovu (tlačítko níže).";
+    return tr("Kontrola připojení trvá příliš dlouho. Zkuste to znovu (tlačítko níže).");
   }
   if (
     lower.includes("fetch") ||
@@ -35,9 +36,9 @@ function getConnectionErrorMessage(err: unknown): string {
     lower.includes("err_connection") ||
     lower.includes("pgrst301")
   ) {
-    return "Nelze se připojit k cloudu. Zkontrolujte připojení k internetu a zkuste to znovu.";
+    return tr("Nelze se připojit k cloudu. Zkontrolujte připojení k internetu a zkuste to znovu.");
   }
-  return "Cloud je nedostupný. Zkuste to za chvíli nebo zkontrolujte připojení k internetu.";
+  return tr("Cloud je nedostupný. Zkuste to za chvíli nebo zkontrolujte připojení k internetu.");
 }
 
 /** Drží se realtime spojení? Pak je Supabase dosažitelné, ať kontrola dopadne jakkoli. */
@@ -99,7 +100,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
       if (!everOnlineRef.current) setDalsiPokusV(Date.now() + dalsiPokusZaMs(failStreakRef.current));
     };
     if (!supabaseUrl || !supabaseAnonKey) {
-      setError("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru.");
+      setError(tr("Supabase není nakonfigurován. Zkontrolujte VITE_SUPABASE_URL a VITE_SUPABASE_PUBLISHABLE_KEY v .env souboru."));
       setIsOnline(false);
       setIsChecking(false);
       return;
@@ -119,7 +120,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       failStreakRef.current += 1;
       if (!everOnlineRef.current || failStreakRef.current >= BANNER_AFTER_FAILS) {
-        setError("Zařízení je offline. Zkontrolujte připojení k internetu.");
+        setError(tr("Zařízení je offline. Zkontrolujte připojení k internetu."));
         setIsOnline(false);
         naplanujDalsi();
       }
@@ -265,11 +266,11 @@ export function OnlineGate({ children }: OnlineGateProps) {
         }}
       >
         <div style={{ textAlign: "center", maxWidth: 420, padding: 24 }}>
-          <div style={{ fontSize: 16, marginBottom: 12 }}>Kontrola připojení k cloudu...</div>
+          <div style={{ fontSize: 16, marginBottom: 12 }}>{tr("Kontrola připojení k cloudu...")}</div>
           {dlouhoCeka && (
             <>
               <p style={{ fontSize: 14, color: "var(--muted, #666)", margin: "0 0 16px 0", lineHeight: 1.5 }}>
-                Trvá to déle než obvykle. Zkontrolujte připojení k internetu, nebo to zkuste znovu.
+                {tr("Trvá to déle než obvykle. Zkontrolujte připojení k internetu, nebo to zkuste znovu.")}
               </p>
               <button
                 type="button"
@@ -286,7 +287,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
                   fontFamily: "system-ui, -apple-system, sans-serif",
                 }}
               >
-                Zkusit znovu
+                {tr("Zkusit znovu")}
               </button>
             </>
           )}
@@ -320,7 +321,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
             boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
           }}
         >
-          <span>Připojení k cloudu se nedaří. {error ?? ""} Rozdělaná práce zůstane, ale změny se nemusí uložit.</span>
+          <span>{tr("Připojení k cloudu se nedaří. {error} Rozdělaná práce zůstane, ale změny se nemusí uložit.", { error: error ?? "" })}</span>
           <button
             type="button"
             onClick={retry}
@@ -336,7 +337,7 @@ export function OnlineGate({ children }: OnlineGateProps) {
               cursor: isChecking ? "wait" : "pointer",
             }}
           >
-            {isChecking ? "Kontroluji…" : "Zkusit znovu"}
+            {isChecking ? tr("Kontroluji…") : tr("Zkusit znovu")}
           </button>
         </div>
         {children}
@@ -391,9 +392,9 @@ export function OnlineGate({ children }: OnlineGateProps) {
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
           </div>
-          <h2 style={{ fontSize: 24, fontWeight: 900, color: "var(--text, #333)", margin: "0 0 12px 0" }}>Cloud není dostupný</h2>
+          <h2 style={{ fontSize: 24, fontWeight: 900, color: "var(--text, #333)", margin: "0 0 12px 0" }}>{tr("Cloud není dostupný")}</h2>
           <p style={{ fontSize: 15, color: "var(--muted, #666)", margin: "0 0 24px 0", lineHeight: 1.6 }}>
-            {error || "Cloud je nedostupný. Zkuste to za chvíli nebo zkontrolujte připojení k internetu."}
+            {error || tr("Cloud je nedostupný. Zkuste to za chvíli nebo zkontrolujte připojení k internetu.")}
           </p>
           <button
             onClick={retry}
@@ -410,14 +411,14 @@ export function OnlineGate({ children }: OnlineGateProps) {
               fontFamily: "system-ui, -apple-system, sans-serif",
             }}
           >
-            {isChecking ? "Kontroluji připojení…" : "Zkusit znovu"}
+            {isChecking ? tr("Kontroluji připojení…") : tr("Zkusit znovu")}
           </button>
           <p data-dalsi-pokus style={{ marginTop: 12, fontSize: 12, color: "var(--muted)" }}>
             {isChecking
-              ? "Zkouším se znovu připojit…"
+              ? tr("Zkouším se znovu připojit…")
               : dalsiPokusV != null
-                ? `Další pokus ${textOdpoctu(dalsiPokusV - Date.now())}. Jakmile se cloud ozve, aplikace se načte sama.`
-                : "Jakmile se cloud ozve, aplikace se načte sama."}
+                ? tr("Další pokus {textOdpoctu}. Jakmile se cloud ozve, aplikace se načte sama.", { textOdpoctu: textOdpoctu(dalsiPokusV - Date.now()) })
+                : tr("Jakmile se cloud ozve, aplikace se načte sama.")}
           </p>
         </div>
       </div>

@@ -20,6 +20,7 @@
  * db_pre_request) i edge funkce (_shared/pristup.ts: mfaChybi) odpoví 403.
  */
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { tr } from "../i18n/preklad";
 
 /** Kolik ověřovacích aplikací smí mít účet: hlavní a záložní. */
 export const MAX_FAKTORU = 2;
@@ -37,10 +38,10 @@ type Klient = Pick<SupabaseClient, "auth">;
 
 function text(e: unknown, vychozi: string): string {
   const zprava = (e as { message?: string } | null)?.message ?? "";
-  if (/invalid totp code|invalid code|code.*(expired|invalid)/i.test(zprava)) return "Kód nesedí. Opište aktuální kód z aplikace (mění se každých 30 sekund).";
-  if (/mfa.*(disabled|not enabled)|enroll.*disabled/i.test(zprava)) return "Dvoufázové ověření není v tomhle prostředí zapnuté.";
-  if (/aal2/i.test(zprava)) return "Nejdřív se ověřte kódem z aplikace.";
-  if (/rate limit|too many/i.test(zprava)) return "Příliš mnoho pokusů. Chvíli počkejte a zkuste to znovu.";
+  if (/invalid totp code|invalid code|code.*(expired|invalid)/i.test(zprava)) return tr("Kód nesedí. Opište aktuální kód z aplikace (mění se každých 30 sekund).");
+  if (/mfa.*(disabled|not enabled)|enroll.*disabled/i.test(zprava)) return tr("Dvoufázové ověření není v tomhle prostředí zapnuté.");
+  if (/aal2/i.test(zprava)) return tr("Nejdřív se ověřte kódem z aplikace.");
+  if (/rate limit|too many/i.test(zprava)) return tr("Příliš mnoho pokusů. Chvíli počkejte a zkuste to znovu.");
   return zprava || vychozi;
 }
 
@@ -75,10 +76,10 @@ export function urovenZRelace(session: Pick<Session, "access_token" | "user">): 
 /** Ověřené TOTP faktory účtu. */
 export async function nactiFaktory(klient: Klient): Promise<Faktor[]> {
   const { data, error } = await klient.auth.mfa.listFactors();
-  if (error) throw new Error(text(error, "Nepodařilo se načíst dvoufázové ověření."));
+  if (error) throw new Error(text(error, tr("Nepodařilo se načíst dvoufázové ověření.")));
   return (data?.totp ?? [])
     .filter((f) => f.status === "verified")
-    .map((f) => ({ id: f.id, nazev: f.friendly_name || "Ověřovací aplikace", vytvoreno: f.created_at ?? null }));
+    .map((f) => ({ id: f.id, nazev: f.friendly_name || tr("Ověřovací aplikace"), vytvoreno: f.created_at ?? null }));
 }
 
 /** Nedokončená zapnutí (QR naskenovaný, kód neopsaný) – blokují nové s týmž názvem. */
@@ -99,15 +100,15 @@ export type NoveZapnuti = { factorId: string; qr: string; tajemstvi: string; uri
 export async function zacniZapnuti(klient: Klient, nazev: string): Promise<NoveZapnuti> {
   await uklidNedokoncene(klient);
   // Název faktoru musí být v účtu jedinečný; přidáme čas, ať druhé zařízení se stejným názvem projde.
-  const friendlyName = `${nazev.trim() || "Ověřovací aplikace"} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
+  const friendlyName = `${nazev.trim() || tr("Ověřovací aplikace")} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
   const { data, error } = await klient.auth.mfa.enroll({ factorType: "totp", friendlyName, issuer: "Jobi" });
-  if (error || !data) throw new Error(text(error, "Dvoufázové ověření se nepodařilo zapnout."));
+  if (error || !data) throw new Error(text(error, tr("Dvoufázové ověření se nepodařilo zapnout.")));
   return { factorId: data.id, qr: data.totp.qr_code, tajemstvi: data.totp.secret, uri: data.totp.uri };
 }
 
 export async function dokonciZapnuti(klient: Klient, factorId: string, kod: string): Promise<void> {
   const { error } = await klient.auth.mfa.challengeAndVerify({ factorId, code: kod.trim() });
-  if (error) throw new Error(text(error, "Kód se nepodařilo ověřit."));
+  if (error) throw new Error(text(error, tr("Kód se nepodařilo ověřit.")));
 }
 
 export async function zrusNedokoncene(klient: Klient, factorId: string): Promise<void> {
@@ -126,7 +127,7 @@ export async function zrusNedokoncene(klient: Klient, factorId: string): Promise
 /** Vypne jednu ověřovací aplikaci. Supabase to dovolí jen relaci aal2. */
 export async function vypniFaktor(klient: Klient, factorId: string): Promise<void> {
   const { error } = await klient.auth.mfa.unenroll({ factorId });
-  if (error) throw new Error(text(error, "Ověřovací aplikaci se nepodařilo odebrat."));
+  if (error) throw new Error(text(error, tr("Ověřovací aplikaci se nepodařilo odebrat.")));
   // Po odebrání posledního faktoru má relace zůstat platná – obnovíme ji, ať nese aktuální úroveň.
   await klient.auth.refreshSession().catch(() => undefined);
 }
@@ -136,14 +137,14 @@ export async function vypniFaktor(klient: Klient, factorId: string): Promise<voi
  * (hlavní i záložní) – člověk nemusí vybírat, kterou má zrovna po ruce.
  */
 export async function overPrihlaseniKodem(klient: Klient, kod: string): Promise<void> {
-  if (!jePlatnyKod(kod)) throw new Error("Kód má šest číslic.");
+  if (!jePlatnyKod(kod)) throw new Error(tr("Kód má šest číslic."));
   const faktory = await nactiFaktory(klient);
-  if (faktory.length === 0) throw new Error("Účet nemá zapnuté dvoufázové ověření.");
+  if (faktory.length === 0) throw new Error(tr("Účet nemá zapnuté dvoufázové ověření."));
   let posledni: unknown = null;
   for (const f of faktory) {
     const { error } = await klient.auth.mfa.challengeAndVerify({ factorId: f.id, code: kod.trim() });
     if (!error) return;
     posledni = error;
   }
-  throw new Error(text(posledni, "Kód se nepodařilo ověřit."));
+  throw new Error(text(posledni, tr("Kód se nepodařilo ověřit.")));
 }

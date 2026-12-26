@@ -12,6 +12,8 @@ import type { OborKlic } from "../../supabase/functions/_shared/obory";
 import { B, OBAL, KARTA, POLE, HLAVNI_TLACITKO, PISMO, priZamereni } from "./vstupniVzhled";
 
 import { textChyby } from "../utils/errorNormalizer";
+import { tr, trN } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 /**
  * Obrazovka po registraci, dokud člověk nemá žádný servis.
  *
@@ -80,15 +82,15 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
   const create = async () => {
     const nazev = name.trim();
     if (!nazev) {
-      setError("Zadejte název servisu.");
+      setError(tr("Zadejte název servisu."));
       return;
     }
     if (obory.length === 0) {
-      setError("Vyberte, čím se servis zabývá. Když nic nesedí, zvolte „Něco jiného“.");
+      setError(tr("Vyberte, čím se servis zabývá. Když nic nesedí, zvolte „Něco jiného“."));
       return;
     }
     if (!supabase) {
-      setError("Aplikace není připojená ke cloudu.");
+      setError(tr("Aplikace není připojená ke cloudu."));
       return;
     }
     setBusy(true);
@@ -97,7 +99,7 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
       const serviceId = await zalozServis(nazev, obory, firma
         ? { ico: firma.ico, dic: firma.dic, addressStreet: firma.addressStreet, addressCity: firma.addressCity, addressZip: firma.addressZip }
         : normalizujIco(ico) ? { ico: normalizujIco(ico)! } : undefined);
-      showToast(`Servis „${nazev}“ je připravený`, "success");
+      showToast(tr("Servis „{nazev}“ je připravený", { nazev }), "success");
       onCreated(serviceId);
     } catch (e) {
       setError(textChyby(e));
@@ -122,10 +124,10 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
         setKodChyba(r.chyba);
         return;
       }
-      showToast(`Pozvánka přijata – vítejte v servisu ${r.data.serviceName}`.trim(), "success");
+      showToast(r.data.serviceName ? tr("Pozvánka přijata – vítejte v servisu {servis}", { servis: r.data.serviceName }) : tr("Pozvánka přijata – vítejte v servisu"), "success");
       onCreated(r.data.serviceId);
     } catch (e) {
-      setKodChyba(await textChybyFunkce(e, "Pozvánku se nepodařilo přijmout."));
+      setKodChyba(await textChybyFunkce(e, tr("Pozvánku se nepodařilo přijmout.")));
     } finally {
       setKodBusy(false);
     }
@@ -165,9 +167,9 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
             <ThemeLogo size={64} />
           </div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em", color: B.ink }}>Založte si servis</h1>
+          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em", color: B.ink }}>{tr("Založte si servis")}</h1>
           <p style={{ margin: "8px 0 0", fontSize: 15, lineHeight: 1.5, color: B.text3 }}>
-            Název a obor. Zbytek doplníte později v Nastavení.
+            {tr("Název a obor. Zbytek doplníte později v Nastavení.")}
           </p>
         </div>
 
@@ -178,7 +180,7 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
             role="status"
             style={{ margin: "0 0 20px", padding: "12px 14px", borderRadius: 12, background: B.soft, border: "1px solid rgba(0, 105, 143, 0.25)", color: "#0B4A61", fontSize: 13, lineHeight: 1.5 }}
           >
-            Tento účet teď není členem žádného servisu. Založte si vlastní, nebo se přidejte ke kolegům kódem z pozvánky.
+            {tr("Tento účet teď není členem žádného servisu. Založte si vlastní, nebo se přidejte ke kolegům kódem z pozvánky.")}
           </div>
         )}
 
@@ -197,29 +199,29 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
             }}
           >
             {vypnutychServisu === 1
-              ? "Váš servis je dočasně vypnutý provozovatelem jobi. Data jsou v pořádku uložená a vrátí se, jakmile se servis zase zapne – nezakládejte kvůli tomu nový. Napište nám na info@appjobi.com."
-              : `Máte ${vypnutychServisu} dočasně vypnuté servisy. Data zůstávají uložená; napište nám na info@appjobi.com.`}
+              ? tr("Váš servis je dočasně vypnutý provozovatelem jobi. Data jsou v pořádku uložená a vrátí se, jakmile se servis zase zapne – nezakládejte kvůli tomu nový. Napište nám na info@appjobi.com.")
+              : trN(vypnutychServisu, "Máte {n} dočasně vypnutý servis. Data zůstávají uložená; napište nám na info@appjobi.com.", "Máte {n} dočasně vypnuté servisy. Data zůstávají uložená; napište nám na info@appjobi.com.", "Máte {n} dočasně vypnutých servisů. Data zůstávají uložená; napište nám na info@appjobi.com.")}
           </div>
         )}
 
-        <label htmlFor="prvni-servis-nazev" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>Název servisu</label>
+        <label htmlFor="prvni-servis-nazev" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>{tr("Název servisu")}</label>
         <input
           id="prvni-servis-nazev"
           value={name}
           onChange={(e) => { setName(e.target.value); setError(null); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !busy) void create(); }}
-          placeholder="např. Servis Novák"
+          placeholder={tr("např. Servis Novák")}
           autoFocus
           maxLength={80}
           style={POLE}
           {...priZamereni}
         />
         <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: B.text3 }}>
-          Uvidí ho zákazníci na dokumentech a v odkazu na stav zakázky. Změnit ho jde kdykoli.
+          {tr("Uvidí ho zákazníci na dokumentech a v odkazu na stav zakázky. Změnit ho jde kdykoli.")}
         </div>
 
         <label htmlFor="prvni-servis-ico" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>
-          IČO <span style={{ fontWeight: 500, color: B.text3 }}>(nepovinné)</span>
+          <Tr t="IČO <span>(nepovinné)</span>" span={(o) => <span style={{ fontWeight: 500, color: B.text3 }}>{o}</span>} />
         </label>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input
@@ -240,20 +242,20 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
             disabled={!ico.trim() || aresBusy || busy}
             style={{ flex: "none", padding: "13px 16px", borderRadius: 12, border: `1px solid ${B.accentText}`, background: "#ffffff", color: B.accentText, fontSize: 14, fontWeight: 700, fontFamily: PISMO, cursor: !ico.trim() || aresBusy ? "not-allowed" : "pointer", opacity: !ico.trim() || aresBusy ? 0.55 : 1 }}
           >
-            {aresBusy ? "Načítám…" : "Načíst z ARES"}
+            {aresBusy ? tr("Načítám…") : tr("Načíst z ARES")}
           </button>
         </div>
         <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: aresChyba ? "#dc2626" : B.text3 }} role={aresChyba ? "alert" : undefined}>
           {aresChyba
             ?? (firma
-              ? `Načteno z ARES: ${firma.nazev}${firma.addressStreet ? `, ${[firma.addressStreet, firma.addressZip, firma.addressCity].filter(Boolean).join(", ")}` : ""}. Uloží se do údajů firmy.`
-              : "Doplní název, DIČ a adresu na dokumenty. Jde to i později v Nastavení.")}
+              ? tr("Načteno z ARES: {firma}. Uloží se do údajů firmy.", { firma: [firma.nazev, ...(firma.addressStreet ? [firma.addressStreet, firma.addressZip, firma.addressCity] : [])].filter(Boolean).join(", ") })
+              : tr("Doplní název, DIČ a adresu na dokumenty. Jde to i později v Nastavení."))}
         </div>
 
-        <div id="prvni-servis-obor" style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>Čím se servis zabývá</div>
+        <div id="prvni-servis-obor" style={{ fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>{tr("Čím se servis zabývá")}</div>
         <VyberOboru hodnota={obory} onZmena={(o) => { setObory(o); setError(null); }} disabled={busy} />
         <div style={{ margin: "8px 0 20px", fontSize: 12, lineHeight: 1.5, color: B.text3 }}>
-          Můžete vybrat víc oborů. Přednastaví stavy, typy zařízení a jejich pole; vše jde později změnit a další obor přidat.
+          {tr("Můžete vybrat víc oborů. Přednastaví stavy, typy zařízení a jejich pole; vše jde později změnit a další obor přidat.")}
         </div>
 
         {error && (
@@ -268,14 +270,14 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
           disabled={busy}
           style={{ ...HLAVNI_TLACITKO, background: busy ? "#cbd5e1" : B.brand, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.7 : 1 }}
         >
-          {busy ? "Zakládám…" : "Založit servis"}
+          {busy ? tr("Zakládám…") : tr("Založit servis")}
         </button>
 
         <ul style={{ listStyle: "none", margin: "20px 0 0", padding: 0, display: "grid", gap: 8 }}>
           {[
-            "30 dní celá aplikace bez omezení",
-            "Bez platební karty, tarif si vyberete až potom",
-            "Ukázkové zakázky na vyzkoušení na jedno kliknutí, smažete je stejně snadno",
+            tr("30 dní celá aplikace bez omezení"),
+            tr("Bez platební karty, tarif si vyberete až potom"),
+            tr("Ukázkové zakázky na vyzkoušení na jedno kliknutí, smažete je stejně snadno"),
           ].map((t) => (
             <li key={t} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, lineHeight: 1.45, color: B.text2 }}>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style={{ flex: "none", marginTop: 1 }}>
@@ -290,19 +292,19 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
         <div style={{ marginTop: 24, paddingTop: 20, borderTop: `1px solid ${B.line}` }}>
           {!ukazKod ? (
             <div style={{ fontSize: 13, color: B.text3 }}>
-              Zve vás kolega do svého servisu?{" "}
-              <button type="button" onClick={() => setUkazKod(true)} style={odkaz}>Mám kód z pozvánky</button>
+              {tr("Zve vás kolega do svého servisu?")}{" "}
+              <button type="button" onClick={() => setUkazKod(true)} style={odkaz}>{tr("Mám kód z pozvánky")}</button>
             </div>
           ) : (
             <div>
-              <label htmlFor="prvni-servis-kod" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>Kód z pozvánky</label>
+              <label htmlFor="prvni-servis-kod" style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1e293b", marginBottom: 8 }}>{tr("Kód z pozvánky")}</label>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input
                   id="prvni-servis-kod"
                   value={kod}
                   onChange={(e) => { setKod(e.target.value); setKodChyba(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !kodBusy) void prijmoutPozvanku(); }}
-                  placeholder="Vložte kód z e-mailu"
+                  placeholder={tr("Vložte kód z e-mailu")}
                   autoFocus
                   autoComplete="off"
                   autoCapitalize="off"
@@ -316,12 +318,14 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
                   disabled={!kod.trim() || kodBusy}
                   style={{ flex: "none", padding: "13px 16px", borderRadius: 12, border: `1px solid ${B.accentText}`, background: "#ffffff", color: B.accentText, fontSize: 14, fontWeight: 700, fontFamily: PISMO, cursor: !kod.trim() || kodBusy ? "not-allowed" : "pointer", opacity: !kod.trim() || kodBusy ? 0.55 : 1 }}
                 >
-                  {kodBusy ? "Přidávám…" : "Přidat se"}
+                  {kodBusy ? tr("Přidávám…") : tr("Přidat se")}
                 </button>
               </div>
               {kodChyba && <div role="alert" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: "#dc2626" }}>{kodChyba}</div>}
               <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: B.text3 }}>
-                Pozvánka platí pro e-mail, na který přišla{email ? <> – přihlášeni jste jako <strong style={{ color: B.text2 }}>{email}</strong></> : null}.
+                {email
+                  ? <Tr t="Pozvánka platí pro e-mail, na který přišla – přihlášeni jste jako <strong>{email}</strong>." strong={(o) => <strong style={{ color: B.text2 }}>{o}</strong>} email={email} />
+                  : tr("Pozvánka platí pro e-mail, na který přišla.")}
               </div>
             </div>
           )}
@@ -329,10 +333,10 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
 
         <div style={{ marginTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: B.text3 }}>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
-            Přihlášen{email ? ` jako ${email}` : ""}
+            {email ? tr("Přihlášen jako {email}", { email }) : tr("Přihlášen")}
           </span>
           <button type="button" onClick={onSignOut} style={{ ...odkaz, fontSize: 12, color: B.text3, textDecoration: "underline", fontWeight: 500 }}>
-            Odhlásit se
+            {tr("Odhlásit se")}
           </button>
         </div>
       </div>

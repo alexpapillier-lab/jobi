@@ -6,7 +6,7 @@ import { showToast } from "./Toast";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import {
   KLIC_ZAMCENO, UDALOST_OTEVRIT_PREPINAC, UDALOST_PIN_ZMENEN, UDALOST_ZAMCENI, UDALOST_ZAMEK_ZMENEN, UDALOST_ZAMKNOUT, UDALOST_ZAPARKOVANE,
-  cekaNaPin, dokonciPrepnuti, jePlatnyPin, jinyClovekVUlozisti, maPin, nactiZaparkovane, nastavPin, odeberZaparkovanyUcet, odemkniAktualni,
+  cekaNaPin, dokonciPrepnuti, hlaskaPinu, jePlatnyPin, jinyClovekVUlozisti, maPin, nactiZaparkovane, nastavPin, odeberZaparkovanyUcet, odemkniAktualni,
   prepniNaUcet, pridejUcetHeslem, zahodCekaniNaPin, zamcenaObrazovka, posledniAktivita, zapisAktivitu, zbyvaDoZamku, zamekPoMinutach, zamkniObrazovku, type ZaparkovanyUcet,
 } from "../lib/prepinaniUctu";
 import { clearOnSignOut } from "../lib/storageInvalidation";
@@ -14,8 +14,10 @@ import { clearOnSignOut } from "../lib/storageInvalidation";
 import { textChyby } from "../utils/errorNormalizer";
 import { klicRelace, supabase } from "../lib/supabaseClient";
 import { textChybyFunkce } from "../lib/edgeFunctionError";
-import { chybaHesla, PLACEHOLDER_HESLA } from "../lib/pravidlaHesla";
+import { MIN_DELKA_HESLA, chybaHesla, PLACEHOLDER_HESLA } from "../lib/pravidlaHesla";
 import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
+import { tr, trD, trText } from "../i18n/preklad";
+import { Tr } from "../i18n/Tr";
 /**
  * Přepínač účtů a zámek obrazovky na sdíleném počítači.
  *
@@ -41,7 +43,7 @@ import { odhlasitTotoZarizeni } from "../lib/odhlaseni";
 type Rezim = "dialog" | "zamek";
 type Heslem = { email: string; userId?: string; duvod?: string; vzdyNovyPin?: boolean };
 
-const BEZ_PINU = "Tento účet ještě nemá PIN. Přihlaste se heslem a PIN si rovnou nastavte – příště už stačí ten.";
+const BEZ_PINU = trText("Tento účet ještě nemá PIN. Přihlaste se heslem a PIN si rovnou nastavte – příště už stačí ten.");
 
 export function PrepinacUctu({ userId, email, profil }: {
   userId: string;
@@ -71,7 +73,7 @@ export function PrepinacUctu({ userId, email, profil }: {
   const [hesloObnovy, setHesloObnovy] = useState("");
   /* Krok po přihlášení heslem, když účet PIN ještě nemá (nebo ho člověk zapomněl). */
   const [pinKrok, setPinKrok] = useState<{ jmeno: string } | null>(() =>
-    cekaNaPinPoNacteni ? { jmeno: profil?.nickname?.trim() || email?.split("@")[0] || "účet" } : null);
+    cekaNaPinPoNacteni ? { jmeno: profil?.nickname?.trim() || email?.split("@")[0] || tr("účet") } : null);
   const [novyPin, setNovyPin] = useState("");
   const [novyPinZnovu, setNovyPinZnovu] = useState("");
   const pinRef = useRef<HTMLInputElement>(null);
@@ -146,7 +148,7 @@ export function PrepinacUctu({ userId, email, profil }: {
       const rozhodni = (ma: boolean) => {
         setMamPin(ma);
         if (!ma) {
-          showToast("Nejdřív si v Nastavení → Můj účet nastavte PIN, jinak by obrazovka nešla odemknout.", "info");
+          showToast(tr("Nejdřív si v Nastavení → Můj účet nastavte PIN, jinak by obrazovka nešla odemknout."), "info");
           return;
         }
         vynuluj();
@@ -154,7 +156,7 @@ export function PrepinacUctu({ userId, email, profil }: {
         zamkniObrazovku(userId);
       };
       if (mamPin === true) rozhodni(true);
-      else maPin(userId).then(rozhodni).catch(() => showToast("Stav PINu se nepodařilo ověřit – zkuste to znovu.", "error"));
+      else maPin(userId).then(rozhodni).catch(() => showToast(tr("Stav PINu se nepodařilo ověřit – zkuste to znovu."), "error"));
     };
     window.addEventListener(UDALOST_ZAPARKOVANE, naZaparkovane);
     window.addEventListener("storage", naZaparkovane);
@@ -255,9 +257,9 @@ export function PrepinacUctu({ userId, email, profil }: {
       }
     } catch (e) {
       const zprava = textChyby(e);
-      if (zprava.includes("nemá nastavený PIN")) {
+      if (zprava.includes(hlaskaPinu({ ok: false, duvod: "bez_pinu" }))) {
         // I přihlášený bez PINu (třeba si ho mezitím zrušil) se ze zámku dostane heslem.
-        otevriHeslem(vybrany === "ja" ? { email: email ?? "", userId, duvod: BEZ_PINU } : { email: vybrany.email ?? "", userId: vybrany.userId, duvod: BEZ_PINU });
+        otevriHeslem(vybrany === "ja" ? { email: email ?? "", userId, duvod: trD(BEZ_PINU) } : { email: vybrany.email ?? "", userId: vybrany.userId, duvod: trD(BEZ_PINU) });
         return;
       }
       setChyba(zprava);
@@ -280,7 +282,7 @@ export function PrepinacUctu({ userId, email, profil }: {
   const vyberZaparkovaneho = async (u: ZaparkovanyUcet) => {
     const ma = await maPin(u.userId).catch(() => true);
     if (ma) { setVybrany(u); setPin(""); setChyba(null); return; }
-    otevriHeslem({ email: u.email ?? "", userId: u.userId, duvod: BEZ_PINU });
+    otevriHeslem({ email: u.email ?? "", userId: u.userId, duvod: trD(BEZ_PINU) });
   };
 
   const pridej = async (e: FormEvent) => {
@@ -301,7 +303,7 @@ export function PrepinacUctu({ userId, email, profil }: {
 
   const posliKodObnovy = async () => {
     if (pracuje || !supabase) return;
-    if (!novyEmail.trim()) { setChyba("Vyplňte e-mail."); return; }
+    if (!novyEmail.trim()) { setChyba(tr("Vyplňte e-mail.")); return; }
     setPracuje(true);
     setChyba(null);
     try {
@@ -312,7 +314,7 @@ export function PrepinacUctu({ userId, email, profil }: {
       setHesloObnovy("");
       setObnova("kod");
     } catch (err) {
-      setChyba(await textChybyFunkce(err, "Nepodařilo se odeslat kód."));
+      setChyba(await textChybyFunkce(err, tr("Nepodařilo se odeslat kód.")));
     } finally {
       setPracuje(false);
     }
@@ -334,9 +336,9 @@ export function PrepinacUctu({ userId, email, profil }: {
       if (data?.error) throw new Error(data.error);
       setObnova(null);
       setNoveHeslo("");
-      showToast("Heslo je změněné. Přihlaste se novým heslem.", "success");
+      showToast(tr("Heslo je změněné. Přihlaste se novým heslem."), "success");
     } catch (err) {
-      setChyba(await textChybyFunkce(err, "Nepodařilo se změnit heslo."));
+      setChyba(await textChybyFunkce(err, tr("Nepodařilo se změnit heslo.")));
     } finally {
       setPracuje(false);
     }
@@ -345,8 +347,8 @@ export function PrepinacUctu({ userId, email, profil }: {
   const ulozNovyPin = async (e: FormEvent) => {
     e.preventDefault();
     if (pracuje) return;
-    if (!jePlatnyPin(novyPin)) { setChyba("PIN musí mít přesně čtyři číslice."); return; }
-    if (novyPin !== novyPinZnovu) { setChyba("PIN se v obou polích neshoduje."); return; }
+    if (!jePlatnyPin(novyPin)) { setChyba(tr("PIN musí mít přesně čtyři číslice.")); return; }
+    if (novyPin !== novyPinZnovu) { setChyba(tr("PIN se v obou polích neshoduje.")); return; }
     setPracuje(true);
     setChyba(null);
     try {
@@ -375,7 +377,7 @@ export function PrepinacUctu({ userId, email, profil }: {
 
   if (!aktivniRezim) return null;
 
-  const jmeno = profil?.nickname?.trim() || email?.split("@")[0] || "Já";
+  const jmeno = profil?.nickname?.trim() || email?.split("@")[0] || tr("Já");
   const zamek = aktivniRezim === "zamek";
   // width + box-sizing: bez nich vstupy v Safari přetečou kartu (výchozí šířka inputu je „size“, ne rodič).
   const poleStyl = { width: "100%", minWidth: 0, boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", font: "inherit" } as const;
@@ -405,12 +407,12 @@ export function PrepinacUctu({ userId, email, profil }: {
       >
         {avatar(nick, url, mail)}
         <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
-          <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nick?.trim() || mail?.split("@")[0] || "Účet"}</b>
+          <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nick?.trim() || mail?.split("@")[0] || tr("Účet")}</b>
           <span style={{ fontSize: 12, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{popis}</span>
         </span>
       </button>
       {onOdebrat && (
-        <button type="button" onClick={onOdebrat} aria-label="Odebrat z tohoto počítače" title="Odebrat z tohoto počítače" style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 18 }}>×</button>
+        <button type="button" onClick={onOdebrat} aria-label={tr("Odebrat z tohoto počítače")} title={tr("Odebrat z tohoto počítače")} style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 18 }}>×</button>
       )}
     </div>
   );
@@ -439,7 +441,7 @@ export function PrepinacUctu({ userId, email, profil }: {
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((c) => klavesa(c, () => naZmenuPinu(pin + c)))}
       <span />
       {klavesa("0", () => naZmenuPinu(pin + "0"))}
-      {klavesa("⌫", () => naZmenuPinu(pin.slice(0, -1)), "Smazat poslední číslici", true)}
+      {klavesa("⌫", () => naZmenuPinu(pin.slice(0, -1)), tr("Smazat poslední číslici"), true)}
     </div>
   );
   const tecky = (
@@ -454,7 +456,7 @@ export function PrepinacUctu({ userId, email, profil }: {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={zamek ? "Obrazovka je zamčená" : "Přepnout účet"}
+      aria-label={zamek ? tr("Obrazovka je zamčená") : tr("Přepnout účet")}
       data-prepinac-uctu={aktivniRezim}
       onClick={(e) => { if (e.target === e.currentTarget) zavri(); }}
       style={{
@@ -464,22 +466,22 @@ export function PrepinacUctu({ userId, email, profil }: {
     >
       <div style={{ width: "min(420px, 100%)", minWidth: 0, boxSizing: "border-box", background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 16, boxShadow: "var(--shadow-soft)", padding: 20, display: "grid", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <div style={{ fontWeight: 900, fontSize: 18 }}>{zamek ? "Kdo pokračuje?" : "Přepnout účet"}</div>
-          {!zamek && <Button size="sm" variant="ghost" onClick={zavri} aria-label="Zavřít">✕</Button>}
+          <div style={{ fontWeight: 900, fontSize: 18 }}>{zamek ? tr("Kdo pokračuje?") : tr("Přepnout účet")}</div>
+          {!zamek && <Button size="sm" variant="ghost" onClick={zavri} aria-label={tr("Zavřít")}>✕</Button>}
         </div>
 
         {!vybrany && !heslem && !pinKrok && (
           <div style={{ display: "grid", gap: 8 }}>
-            {radek("ja", profil?.nickname ?? null, profil?.avatarUrl ?? null, email, zamek ? (email ?? "přihlášen") : "přihlášen", true, zamek ? () => setVybrany("ja") : null, null)}
+            {radek("ja", profil?.nickname ?? null, profil?.avatarUrl ?? null, email, zamek ? (email ?? tr("přihlášen")) : tr("přihlášen"), true, zamek ? () => setVybrany("ja") : null, null)}
             {zaparkovane.filter((u) => u.userId !== userId).map((u) =>
-              radek(u.userId, u.nickname, u.avatarUrl, u.email, u.email ?? "přihlášený účet", false, () => { void vyberZaparkovaneho(u); }, zamek ? null : () => odeberZaparkovanyUcet(u.userId))
+              radek(u.userId, u.nickname, u.avatarUrl, u.email, u.email ?? tr("přihlášený účet"), false, () => { void vyberZaparkovaneho(u); }, zamek ? null : () => odeberZaparkovanyUcet(u.userId))
             )}
-            <Button variant="soft" onClick={() => otevriHeslem({ email: "" })}>Přidat účet…</Button>
+            <Button variant="soft" onClick={() => otevriHeslem({ email: "" })}>{tr("Přidat účet…")}</Button>
             {mamPin === false && !zamek && (
-              <div style={{ fontSize: 12, color: "var(--muted)" }}>Bez PINu se k vašemu účtu na tomto počítači vrátíte jen heslem – nastavte si ho v Nastavení → Můj účet.</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Bez PINu se k vašemu účtu na tomto počítači vrátíte jen heslem – nastavte si ho v Nastavení → Můj účet.")}</div>
             )}
             {zamek && (
-              <Button variant="ghost" size="sm" onClick={() => { void odhlasit(); }} disabled={pracuje}>Odhlásit se</Button>
+              <Button variant="ghost" size="sm" onClick={() => { void odhlasit(); }} disabled={pracuje}>{tr("Odhlásit se")}</Button>
             )}
           </div>
         )}
@@ -487,7 +489,7 @@ export function PrepinacUctu({ userId, email, profil }: {
         {vybrany && (
           <div style={{ display: "grid", gap: 12 }}>
             <div style={{ fontSize: 14, textAlign: "center" }}>
-              PIN pro <b>{vybrany === "ja" ? jmeno : vybrany.nickname?.trim() || vybrany.email || "účet"}</b>
+              <Tr t="PIN pro <b>{jmeno}</b>" b={(o) => <b>{o}</b>} jmeno={vybrany === "ja" ? jmeno : vybrany.nickname?.trim() || vybrany.email || tr("účet")} />
             </div>
             {tecky}
             <input
@@ -500,20 +502,20 @@ export function PrepinacUctu({ userId, email, profil }: {
               value={pin}
               disabled={pracuje}
               onChange={(e) => naZmenuPinu(e.target.value)}
-              aria-label="PIN"
+              aria-label={tr("PIN")}
               style={{ position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden", pointerEvents: "none" }}
             />
             {klavesnice}
             <div role="status" aria-live="polite" style={{ minHeight: 18, textAlign: "center", fontSize: 13, color: chyba ? "var(--danger, #c0392b)" : "var(--muted)" }}>
-              {chyba ? <span role="alert">{chyba}</span> : pracuje ? "Ověřuji…" : ""}
+              {chyba ? <span role="alert">{chyba}</span> : pracuje ? tr("Ověřuji…") : ""}
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
-              <Button variant="ghost" size="sm" onClick={() => { setVybrany(null); setPin(""); setChyba(null); }} disabled={pracuje}>Zpět</Button>
+              <Button variant="ghost" size="sm" onClick={() => { setVybrany(null); setPin(""); setChyba(null); }} disabled={pracuje}>{tr("Zpět")}</Button>
               {(vybrany !== "ja" || zamek) && (
                 <button type="button" disabled={pracuje} onClick={() => otevriHeslem(vybrany === "ja"
-                  ? { email: email ?? "", userId, duvod: "Přihlaste se heslem a nastavte si nový PIN.", vzdyNovyPin: true }
-                  : { email: vybrany.email ?? "", userId: vybrany.userId, duvod: "Přihlaste se heslem a nastavte si nový PIN.", vzdyNovyPin: true })} style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 12, textDecoration: "underline", font: "inherit" }}>
-                  Nevíte PIN? Přihlásit heslem
+                  ? { email: email ?? "", userId, duvod: tr("Přihlaste se heslem a nastavte si nový PIN."), vzdyNovyPin: true }
+                  : { email: vybrany.email ?? "", userId: vybrany.userId, duvod: tr("Přihlaste se heslem a nastavte si nový PIN."), vzdyNovyPin: true })} style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 12, textDecoration: "underline", font: "inherit" }}>
+                  {tr("Nevíte PIN? Přihlásit heslem")}
                 </button>
               )}
             </div>
@@ -523,14 +525,14 @@ export function PrepinacUctu({ userId, email, profil }: {
         {heslem && obnova === "kod" && (
           <form onSubmit={zmenHeslo} style={{ display: "grid", gap: 10, minWidth: 0 }}>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              Pokud účet <b>{novyEmail}</b> existuje, přišel na něj e-mail s kódem. Zadejte ho a nové heslo.
+              <Tr t="Pokud účet <b>{novyEmail}</b> existuje, přišel na něj e-mail s kódem. Zadejte ho a nové heslo." b={(o) => <b>{o}</b>} novyEmail={novyEmail} />
             </div>
-            <input inputMode="numeric" autoComplete="one-time-code" required autoFocus placeholder="Kód z e-mailu" value={kodObnovy} onChange={(e) => setKodObnovy(e.target.value)} disabled={pracuje} aria-label="Kód z e-mailu" style={poleStyl} />
-            <input type="password" required autoComplete="new-password" placeholder={PLACEHOLDER_HESLA} value={hesloObnovy} onChange={(e) => setHesloObnovy(e.target.value)} disabled={pracuje} aria-label="Nové heslo" style={poleStyl} />
+            <input inputMode="numeric" autoComplete="one-time-code" required autoFocus placeholder={tr("Kód z e-mailu")} value={kodObnovy} onChange={(e) => setKodObnovy(e.target.value)} disabled={pracuje} aria-label={tr("Kód z e-mailu")} style={poleStyl} />
+            <input type="password" required autoComplete="new-password" placeholder={trD(PLACEHOLDER_HESLA, { MIN_DELKA_HESLA })} value={hesloObnovy} onChange={(e) => setHesloObnovy(e.target.value)} disabled={pracuje} aria-label={tr("Nové heslo")} style={poleStyl} />
             {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
-              <Button variant="ghost" size="sm" type="button" onClick={() => { setObnova(null); setChyba(null); }} disabled={pracuje}>Zpět</Button>
-              <Button variant="primary" size="sm" type="submit" disabled={pracuje || !kodObnovy || !hesloObnovy}>{pracuje ? "Ukládám…" : "Změnit heslo"}</Button>
+              <Button variant="ghost" size="sm" type="button" onClick={() => { setObnova(null); setChyba(null); }} disabled={pracuje}>{tr("Zpět")}</Button>
+              <Button variant="primary" size="sm" type="submit" disabled={pracuje || !kodObnovy || !hesloObnovy}>{pracuje ? tr("Ukládám…") : tr("Změnit heslo")}</Button>
             </div>
           </form>
         )}
@@ -538,15 +540,15 @@ export function PrepinacUctu({ userId, email, profil }: {
         {heslem && !obnova && (
           <form onSubmit={pridej} style={{ display: "grid", gap: 10, minWidth: 0 }}>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              {heslem.duvod ?? <>Přihlásí dalšího člověka heslem; <b>{jmeno}</b> zůstane přihlášený a vrátí se PINem.</>}
+              {heslem.duvod ?? <Tr t="Přihlásí dalšího člověka heslem; <b>{jmeno}</b> zůstane přihlášený a vrátí se PINem." b={(o) => <b>{o}</b>} jmeno={jmeno} />}
             </div>
-            <input type="email" required autoComplete="username" placeholder="E-mail" value={novyEmail} onChange={(e) => setNovyEmail(e.target.value)} readOnly={!!heslem.userId} disabled={pracuje} aria-label="E-mail" style={{ ...poleStyl, opacity: heslem.userId ? 0.7 : 1 }} />
-            <input type="password" required autoComplete="current-password" placeholder="Heslo" value={noveHeslo} onChange={(e) => setNoveHeslo(e.target.value)} disabled={pracuje} aria-label="Heslo" autoFocus={!!heslem.userId} style={poleStyl} />
-            <button type="button" onClick={posliKodObnovy} disabled={pracuje || !novyEmail} style={{ justifySelf: "start", background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, cursor: "pointer" }}>Zapomněl jsem heslo</button>
+            <input type="email" required autoComplete="username" placeholder={tr("E-mail")} value={novyEmail} onChange={(e) => setNovyEmail(e.target.value)} readOnly={!!heslem.userId} disabled={pracuje} aria-label={tr("E-mail")} style={{ ...poleStyl, opacity: heslem.userId ? 0.7 : 1 }} />
+            <input type="password" required autoComplete="current-password" placeholder={tr("Heslo")} value={noveHeslo} onChange={(e) => setNoveHeslo(e.target.value)} disabled={pracuje} aria-label={tr("Heslo")} autoFocus={!!heslem.userId} style={poleStyl} />
+            <button type="button" onClick={posliKodObnovy} disabled={pracuje || !novyEmail} style={{ justifySelf: "start", background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, cursor: "pointer" }}>{tr("Zapomněl jsem heslo")}</button>
             {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
-              <Button variant="ghost" size="sm" type="button" onClick={() => { setHeslem(null); setChyba(null); }} disabled={pracuje}>Zpět</Button>
-              <Button variant="primary" size="sm" type="submit" disabled={pracuje || !novyEmail || !noveHeslo}>{pracuje ? "Přihlašuji…" : "Přihlásit a přepnout"}</Button>
+              <Button variant="ghost" size="sm" type="button" onClick={() => { setHeslem(null); setChyba(null); }} disabled={pracuje}>{tr("Zpět")}</Button>
+              <Button variant="primary" size="sm" type="submit" disabled={pracuje || !novyEmail || !noveHeslo}>{pracuje ? tr("Přihlašuji…") : tr("Přihlásit a přepnout")}</Button>
             </div>
           </form>
         )}
@@ -554,15 +556,15 @@ export function PrepinacUctu({ userId, email, profil }: {
         {pinKrok && (
           <form onSubmit={ulozNovyPin} style={{ display: "grid", gap: 10, minWidth: 0 }}>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>
-              Přihlášeno jako <b>{pinKrok.jmeno}</b>. Nastavte si PIN pro přepínání na tomto počítači – čtyři číslice, dvakrát. Příště už stačí ten.
+              <Tr t="Přihlášeno jako <b>{jmeno}</b>. Nastavte si PIN pro přepínání na tomto počítači – čtyři číslice, dvakrát. Příště už stačí ten." b={(o) => <b>{o}</b>} jmeno={pinKrok.jmeno} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} required autoFocus placeholder="PIN" value={novyPin} onChange={(e) => setNovyPin(e.target.value.replace(/\D/g, ""))} disabled={pracuje} aria-label="Nový PIN" autoComplete="new-password" style={{ ...poleStyl, textAlign: "center", letterSpacing: 8 }} />
-              <input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} required placeholder="PIN znovu" value={novyPinZnovu} onChange={(e) => setNovyPinZnovu(e.target.value.replace(/\D/g, ""))} disabled={pracuje} aria-label="Nový PIN znovu" autoComplete="new-password" style={{ ...poleStyl, textAlign: "center", letterSpacing: 8 }} />
+              <input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} required autoFocus placeholder={tr("PIN")} value={novyPin} onChange={(e) => setNovyPin(e.target.value.replace(/\D/g, ""))} disabled={pracuje} aria-label={tr("Nový PIN")} autoComplete="new-password" style={{ ...poleStyl, textAlign: "center", letterSpacing: 8 }} />
+              <input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} required placeholder={tr("PIN znovu")} value={novyPinZnovu} onChange={(e) => setNovyPinZnovu(e.target.value.replace(/\D/g, ""))} disabled={pracuje} aria-label={tr("Nový PIN znovu")} autoComplete="new-password" style={{ ...poleStyl, textAlign: "center", letterSpacing: 8 }} />
             </div>
             {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <Button variant="primary" size="sm" type="submit" disabled={pracuje || novyPin.length !== 4 || novyPinZnovu.length !== 4}>{pracuje ? "Ukládám…" : "Uložit PIN a pokračovat"}</Button>
+              <Button variant="primary" size="sm" type="submit" disabled={pracuje || novyPin.length !== 4 || novyPinZnovu.length !== 4}>{pracuje ? tr("Ukládám…") : tr("Uložit PIN a pokračovat")}</Button>
             </div>
           </form>
         )}

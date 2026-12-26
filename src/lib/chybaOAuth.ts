@@ -5,20 +5,21 @@
  * `zachytChybuOAuthWeb` ještě před vytvořením klienta (stejně jako
  * overeniEmailu.ts), takže tu nesmí vzniknout cyklický import.
  */
+import { trD, trText, type TextKPrekladu } from "../i18n/preklad";
 
 /** Lidský text pro chybu, kterou Supabase vrátí v adrese po OAuth. */
-export function textChybyOAuth(kod: string | null, popis: string | null): string {
+export function textChybyOAuth(kod: string | null, popis: string | null): TextKPrekladu {
   const k = (kod ?? "").toLowerCase();
   const p = (popis ?? "").toLowerCase();
-  if (k === "access_denied" || /access.?denied|cancel/.test(p)) return "Přihlášení bylo zrušeno.";
+  if (k === "access_denied" || /access.?denied|cancel/.test(p)) return trText("Přihlášení bylo zrušeno.");
   if (k === "identity_already_exists" || /identity.*already.*(exists|linked)/.test(p)) {
-    return "Tenhle účet u Google (nebo Apple) je už propojený s jiným účtem jobi.";
+    return trText("Tenhle účet u Google (nebo Apple) je už propojený s jiným účtem jobi.");
   }
   if (k === "email_exists" || /email.*(already|exists)/.test(p)) {
-    return "Účet s tímhle e-mailem už existuje. Přihlaste se heslem a účty propojte v Nastavení → Můj účet.";
+    return trText("Účet s tímhle e-mailem už existuje. Přihlaste se heslem a účty propojte v Nastavení → Můj účet.");
   }
-  if (/signups? not allowed|signup.*disabled/.test(p) || k === "signup_disabled") return "Založení nového účtu tímhle způsobem teď není povolené.";
-  return "Přihlášení se nepodařilo dokončit. Zkuste to znovu nebo se přihlaste e-mailem.";
+  if (/signups? not allowed|signup.*disabled/.test(p) || k === "signup_disabled") return trText("Založení nového účtu tímhle způsobem teď není povolené.");
+  return trText("Přihlášení se nepodařilo dokončit. Zkuste to znovu nebo se přihlaste e-mailem.");
 }
 
 /** Parametry návratu z OAuth, které se z webové adresy uklidí. */
@@ -50,6 +51,7 @@ export function rozeberChybuOAuthWeb(href: string): { chyba: string; cistaAdresa
 /* ---------- chyba pro přihlašovací obrazovku ---------- */
 
 const UDALOST_CHYBY = "jobi:chyba-prihlaseni-oauth";
+/** Česky: chyba z adresy se čte dřív, než se načte slovník. Přeloží se až při zobrazení. */
 let posledniChyba: string | null = null;
 
 export function ohlasChybuOAuth(text: string): void {
@@ -61,14 +63,14 @@ export function ohlasChybuOAuth(text: string): void {
 export function vezmiChybuOAuth(): string | null {
   const c = posledniChyba;
   posledniChyba = null;
-  return c;
+  return c && trD(c);
 }
 
 /** Přihlašovací obrazovka poslouchá chyby, které přijdou, až když je otevřená (Tauri). */
 export function poslouchejChybyOAuth(fn: (text: string) => void): () => void {
   const h = (e: Event) => {
     posledniChyba = null;
-    fn(String((e as CustomEvent).detail ?? ""));
+    fn(trD(String((e as CustomEvent).detail ?? "")));
   };
   window.addEventListener(UDALOST_CHYBY, h);
   return () => window.removeEventListener(UDALOST_CHYBY, h);

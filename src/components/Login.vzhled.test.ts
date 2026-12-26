@@ -12,8 +12,8 @@ const login = zdroj("./Login.tsx");
 
 describe("vstupní obrazovky – texty a pole hesla", () => {
   it("popisek je všude „E-mail“, nikde samotné „Email“", () => {
-    expect(login).not.toMatch(/^\s*Email\s*$/m);
-    expect(login.match(/^\s*E-mail\s*$/gm)?.length).toBeGreaterThanOrEqual(3);
+    expect(login).not.toMatch(/^\s*Email\s*$|tr\("Email"\)/m);
+    expect(login.match(/^\s*\{tr\("E-mail"\)\}\s*$/gm)?.length).toBeGreaterThanOrEqual(3);
   });
 
   it("pravidlo hesla není zároveň v poli i pod ním", () => {

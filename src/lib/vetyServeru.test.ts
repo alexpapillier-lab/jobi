@@ -13,9 +13,9 @@ afterEach(() => { nastavSlovnikProTest(null); vi.restoreAllMocks(); });
 describe("věty ze serveru", () => {
   it("všechny server opravdu píše", () => {
     const server = [
-      ...["api-tokens-manage/index", "api-webhooks/index", "statistics-report-send/index", "_shared/pristup", "_shared/tokeny", "_shared/webServisu/nastaveni"].map((s) => `supabase/functions/${s}.ts`),
+      ...["api-tokens-manage/index", "api-webhooks/index", "statistics-report-send/index", "_shared/pristup", "_shared/tokeny", "_shared/webServisu/nastaveni", "password-reset-request/index", "password-reset-confirm/index", "invite-info/index", "invite-accept/index", "service-create/index", "ares-firma/index"].map((s) => `supabase/functions/${s}.ts`),
       ...readdirSync("supabase/migrations").filter((s) => /api_objednavky|webhooky_jedna_adresa/.test(s)).map((s) => `supabase/migrations/${s}`),
-    ].map((s) => readFileSync(s, "utf8")).join("\n");
+    ].map((s) => readFileSync(s, "utf8")).join("\n").replace(/\$\{typeof r\.expires_at .*?: ""\}/, ""); // datum ve větě být nemusí
     for (const v of [...VETY_SERVERU, ...MODULY_API]) expect(server, v).toContain(v);
     for (const v of SABLONY_SERVERU) expect(server, v).toContain(v.split(/\{\w+\}/).at(-1)!);
   });
@@ -31,6 +31,13 @@ describe("věty ze serveru", () => {
     expect(vetaServeru(prekazkaAdresyWebu("admin"))).toContain("“admin” is reserved");
     expect(vetaServeru("HTTP 503: down")).toBe("HTTP 503: down");
     expect(vetaServeru(null)).toBeNull();
+  });
+  it("anglicky přeloží pozvánky a založení servisu i s daty a adresami", () => {
+    anglicky();
+    expect(vetaServeru("Pozvánka vypršela 3. 12. 2026. Požádejte toho, kdo vás zval, ať ji pošle znovu.")).toBe("The invitation expired on 3 Dec 2026. Ask the person who invited you to send it again.");
+    expect(vetaServeru("Pozvánka vypršela. Požádejte toho, kdo vás zval, ať ji pošle znovu.")).toBe("The invitation has expired. Ask the person who invited you to send it again.");
+    expect(vetaServeru("Pozvánka je pro a@example.test, ale jste přihlášeni jako jiný účet. Odhlaste se a přihlaste se (nebo zaregistrujte) adresou z pozvánky.")).toBe("The invitation is for a@example.test, but you’re signed in as another account. Sign out, then sign in (or sign up) with the invited email address.");
+    expect(vetaServeru("Máte už 3 servisy. Další vám na požádání založíme.")).toBe("You already have 3 shops. We can set up another one for you on request.");
   });
   it("přeloží každé období, které server k reportu uloží", () => {
     anglicky();

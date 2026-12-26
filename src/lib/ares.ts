@@ -1,4 +1,5 @@
 /** Načtení údajů firmy z ARES přes edge funkci ares-firma (E4). */
+import { vetaServeru } from "./vetyServeru";
 import { supabase, supabaseUrl, supabaseFetch } from "./supabaseClient";
 import { normalizujIco, type FirmaZAres } from "../../supabase/functions/_shared/ares";
 import { tr } from "../i18n/preklad";
@@ -21,6 +22,6 @@ export async function nactiFirmuZAres(icoVstup: string): Promise<FirmaZAres> {
   } catch {
     /* brána vrací při výpadku HTML */
   }
-  if (!res.ok || !data.firma) throw new Error(data.error || tr("Údaje z ARES se nepodařilo načíst. Vyplňte je ručně."));
+  if (!res.ok || !data.firma) throw new Error(vetaServeru(data.error) || tr("Údaje z ARES se nepodařilo načíst. Vyplňte je ručně."));
   return data.firma;
 }
