@@ -5,6 +5,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SectionHeading } from "../../components/SectionHeading";
 import { showToast } from "../../components/Toast";
 import { useIsNarrow } from "../../hooks/useIsNarrow";
+import { reportSilent } from "../../lib/reportError";
 import {
   deleteIntegration,
   loadIntegration,
@@ -32,6 +33,7 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
   const narrow = useIsNarrow();
   const [rows, setRows] = useState<Partial<Record<IntegrationProvider, IntegrationRow>>>({});
   const [loading, setLoading] = useState(true);
+  const [nenacteno, setNenacteno] = useState(false);
   const [editing, setEditing] = useState<IntegrationProvider | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -39,7 +41,17 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
 
   const reload = async () => {
     setLoading(true);
-    const nactene = await Promise.all(PROVIDERS.map((p) => loadIntegration(activeServiceId, p)));
+    let nactene: (IntegrationRow | null)[];
+    try {
+      nactene = await Promise.all(PROVIDERS.map((p) => loadIntegration(activeServiceId, p)));
+    } catch (error) {
+      // Poslední známý stav zůstává; nenačtené propojení se nesmí tvářit jako žádné (uložení by ho přepsalo).
+      reportSilent({ code: "integrations.load_failed", error, source: "IntegrationsSettings", serviceId: activeServiceId });
+      setNenacteno(true);
+      setLoading(false);
+      return;
+    }
+    setNenacteno(false);
     const map: Partial<Record<IntegrationProvider, IntegrationRow>> = {};
     PROVIDERS.forEach((p, i) => {
       const r = nactene[i];
@@ -128,6 +140,11 @@ export function IntegrationsSettings({ activeServiceId }: { activeServiceId: str
 
       {loading && Object.keys(rows).length === 0 ? (
         <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 12 }}>Načítání…</div>
+      ) : nenacteno && Object.keys(rows).length === 0 ? (
+        <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", color: "var(--danger-text)", fontSize: "var(--text-sm)", marginTop: 12 }}>
+          <span>Propojení se nepodařilo načíst. Uložené údaje zůstávají beze změny.</span>
+          <Button size="sm" variant="soft" onClick={() => void reload()} disabled={loading}>Zkusit znovu</Button>
+        </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
           {PROVIDERS.map((p) => {

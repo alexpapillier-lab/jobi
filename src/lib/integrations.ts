@@ -47,6 +47,7 @@ export type IntegrationRow = {
   last_error: string | null;
 };
 
+/** Uložené propojení; `null` = servis ho nemá. Výpadek vyhodí chybu – nepropojený a nenačtený není totéž. */
 export async function loadIntegration(serviceId: string, provider: IntegrationProvider): Promise<IntegrationRow | null> {
   if (!supabase) return null;
   const { data, error } = await (supabase.from("service_integrations") as any)
@@ -54,8 +55,8 @@ export async function loadIntegration(serviceId: string, provider: IntegrationPr
     .eq("service_id", serviceId)
     .eq("provider", provider)
     .maybeSingle();
-  if (error || !data) return null;
-  return data as IntegrationRow;
+  if (error) throw new Error(error.message);
+  return (data as IntegrationRow | null) ?? null;
 }
 
 export async function saveIntegration(serviceId: string, provider: IntegrationProvider, config: Record<string, unknown>, active = true): Promise<{ error?: string }> {
