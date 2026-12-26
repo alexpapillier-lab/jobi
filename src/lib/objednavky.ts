@@ -128,17 +128,37 @@ export function textNeshodyFirmy(n: NeshodaFirmy, nazev: (firmaId: string | null
   return tr("Zákazník má z webu zakázkový list firmy {firma}, pravidla k {den} určují firmu {spravna}. Zakázka vznikne na firmě z jeho listu; když ji změníte, vytiskněte mu nový zakázkový list.", { ...firmy, den });
 }
 
+const OTEVRENE_STAVY = ["nova", "na_ceste", "dorazilo"];
+
+/** Jen nevyřízené – pro pravidelnou kontrolu. Vyřízené jsou pro databázi řádově dražší (u každé ověřuje přístup k zakázce). */
+export async function nactiOtevreneObjednavky(serviceId: string): Promise<WebObjednavka[]> {
+  if (!supabase) return [];
+  const { data, error } = await (supabase.from("web_objednavky" as never) as any)
+    .select(SLOUPCE).eq("service_id", serviceId).in("stav", OTEVRENE_STAVY).order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as WebObjednavka[];
+}
+
+/**
+ * Doplní čerstvé nevyřízené k dříve načteným vyřízeným. `null` = některá
+ * nevyřízená mezitím zmizela (převedená, zrušená) a je potřeba načíst vše.
+ */
+export function spojSOtevrenymi(drive: WebObjednavka[], otevrene: WebObjednavka[]): WebObjednavka[] | null {
+  const id = new Set(otevrene.map((o) => o.id));
+  if (drive.some((o) => OTEVRENE_STAVY.includes(o.stav) && !id.has(o.id))) return null;
+  return [...otevrene, ...drive.filter((o) => !id.has(o.id))];
+}
+
 /** Nevyřízené objednávky všechny, vyřízené (převedené, zrušené) jen posledních 20. */
 export async function nactiObjednavky(serviceId: string): Promise<WebObjednavka[]> {
   if (!supabase) return [];
   const tabulka = () => supabase!.from("web_objednavky" as never) as any;
   const [otevrene, uzavrene] = await Promise.all([
-    tabulka().select(SLOUPCE).eq("service_id", serviceId).in("stav", ["nova", "na_ceste", "dorazilo"]).order("created_at", { ascending: false }),
+    nactiOtevreneObjednavky(serviceId),
     tabulka().select(SLOUPCE).eq("service_id", serviceId).in("stav", ["prevedeno", "zrusena"]).order("updated_at", { ascending: false }).limit(20),
   ]);
-  if (otevrene.error) throw otevrene.error;
   if (uzavrene.error) throw uzavrene.error;
-  return [...((otevrene.data ?? []) as WebObjednavka[]), ...((uzavrene.data ?? []) as WebObjednavka[])];
+  return [...otevrene, ...((uzavrene.data ?? []) as WebObjednavka[])];
 }
 
 /** Objednávka, ze které zakázka vznikla (řádek v detailu zakázky). */
