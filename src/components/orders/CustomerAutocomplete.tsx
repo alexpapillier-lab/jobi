@@ -48,6 +48,8 @@ export function CustomerAutocomplete({
   const [open, setOpen] = useState(false);
   const [matches, setMatches] = useState<CustomerMatch[]>([]);
   const [highlight, setHighlight] = useState(0);
+  /** Hledání skončilo výpadkem – prázdno by vypadalo jako „takový zákazník tu není“. */
+  const [vypadek, setVypadek] = useState(false);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -103,6 +105,8 @@ export function CustomerAutocomplete({
     if (timerRef.current) window.clearTimeout(timerRef.current);
     const trimmed = q.trim();
     if (trimmed.length < 2) {
+      requestSeq.current++;
+      setVypadek(false);
       setMatches([]);
       setOpen(false);
       setLoading(false);
@@ -114,13 +118,15 @@ export function CustomerAutocomplete({
       try {
         const res = await search(trimmed);
         if (seq !== requestSeq.current) return;
+        setVypadek(false);
         setMatches(res);
         setHighlight(0);
         setOpen(res.length > 0);
       } catch {
         if (seq === requestSeq.current) {
           setMatches([]);
-          setOpen(false);
+          setVypadek(true);
+          setOpen(true);
         }
       } finally {
         if (seq === requestSeq.current) setLoading(false);
@@ -140,7 +146,7 @@ export function CustomerAutocomplete({
   const menu = open ? (
     <div
       ref={menuRef}
-      role="listbox"
+      role={vypadek ? undefined : "listbox"}
       style={{
         position: "fixed",
         left: pos.left,
@@ -156,6 +162,11 @@ export function CustomerAutocomplete({
         padding: 4,
       }}
     >
+      {vypadek && (
+        <div role="status" style={{ padding: "8px 10px", fontSize: 13, color: "var(--warning-text)" }}>
+          {tr("Zákazníky se teď nepodařilo prohledat. Zkuste to za chvíli znovu.")}
+        </div>
+      )}
       {matches.map((m, i) => (
         <MenuItem
           key={m.id}
@@ -208,6 +219,13 @@ export function CustomerAutocomplete({
           if (matches.length > 0) setOpen(true);
         }}
         onKeyDown={(e) => {
+          if (open && vypadek && e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen(false);
+            return;
+          }
+          if (open && vypadek && e.key === "Tab") setOpen(false);
           if (!open || matches.length === 0) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();

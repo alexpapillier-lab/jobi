@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Segmented, type SegmentedOption } from "../../components/ui";
 import { showToast } from "../../components/Toast";
@@ -283,7 +284,7 @@ export function PrichoziObjednavky({
   ];
 
   const zmenStav = async (o: WebObjednavka, stav: "na_ceste" | "dorazilo" | "zrusena") => {
-    if (stav === "zrusena" && !window.confirm(tr("Zrušit objednávku {cislo}? Web dostane oznámení (webhook), pokud ho máte nastavený.", { cislo: o.externi_cislo }))) return;
+    if (stav === "zrusena" && !await zeptejSe(tr("Zrušit objednávku {cislo}? Web dostane oznámení (webhook), pokud ho máte nastavený.", { cislo: o.externi_cislo }))) return;
     try {
       const ok = await nastavStavObjednavky(o.id, stav);
       if (!ok) {

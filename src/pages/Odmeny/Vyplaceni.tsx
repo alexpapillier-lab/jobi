@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { Button } from "../../components/ui";
@@ -78,7 +79,7 @@ export function Vyplaceni({ stav, tentoMesic, clenove, akce, nacti, otevriZakazk
   const zrusit = useCallback(async (r: RadekVyplaty) => {
     if (!supabase || !r.userId || !r.vyplata) return;
     const sPokladnou = r.vyplata.pokladnaPohybId ? ` ${tr("Výdej v pokladně se stornuje.")}` : "";
-    if (!window.confirm(`${tr("Zrušit vyplacení pro {jmeno} za {mesic} ({castka})?", { jmeno: r.jmeno, mesic: mesicOdmen(mesic, true), castka: kc(r.vyplata.castka) })}${sPokladnou} ${tr("Odměny se odemknou a spočítají podle dnešních pravidel.")}`)) return;
+    if (!await zeptejSe(`${tr("Zrušit vyplacení pro {jmeno} za {mesic} ({castka})?", { jmeno: r.jmeno, mesic: mesicOdmen(mesic, true), castka: kc(r.vyplata.castka) })}${sPokladnou} ${tr("Odměny se odemknou a spočítají podle dnešních pravidel.")}`)) return;
     // deno-lint-ignore no-explicit-any
     const { data: storno, error } = await (supabase as any).rpc("odmeny_vyplatu_zrusit", { p_service_id: serviceId, p_user_id: r.userId, p_obdobi: mesic });
     if (error) { showToast(tr("Zrušení selhalo: {message}", { message: error.message }), "error"); void nacti(); return; }
@@ -90,7 +91,7 @@ export function Vyplaceni({ stav, tentoMesic, clenove, akce, nacti, otevriZakazk
     if (!supabase || !r.userId) return;
     const v = posledniVyplata(r.userId, vyplaty);
     if (!v) return;
-    if (!window.confirm(tr("Smazat převod {prevod} pro {jmeno}? Do další výplaty se nezapočte.", { prevod: seZnamenkem(r.prevod), jmeno: r.jmeno }))) return;
+    if (!await zeptejSe(tr("Smazat převod {prevod} pro {jmeno}? Do další výplaty se nezapočte.", { prevod: seZnamenkem(r.prevod), jmeno: r.jmeno }))) return;
     // deno-lint-ignore no-explicit-any
     const { error } = await (supabase as any).from("odmeny_vyplaty")
       .update({ odepsano: Math.round((v.odepsano + r.prevod) * 100) / 100 })

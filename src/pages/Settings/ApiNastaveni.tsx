@@ -1,3 +1,4 @@
+import { zeptejSe } from "../../lib/potvrzeni";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { useEntitlements } from "../../hooks/useEntitlements";
@@ -343,8 +344,8 @@ function AdresaServisu({ activeServiceId, slug, chybaNacteni, onSlug }: { active
   const uloz = async () => {
     if (!activeServiceId || !supabase || chybaNacteni) return;
     if (chyba) { showToast(chyba, "error"); return; }
-    if (slug && !adresa && !window.confirm("Smazat adresu servisu? Ceník, formulář objednávky, rezervace i sklad na vašem webu přestanou fungovat.")) return;
-    if (slug && adresa && !window.confirm(`Změnit adresu z „${slug}“ na „${adresa}“? Kód, který už máte vložený na webu, přestane fungovat – vložte ho tam znovu.`)) return;
+    if (slug && !adresa && !await zeptejSe("Smazat adresu servisu? Ceník, formulář objednávky, rezervace i sklad na vašem webu přestanou fungovat.")) return;
+    if (slug && adresa && !await zeptejSe(`Změnit adresu z „${slug}“ na „${adresa}“? Kód, který už máte vložený na webu, přestane fungovat – vložte ho tam znovu.`)) return;
     setUkladam(true);
     const { data: zmenene, error } = await (supabase.from("services") as never as { update: (v: unknown) => { eq: (a: string, b: string) => { select: (s: string) => Promise<{ data: unknown[] | null; error: { message: string } | null }> } } })
       .update({ public_slug: adresa || null }).eq("id", activeServiceId).select("id");
