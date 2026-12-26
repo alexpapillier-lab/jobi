@@ -66,10 +66,12 @@ function Prepinac({ zapnuto, onClick, children, title }: { zapnuto: boolean; onC
 }
 
 /** Výběr konkrétních zákazníků: hledání podle jména / firmy, vybraní jako štítky. */
-function VyberZakazniku({ serviceId, ids, jmena, onZmena }: { serviceId: string; ids: string[]; jmena: Record<string, string>; onZmena: (ids: string[], nova: Record<string, string>) => void }) {
+function VyberZakazniku({ serviceId, ids, jmena, jmenaNactena, onZmena }: { serviceId: string; ids: string[]; jmena: Record<string, string>; jmenaNactena: boolean; onZmena: (ids: string[], nova: Record<string, string>) => void }) {
   const [hledat, setHledat] = useState("");
   const [nalezeno, setNalezeno] = useState<{ id: string; jmeno: string }[]>([]);
+  const [vypadek, setVypadek] = useState(false);
   useEffect(() => {
+    setVypadek(false);
     const q = hledat.trim();
     if (q.length < 2 || !supabase) { setNalezeno([]); return; }
     let zruseno = false;
@@ -79,8 +81,10 @@ function VyberZakazniku({ serviceId, ids, jmena, onZmena }: { serviceId: string;
         .eq("service_id", serviceId)
         .or(podminkyHledani(["name", "company"], q).join(","))
         .limit(8)
-        .then(({ data }: { data: { id: string; name: string | null; company: string | null }[] | null }) => {
-          if (!zruseno) setNalezeno((data ?? []).map((c) => ({ id: c.id, jmeno: [c.name, c.company].filter(Boolean).join(" · ") || tr("Bez jména") })));
+        .then(({ data, error }: { data: { id: string; name: string | null; company: string | null }[] | null; error: unknown }) => {
+          if (zruseno) return;
+          setVypadek(!!error);
+          setNalezeno((data ?? []).map((c) => ({ id: c.id, jmeno: [c.name, c.company].filter(Boolean).join(" · ") || tr("Bez jména") })));
         });
     }, 250);
     return () => { zruseno = true; clearTimeout(t); };
@@ -91,7 +95,7 @@ function VyberZakazniku({ serviceId, ids, jmena, onZmena }: { serviceId: string;
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {ids.map((id) => (
           <span key={id} className="ui-pill" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-            {jmena[id] ?? tr("Smazaný zákazník")}
+            {jmena[id] ?? (jmenaNactena ? tr("Smazaný zákazník") : tr("Jméno se nenačetlo"))}
             <button type="button" aria-label={jmena[id] ? tr("Odebrat {nazev}", { nazev: jmena[id] }) : tr("Odebrat zákazníka")} onClick={() => onZmena(ids.filter((x) => x !== id), {})}
               style={{ border: 0, background: "none", cursor: "pointer", color: "var(--muted)", padding: 0, fontSize: 14, lineHeight: 1 }}>×</button>
           </span>
@@ -99,6 +103,7 @@ function VyberZakazniku({ serviceId, ids, jmena, onZmena }: { serviceId: string;
       </div>
       <div style={{ position: "relative", maxWidth: 320 }}>
         <TextInput value={hledat} onChange={(e) => setHledat(e.target.value)} placeholder={tr("Přidat zákazníka – jméno nebo firma")} aria-label={tr("Hledat zákazníka pro pravidlo")} style={{ width: "100%", padding: "6px 10px", fontSize: 13 }} />
+        {vypadek && <div role="status" style={{ marginTop: 4, fontSize: 13, color: "var(--warning-text)" }}>{tr("Zákazníky se teď nepodařilo prohledat. Zkuste to za chvíli znovu.")}</div>}
         {nalezeno.length > 0 && (
           <div role="listbox" style={{ position: "absolute", zIndex: 5, top: "100%", left: 0, right: 0, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 10, boxShadow: "var(--shadow-md, 0 6px 20px rgba(0,0,0,.12))", marginTop: 4, overflow: "hidden" }}>
             {nalezeno.map((c) => (
@@ -139,6 +144,8 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
   const [ulozene, setUlozene] = useState<string>("");
   const [puvodniIds, setPuvodniIds] = useState<string[]>([]);
   const [jmena, setJmena] = useState<Record<string, string>>({});
+  /** Bez načtených jmen nejde říct, že zákazník je smazaný. */
+  const [jmenaNactena, setJmenaNactena] = useState(false);
   const [ukladam, setUkladam] = useState(false);
   const [odhad, setOdhad] = useState<OdhadPravidla[] | null>(null);
   const [odhadNacitam, setOdhadNacitam] = useState(false);
@@ -162,8 +169,10 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
       else setPrehled(null);
       const ids = [...new Set(r.data.pravidla.flatMap((p) => p.zakaznici))];
       if (ids.length > 0 && supabase) {
-        void (supabase.from("customers") as any).select("id, name, company").in("id", ids).then(({ data }: { data: { id: string; name: string | null; company: string | null }[] | null }) => {
-          if (!zruseno) setJmena(Object.fromEntries((data ?? []).map((c) => [c.id, [c.name, c.company].filter(Boolean).join(" · ") || tr("Bez jména")])));
+        void (supabase.from("customers") as any).select("id, name, company").in("id", ids).then(({ data, error }: { data: { id: string; name: string | null; company: string | null }[] | null; error: unknown }) => {
+          if (zruseno || error) return;
+          setJmenaNactena(true);
+          setJmena(Object.fromEntries((data ?? []).map((c) => [c.id, [c.name, c.company].filter(Boolean).join(" · ") || tr("Bez jména")])));
         });
       }
     });
@@ -229,7 +238,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
     const casti: string[] = [];
     const nebo = ` ${tr("nebo")} `;
     if (p.pobocky.length) casti.push(tr("pobočka {pobocky}", { pobocky: p.pobocky.map((id) => branches.find((b) => b.id === id)?.name ?? tr("smazaná", undefined, "pobočka")).join(nebo) }));
-    if (p.zakaznici.length) casti.push(tr("zákazník {zakaznici}", { zakaznici: p.zakaznici.map((id) => jmena[id] ?? tr("smazaný", undefined, "zákazník")).join(nebo) }));
+    if (p.zakaznici.length) casti.push(tr("zákazník {zakaznici}", { zakaznici: p.zakaznici.map((id) => jmena[id] ?? (jmenaNactena ? tr("smazaný", undefined, "zákazník") : "…")).join(nebo) }));
     if (p.jenB2b) casti.push(tr("B2B zákazník"));
     if (p.zarizeni.length) casti.push(vybraneZarizeni(p));
     if (p.predani.length) casti.push(p.predani.map((d) => trD(DRUH_PREDANI_LABELS[d]).toLowerCase()).join(nebo));
@@ -310,7 +319,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
                 <div style={radekPodminky}>
                   <span style={popisPodminky}>{tr("Zákazník")}</span>
                   <div style={{ ...obsahPodminky, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
-                    <VyberZakazniku serviceId={activeServiceId} ids={p.zakaznici} jmena={jmena}
+                    <VyberZakazniku serviceId={activeServiceId} ids={p.zakaznici} jmena={jmena} jmenaNactena={jmenaNactena}
                       onZmena={(ids, nova) => { setJmena((j) => ({ ...j, ...nova })); uprav(p.id, { zakaznici: ids }); }} />
                     <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text)", cursor: "pointer" }}>
                       <input type="checkbox" checked={p.jenB2b} onChange={(e) => uprav(p.id, { jenB2b: e.target.checked })} />

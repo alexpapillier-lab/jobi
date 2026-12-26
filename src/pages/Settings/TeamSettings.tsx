@@ -183,12 +183,16 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
   /* Přidělování technika: servis s jedním technikem ho vypne a v zakázkách
      zmizí karta Technik i skupina „Moje“ (config.pridelovani_technika). */
   const [pridelovaniTechnika, setPridelovaniTechnika] = useState(true);
+  /** Servis, jehož nastavení je opravdu načtené – jinak by přepínač ukazoval výchozí hodnotu jako skutečnou. */
+  const [pridelovaniNacteno, setPridelovaniNacteno] = useState<string | null>(null);
   useEffect(() => {
     if (!supabase || !activeServiceId) return;
     let zruseno = false;
     void (supabase as any).from("service_settings").select("config").eq("service_id", activeServiceId).maybeSingle()
       .then(({ data, error }: { data: { config?: { pridelovani_technika?: unknown } } | null; error: unknown }) => {
-        if (!zruseno && !error) setPridelovaniTechnika(data?.config?.pridelovani_technika !== false);
+        if (zruseno || error) return;
+        setPridelovaniTechnika(data?.config?.pridelovani_technika !== false);
+        setPridelovaniNacteno(activeServiceId);
       });
     return () => { zruseno = true; };
   }, [activeServiceId]);
@@ -404,7 +408,8 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
       return;
     }
     (async () => {
-      const { data } = await (supabase as any).from("profiles").select("id, nickname, avatar_url").in("id", userIds);
+      const { data, error } = await (supabase as any).from("profiles").select("id, nickname, avatar_url").in("id", userIds);
+      if (error) return; // Výpadek: zůstanou poslední známé přezdívky.
       const map: Record<string, { nickname: string | null; avatarUrl: string | null }> = {};
       for (const p of data ?? []) {
         map[p.id] = {
@@ -1187,7 +1192,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
             clickable
             label={tr("Přidělování zakázek technikům")}
             description={tr("V detailu zakázky karta Technik („Přidělit mně“), v seznamu skupina Moje a jméno technika na kartě. Servis s jedním technikem to nepotřebuje.")}
-            control={<input type="checkbox" checked={pridelovaniTechnika} onChange={(e) => { void ulozPridelovani(e.target.checked); }} />}
+            control={<input type="checkbox" checked={pridelovaniTechnika} disabled={pridelovaniNacteno !== activeServiceId} onChange={(e) => { void ulozPridelovani(e.target.checked); }} />}
           />
         </SettingRows>
       </Card>

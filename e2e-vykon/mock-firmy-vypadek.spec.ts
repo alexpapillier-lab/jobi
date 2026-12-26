@@ -6,12 +6,13 @@ const FIRMA = "cccccccc-0000-4000-8000-0000000000c1";
 const firma = (id: string, nazev: string, kod: string) => ({ id, service_id: SERVIS, nazev, kod, ico: "12345678", dic: "CZ12345678", platce_dph: true, archivovana: false, poradi: 0, created_at: new Date().toISOString() });
 
 /** Otevře Nastavení → Firmy; `vypadek.je` = dotazy na firmy končí chybou 503. */
-async function otevriFirmy(page: Page, data: Data, vypadek: { je: boolean }) {
+async function otevriFirmy(page: Page, data: Data, vypadek: { je: boolean; zakaznici?: boolean }) {
   data.service_entitlements.push({ ...data.service_entitlements[0], module: "vice_ico" });
   await pripojBackend(page, data as never, { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
   await page.route(/\/rest\/v1\/firmy\?/, (route) => (vypadek.je && route.request().method() === "GET"
     ? route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ message: "service unavailable" }) })
     : route.fallback()));
+  if (vypadek.zakaznici) await page.route(/\/rest\/v1\/customers\?/, (route) => route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ message: "service unavailable" }) }));
   await page.goto("/");
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
@@ -65,4 +66,16 @@ test("telefon: pravidla přiřazení firem se vejdou na šířku obrazovky", asy
   expect(presah).toEqual([]);
   expect(await karta.evaluate((k) => k.getBoundingClientRect().right)).toBeLessThanOrEqual(375);
   if (process.env.SNIMEK) { await page.getByTestId("pravidlo-firmy").scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SNIMEK }); }
+});
+
+test("nenačtené jméno zákazníka v pravidle není smazaný zákazník", async ({ page }) => {
+  const data = vytvorData(3) as unknown as Data;
+  data.firmy = [firma(FIRMA, "Opravy Beta", "B")];
+  data.firmy_prirazeni = [{ service_id: SERVIS, zapnuto: true, platne_od: "2026-12-01", vychozi_firma_id: FIRMA }];
+  data.firmy_pravidla = [{ id: "p1", service_id: SERVIS, poradi: 1, nazev: "Moje pravidlo", aktivni: true, pobocky: [], zakaznici: [data.customers[0].id], jen_b2b: false, zarizeni: [], predani: [], firma_id: FIRMA, created_at: new Date().toISOString() }];
+  await otevriFirmy(page, data, { je: false, zakaznici: true });
+  const karta = page.locator("[data-tour=firmy-pravidla]");
+  await expect(page.getByTestId("pravidlo-firmy")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(karta.getByText(/smazaný/i)).toHaveCount(0);
 });
