@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ThemeLogo } from "./ThemeLogo";
+import { useIsNarrow } from "../hooks/useIsNarrow";
 import { PODPORA_EMAIL } from "../lib/billing";
 import { chybaVyberu, clenuVeVete, pobocekVeVete, nactiLimity, stavLimitu, ulozitVyber, vychoziVyber, type LimityServisu } from "../lib/limityServisu";
 import { textChyby } from "../utils/errorNormalizer";
@@ -222,13 +223,18 @@ export function NadLimitemPruh({
   limity: LimityServisu;
   onVybrat: () => void;
 }) {
+  const uzke = useIsNarrow();
   const stav = stavLimitu(limity);
   if (stav !== "vybrat" && stav !== "cekat-na-vlastnika") return null;
   return (
     <div
       role="status"
       style={{
-        position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", zIndex: 9000,
+        position: "fixed", zIndex: 9000,
+        // Na telefonu nad spodní lištou, ať nezakryje navigaci ani tlačítko „+“.
+        ...(uzke
+          ? { left: 16, right: 16, bottom: "calc(var(--bottom-nav-h, 56px) + var(--safe-bottom, 0px) + 12px)" }
+          : { left: "50%", bottom: 16, transform: "translateX(-50%)" }),
         display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", justifyContent: "center",
         maxWidth: "calc(100vw - 32px)", padding: "10px 14px", borderRadius: 14,
         background: "var(--panel)", border: "1px solid var(--border)", boxShadow: "var(--shadow-soft)",
