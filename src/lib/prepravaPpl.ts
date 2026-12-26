@@ -59,12 +59,12 @@ function mapNastaveni(r: Record<string, any>): NastaveniPpl {
   return { serviceId: String(r.service_id), zapnuto: !!r.zapnuto, clientId: r.client_id ?? null, produkt: String(r.produkt || "PRIV"), maKlic: !!r.ma_klic, updatedAt: r.updated_at ?? null };
 }
 
-/** Je PPL pro servis zapnuté? Bez řádku (nebo bez přístupu) = ne. */
+/** Je PPL pro servis zapnuté? Bez řádku (nebo bez přístupu) = ne. Výpadek vyhodí chybu – „nevím“ není „vypnuto“. */
 export async function nactiNastaveniPpl(serviceId: string): Promise<NastaveniPpl | null> {
   if (!supabase) return null;
   const { data, error } = await (supabase.from("preprava_ppl") as any).select(SLOUPCE_NASTAVENI).eq("service_id", serviceId).maybeSingle();
-  if (error || !data) return null;
-  return mapNastaveni(data);
+  if (error) throw new Error(error.message);
+  return data ? mapNastaveni(data) : null;
 }
 
 /** Všechna nastavení (Owner – root owner vidí všechny servisy). */

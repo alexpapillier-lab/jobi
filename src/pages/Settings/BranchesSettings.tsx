@@ -85,7 +85,7 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
   const [pplZapnuto, setPplZapnuto] = useState<{ serviceId: string; zapnuto: boolean } | null>(null);
   useEffect(() => {
     let zruseno = false;
-    if (activeServiceId) void nactiNastaveniPpl(activeServiceId).then((n) => { if (!zruseno) setPplZapnuto({ serviceId: activeServiceId, zapnuto: !!n?.zapnuto }); });
+    if (activeServiceId) void nactiNastaveniPpl(activeServiceId).then((n) => { if (!zruseno) setPplZapnuto({ serviceId: activeServiceId, zapnuto: !!n?.zapnuto }); }, () => undefined);
     return () => { zruseno = true; };
   }, [activeServiceId]);
   const ukazatSvozPpl = (pplZapnuto?.serviceId === activeServiceId && pplZapnuto.zapnuto) || branches.some((b) => b.pplSvoz);
