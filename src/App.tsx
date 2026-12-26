@@ -46,7 +46,7 @@ import { novyVzhledZVoleb, zajistiSamostatnouVolbuVzhledu } from "./theme/novyVz
 import { oznamNovyVzhled } from "./theme/oznameniNovehoVzhledu";
 import { nactiRozdelanehoPruvodce, ulozRozdelanehoPruvodce, type RozdelanyPruvodce } from "./lib/historieHlasek";
 import { NapovedaPanel } from "./components/NapovedaPanel";
-import { PRUVODCI, dostupniPruvodci, nactiStavPruvodcu, nastavStavPruvodcu, oznacProsly, pruvodciProMisto, ulozStavPruvodcu, useStavPruvodcu, zahodNovinky, zjistiNovinky, type KontextPruvodcu, type Pruvodce } from "./lib/pruvodci";
+import { PRUVODCI, dostupniPruvodci, nactiStavPruvodcu, nastavStavPruvodcu, oznacProsly, prelozPruvodce, pruvodciProMisto, ulozStavPruvodcu, useStavPruvodcu, zahodNovinky, zjistiNovinky, type KontextPruvodcu, type Pruvodce } from "./lib/pruvodci";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { supabase } from "./lib/supabaseClient";
 import { zaznamenejAktivitu } from "./lib/telemetrie";
@@ -578,7 +578,7 @@ export default function App() {
   }, []);
   const startTour = useCallback(() => {
     const uvod = PRUVODCI.find((p) => p.id === "uvod");
-    if (uvod) spustPruvodce(uvod);
+    if (uvod) spustPruvodce(prelozPruvodce(uvod));
   }, [spustPruvodce]);
 
   const onTourEnded = useCallback(() => {

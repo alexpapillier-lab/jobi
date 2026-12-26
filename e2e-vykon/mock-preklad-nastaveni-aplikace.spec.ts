@@ -1,12 +1,8 @@
 import type { Page } from "@playwright/test";
 import { SERVIS, type Tabulky } from "./mock/backend";
-import { KAPITOLY } from "../src/lib/napovedaOdkazy";
-import { PRUVODCI } from "../src/lib/pruvodci";
 import { den, prohlidka, zakladniData, type Scena } from "./mock/preklad";
 
 /** Překlad Nastavení: Settings.tsx a sekce, které přímo vykresluje (docs/PREKLAD.md). */
-/** Průvodci a nápověda jsou zatím česky, jejich názvy se vypisují v „Nápověda a podpora“. */
-const pruvodci = [...PRUVODCI.flatMap((p) => [p.nazev, p.popis]), ...KAPITOLY.map((k) => k.nazev)];
 const hlavicky = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const vypadek = new WeakMap<Page, Set<string>>();
 
@@ -49,7 +45,7 @@ const stranka = async (s: Scena, sekce: string) => {
 const klik = async (s: Scena, co: string, i = 0) => { await s.page.locator(`${OBSAH} ${co}`).nth(i).click(); };
 const PREVEDENO = `${OBSAH}, #test-dotaz, [role=dialog], [role=alert], [role=status]`;
 
-prohlidka("nastaveni-aplikace", { data: () => priprav(), server, vlastni: pruvodci, prevedeno: PREVEDENO, nejmene: 20 }, async (s) => {
+prohlidka("nastaveni-aplikace", { data: () => priprav(), server, prevedeno: PREVEDENO, nejmene: 20 }, async (s) => {
   const { page, krok } = s;
   await stranka(s, "profile_me");
   await stranka(s, "appearance_theme");

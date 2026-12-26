@@ -1,4 +1,7 @@
 [
+  "src/lib/napovedaOdkazy.ts#KAPITOLY",
+  "src/lib/pruvodci.ts#KROKY_UVOD",
+  "src/lib/pruvodci.ts#PRUVODCI",
   "supabase/functions/_shared/dpd.ts#predaniText",
   "supabase/functions/_shared/kategorieZarizeni.ts#POPIS_ZARIZENI",
   "supabase/functions/_shared/objednavky.ts#POPIS_METODY",

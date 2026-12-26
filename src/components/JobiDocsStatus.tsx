@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { assetUrl } from "../lib/assetUrl";
 import { isJobiDocsRunning, launchJobiDocsApp, openJobiDocsDownload } from "../lib/jobidocs";
 import { STORAGE_KEYS } from "../constants/storageKeys";
+import { tr } from "../i18n/preklad";
 
 /**
  * Jak často se ptáme, jestli JobiDocs běží.
@@ -88,10 +89,10 @@ export function JobiDocsStatus({ onFirstConnect, compact = false }: JobiDocsStat
 
   const title =
     connected === true
-      ? "JobiDocs připojen – tisk, export PDF a úprava šablon dokumentů"
+      ? tr("JobiDocs připojen – tisk, export PDF a úprava šablon dokumentů")
       : connected === false
-        ? "JobiDocs nepřipojen – kliknutím spustíte nebo stáhnete JobiDocs (potřeba pro tisk a úpravu šablon)"
-        : "Kontroluji připojení k JobiDocs…";
+        ? tr("JobiDocs nepřipojen – kliknutím spustíte nebo stáhnete JobiDocs (potřeba pro tisk a úpravu šablon)")
+        : tr("Kontroluji připojení k JobiDocs…");
 
   const baseStyle: React.CSSProperties = {
     display: "flex",
@@ -133,6 +134,7 @@ export function JobiDocsStatus({ onFirstConnect, compact = false }: JobiDocsStat
           display: "block",
         }}
       />
+      {/* bez-prekladu: název aplikace */}
       {!compact && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>JobiDocs {connected === true ? "✓" : connected === false ? "✗" : "..."}</span>}
     </button>
   );
