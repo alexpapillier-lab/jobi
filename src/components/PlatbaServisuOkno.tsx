@@ -90,7 +90,8 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
         {qr ? (
           <img src={qr} alt={tr("QR platba")} width={136} height={136} style={{ background: "#fff", padding: 6, borderRadius: 8, border: "1px solid var(--border)", imageRendering: "pixelated" }} />
         ) : null}
-        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: 1 }}>
+        {/* Nevejde-li se číslo účtu vedle QR kódu (telefon), zalomí se údaje pod něj. */}
+        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: "1 0 auto" }}>
           {radek(tr("Částka"), castka)}
           {platba.ucet && radek(tr("Účet", undefined, "platba"), platba.ucet, platba.ucet)}
           {platba.vs && radek("VS", platba.vs, platba.vs)}
