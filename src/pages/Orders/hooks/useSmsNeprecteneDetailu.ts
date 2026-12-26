@@ -46,7 +46,7 @@ export function useSmsNeprecteneDetailu(detailId: string | null, activeServiceId
       const convIdSet = new Set<string>();
       // Konverzace zakázky a telefon zákazníka na sobě nezávisí – oba dotazy
       // naráz, ať otevření detailu nečeká o jedno kolo se serverem déle.
-      const [{ data: convsTicket }, { data: tick }] = await Promise.all([
+      const [{ data: convsTicket, error: chybaKonverzaci }, { data: tick, error: chybaZakazky }] = await Promise.all([
         client.from("sms_conversations").select("id").eq("ticket_id", detailId),
         client
           .from("tickets")
@@ -55,15 +55,18 @@ export function useSmsNeprecteneDetailu(detailId: string | null, activeServiceId
           .eq("service_id", activeServiceId)
           .maybeSingle(),
       ]);
+      // Výpadek není „nic nepřečteného“ – zůstane poslední známý počet.
+      if (chybaKonverzaci || chybaZakazky) return;
       convsTicket?.forEach((c) => convIdSet.add(c.id));
       const phoneNorm = tick?.customer_phone ? normalizePhone(String(tick.customer_phone)) : null;
       if (phoneNorm) {
-        const { data: convPhone } = await client
+        const { data: convPhone, error: chybaTelefonu } = await client
           .from("sms_conversations")
           .select("id")
           .eq("service_id", activeServiceId)
           .eq("customer_phone", phoneNorm)
           .maybeSingle();
+        if (chybaTelefonu) return;
         if (convPhone?.id) convIdSet.add(convPhone.id);
       }
       if (convIdSet.size === 0) {
