@@ -2797,6 +2797,7 @@
   "Operátor zprávu nedoručil (kód {k}).": "The network didn’t deliver the message (code {k}).",
   "Operátor zprávu nedoručil.": "The network didn’t deliver the message.",
   "Operátor zprávu odfiltroval jako nevyžádanou.": "The network filtered the message out as spam.",
+  "Opište kód do aplikace Jobi SMS v iPhonu. Platí 15 minut.": "Type this code into the Jobi SMS app on the iPhone. It's valid for 15 minutes.",
   "Oprava": "Repair",
   "Oprava byla nabídnutá navíc – počítat odměnu": "The repair was offered as an extra – count the bonus",
   "Oprava je na zakázce, do ceníku se neuložila: {error}": "The repair is on the job but wasn’t saved to the price list: {error}",
