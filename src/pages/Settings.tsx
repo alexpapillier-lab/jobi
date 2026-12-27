@@ -5,6 +5,7 @@ import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, ty
 import { prijmiPozvanku } from "../lib/pozvanky";
 import { SouhlasyPriPrijmuSection } from "./Settings/SouhlasyPriPrijmuSection";
 import { SmsDoplnkySection } from "./Settings/SmsDoplnkySection";
+import { SmsIphoneSection } from "./Settings/SmsIphoneSection";
 import { Field, Advanced, InputWithUnit, Button, Segmented, Input, SettingRow, SettingRows, UnsavedBar, useSavedHint } from "../components/ui";
 import { CheckIcon, ChevronDownIcon } from "../components/icons";
 import { useRozdelano } from "../lib/rozdelano";
@@ -501,6 +502,9 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
   const [appVersion, setAppVersion] = useState<string>("…");
   const [smsPhoneRow, setSmsPhoneRow] = useState<{ twilio_number: string; forwarding_number: string | null } | null>(null);
   const [smsPhoneLoading, setSmsPhoneLoading] = useState(false);
+  /** Po spárování nebo odpojení iPhonu se číslo servisu načte znovu. */
+  const [smsCisloVerze, setSmsCisloVerze] = useState(0);
+  const obnovSmsCislo = useCallback(() => setSmsCisloVerze((n) => n + 1), []);
   const [smsProvisionLoading, setSmsProvisionLoading] = useState(false);
   const [smsDisconnectLoading, setSmsDisconnectLoading] = useState(false);
   const [smsOdpojit, setSmsOdpojit] = useState(false);
@@ -685,7 +689,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
         setSmsPhoneRow(data ?? null);
       });
     return () => { zruseno = true; };
-  }, [activeServiceId]);
+  }, [activeServiceId, smsCisloVerze]);
 
   useEffect(() => {
     if (section.subsection !== "orders_tisk_dokumentu") return;
@@ -1478,6 +1482,12 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
               </>
             )}
           </Card>
+
+          {isAdmin && (
+            <div style={{ marginTop: 24 }}>
+              <SmsIphoneSection key={activeServiceId} serviceId={activeServiceId} onZmenaCisla={obnovSmsCislo} />
+            </div>
+          )}
 
           <div style={{ marginTop: 24 }}>
             <SmsDoplnkySection serviceId={activeServiceId} />

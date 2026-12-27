@@ -30,7 +30,7 @@ import {
   jeOdhlaseniTwilio,
   jePrvniZprava,
   normalizeE164,
-  odesliPresTwilio,
+  odesliSms,
   odmitnutiVazbou,
   poOdmitnutiTwilia,
   povolenaPredvolba,
@@ -91,7 +91,7 @@ type Radek = {
   oznameni: ZaznamOznameni[] | null;
 };
 
-type Servis = { nastaveni: NastaveniRezervaci; kontakt: KontaktServisu; nazevSms: string; smsDoplnky: DoplnkySms; zamceno: boolean; sms: { cislo: string } | null | undefined };
+type Servis = { nastaveni: NastaveniRezervaci; kontakt: KontaktServisu; nazevSms: string; smsDoplnky: DoplnkySms; zamceno: boolean; sms: { cislo: string; druh?: string } | null | undefined };
 
 /** SMS připomínka – vrací stav kanálu a případnou hlášku pro obsluhu. */
 async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, r: Radek): Promise<[StavKanalu, string | null]> {
@@ -100,15 +100,15 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
     const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: "sms" });
     if (narok !== true) servis.sms = null;
     else {
-      const { data } = await svc.from("service_phone_numbers").select("twilio_number").eq("service_id", serviceId).eq("active", true).maybeSingle();
+      const { data } = await svc.from("service_phone_numbers").select("twilio_number, druh").eq("service_id", serviceId).eq("active", true).maybeSingle();
       const cislo = (data as { twilio_number?: string } | null)?.twilio_number;
-      servis.sms = cislo ? { cislo } : null;
+      servis.sms = cislo ? { cislo, druh: (data as { druh?: string }).druh } : null;
     }
   }
   if (!servis.sms) return ["nedostupne", "SMS neodešla: servis nemá aktivní modul SMS s číslem."];
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-  if (!accountSid || !authToken) return ["nedostupne", "SMS neodešla: odesílání SMS není nastavené."];
+  if (servis.sms.druh !== "iphone" && (!accountSid || !authToken)) return ["nedostupne", "SMS neodešla: odesílání SMS není nastavené."];
   if (!r.customer_phone) return ["bez_kontaktu", null];
 
   const to = normalizeE164(r.customer_phone);
@@ -155,7 +155,7 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
   }
 
   const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl: Deno.env.get("SUPABASE_URL") });
-  const odeslani = await odesliPresTwilio({ accountSid, authToken, from: servis.sms.cislo, to, body: rozbor.text, statusCallback });
+  const odeslani = await odesliSms(svc as unknown as SmsRpc, servis.sms.druh, { serviceId, rezervaceId, accountSid, authToken, from: servis.sms.cislo, to, body: rozbor.text, statusCallback });
   if (odeslani.vysledek === "nejiste") {
     // Mohla odejít – neopakuje se, kvóta zůstává započítaná.
     await dokonciRezervaciSms(svc as unknown as SmsRpc, rezervaceId, "nejiste", null, odeslani.chyba);

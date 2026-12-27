@@ -647,7 +647,7 @@ export function SmsChat({
           const prev = messages[idx - 1];
           const stav = msg.direction === "outbound" && !msg.pending ? stavSmsText(msg.status, msg.chyba_kod) : null;
           // Stav nenápadně jen u poslední odchozí zprávy; nedoručená je vidět vždy.
-          const ukazatStav = !!stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" || msg.id === posledniOdchoziId);
+          const ukazatStav = !!stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" || stav.druh === "ceka" || msg.id === posledniOdchoziId);
           const novyDen = !prev || klicDne(prev.sent_at) !== klicDne(msg.sent_at);
           const sameSender = !novyDen && prev && prev.direction === msg.direction;
           const showTime = !sameSender || (prev && formatMessageTime(prev.sent_at) !== formatMessageTime(msg.sent_at));
