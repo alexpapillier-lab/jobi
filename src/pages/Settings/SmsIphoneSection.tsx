@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Card, Field, Input } from "../../components/ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { showToast } from "../../components/Toast";
-import { nactiStavBrany, odpojIphone, parovaniIphonuZapnute, zalozParovani, type StavBrany } from "../../lib/smsIphone";
+import { nactiStavBrany, odkazParovani, odpojIphone, parovaniIphonuZapnute, zalozParovani, type StavBrany } from "../../lib/smsIphone";
+import { qrDataUrl } from "../../../jobidocs/src/qr";
 import { telefonCitelne } from "../../lib/smsPrehled";
 import { datumCasText } from "../../i18n/format";
 import { tr, trD } from "../../i18n/preklad";
@@ -105,8 +106,12 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
         </>
       ) : kod ? (
         <div data-testid="sms-iphone-kod">
-          <div style={{ fontSize: "var(--text-sm)", color: "var(--text)" }}>{tr("Opište kód do aplikace Jobi SMS v iPhonu. Platí 15 minut.")}</div>
-          <div style={{ fontSize: 28, fontWeight: 900, letterSpacing: 3, color: "var(--text)", margin: "var(--space-2) 0", fontVariantNumeric: "tabular-nums" }}>{kod}</div>
+          <div style={{ fontSize: "var(--text-sm)", color: "var(--text)" }}>{tr("V aplikaci Jobi SMS v iPhonu klepněte na Naskenovat QR kód. Platí 15 minut.")}</div>
+          {/* Bílý okraj patří ke kódu – bez něj ho foťák v tmavém vzhledu nepřečte. */}
+          <img src={qrDataUrl(odkazParovani(kod), 200)} alt={tr("QR kód pro spárování telefonu")} style={{ display: "block", width: 200, height: 200, padding: 16, background: "#fff", borderRadius: "var(--radius-xs)", border: "1px solid var(--border)", margin: "var(--space-3) 0", imageRendering: "pixelated" }} />
+          <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)" }}>
+            {tr("Nejde naskenovat? Opište kód:")} <strong style={{ color: "var(--text)", letterSpacing: 1, whiteSpace: "nowrap" }}>{kod}</strong>
+          </div>
           <Button variant="ghost" onClick={() => setKod(null)}>{tr("Zrušit")}</Button>
         </div>
       ) : (
