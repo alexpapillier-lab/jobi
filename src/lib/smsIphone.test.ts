@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HLASKA_IPHONE_NESPAROVANY, odesliSms, type SmsRpc } from "../../supabase/functions/_shared/sms";
+import { odkazParovani } from "./smsIphone";
 import { popisStavuSms } from "../../supabase/functions/_shared/smsDorucenky";
 
 const zprava = { serviceId: "s", rezervaceId: "r", accountSid: "AC", authToken: "t", from: "+420601000091", to: "+420601000001", body: "Hotovo" };
@@ -40,4 +41,8 @@ it("zpráva ve frontě se netváří jako odeslaná a chyby telefonu mají vysv�
   for (const kod of ["iphone_offline", "iphone_odpojen", "iphone_odmitnuto", "iphone_nejiste"]) {
     expect(popisStavuSms("failed", kod).vysvetleni).toMatch(/^Telefon v servisu/);
   }
+});
+
+it("QR nese kód ve tvaru, který čte aplikace Jobi SMS", () => {
+  expect(odkazParovani("ABCDE-FGH23")).toBe("jobisms://parovani?kod=ABCDE-FGH23");
 });

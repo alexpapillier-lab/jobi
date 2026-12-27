@@ -51,3 +51,8 @@ export async function odpojIphone(serviceId: string): Promise<void> {
   const { error } = await rpc("sms_brana_odpoj", { p_service_id: serviceId });
   if (error) throw new Error(error.message);
 }
+
+/** Obsah párovacího QR. Stejný tvar čte aplikace Jobi SMS (Parovani.kodZOdkazu). */
+export function odkazParovani(kod: string): string {
+  return `jobisms://parovani?kod=${encodeURIComponent(kod)}`;
+}

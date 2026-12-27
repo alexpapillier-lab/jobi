@@ -37,6 +37,7 @@ test("spárování ukáže kód, potom stav, a telefon jde odpojit", async ({ pa
   await karta.getByLabel("Číslo SIM karty v iPhonu").fill("601 000 091");
   await karta.getByRole("button", { name: "Spárovat telefon" }).click();
   await expect(karta.getByText("ABCDE-FGH23")).toBeVisible();
+  await expect(karta.getByRole("img", { name: "QR kód pro spárování telefonu" })).toHaveAttribute("src", /^data:image\//);
   stav = telefon();
   await expect(karta.getByText("Telefon je připravený")).toBeVisible({ timeout: 10_000 });
   await expect(karta.getByText("+420 601 000 091")).toBeVisible();
