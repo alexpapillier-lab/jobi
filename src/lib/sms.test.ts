@@ -679,7 +679,7 @@ describe("sdílené číslo: pojistky ve zdrojácích", () => {
       const vazba = s.indexOf("await vazbaProOdeslani(");
       expect(vazba, `${cesta}: chybí kontrola vazby`).toBeGreaterThan(-1);
       expect(vazba, `${cesta}: vazba až po rezervaci kvóty`).toBeGreaterThan(s.indexOf("await rezervujSms"));
-      expect(vazba, `${cesta}: vazba před Twiliem`).toBeLessThan(s.indexOf("odesliPresTwilio("));
+      expect(vazba, `${cesta}: vazba před Twiliem`).toBeLessThan(s.indexOf("odesliSms("));
       expect(s, `${cesta}: po odmítnutí uklidit vazbu`).toMatch(/poOdmitnutiTwilia\(/);
     }
   });
@@ -942,7 +942,7 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
   it("sms-send kontroluje balíček dřív, než zavolá Twilio", () => {
     const s = zdrojBezKomentaru(SMS_SEND);
     const kontrola = s.indexOf("await rezervujSms");
-    const odeslani = s.indexOf("odesliPresTwilio(");
+    const odeslani = s.indexOf("odesliSms(");
     expect(kontrola, "chybí kontrola balíčku").toBeGreaterThan(-1);
     expect(odeslani).toBeGreaterThan(-1);
     expect(kontrola, "balíček se musí kontrolovat před odesláním").toBeLessThan(odeslani);
@@ -953,7 +953,7 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
     const narok = s.indexOf('p_module: "sms"');
     expect(narok).toBeGreaterThan(-1);
     expect(narok).toBeLessThan(s.indexOf("await rezervujSms"));
-    expect(narok).toBeLessThan(s.indexOf("odesliPresTwilio("));
+    expect(narok).toBeLessThan(s.indexOf("odesliSms("));
   });
 
   it("sms-send vrací při vyčerpaném balíčku 402, ne obecnou chybu", () => {
@@ -967,7 +967,7 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
     // kontrola nebyla, byl zaplacený balíček jen číslo na obrazovce.
     const s = zdrojBezKomentaru(AUTOMATIZACE);
     const kontrola = s.indexOf("await rezervujSms");
-    const odeslani = s.indexOf("odesliPresTwilio(");
+    const odeslani = s.indexOf("odesliSms(");
     expect(kontrola, "automations-run musí kontrolovat balíček").toBeGreaterThan(-1);
     expect(kontrola).toBeLessThan(odeslani);
   });

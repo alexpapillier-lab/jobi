@@ -790,6 +790,43 @@ export async function odesliPresTwilio(
 // Pravidla a testy: jobi-interni:docs/SMS_SDILENA_CISLA.md, supabase/tests/sms_smerovani.sql.
 
 /** Hláška při kolizi – nesmí prozradit nic o jiném servisu ani zákazníkovi. */
+/** Kdo zprávu fyzicky posílá: Twilio (číslo Jobi), nebo spárovaný iPhone servisu. */
+export type DruhCisla = "twilio" | "iphone";
+
+export const HLASKA_IPHONE_NESPAROVANY = "Telefon pro SMS není spárovaný. Spárujte ho znovu v Nastavení → SMS.";
+
+/**
+ * Odešle zprávu podle druhu čísla servisu. U vlastního čísla ji jen zařadí do
+ * fronty pro iPhone (sms_brana_zarad) a vrátí stav „accepted“; skutečné odeslání
+ * nahlásí telefon a stav v chatu se posune sám (sms_dorucenka).
+ *
+ * Zařazení je idempotentní podle rezervace. Když databáze neodpoví, je výsledek
+ * nejistý (zpráva ve frontě být může) – nikdy se nepřepne na Twilio, zákazník by
+ * dostal zprávu dvakrát a z cizího čísla.
+ */
+export async function odesliSms(
+  svc: SmsRpc,
+  druh: DruhCisla | string | null | undefined,
+  p: { serviceId: string; rezervaceId: string; accountSid?: string; authToken?: string; from: string; to: string; body: string; statusCallback?: string | null },
+  f: typeof fetch = fetch,
+): Promise<VysledekTwilia> {
+  if (druh !== "iphone") {
+    if (!p.accountSid || !p.authToken) return { vysledek: "odmitnuto", httpStatus: 503, code: undefined, zprava: "Chybí přístup k Twiliu.", data: {} };
+    return odesliPresTwilio({ accountSid: p.accountSid, authToken: p.authToken, from: p.from, to: p.to, body: p.body, statusCallback: p.statusCallback }, f);
+  }
+  try {
+    const { data, error } = await svc.rpc("sms_brana_zarad", {
+      p_service_id: p.serviceId, p_cislo: p.from, p_telefon: p.to, p_text: p.body, p_rezervace: p.rezervaceId,
+    });
+    const d = data as { stav?: string; sid?: string } | null;
+    if (error || !d) return { vysledek: "nejiste", chyba: "Frontu pro iPhone se nepodařilo potvrdit." };
+    if (d.stav === "ok" && d.sid) return { vysledek: "odeslano", sid: d.sid, status: "accepted" };
+    return { vysledek: "odmitnuto", httpStatus: 409, code: "iphone_nesparovany", zprava: HLASKA_IPHONE_NESPAROVANY, data: {} };
+  } catch (e) {
+    return { vysledek: "nejiste", chyba: `Frontu pro iPhone se nepodařilo potvrdit: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
 export const HLASKA_KOLIZE =
   "Tomuto zákazníkovi teď nejde poslat SMS ze sdíleného čísla jobi. Ozvěte se prosím podpoře jobi, problém vyřešíme.";
 export const HLASKA_ODHLASENO =

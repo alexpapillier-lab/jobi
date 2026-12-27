@@ -79,7 +79,7 @@ export function urlDorucenek(env: { zUrl?: string | null; supabaseUrl?: string |
 // Zobrazení v chatu
 // ---------------------------------------------------------------------------
 
-export type DruhStavu = "odeslano" | "doruceno" | "nedoruceno" | "zruseno";
+export type DruhStavu = "ceka" | "odeslano" | "doruceno" | "nedoruceno" | "zruseno";
 
 export type PopisStavu = {
   druh: DruhStavu;
@@ -99,6 +99,10 @@ const VYSVETLENI_CHYB: Readonly<Record<string, string>> = {
   "30006": "Na číslo nejde poslat SMS (pevná linka nebo nedostupný operátor).",
   "30007": "Operátor zprávu odfiltroval jako nevyžádanou.",
   "30008": "Operátor nesdělil důvod nedoručení.",
+  "iphone_offline": "Telefon v servisu zprávu do dvou hodin nevyzvedl (vypnutý, bez internetu nebo zavřená aplikace Jobi SMS). Neodešla, pošlete ji znovu.",
+  "iphone_odpojen": "Telefon v servisu byl odpojen dřív, než zprávu odeslal. Pošlete ji znovu.",
+  "iphone_odmitnuto": "Telefon v servisu zprávu neodeslal. Zkontrolujte signál, SIM kartu a číslo zákazníka.",
+  "iphone_nejiste": "Telefon v servisu odeslání nepotvrdil. Než zprávu pošlete znovu, podívejte se do něj, ať ji zákazník nedostane dvakrát.",
   "21610": "Zákazník si SMS z čísla Jobi odhlásil (STOP).",
 };
 
@@ -123,6 +127,8 @@ export function popisStavuSms(status: string | null | undefined, chybaKod?: stri
       return { druh: "nedoruceno", text: "Nedoručeno", vysvetleni: vysvetleniChyby(chybaKod) };
     case "canceled":
       return { druh: "zruseno", text: "Zrušeno", vysvetleni: "Odeslání bylo zrušeno, zpráva neodešla." };
+    case "accepted":
+      return { druh: "ceka", text: "Čeká na telefon", vysvetleni: "Zprávu odešle telefon v servisu, jakmile si ji vyzvedne." };
     case "sent":
       return { druh: "odeslano", text: "Odesláno", vysvetleni: "Předáno operátorovi, čeká se na potvrzení doručení." };
     default:

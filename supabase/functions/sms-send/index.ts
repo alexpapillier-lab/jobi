@@ -6,7 +6,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, smsNastaveniServisu, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { SMS_MAX_BODY_LENGTH, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, smsNastaveniServisu, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
@@ -93,7 +93,7 @@ serve(async (req) => {
     // (RLS on service_phone_numbers requires membership, so this is consistent with the app.)
     const { data: phoneRow, error: phoneErr } = await userClient
       .from("service_phone_numbers")
-      .select("id, twilio_number")
+      .select("id, twilio_number, druh")
       .eq("service_id", serviceId)
       .eq("active", true)
       .maybeSingle();
@@ -186,7 +186,8 @@ serve(async (req) => {
 
     const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
     const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-    if (!accountSid || !authToken) {
+    const iphone = phoneRow.druh === "iphone";
+    if (!iphone && (!accountSid || !authToken)) {
       await zapisChybu(svc, "sms-send", "konfigurace", "Chybí přístup k Twiliu (secrets).", { serviceId, userId: userRes.user.id });
       return new Response(
         JSON.stringify({ error: "Odesílání SMS teď není dostupné, ozvěte se podpoře jobi." }),
@@ -354,14 +355,14 @@ serve(async (req) => {
 
     // Doručenky: Twilio bude hlásit sent / delivered / undelivered do sms-status.
     const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl });
-    const odeslani = await odesliPresTwilio({ accountSid, authToken, from: phoneRow.twilio_number, to, body: textProOdeslani, statusCallback });
+    const odeslani = await odesliSms(svc as unknown as SmsRpc, phoneRow.druh, { serviceId, rezervaceId, accountSid, authToken, from: phoneRow.twilio_number, to, body: textProOdeslani, statusCallback });
 
     if (odeslani.vysledek === "nejiste") {
       // Zpráva mohla odejít: kvóta zůstává započítaná a stejný klíč ji znovu nepošle.
       await dokonciRezervaciSms(svc, rezervaceId, "nejiste", null, odeslani.chyba);
-      await zapisChybu(svc, "sms-send", "twilio_nejiste", "Twilio neodpověděl včas.", { serviceId, userId: userRes.user.id });
+      await zapisChybu(svc, "sms-send", "twilio_nejiste", iphone ? "Fronta pro iPhone neodpověděla." : "Twilio neodpověděl včas.", { serviceId, userId: userRes.user.id });
       return new Response(
-        JSON.stringify({ error: "Twilio neodpověděl včas. Zpráva možná odešla – neposílejte ji hned znovu, zkontrolujte chat.", detail: odeslani.chyba, uncertain: true }),
+        JSON.stringify({ error: "Odeslání se nepodařilo potvrdit včas. Zpráva možná odešla – neposílejte ji hned znovu, zkontrolujte chat.", detail: odeslani.chyba, uncertain: true }),
         { status: 504, headers: jsonHeaders },
       );
     }
@@ -373,6 +374,9 @@ serve(async (req) => {
       await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, phoneRow.twilio_number, to, vazba, code);
       if (jeOdhlaseniTwilio(code)) {
         return new Response(JSON.stringify({ error: HLASKA_ODHLASENO, code: "odhlaseno" }), { status: 409, headers: jsonHeaders });
+      }
+      if (code === "iphone_nesparovany") {
+        return new Response(JSON.stringify({ error: odeslani.zprava, code }), { status: 409, headers: jsonHeaders });
       }
       if (code === 21211) {
         return new Response(

@@ -89,6 +89,7 @@ insert into testy.izo_seed_rucne values
   ('naklady_pravidelne', 'castka', '1'),
   ('rezervace_potvrzeni', 'adresa_otisk', $$repeat('a', 64)$$),
   ('sms_predvolby_servis', 'predvolby', $$'{+420}'::text[]$$),
+  ('sms_brany', 'cislo', $$'+420601000099'$$),
   ('sms_souhlasy', 'kanal', $$'sms'$$),
   ('sms_souhlasy', 'customer_email', 'null'),
   ('ticket_shipments', 'to_branch_id', 'gen_random_uuid()'),

@@ -32,7 +32,7 @@ import { nazevZarizeniZakazky } from "../_shared/zarizeniZakazky.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
-import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliPresTwilio, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, doplnkySmsZConfigu, type DoplnkySms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, doplnkySmsZConfigu, type DoplnkySms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -199,6 +199,8 @@ type ServiceCtx = {
   /** null = ještě nezjišťováno */
   smsEntitled: boolean | null;
   twilioNumber: string | null | undefined; // undefined = ještě nezjišťováno
+  /** twilio = číslo Jobi, iphone = vlastní číslo servisu. */
+  druhCisla?: string;
 };
 
 type Counters = { ran: number; skipped: number; errors: number };
@@ -538,11 +540,12 @@ async function smsUnavailableReason(svc: SupabaseClient, ctx: ServiceCtx): Promi
   if (ctx.twilioNumber === undefined) {
     const { data } = await svc
       .from("service_phone_numbers")
-      .select("twilio_number")
+      .select("twilio_number, druh")
       .eq("service_id", ctx.serviceId)
       .eq("active", true)
       .maybeSingle();
     ctx.twilioNumber = (data as { twilio_number?: string } | null)?.twilio_number ?? null;
+    ctx.druhCisla = (data as { druh?: string } | null)?.druh;
   }
   if (!ctx.twilioNumber) return "Servis nemá aktivní telefonní číslo pro SMS";
   return null;
@@ -567,7 +570,7 @@ async function actionSms(
 
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-  if (!accountSid || !authToken) return ["error", "SMS není nakonfigurována (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN)"];
+  if (ctx.druhCisla !== "iphone" && (!accountSid || !authToken)) return ["error", "SMS není nakonfigurována (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN)"];
 
   const vars = await buildVars(svc, ctx, ticket, days, template, extraVars);
   /* Text se posílá stejně jako z chatu: bez diakritiky a bez typografických
@@ -666,7 +669,7 @@ async function actionSms(
 
   // Doručenky: Twilio bude hlásit sent / delivered / undelivered do sms-status.
   const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl: Deno.env.get("SUPABASE_URL") });
-  const odeslani = await odesliPresTwilio({ accountSid, authToken, from: ctx.twilioNumber, to, body, statusCallback });
+  const odeslani = await odesliSms(svc as unknown as SmsRpc, ctx.druhCisla, { serviceId: ctx.serviceId, rezervaceId, accountSid, authToken, from: ctx.twilioNumber, to, body, statusCallback });
   if (odeslani.vysledek === "nejiste") {
     /* Zpráva mohla odejít. Neopakuje se (zákazník by dostal dvě), proto
        se běh nehlásí jako chyba – ta by spustila další pokus. Kvóta
