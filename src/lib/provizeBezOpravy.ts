@@ -23,9 +23,12 @@ export const POZNAMKA_VYLOUCENE_OPRAVY = "jen vyloučené opravy";
 /** Poznámka řádku zakázky bez opravy (jen diagnostika / doprava). */
 export const POZNAMKA_BEZ_OPRAVY = "bez opravy (jen diagnostika / doprava)";
 
-/** Vyřadila řádek synchronizace sama (vyloučené opravy nebo zakázka bez opravy)? */
+/** Poznámka řádku zakázky s vyloučeným zařízením (provize_nastaveni.vyloucena_zarizeni). */
+export const POZNAMKA_VYLOUCENE_ZARIZENI = "vyloučené zařízení";
+
+/** Vyřadila řádek synchronizace sama (vyloučené opravy, zakázka bez opravy, vyloučené zařízení)? */
 export function jeAutomatickyDuvod(poznamka: string | null | undefined): boolean {
-  return poznamka === POZNAMKA_VYLOUCENE_OPRAVY || poznamka === POZNAMKA_BEZ_OPRAVY;
+  return poznamka === POZNAMKA_VYLOUCENE_OPRAVY || poznamka === POZNAMKA_BEZ_OPRAVY || poznamka === POZNAMKA_VYLOUCENE_ZARIZENI;
 }
 
 /**

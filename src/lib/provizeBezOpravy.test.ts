@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  POZNAMKA_BEZ_OPRAVY, POZNAMKA_VYLOUCENE_OPRAVY, VYCHOZI_SLOVA_BEZ_OPRAVY,
+  POZNAMKA_BEZ_OPRAVY, POZNAMKA_VYLOUCENE_OPRAVY, POZNAMKA_VYLOUCENE_ZARIZENI, VYCHOZI_SLOVA_BEZ_OPRAVY,
   jeAutomatickyDuvod, seznamSlovBezOpravy, textSlovBezOpravy,
 } from "./provizeBezOpravy";
 
@@ -12,11 +12,13 @@ describe("provize – zakázky bez opravy", () => {
   it("poznámky jsou přesně ty, které zapisuje synchronizace", () => {
     expect(POZNAMKA_VYLOUCENE_OPRAVY).toBe("jen vyloučené opravy");
     expect(POZNAMKA_BEZ_OPRAVY).toBe("bez opravy (jen diagnostika / doprava)");
+    expect(POZNAMKA_VYLOUCENE_ZARIZENI).toBe("vyloučené zařízení");
   });
 
   it("automatický důvod = vyloučené opravy nebo bez opravy; ruční a jiné poznámky ne", () => {
     expect(jeAutomatickyDuvod(POZNAMKA_VYLOUCENE_OPRAVY)).toBe(true);
     expect(jeAutomatickyDuvod(POZNAMKA_BEZ_OPRAVY)).toBe(true);
+    expect(jeAutomatickyDuvod(POZNAMKA_VYLOUCENE_ZARIZENI)).toBe(true);
     expect(jeAutomatickyDuvod("stav mimo sledované")).toBe(false);
     expect(jeAutomatickyDuvod(null)).toBe(false);
     expect(jeAutomatickyDuvod(undefined)).toBe(false);

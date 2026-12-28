@@ -177,7 +177,7 @@ function KrokVypoctu({ p, serviceId, cekajici, cesta, dnes, proved, vyuctovaniOz
     <section className="pv-krok" id="pv-vypocet" aria-labelledby="pv-vypocet-h">
       <h2 id="pv-vypocet-h"><span className="pv-cislo">1</span>Výpočet z cen zakázek</h2>
       <p className="pv-popis">
-        {n ? <>Sazba <b>{String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} %</b> z ceny zakázek ve stavech {n.statusy.map((s) => `„${s}“`).join(", ")}{n.od ? ` od ${datum(n.od)}` : ""}{n.filtr ? ` · jen zařízení „${n.filtr}“` : ""}{n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}{n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""}{n.nepocitat_bez_opravy ? " · zakázky bez opravy (jen diagnostika / doprava) se nepočítají" : ""} · {n.zapnuto ? "zapnuto" : "vypnuto"}. </> : "Provize nejsou nastavené. "}
+        {n ? <>Sazba <b>{String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} %</b> z ceny zakázek ve stavech {n.statusy.map((s) => `„${s}“`).join(", ")}{n.od ? ` od ${datum(n.od)}` : ""}{n.filtr ? ` · jen zařízení „${n.filtr}“` : ""}{n.vyloucena_zarizeni?.length ? ` · bez zařízení „${textVyloucenych(n.vyloucena_zarizeni)}“` : ""}{n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}{n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""}{n.nepocitat_bez_opravy ? " · zakázky bez opravy (jen diagnostika / doprava) se nepočítají" : ""} · {n.zapnuto ? "zapnuto" : "vypnuto"}. </> : "Provize nejsou nastavené. "}
         Počítá databáze; sazby se tady nemění – <a href={sestavHash({ ...cesta, parametry: { ...par, z: "puvodni" } })}>nastavení v původním panelu</a>.
       </p>
       <div className="ow-kpis">
