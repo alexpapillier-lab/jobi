@@ -44,11 +44,12 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
 
   const iban = ibanZCislaUctu(platba.ucet);
   const qr = iban ? qrDataUrl(spaydPlatbyServisu(platba, iban), 180) : "";
-  const castka = `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 }).format(platba.castka)} Kč`; // bez-prekladu: měna
+  const kc = (n: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 }).format(n)} Kč`; // bez-prekladu: měna
+  const castka = kc(platba.castka);
   const nahlasit = async () => {
     if (!supabase) return;
     setPosilam(true);
-    const { error } = await (supabase as any).rpc("platba_nahlasit_zaplaceno", { p_service_id: serviceId });
+    const { error } = await (supabase as any).rpc("platba_nahlasit_zaplaceno", { p_service_id: serviceId, p_castka: platba.castka, p_obdobi: platba.obdobi });
     setPosilam(false);
     if (error) { showToast(tr("Nepodařilo se uložit: {message}", { message: vetaServeru(error.message) }), "error"); return; }
     showToast(tr("Díky, platba je nahlášená."), "success");
@@ -97,6 +98,11 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
           {platba.vs && radek("VS", platba.vs, platba.vs)}
         </div>
       </div>
+      {platba.provize > 0 && (
+        <div data-platba-rozpis style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
+          {trN(platba.provizeZakazek, "Jobi {predplatne} + provize {provize} z {n} zakázky. Po kliknutí na Zaplaceno se provize uloží jako vyúčtované.", "Jobi {predplatne} + provize {provize} ze {n} zakázek. Po kliknutí na Zaplaceno se provize uloží jako vyúčtované.", "Jobi {predplatne} + provize {provize} z {n} zakázek. Po kliknutí na Zaplaceno se provize uloží jako vyúčtované.", { predplatne: kc(platba.castka - platba.provize), provize: kc(platba.provize) })}
+        </div>
+      )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <Button size="sm" variant="primary" disabled={posilam} onClick={() => void nahlasit()}>{posilam ? tr("Ukládám…") : tr("Zaplaceno")}</Button>
       </div>

@@ -113,6 +113,7 @@ export const VETY_SERVERU: TextKPrekladu[] = [
   trText("Čeká na úhradu doplatek za předchozí změnu. Po jeho zaplacení můžete tarif měnit dál."),
   trText("Předplatné ruší vlastník nebo admin servisu."),
   trText("Platbu nahlašuje vlastník nebo admin servisu."),
+  trText("Za tohle období platbu nahlásit nejde."),
   trText("Chybí servis nebo tarif."),
   trText("Faktura neexistuje"),
   trText("Faktura patří jinému servisu."),

@@ -127,7 +127,7 @@ function Pole({ pov, dnes, odesilam, setOdesilam, hotovo, zavri }: { pov: Povinn
                 {pov.casti && pov.casti.length > 0 && <CastiPlatby casti={pov.casti} hotovo={hotovo} />}
                 {pov.evidence && !hotovoOk && <button type="button" className="ow-btn" data-tichy data-maly onClick={() => setOprava(true)} disabled={odesilam} style={{ justifySelf: "start" }}>Opravit nebo zrušit zapsanou platbu…</button>}
                 {pov?.nahlasenoAt && pov.zbyva > 0 && (
-                  <p className="ow-hlaska" data-ton="pozor">Servis {datum(pov.nahlasenoAt)} nahlásil „Zaplaceno“. To není přijatá platba – zapište ji, až peníze uvidíte na účtu.</p>
+                  <p className="ow-hlaska" data-ton="pozor">Servis {datum(pov.nahlasenoAt)} nahlásil „Zaplaceno“. To není přijatá platba – zapište ji, až peníze uvidíte na účtu.{!pov.faktura && pov.ocekavano !== null && (pov.nahlasenoCastka ?? 0) > pov.ocekavano && <> Na účet má přijít <b>{kc(pov.nahlasenoCastka!)}</b>, z toho {kc(pov.nahlasenoCastka! - pov.ocekavano)} jsou provize. Sem zapište jen {kc(pov.ocekavano)}, provize označte jako přijaté v Provizích.</>}</p>
                 )}
                 <div className="ow-pole-radek">
                   <label className="ow-pole"><span>Přijatá částka (Kč)</span>

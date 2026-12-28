@@ -44,7 +44,7 @@ export async function nactiFinance(d: AdminData, od: string): Promise<Vstup> {
   const [nast, platby, nahl, fakt, prij, kred, cas] = await Promise.all([
     cti(sb.from("platby_nastaveni").select("service_id, rezim, objednano_at, zruseno_k"), "Nastavení plateb"),
     cti(sb.from("platby").select("service_id, obdobi, castka, zaplaceno_at, poznamka").gte("obdobi", od).limit(20000), "Platby"),
-    cti(sb.from("platby_nahlaseni").select("service_id, obdobi, nahlaseno_at").gte("obdobi", od).limit(20000), "Nahlášené platby"),
+    cti(sb.from("platby_nahlaseni").select("service_id, obdobi, nahlaseno_at, castka").gte("obdobi", od).limit(20000), "Nahlášené platby"),
     cti(sb.from("jobi_faktury").select("id, cislo, service_id, druh, obdobi, mesicu, castka, uhrazeno, splatnost, stav, zaplaceno").or(`obdobi.gte.${od},splatnost.gte.${odDatum}`).limit(20000), "Faktury"),
     cti(sb.from("jobi_platby_prijate").select("id, service_id, prijato, castka, stav, zdroj").gte("prijato", odDatum).limit(20000), "Přijaté platby"),
     cti(sb.from("jobi_kredity").select("service_id, castka").limit(50000), "Kredity"),
@@ -60,7 +60,7 @@ export async function nactiFinance(d: AdminData, od: string): Promise<Vstup> {
   return {
     nastaveni: nastaveniZDat(d, nast),
     platby: platby.map((p) => ({ serviceId: p.service_id as string, obdobi: p.obdobi as string, castka: Number(p.castka), zaplacenoAt: p.zaplaceno_at as string, poznamka: (p.poznamka as string | null) ?? null })),
-    nahlaseni: nahl.map((p) => ({ serviceId: p.service_id as string, obdobi: p.obdobi as string, nahlasenoAt: p.nahlaseno_at as string })),
+    nahlaseni: nahl.map((p) => ({ serviceId: p.service_id as string, obdobi: p.obdobi as string, nahlasenoAt: p.nahlaseno_at as string, castka: p.castka === null || p.castka === undefined ? null : Number(p.castka) })),
     faktury: fakt.map((f) => ({ id: f.id as string, cislo: f.cislo as string, serviceId: (f.service_id as string | null) ?? null, druh: f.druh as string, obdobi: f.obdobi as string, mesicu: Number(f.mesicu ?? 1), castka: Number(f.castka), uhrazeno: Number(f.uhrazeno ?? 0), splatnost: f.splatnost as string, stav: f.stav as string, zaplaceno: (f.zaplaceno as string | null) ?? null }) satisfies Faktura),
     prijate: prij.map((p) => ({ id: p.id as string, serviceId: (p.service_id as string | null) ?? null, prijato: p.prijato as string, castka: Number(p.castka), stav: p.stav as string, zdroj: p.zdroj as string })),
     kredity,

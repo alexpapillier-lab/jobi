@@ -14,7 +14,7 @@ describe("věty ze serveru", () => {
   it("všechny server opravdu píše", () => {
     const server = [
       ...["api-tokens-manage/index", "api-webhooks/index", "statistics-report-send/index", "_shared/pristup", "_shared/tokeny", "_shared/webServisu/nastaveni", "password-reset-request/index", "password-reset-confirm/index", "invite-info/index", "invite-accept/index", "service-create/index", "ares-firma/index", "jobi-faktury/index", "invoice-export/index"].map((s) => `supabase/functions/${s}.ts`),
-      ...readdirSync("supabase/migrations").filter((s) => /api_objednavky|webhooky_jedna_adresa|fakturace_automat|vynucovani_tarifu|platba_servisu_nahlaseni/.test(s)).map((s) => `supabase/migrations/${s}`),
+      ...readdirSync("supabase/migrations").filter((s) => /api_objednavky|webhooky_jedna_adresa|fakturace_automat|vynucovani_tarifu|platba_servisu_nahlaseni|provize_v_platbe/.test(s)).map((s) => `supabase/migrations/${s}`),
     ].map((s) => readFileSync(s, "utf8")).join("\n").replace(/\$\{typeof r\.expires_at .*?: ""\}/, ""); // datum ve větě být nemusí
     for (const v of [...VETY_SERVERU, ...MODULY_API]) expect(server, v).toContain(v);
     for (const v of SABLONY_SERVERU) expect(server, v).toContain(v.split(/\{\w+\}/).at(-1)!);

@@ -310,7 +310,7 @@ export function sestavUkoly(z: Zdroje, souhrny: SouhrnServisu[], ted: Date): Uko
     const p = platby.get(s.id);
     const platbyCil: Cesta = { sekce: "penize", cast: "platby" };
     if (p && s.platbaOverit) {
-      ukoly.push({ klic: `overit:${s.id}`, ton: "pozor", druh: "Platba", skupina: "k_overeni", castka: p.cenaMesicne, text: `${s.nazev} nahlásil zaplacení`, detail: `${kc(p.cenaMesicne)} · ověřte v bance a zapište`, stari: pred(p.nahlasenoAt!, ted), servis: s.id, akce: "Zapsat platbu", cil: platbyCil });
+      ukoly.push({ klic: `overit:${s.id}`, ton: "pozor", druh: "Platba", skupina: "k_overeni", castka: p.cenaMesicne, text: `${s.nazev} nahlásil zaplacení`, detail: `${kc(p.nahlasenoCastka ?? p.cenaMesicne)}${(p.provize ?? 0) > 0 ? ` (z toho provize ${kc(p.provize ?? 0)})` : ""} · ověřte v bance a zapište`, stari: pred(p.nahlasenoAt!, ted), servis: s.id, akce: "Zapsat platbu", cil: platbyCil });
     } else if (p && s.platba === "po_splatnosti") {
       ukoly.push({ klic: `platba:${s.id}`, ton: "problem", druh: "Platba", skupina: "po_splatnosti", castka: p.cenaMesicne, text: `${s.nazev} je po splatnosti`, detail: kc(p.cenaMesicne), stari: sklonuj(s.dniPoSplatnosti, "den", "dny", "dní"), servis: s.id, akce: "Otevřít platby", cil: platbyCil });
     } else if (p && s.platba === "splatne") {
