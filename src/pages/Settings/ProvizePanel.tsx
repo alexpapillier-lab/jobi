@@ -35,6 +35,8 @@ type Nastaveni = {
   statusy: string[];
   od: string | null;
   filtr: string | null;
+  /** Zařízení, ze kterých se provize neplatí. Chybí = starší databáze. */
+  vyloucena_zarizeni?: string[] | null;
   /** Jen zakázky převedené z objednávky z webu / API (objednávkový formulář). */
   jen_z_objednavek?: boolean;
   vylouceny_opravy: string[] | null;
@@ -127,6 +129,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
   const [formFiltr, setFormFiltr] = useState("");
   const [formJenZObjednavek, setFormJenZObjednavek] = useState(false);
   const [formVylouceno, setFormVylouceno] = useState("");
+  const [formVyloucenaZarizeni, setFormVyloucenaZarizeni] = useState("");
   const [formBezOpravy, setFormBezOpravy] = useState(false);
   const [formBezOpravySlova, setFormBezOpravySlova] = useState(textSlovBezOpravy(null));
   const [formEmail, setFormEmail] = useState("");
@@ -191,6 +194,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
         setFormSazba(String(Math.round((p.nastaveni?.sazba ?? 0.075) * 10000) / 100).replace(".", ","));
         setFormOd(p.nastaveni?.od ?? "");
         setFormFiltr(p.nastaveni?.filtr ?? "");
+        setFormVyloucenaZarizeni(textVyloucenych(p.nastaveni?.vyloucena_zarizeni));
         setFormJenZObjednavek(p.nastaveni?.jen_z_objednavek ?? false);
         setFormVylouceno(textVyloucenych(p.nastaveni?.vylouceny_opravy));
         setFormBezOpravy(p.nastaveni?.nepocitat_bez_opravy ?? false);
@@ -307,10 +311,11 @@ export function ProvizePanel({ services }: { services: Service[] }) {
       showToast("Měsíční částka musí být kladné číslo (nebo prázdná).", "error");
       return;
     }
+    const vyloucenaZarizeni = seznamVyloucenych(formVyloucenaZarizeni);
     setPracuji(true);
     const { error } = await db
       .from("provize_nastaveni")
-      .upsert({ service_id: serviceId, zapnuto, sazba, statusy: formStatusy, od: formOd || null, filtr: formFiltr.trim() || null, jen_z_objednavek: formJenZObjednavek, vylouceny_opravy: vylouceneOpravy.length ? vylouceneOpravy : null, nepocitat_bez_opravy: formBezOpravy, bez_opravy_slova: seznamSlovBezOpravy(formBezOpravySlova), email: formEmail.trim() || null, mesicni_castka: mesicni, mesicni_mena: formMesicniMena, updated_at: new Date().toISOString() }, { onConflict: "service_id" });
+      .upsert({ service_id: serviceId, zapnuto, sazba, statusy: formStatusy, od: formOd || null, filtr: formFiltr.trim() || null, vyloucena_zarizeni: vyloucenaZarizeni.length ? vyloucenaZarizeni : null, jen_z_objednavek: formJenZObjednavek, vylouceny_opravy: vylouceneOpravy.length ? vylouceneOpravy : null, nepocitat_bez_opravy: formBezOpravy, bez_opravy_slova: seznamSlovBezOpravy(formBezOpravySlova), email: formEmail.trim() || null, mesicni_castka: mesicni, mesicni_mena: formMesicniMena, updated_at: new Date().toISOString() }, { onConflict: "service_id" });
     setPracuji(false);
     if (error) {
       showToast(`Uložení selhalo: ${error.message}`, "error");
@@ -561,7 +566,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
         <>
           <details open={!n} style={{ marginBottom: 16 }}>
             <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
-              Nastavení {n ? `· ${String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} % · ${n.filtr ? `jen „${n.filtr}“` : "všechna zařízení"}${n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}${n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""}${n.nepocitat_bez_opravy ? " · bez zakázek bez opravy" : ""} · ${n.zapnuto ? "zapnuto" : "vypnuto"}` : "· provize pro tento servis zatím nejsou zapnuté"}
+              Nastavení {n ? `· ${String(Math.round(n.sazba * 10000) / 100).replace(".", ",")} % · ${n.filtr ? `jen „${n.filtr}“` : "všechna zařízení"}${n.vyloucena_zarizeni?.length ? ` · bez zařízení „${textVyloucenych(n.vyloucena_zarizeni)}“` : ""}${n.jen_z_objednavek ? " · jen z objednávkového formuláře" : ""}${n.vylouceny_opravy?.length ? ` · bez oprav „${textVyloucenych(n.vylouceny_opravy)}“` : ""}${n.nepocitat_bez_opravy ? " · bez zakázek bez opravy" : ""} · ${n.zapnuto ? "zapnuto" : "vypnuto"}` : "· provize pro tento servis zatím nejsou zapnuté"}
             </summary>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginTop: 12 }}>
               <label style={{ fontSize: 12, color: "var(--muted)", display: "grid", gap: 4 }}>
@@ -575,6 +580,10 @@ export function ProvizePanel({ services }: { services: Service[] }) {
               <label style={{ fontSize: 12, color: "var(--muted)", display: "grid", gap: 4 }} title="Provize jen ze zakázek, jejichž zařízení tenhle text obsahuje (název zakázky, zařízení, značka, model). Prázdné = všechny zakázky.">
                 Jen zařízení obsahující
                 <input value={formFiltr} onChange={(e) => setFormFiltr(e.target.value)} placeholder="např. dyson" style={{ ...pole, width: 140 }} />
+              </label>
+              <label style={{ fontSize: 12, color: "var(--muted)", display: "grid", gap: 4 }} title="Zařízení, ze kterých se provize vůbec nepočítá. Oddělují se čárkou, na velikosti písmen ani mezerách nezáleží. Hledá se v názvu zakázky, zařízení, značce a modelu. Vyúčtované řádky se nemění. Prázdné = počítají se všechna.">
+                Nepočítat zařízení obsahující
+                <input value={formVyloucenaZarizeni} onChange={(e) => setFormVyloucenaZarizeni(e.target.value)} placeholder="např. macbook" style={{ ...pole, width: 160 }} />
               </label>
               <label style={{ fontSize: 12, color: "var(--muted)", display: "flex", gap: 6, alignItems: "center", alignSelf: "center" }} title="Provize jen ze zakázek, které přišly objednávkovým formulářem na webu servisu (objednávky přes API převedené na zakázku). Zakázky přijaté na pobočce se nepočítají.">
                 <input type="checkbox" checked={formJenZObjednavek} onChange={(e) => setFormJenZObjednavek(e.target.checked)} />
