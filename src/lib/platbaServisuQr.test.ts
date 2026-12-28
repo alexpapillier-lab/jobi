@@ -32,6 +32,14 @@ describe("QR platba za Jobi", () => {
     expect(dekoduj(spayd)).toBe(spayd);
   });
 
+  it("provize v platbě: QR má celou částku, rozpis zvlášť; bez provizí nula", () => {
+    const zaklad = { nazev: "Servis", obdobi: "2026-12", splatnost: "2026-12-26", dniPoSplatnosti: 2, ucet: "1000000005/5500", vs: "20261201" };
+    const p = prevedPlatbuMehoServisu({ ...zaklad, castka: 1312.5, provize: 912.5, provizeZakazek: 5 })!;
+    expect([p.castka, p.provize, p.provizeZakazek]).toEqual([1312.5, 912.5, 5]);
+    expect(spaydPlatbyServisu(p, ibanZCislaUctu(p.ucet)!)).toContain("*AM:1312.50*");
+    expect(prevedPlatbuMehoServisu({ ...zaklad, castka: 400 })).toMatchObject({ castka: 400, provize: 0, provizeZakazek: 0 });
+  });
+
   it("bez platby nic; název měsíce česky", () => {
     expect(prevedPlatbuMehoServisu(null)).toBeNull();
     expect(prevedPlatbuMehoServisu({ castka: 0 })).toBeNull();

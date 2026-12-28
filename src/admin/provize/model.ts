@@ -16,7 +16,7 @@ import { stavVyuctovani, type ProvizePrijem, type StavVyuctovani } from "../ekon
 
 export type NastaveniProvizi = {
   service_id: string; zapnuto: boolean; sazba: number; statusy: string[]; od: string | null; filtr: string | null;
-  jen_z_objednavek?: boolean; vylouceny_opravy: string[] | null; vyloucena_zarizeni?: string[] | null;
+  v_platbe?: boolean; jen_z_objednavek?: boolean; vylouceny_opravy: string[] | null; vyloucena_zarizeni?: string[] | null;
   /** Nepočítat zakázky, na kterých je jen diagnostika / doprava (bez_opravy_slova). Chybí = starší databáze. */
   nepocitat_bez_opravy?: boolean; bez_opravy_slova?: string[] | null; email: string | null; posledni_sync_at: string | null;
   mesicni_castka?: number | null; mesicni_mena?: string;

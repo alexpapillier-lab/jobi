@@ -42,7 +42,7 @@ export type ZapsanaPlatba = { serviceId: string; obdobi: Mesic; castka: number; 
 export type CastPlatby = { id: string; serviceId: string; obdobi: Mesic; castka: number; prijato: string; poznamka: string | null; uzavreno: boolean };
 /** Platba měsíce vzniklá z částí (owner_platba_cast) – peníze se počítají po částech podle data přijetí. */
 export const jeZCasti = (p: { poznamka: string | null }) => !!p.poznamka?.startsWith("Částečné platby (");
-export type Nahlaseni = { serviceId: string; obdobi: Mesic; nahlasenoAt: string };
+export type Nahlaseni = { serviceId: string; obdobi: Mesic; nahlasenoAt: string; /** Částka z okna s QR (předplatné + provize). */ castka?: number | null };
 export type Faktura = {
   id: string; cislo: string; serviceId: string | null; druh: string; obdobi: Mesic; mesicu: number;
   castka: number; uhrazeno: number; splatnost: string; stav: string; zaplaceno: string | null;
@@ -88,6 +88,7 @@ export type Povinnost = {
   /** Kdy přišly peníze / kdy byla platba zapsána. */
   zaplacenoAt: string | null;
   nahlasenoAt: string | null;
+  nahlasenoCastka?: number | null;
   stav: StavPovinnosti;
   /** Dny po splatnosti (>0) – jen u otevřených. */
   dniPo: number | null;
@@ -130,7 +131,7 @@ export const jeMimoFinance = (n: Pick<NastaveniPlatby, "rezim">) => n.rezim === 
 export function sestavPovinnosti(v: Vstup, mesice: readonly Mesic[], dnes: Date): Povinnost[] {
   const out: Povinnost[] = [];
   const platby = new Map(v.platby.map((p) => [`${p.serviceId}|${p.obdobi}`, p]));
-  const nahl = new Map(v.nahlaseni.map((p) => [`${p.serviceId}|${p.obdobi}`, p.nahlasenoAt]));
+  const nahl = new Map(v.nahlaseni.map((p) => [`${p.serviceId}|${p.obdobi}`, p]));
   const casti = new Map<string, CastPlatby[]>();
   for (const c of v.casti ?? []) if (!c.uzavreno) casti.set(`${c.serviceId}|${c.obdobi}`, [...(casti.get(`${c.serviceId}|${c.obdobi}`) ?? []), c]);
   const fakturyServisu = new Map<string, Faktura[]>();
@@ -148,7 +149,7 @@ export function sestavPovinnosti(v: Vstup, mesice: readonly Mesic[], dnes: Date)
     const konec = n.zrusenoK ? mesicZData(n.zrusenoK) : null;
 
     for (const m of mesice) {
-      const zaklad = { serviceId: n.serviceId, nazev: n.nazev, obdobi: m, nahlasenoAt: nahl.get(`${n.serviceId}|${m}`) ?? null };
+      const zaklad = { serviceId: n.serviceId, nazev: n.nazev, obdobi: m, nahlasenoAt: nahl.get(`${n.serviceId}|${m}`)?.nahlasenoAt ?? null, nahlasenoCastka: nahl.get(`${n.serviceId}|${m}`)?.castka ?? null };
       const bez = (duvod: string, stav: StavPovinnosti = "bez_povinnosti"): Povinnost => ({ ...zaklad, klic: `${n.serviceId}|${m}`, ocekavano: null, uhrazeno: 0, zbyva: 0, splatnost: null, zaplacenoAt: null, stav, dniPo: null, zdroj: "zadny", faktura: null, duvod });
 
       if (jeMimoFinance(n)) { out.push(bez(n.rezim === "interni" ? "Interní servis – platby se nesledují." : "Testovací servis – platby se nesledují.")); continue; }

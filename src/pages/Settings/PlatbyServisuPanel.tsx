@@ -194,10 +194,15 @@ export function PlatbyServisuPanel() {
                       <td style={{ ...td, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{p.vs ?? "—"}</td>
                       <td style={{ ...td, color: BARVA[stav], fontWeight: stav === "splatne" || stav === "po_splatnosti" ? 700 : 500 }}>
                         {POPIS_STAVU[stav]}
+                        {(p.provize ?? 0) > 0 && (
+                          <div style={{ fontSize: 11, color: "var(--muted)" }} title="Provize přičtené k měsíční platbě. Do evidence plateb se zapisuje jen předplatné; provize označte jako vyplacené v Provizích.">
+                            + provize {kc(p.provize ?? 0)}
+                          </div>
+                        )}
                         {/* Servis sám nahlásil zaplaceno – ověřit v bance a zapsat. */}
                         {p.nahlasenoAt && !p.zaplacenoAt && (
                           <div style={{ fontSize: 11, fontWeight: 700, color: "#15803d" }} title="Servis klikl na Zaplaceno v okně s QR platbou – ověřte v bance a zapište">
-                            hlásí zaplaceno {new Date(p.nahlasenoAt).toLocaleDateString("cs-CZ")}
+                            hlásí zaplaceno {new Date(p.nahlasenoAt).toLocaleDateString("cs-CZ")}{p.nahlasenoCastka ? ` · ${kc(p.nahlasenoCastka)}` : ""}
                           </div>
                         )}
                       </td>

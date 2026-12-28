@@ -23,7 +23,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 type Svc = SupabaseClient<any, any, any>;
-type Radek = { serviceId: string; nazev: string; aktivniServis: boolean; cenaMesicne: number; denPlatby: number; aktivni: boolean; obdobi: string; zaplacenoAt: string | null; posledniObdobi: string | null };
+type Radek = { serviceId: string; nazev: string; aktivniServis: boolean; cenaMesicne: number; denPlatby: number; aktivni: boolean; obdobi: string; zaplacenoAt: string | null; posledniObdobi: string | null; provize?: number | null };
 
 function castiVPraze(d: Date): { rok: number; mesic: number; den: number } {
   const f = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Prague", year: "numeric", month: "numeric", day: "numeric" });
@@ -39,6 +39,9 @@ function dniPoSplatnosti(denPlatby: number, obdobi: string, dnes: { rok: number;
   return Math.round((d0 - splatnost) / 86_400_000);
 }
 
+/** Předplatné + provize přičtené k platbě – tolik má přijít na účet. */
+const dluh = (d: Radek) => (Number(d.cenaMesicne) || 0) + (Number(d.provize) || 0);
+const sProvizi = (d: Radek) => (Number(d.provize) > 0 ? " včetně provizí" : "");
 const kc = (n: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 }).format(Number(n) || 0)} Kč`;
 
 async function overitTajemstvi(svc: Svc, secret: string): Promise<boolean> {
@@ -63,11 +66,11 @@ async function odeslat(svc: Svc, prijemce: string, dluzi: Array<Radek & { dni: n
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY." };
   const from = Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "Jobi <onboarding@resend.dev>";
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
-  const celkem = dluzi.reduce((s, d) => s + (Number(d.cenaMesicne) || 0), 0);
-  const radky = dluzi.map((d) => `<tr><td style="padding:6px 0">${esc(d.nazev)}</td><td style="padding:6px 0;text-align:right;font-weight:700">${kc(d.cenaMesicne)}</td><td style="padding:6px 0 6px 12px;color:#64748b;font-size:12px">${d.dni === 0 ? "dnes" : `${d.dni} dní po splatnosti`}</td></tr>`).join("");
+  const celkem = dluzi.reduce((s, d) => s + dluh(d), 0);
+  const radky = dluzi.map((d) => `<tr><td style="padding:6px 0">${esc(d.nazev)}</td><td style="padding:6px 0;text-align:right;font-weight:700">${kc(dluh(d))}${sProvizi(d)}</td><td style="padding:6px 0 6px 12px;color:#64748b;font-size:12px">${d.dni === 0 ? "dnes" : `${d.dni} dní po splatnosti`}</td></tr>`).join("");
   const predmet = `${zkusebni ? "[Zkušební] " : ""}${dluzi.length === 0 ? "Platby servisů: nikdo nedluží" : `Platby servisů: ${dluzi.length === 1 ? "1 servis má zaplatit" : `${dluzi.length} servisů má zaplatit`} (${kc(celkem)})`}`;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f1f5f9;padding:24px"><table cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:20px 24px"><tr><td><div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#64748b">JOBI · PLATBY SERVISŮ</div><div style="font-size:20px;font-weight:800;margin:4px 0 12px">${esc(obdobi)}</div>${dluzi.length === 0 ? '<p style="margin:0;color:#334155">Za tento měsíc nikdo nedluží.</p>' : `<table width="100%" style="border-collapse:collapse">${radky}</table><p style="margin:12px 0 0;color:#64748b;font-size:12px">Zaplacení zapište v jobi → Nastavení → Owner → Platby servisů. Připomínka chodí v den platby a pak každé 3 dny.</p>`}</td></tr></table></body></html>`;
-  const text = [`Platby servisů ${obdobi}`, ...dluzi.map((d) => `${d.nazev}: ${kc(d.cenaMesicne)} (${d.dni === 0 ? "dnes" : `${d.dni} dní po splatnosti`})`), dluzi.length === 0 ? "Nikdo nedluží." : ""].join("\n");
+  const text = [`Platby servisů ${obdobi}`, ...dluzi.map((d) => `${d.nazev}: ${kc(dluh(d))}${sProvizi(d)} (${d.dni === 0 ? "dnes" : `${d.dni} dní po splatnosti`})`), dluzi.length === 0 ? "Nikdo nedluží." : ""].join("\n");
   const res = await resendFetch({
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },

@@ -27,6 +27,10 @@ export type PlatbaServisu = {
   vs: string | null;
   /** Kdy servis sám nahlásil „Zaplaceno“ (tlačítko v okně s QR) – k ověření v bance. */
   nahlasenoAt: string | null;
+  /** Částka, kterou servis viděl v okně s QR (předplatné + provize). */
+  nahlasenoCastka?: number | null;
+  /** Provize přičtené k platbě (volba v_platbe u provizí); 0 = žádné. */
+  provize?: number;
 };
 
 export type StavPlatby = "neaktivni" | "zaplaceno" | "ceka" | "splatne" | "po_splatnosti";
@@ -102,13 +106,19 @@ export function prevedPlatbu(raw: unknown): PlatbaServisu {
     posledniObdobi: typeof o.posledniObdobi === "string" ? o.posledniObdobi : null,
     vs: typeof o.vs === "string" && o.vs ? o.vs : null,
     nahlasenoAt: typeof o.nahlasenoAt === "string" ? o.nahlasenoAt : null,
+    nahlasenoCastka: o.nahlasenoCastka === null || o.nahlasenoCastka === undefined ? null : cislo(o.nahlasenoCastka),
+    provize: cislo(o.provize),
   };
 }
 
 /** Co má servis zaplatit (RPC platba_meho_servisu) – pro okno s QR platbou. */
 export type PlatbaMehoServisu = {
   nazev: string;
+  /** Celkem k zaplacení, včetně provizí. */
   castka: number;
+  /** Kolik z částky jsou provize (0 = žádné) a z kolika zakázek. */
+  provize: number;
+  provizeZakazek: number;
   /** „2026-10“ */
   obdobi: string;
   /** ISO datum dne platby. */
@@ -127,6 +137,8 @@ export function prevedPlatbuMehoServisu(r: unknown): PlatbaMehoServisu | null {
   return {
     nazev: String(o.nazev ?? ""),
     castka,
+    provize: Math.max(0, Number(o.provize) || 0),
+    provizeZakazek: Math.max(0, Number(o.provizeZakazek) || 0),
     obdobi: String(o.obdobi ?? ""),
     splatnost: String(o.splatnost ?? ""),
     dniPoSplatnosti: Number(o.dniPoSplatnosti) || 0,
