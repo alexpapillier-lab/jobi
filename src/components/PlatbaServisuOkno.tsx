@@ -44,7 +44,7 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
 
   const iban = ibanZCislaUctu(platba.ucet);
   const qr = iban ? qrDataUrl(spaydPlatbyServisu(platba, iban), 180) : "";
-  const kc = (n: number) => `${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 }).format(n)} Kč`; // bez-prekladu: měna
+  const kc = (n: number) => `${new Intl.NumberFormat("cs-CZ", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).format(n)} Kč`; // bez-prekladu: měna
   const castka = kc(platba.castka);
   const nahlasit = async () => {
     if (!supabase) return;

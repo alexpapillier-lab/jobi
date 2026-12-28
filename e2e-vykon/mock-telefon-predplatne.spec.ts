@@ -32,7 +32,7 @@ test("telefon: číslo účtu a kopírování se vejdou do okna s platbou", asyn
   await otevri(page, "platba_meho_servisu", { nazev: "Ukázka", castka: 1312.5, provize: 912.5, provizeZakazek: 5, obdobi: "2026-12", splatnost: "2026-12-09", dniPoSplatnosti: 0, ucet: "123456-2000145399/0800", vs: "202612001" });
   const okno = page.locator("[data-platba-servisu]");
   await expect(okno).toBeVisible({ timeout: 20_000 });
-  await expect(okno.locator("[data-platba-rozpis]")).toContainText("912,5");
+  await expect(okno.locator("[data-platba-rozpis]")).toContainText("912,50");
   await expect(okno.locator("img")).toBeVisible();
   const o = (await okno.boundingBox())!;
   const pravy = await okno.locator("*").evaluateAll((l) => Math.max(...l.map((e) => e.getBoundingClientRect().right)));
