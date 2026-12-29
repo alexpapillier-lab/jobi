@@ -392,7 +392,6 @@ function ToastItem({ toast }: { toast: Toast }) {
             fontSize: 13,
             fontWeight: 600,
             cursor: "pointer",
-            opacity: 0.9,
           }}
         >
           {toast.secondaryLabel}
@@ -407,7 +406,7 @@ function ToastItem({ toast }: { toast: Toast }) {
             padding: "6px 12px",
             borderRadius: 8,
             border: "none",
-            background: "rgba(255,255,255,0.25)",
+            background: "rgba(0,0,0,0.18)",
             color: "inherit",
             fontSize: 13,
             fontWeight: 600,

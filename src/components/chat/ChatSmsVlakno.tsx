@@ -1,3 +1,4 @@
+import { pismoNaBarve } from "../../lib/barvyStavu";
 import { SmsChat } from "../SmsChat";
 import { otevriZakazkuZeSms, popisZakazkySms } from "../../lib/chatSms";
 import { jmenoRadku, telefonCitelne, type SmsPrehledRadek } from "../../lib/smsPrehled";
@@ -33,7 +34,7 @@ export function ChatSmsVlakno({ radek, serviceId, kompaktni }: ChatSmsVlaknoProp
             <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
               <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{jmenoRadku(radek)}</b>
               {stav && (
-                <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: stav.bg ?? "var(--panel)", color: stav.fg ?? "var(--text)", flex: "0 0 auto" }}>{stav.label}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 7px", borderRadius: 999, background: stav.bg ?? "var(--panel)", color: pismoNaBarve(stav.bg, stav.fg), flex: "0 0 auto" }}>{stav.label}</span>
               )}
             </div>
           )}

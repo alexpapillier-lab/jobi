@@ -47,7 +47,7 @@
   font-weight: 700;
   cursor: pointer;
 }
-.jd-web-zalozky button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.jd-web-zalozky button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-citelny, var(--accent)); }
 .jd-web-hlavicka .spacer { flex: 1; }
 .jd-web-pozn { font-size: var(--text-xs); color: var(--muted); max-width: 360px; }
 
@@ -83,10 +83,10 @@
   color: var(--text);
   font-weight: 600;
 }
-.jd-web .ui-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.jd-web .ui-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
 .jd-web .ui-btn-sm { padding: 5px 10px; font-size: var(--text-sm); }
-.jd-web .ui-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.jd-web .ui-btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+.jd-web .ui-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.jd-web .ui-btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-fg); }
 .jd-web .ui-btn-ghost { background: transparent; border-color: transparent; }
 .jd-web .ui-btn-danger { background: transparent; border-color: var(--danger); color: var(--danger-text); }
 .jd-web .ui-btn-danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); color: var(--danger-text); }
@@ -129,8 +129,12 @@
   cursor: pointer;
   border-radius: var(--radius-xs) var(--radius-xs) 0 0;
 }
-.jd-web .doc-type-tabs button:hover { background: var(--accent-soft); color: var(--accent); }
-.jd-web .doc-type-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--accent-soft); }
+.jd-web .doc-type-tabs button:hover { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
+.jd-web .doc-type-tabs button.active { color: var(--accent-citelny, var(--accent)); border-bottom-color: var(--accent); background: var(--accent-soft); }
 
 .jd-web button { font-family: inherit; }
 .jd-web .icon-btn, .jd-web .ol-add, .jd-web .ab-item, .jd-web .vp-item, .jd-web .th-card, .jd-web .swatch { cursor: pointer; }
+
+/* Blok, který se tiskne jen s daty, je v osnově tlumený. Sdílené pravidlo (55 %)
+   dělalo z popisku nečitelnou šeď; důvod dál říká bublina nad řádkem. */
+.jd-web .ol-item.hidden-print { opacity: 0.85; }

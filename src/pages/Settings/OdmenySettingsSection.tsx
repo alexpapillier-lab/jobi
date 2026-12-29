@@ -192,7 +192,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
               </thead>
               <tbody>
                 {nastaveni.pravidla.map((p, i) => (
-                  <tr key={p.id} style={{ opacity: p.aktivni ? 1 : 0.55 }}>
+                  <tr key={p.id} style={{ opacity: p.aktivni ? 1 : 0.85 }}>
                     <td style={td}>
                       <input className="ui-input ui-input--sm" aria-label={tr("Název pravidla")} value={p.nazev} placeholder={p.hledat} onChange={(e) => setNastaveni((n) => ({ ...n, pravidla: n.pravidla.map((x) => (x.id === p.id ? { ...x, nazev: e.target.value } : x)) }))} onBlur={(e) => uprav(p.id, { nazev: e.target.value.trim() })} style={{ ...pole, width: "100%", minWidth: 110 }} />
                     </td>
@@ -273,7 +273,7 @@ export function OdmenySettingsSection({ activeServiceId, onOtevritOdmeny }: { ac
         <div data-tour="odmeny-vyzkouset" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <Input value={zkouska} onChange={(e) => setZkouska(e.target.value)} placeholder={tr("Vyzkoušet název opravy, např. Servisní čištění + výměna filtru")} aria-label={tr("Vyzkoušet název opravy")} style={{ flex: "1 1 280px", maxWidth: 460 }} />
           {zkouskaVysledek
-            ? <span style={{ fontSize: 13, fontWeight: 600, color: zkouskaVysledek.sedi ? "var(--accent)" : "var(--muted)" }}>{zkouskaVysledek.text}</span>
+            ? <span style={{ fontSize: 13, fontWeight: 600, color: zkouskaVysledek.sedi ? "var(--accent-pismo, var(--accent))" : "var(--muted)" }}>{zkouskaVysledek.text}</span>
             : <span style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Napište název opravy a uvidíte, které pravidlo by platilo.")}</span>}
         </div>
       </Card>

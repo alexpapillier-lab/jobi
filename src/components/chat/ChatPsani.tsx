@@ -314,7 +314,7 @@ export function ChatPsani({ serviceId, kanal, clenove, predvyplneni, onPredvypln
       {uprava && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--text-xs)", color: "var(--muted)" }}>
           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            <Tr t="<b>Upravujete zprávu</b> · {zprava} · Esc zruší" b={(o) => <b style={{ color: "var(--accent)" }}>{o}</b>} zprava={nahledZpravy(uprava, 60)} />
+            <Tr t="<b>Upravujete zprávu</b> · {zprava} · Esc zruší" b={(o) => <b style={{ color: "var(--accent-pismo, var(--accent))" }}>{o}</b>} zprava={nahledZpravy(uprava, 60)} />
           </span>
           <button type="button" aria-label={tr("Zrušit úpravu")} onClick={zrusUpravu} style={{ border: "none", background: "none", color: "var(--muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}>
             <XIcon size={12} />

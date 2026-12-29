@@ -401,7 +401,7 @@ export function FakturyJobiPanel() {
       )}
       {f.stav !== "stornovana" && f.druh !== "opravna" && (f.stav === "zaplacena"
         ? <button type="button" style={tl} onClick={() => void nastavStav(f, "nezaplacena")} title="Zrušit zapsané platby">Nezaplaceno</button>
-        : <button type="button" style={{ ...tl, color: "#15803d" }} disabled={prace === `platba:${f.id}`} onClick={() => void (automat ? zaplaceno(f) : nastavStav(f, "zaplacena"))}>{automat ? "Přijata platba" : "Zaplaceno"}</button>)}
+        : <button type="button" style={{ ...tl, color: "var(--success-text)" }} disabled={prace === `platba:${f.id}`} onClick={() => void (automat ? zaplaceno(f) : nastavStav(f, "zaplacena"))}>{automat ? "Přijata platba" : "Zaplaceno"}</button>)}
       {automat && f.stav !== "stornovana" && f.druh !== "opravna" && Number(f.uhrazeno ?? 0) > 0 && (
         <button type="button" style={{ ...tl, color: "var(--muted)" }} disabled={prace === `dobropis:${f.id}`} onClick={() => void dobropis(f)} title="Opravný doklad – původní faktura se nemění">Dobropis</button>
       )}
@@ -464,13 +464,13 @@ export function FakturyJobiPanel() {
             </div>
             <div style={{ ...dlazdice, borderColor: poSplatnosti.length > 0 ? "#b91c1c" : undefined }}>
               <div style={{ fontSize: 12, color: "var(--muted)" }}>Po splatnosti</div>
-              <div style={{ fontSize: 20, fontWeight: 900, color: poSplatnosti.length > 0 ? "#b91c1c" : "var(--text)" }}>{poSplatnosti.length}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: poSplatnosti.length > 0 ? "var(--danger-text)" : "var(--text)" }}>{poSplatnosti.length}</div>
               <div style={{ fontSize: 12, color: "var(--muted)" }}>{poSplatnosti.map((f) => `${f.cislo} ${f.odberatel?.nazev ?? ""}`).join(", ") || "nikdo nedluží"}</div>
             </div>
             {zadosti.length > 0 && (
               <div style={{ ...dlazdice, borderColor: "#2563eb" }}>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>Žádosti o tarif</div>
-                <div style={{ fontSize: 20, fontWeight: 900, color: "#2563eb" }}>{zadosti.length}</div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: "var(--accent-citelny, var(--accent))" }}>{zadosti.length}</div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>{zadosti.map((s) => `${s.nazev} (${nazevTarifu(s.tarif)})`).join(", ")}</div>
               </div>
             )}
@@ -502,14 +502,14 @@ export function FakturyJobiPanel() {
                   const otevrena = historie === s.serviceId;
                   return (
                     <Fragment key={s.serviceId}>
-                      <tr style={{ opacity: s.aktivniServis ? 1 : 0.55 }}>
+                      <tr style={{ opacity: s.aktivniServis ? 1 : 0.85 }}>
                         <td style={{ ...td, whiteSpace: "normal", minWidth: 170 }}>
                           <div style={{ fontWeight: 700 }}>{s.nazev}</div>
                           <div style={{ fontSize: 11, color: "var(--muted)" }}>
                             {s.firma.nazev && s.firma.nazev !== s.nazev ? `${s.firma.nazev} · ` : ""}{s.firma.ico ? `IČO ${s.firma.ico}` : ""}
                           </div>
-                          {s.zadostAt && <div style={{ fontSize: 11, fontWeight: 700, color: "#2563eb" }}>žádá o tarif {nazevTarifu(s.tarif)} ({datum(s.zadostAt)})</div>}
-                          {chybi.length > 0 && <div style={{ fontSize: 11, color: "#b45309" }}>chybí: {chybi.join(", ")}</div>}
+                          {s.zadostAt && <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent-citelny, var(--accent))" }}>žádá o tarif {nazevTarifu(s.tarif)} ({datum(s.zadostAt)})</div>}
+                          {chybi.length > 0 && <div style={{ fontSize: 11, color: "var(--warning-text)" }}>chybí: {chybi.join(", ")}</div>}
                           {automat && s.maNastaveni && (
                             <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 11, marginTop: 4 }}>
                               <select value={s.rezim ?? "standard"} onChange={(e) => void nastavRezim(s, e.target.value as RezimServisu, !!s.automat)} style={{ ...pole, padding: "1px 4px", fontSize: 11 }} aria-label="Režim fakturace">
@@ -522,10 +522,10 @@ export function FakturyJobiPanel() {
                             </div>
                           )}
                           {s.zaplacenoDo && <div style={{ fontSize: 11, color: "var(--muted)" }}>zaplaceno do {datum(s.zaplacenoDo)}{s.zrusenoK ? ` · zrušeno k ${datum(s.zrusenoK)}` : ""}</div>}
-                          {Number(s.kredit ?? 0) > 0 && <div style={{ fontSize: 11, color: "#15803d" }}>kredit {kc(Number(s.kredit))}</div>}
+                          {Number(s.kredit ?? 0) > 0 && <div style={{ fontSize: 11, color: "var(--success-text)" }}>kredit {kc(Number(s.kredit))}</div>}
                           {!s.aktivni && s.zkusebniDo && <div style={{ fontSize: 11, color: "var(--muted)" }}>přístup do {datum(s.zkusebniDo)}</div>}
                           {rucniPristup.has(s.serviceId) && s.maNastaveni && s.aktivni && (
-                            <div style={{ fontSize: 11, color: "#b45309", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                            <div style={{ fontSize: 11, color: "var(--warning-text)", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                               <span title="Ruční výjimka má přednost před fakturami – nezaplacení přístup neukončí.">trvalý ruční přístup – nezávisí na platbě</span>
                               <button type="button" disabled={prace === `prevod:${s.serviceId}`} onClick={() => void prevestNaFakturaci(s)} style={{ fontSize: 11, padding: "1px 6px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer" }}>
                                 Převést na fakturaci
@@ -560,7 +560,7 @@ export function FakturyJobiPanel() {
                             <label style={{ fontSize: 12 }}>SMS ×100 <input type="number" min={0} value={s.smsBalicky} onChange={(e) => void ulozServis(s, { sms_balicky: Math.max(0, parseInt(e.target.value, 10) || 0) })} style={{ ...pole, width: 52, padding: "3px 6px" }} /></label>
                           ) : <span style={{ color: "var(--muted)" }}>—</span>}
                           {s.tarif && (
-                            <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 11, marginTop: 4, color: s.vyjimkaLimitu ? "#b45309" : "var(--muted)" }} title={`Povolí víc než ${MAX_POBOCEK_NAVIC} dalších poboček nebo ${MAX_SMS_BALICKU} balíčků SMS`}>
+                            <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 11, marginTop: 4, color: s.vyjimkaLimitu ? "var(--warning-text)" : "var(--muted)" }} title={`Povolí víc než ${MAX_POBOCEK_NAVIC} dalších poboček nebo ${MAX_SMS_BALICKU} balíčků SMS`}>
                               <input type="checkbox" checked={!!s.vyjimkaLimitu} onChange={(e) => void ulozServis(s, { vyjimka_limitu: e.target.checked })} />
                               výjimka z limitů
                             </label>
@@ -613,7 +613,7 @@ export function FakturyJobiPanel() {
                             const cenik = s.cenaCenik ?? cenaTarifu(s.tarif, s.pobockyNavic, s.smsBalicky, s.doplnky ?? [], s.doplnkyZdarma ?? []);
                             return cenik !== Number(s.cenaMesicne)
                               ? (
-                                <div style={{ fontSize: 11, color: "#b45309" }}>
+                                <div style={{ fontSize: 11, color: "var(--warning-text)" }}>
                                   individuální cena · ceník {kc(cenik)}{" "}
                                   <button type="button" onClick={async () => { if (await zeptejSe(`${s.nazev}: nahradit individuální cenu ${kc(s.cenaMesicne)} cenou podle ceníku ${kc(cenik)}?`)) void ulozServis(s, { prepocitat: true }); }} style={{ fontSize: 11, padding: "0 4px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--panel-2)", color: "var(--text)", cursor: "pointer" }}>
                                     přepočítat
@@ -669,7 +669,7 @@ export function FakturyJobiPanel() {
                               <thead><tr>{["Číslo", "Období", "Částka", "Vystaveno", "Stav", ""].map((h) => <th key={h} style={{ ...th, fontSize: 11 }}>{h}</th>)}</tr></thead>
                               <tbody>
                                 {vse.map((x) => (
-                                  <tr key={x.id} style={{ opacity: x.stav === "stornovana" ? 0.55 : 1 }}>
+                                  <tr key={x.id} style={{ opacity: x.stav === "stornovana" ? 0.85 : 1 }}>
                                     <td style={{ ...td, fontWeight: 700 }}>{x.cislo}</td>
                                     <td style={td}>{obdobiFaktury(x)}</td>
                                     <td style={td}>{kc(x.castka)}</td>

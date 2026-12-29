@@ -182,7 +182,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
         </div>
       </div>
       {chybaNacteni && (
-        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
+        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger-text, #dc2626)", fontSize: 13 }}>
           {tr("Seznam se nepodařilo načíst. Dokud se nenačte, nejde ho měnit – jinak by se uložil prázdný.")}
         </div>
       )}
@@ -215,7 +215,7 @@ export function NahradniZarizeniSettingsSection({ activeServiceId }: { activeSer
               {pujceneNacteno && (
                 <span
                   data-testid="nahradni-stav-seznam"
-                  style={{ justifySelf: "end", whiteSpace: "nowrap", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: kod ? "var(--accent-soft)" : "var(--panel-2)", color: kod ? "var(--accent)" : "var(--muted)" }}
+                  style={{ justifySelf: "end", whiteSpace: "nowrap", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: kod ? "var(--accent-soft)" : "var(--panel-2)", color: kod ? "var(--accent-citelny, var(--accent))" : "var(--muted)" }}
                 >
                   {kod ? tr("Půjčeno – {kod}", { kod }) : tr("Volné")}
                 </span>

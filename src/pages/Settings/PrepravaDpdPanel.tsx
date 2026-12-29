@@ -99,7 +99,7 @@ export function PrepravaDpdPanel({ services }: { services: Service[] }) {
             Adresy odesílatele a příjemce se berou z poboček (Nastavení → Firma → Pobočky): ulice s číslem, město, PSČ, telefon, u pobočky s jinou firmou její název.
           </div>
           <div>
-            <button type="button" onClick={() => void ulozit()} disabled={ukladam} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: "var(--accent)", color: "white", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            <button type="button" onClick={() => void ulozit()} disabled={ukladam} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               {ukladam ? "Ukládám…" : "Uložit"}
             </button>
           </div>

@@ -68,7 +68,7 @@ export function DalsiFiltry({
         <button
           type="button"
           onClick={onZrusitVse}
-          style={{ border: "none", background: "transparent", color: "var(--accent)", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "4px 6px", fontFamily: "inherit" }}
+          style={{ border: "none", background: "transparent", color: "var(--accent-pismo, var(--accent))", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "4px 6px", fontFamily: "inherit" }}
         >
           {tr("Zrušit filtry")}
         </button>

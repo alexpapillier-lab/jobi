@@ -398,7 +398,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: "var(--text-md, 15px)", color: vybrano ? "var(--accent)" : "var(--text)" }}>
+                      <div style={{ fontWeight: 800, fontSize: "var(--text-md, 15px)", color: vybrano ? "var(--accent-pismo, var(--accent))" : "var(--text)" }}>
                         {t.label}
                       </div>
                       <div style={{ fontWeight: 800, fontSize: 20, color: "var(--text)", marginTop: 2 }}>
@@ -539,7 +539,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                 {doporuceni.uspora > 0
                   ? tr("Tip: {tarif} by vyšel na {mesicne} měsíčně místo {soucasne} (o {uspora} méně) a má navíc {proc}.", { tarif: nazevTarifu(doporuceni.tarif), mesicne: kc(doporuceni.mesicne), soucasne: kc(doporuceni.soucasne), uspora: kc(doporuceni.uspora), proc: trD(doporuceni.proc) })
                   : tr("Tip: {tarif} by vyšel na {mesicne} měsíčně místo {soucasne} a má navíc {proc}.", { tarif: nazevTarifu(doporuceni.tarif), mesicne: kc(doporuceni.mesicne), soucasne: kc(doporuceni.soucasne), proc: trD(doporuceni.proc) })}{" "}
-                <button type="button" onClick={() => setTarif(doporuceni.tarif)} style={{ background: "none", border: 0, padding: 0, color: "var(--accent)", cursor: "pointer", font: "inherit", textDecoration: "underline" }}>
+                <button type="button" onClick={() => setTarif(doporuceni.tarif)} style={{ background: "none", border: 0, padding: 0, color: "var(--accent-pismo, var(--accent))", cursor: "pointer", font: "inherit", textDecoration: "underline" }}>
                   {tr("Vybrat {tarif}", { tarif: nazevTarifu(doporuceni.tarif) })}
                 </button>
               </div>

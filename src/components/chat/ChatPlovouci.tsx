@@ -177,7 +177,7 @@ function PrepinacSekci({ sekce, onZmena, tym, sms }: { sekce: Sekce; onZmena: (s
   );
   return (
     <div role="tablist" aria-label={tr("Část chatu")} style={{ display: "flex", gap: 2, margin: "8px 8px 2px", padding: 3, borderRadius: 10, background: "var(--panel-2, var(--bg))", border: "1px solid var(--border)" }}>
-      {tlacitko("tym", tr("Tým"), tym, "var(--danger)")}
+      {tlacitko("tym", tr("Tým"), tym, "var(--danger-strong)")}
       {tlacitko("sms", tr("Zákazníci – SMS"), sms, "var(--success-strong)")}
     </div>
   );
@@ -496,7 +496,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
       {/* Hlavička */}
       <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "8px 8px 8px 10px", borderBottom: "1px solid var(--border)", position: "relative" }} ref={volbyRef}>
         {!siroky && !seznamKonverzaci && (uzky || sekce === "sms") && (
-          <button type="button" data-zpet aria-label={tr("Zpět na konverzace")} onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent)", fontSize: 22, fontWeight: 800 }}>
+          <button type="button" data-zpet aria-label={tr("Zpět na konverzace")} onClick={() => setSeznamKonverzaci(true)} style={{ ...hlavickoveTlacitko, color: "var(--accent-pismo, var(--accent))", fontSize: 22, fontWeight: 800 }}>
             ‹
           </button>
         )}
@@ -530,7 +530,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
         )}
         {sekce === "tym" && (<>
         {<ChatNovaZprava kanaly={chat.kanaly} onVyber={vyberKanal} sPopiskem={siroky} />}
-        <button type="button" aria-label={hledam ? tr("Zavřít hledání") : tr("Hledat ve zprávách")} aria-pressed={hledam} onClick={() => { setHledam((h) => !h); setDotaz(""); }} style={{ ...hlavickoveTlacitko, color: hledam ? "var(--accent)" : hlavickoveTlacitko.color }}>
+        <button type="button" aria-label={hledam ? tr("Zavřít hledání") : tr("Hledat ve zprávách")} aria-pressed={hledam} onClick={() => { setHledam((h) => !h); setDotaz(""); }} style={{ ...hlavickoveTlacitko, color: hledam ? "var(--accent-pismo, var(--accent))" : hlavickoveTlacitko.color }}>
           <SearchIcon size={17} />
         </button>
         <button
@@ -663,7 +663,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
               <div data-chat-pripnuto style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", borderBottom: "1px solid var(--border)", background: "var(--accent-soft)", fontSize: "var(--text-sm)" }}>
                 <PinIcon size={14} color="var(--accent)" />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)", fontWeight: 800 }}>{tr("Připnuto · {jmeno}", { jmeno: jmenoOdesilatele(chat.pripnuta.senderId) })}</div>
+                  <div style={{ fontSize: "var(--text-xs)", color: "color-mix(in srgb, var(--text) 60%, var(--muted))", fontWeight: 800 }}>{tr("Připnuto · {jmeno}", { jmeno: jmenoOdesilatele(chat.pripnuta.senderId) })}</div>
                   <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
                     <TextSeZminkami text={chat.pripnuta.text || nahledZpravy(chat.pripnuta)} mentions={chat.pripnuta.mentions} moje={false} serviceId={chat.pripnuta.serviceId} />
                   </div>
@@ -720,7 +720,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
                       {chat.nacitamStarsi ? tr("Načítám…") : tr("Načíst starší")}
                     </button>
                   )}
-                  {chat.chyba && <div style={{ color: "var(--danger)", fontSize: "var(--text-sm)", textAlign: "center", padding: 8 }}>{chat.chyba}</div>}
+                  {chat.chyba && <div style={{ color: "var(--danger-text)", fontSize: "var(--text-sm)", textAlign: "center", padding: 8 }}>{chat.chyba}</div>}
                   {chat.nacitam && chat.zpravy.length === 0 && <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: 12 }}>{tr("Načítám…")}</div>}
                   {!chat.nacitam && chat.zpravy.length === 0 && !chat.chyba && (
                     <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: "24px 12px", margin: "auto 0" }}>
@@ -740,7 +740,7 @@ export function ChatPlovouci({ serviceId, userId, profil, zapnuto, bublinaSkryta
                           </div>
                         )}
                         {nove && (
-                          <div role="separator" aria-label={tr("Nové zprávy")} style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--danger)", fontSize: "var(--text-xs)", fontWeight: 800, margin: "10px 0 0" }}>
+                          <div role="separator" aria-label={tr("Nové zprávy")} style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--danger-text)", fontSize: "var(--text-xs)", fontWeight: 800, margin: "10px 0 0" }}>
                             <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.5 }} />
                             {tr("Nové zprávy")}
                             <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.5 }} />

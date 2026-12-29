@@ -199,7 +199,7 @@ export function ImportZakazniku({
             <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label={tr("Soubor CSV")} disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
           </label>
         )}
-        {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{chyba}</div>}
+        {chyba && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 13 }}>{chyba}</div>}
 
         {tabulka && priprava && !vysledek && (
           <>
@@ -232,7 +232,7 @@ export function ImportZakazniku({
                 </tbody>
               </table>
             </div>
-            {!maJmeno && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{tr("Určete, který sloupec je jméno (nebo firma).")}</div>}
+            {!maJmeno && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 13 }}>{tr("Určete, který sloupec je jméno (nebo firma).")}</div>}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <div style={{ fontSize: 13 }}>
                 <Tr t="<b>{pocet}</b> nových" b={(o) => <b>{o}</b>} pocet={priprava.novych} />

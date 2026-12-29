@@ -73,8 +73,8 @@ export function PostupZakazky({ kroky, onSkryt }: {
                   fontSize: 11,
                   fontWeight: 800,
                   flexShrink: 0,
-                  background: k.hotovo ? "var(--success-text, #16a34a)" : jeDalsi ? "var(--accent)" : "transparent",
-                  color: k.hotovo || jeDalsi ? "#fff" : "var(--muted)",
+                  background: k.hotovo ? "var(--success-strong)" : jeDalsi ? "var(--accent)" : "transparent",
+                  color: k.hotovo ? "#fff" : jeDalsi ? "var(--accent-fg)" : "var(--muted)",
                   border: k.hotovo || jeDalsi ? "none" : "2px solid var(--border)",
                 }}
               >

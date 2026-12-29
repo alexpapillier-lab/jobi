@@ -134,7 +134,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
             <div style={{ color: "var(--muted)", fontSize: 12 }}>
               {tr("Proměnné: {{customer_name}}, {{device_label}}, {{service_name}}, {{service_phone}}.")}{" "}
               {n.text !== PRIPOMINKY_VYCHOZI.text && muzeMenit && (
-                <button type="button" onClick={() => void uloz({ text: PRIPOMINKY_VYCHOZI.text })} style={{ border: "none", background: "transparent", color: "var(--accent)", cursor: "pointer", padding: 0, fontSize: 12, fontFamily: "inherit" }}>
+                <button type="button" onClick={() => void uloz({ text: PRIPOMINKY_VYCHOZI.text })} style={{ border: "none", background: "transparent", color: "var(--accent-pismo, var(--accent))", cursor: "pointer", padding: 0, fontSize: 12, fontFamily: "inherit" }}>
                   {tr("Vrátit výchozí")}
                 </button>
               )}
@@ -145,7 +145,7 @@ export function PripominkySettingsSection({ activeServiceId, muzeMenit }: { acti
             {muzeMenit && n.casovaZona !== zonaPocitace() && (
               <>
                 {" "}
-                <button type="button" onClick={() => void uloz({ casovaZona: zonaPocitace() })} style={{ border: "none", background: "transparent", color: "var(--accent)", cursor: "pointer", padding: 0, fontSize: 12, fontFamily: "inherit" }}>
+                <button type="button" onClick={() => void uloz({ casovaZona: zonaPocitace() })} style={{ border: "none", background: "transparent", color: "var(--accent-pismo, var(--accent))", cursor: "pointer", padding: 0, fontSize: 12, fontFamily: "inherit" }}>
                   {tr("Použít pásmo tohoto počítače ({pasmo})", { pasmo: zonaPocitace() })}
                 </button>
               </>

@@ -101,7 +101,7 @@ export function PrepravaPplPanel({ services }: { services: Service[] }) {
             Adresy odesílatele a příjemce se berou z poboček (ulice s číslem, město, PSČ, telefon) a posílají se bez diakritiky. Testovací prostředí PPL se nenabízí – s ostrými údaji nefunguje.
           </div>
           <div>
-            <button type="button" onClick={() => void ulozit()} disabled={ukladam} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: "var(--accent)", color: "white", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            <button type="button" onClick={() => void ulozit()} disabled={ukladam} style={{ padding: "8px 14px", borderRadius: 10, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               {ukladam ? "Ukládám…" : "Uložit"}
             </button>
           </div>

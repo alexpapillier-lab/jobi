@@ -104,7 +104,7 @@ export function Historie({
                     onClick={() => onDetail(p)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onDetail(p); } }}
                     className="pokladna-radek"
-                    style={{ display: "grid", gridTemplateColumns: sloupce, alignItems: "center", gap: 12, padding: "10px 14px", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: zrusen ? 0.55 : 1, cursor: "pointer" }}
+                    style={{ display: "grid", gridTemplateColumns: sloupce, alignItems: "center", gap: 12, padding: "10px 14px", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: zrusen ? 0.85 : 1, cursor: "pointer" }}
                   >
                     <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: barvaDruhu(p) }} />
                     <span style={{ fontSize: 12, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{cas(p.createdAt)}</span>
@@ -114,7 +114,7 @@ export function Historie({
                         {kod && p.ticketId ? (
                           <>
                             {" · "}
-                            <button type="button" onClick={(e) => { e.stopPropagation(); onOpenTicket(p.ticketId!); }} style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit" }}>{kod}</button>
+                            <button type="button" onClick={(e) => { e.stopPropagation(); onOpenTicket(p.ticketId!); }} style={{ border: "none", background: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit" }}>{kod}</button>
                           </>
                         ) : null}
                       </div>

@@ -136,7 +136,7 @@ export function Odmeny({ activeServiceId, aktivni = true, onOpenTicket, onOtevri
         <div style={{ fontSize: 22, fontWeight: 950, color: "var(--text)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <GiftIcon size={22} /> {tr("Odměny")}
           {vicePobocek && (
-            <span data-testid="odmeny-nadpis-pobocka" style={{ fontSize: 15, fontWeight: 800, color: activeBranchId ? "var(--accent)" : "var(--muted)" }}>
+            <span data-testid="odmeny-nadpis-pobocka" style={{ fontSize: 15, fontWeight: 800, color: activeBranchId ? "var(--accent-pismo, var(--accent))" : "var(--muted)" }}>
               · {activeBranchId ? (branchById(activeBranchId)?.name ?? tr("vybraná pobočka")) : tr("Všechny pobočky")}
             </span>
           )}

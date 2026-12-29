@@ -170,7 +170,7 @@ export function BottomNav({
         padding: "6px 2px",
         border: "none",
         background: "none",
-        color: isActive ? "var(--accent)" : "var(--muted)",
+        color: isActive ? "var(--accent-pismo, var(--accent))" : "var(--muted)",
         cursor: "pointer",
         fontFamily: "inherit",
         fontSize: 10,
@@ -289,8 +289,8 @@ export function BottomNav({
                 <div
                   style={{
                     width: 32, height: 32, borderRadius: 12, flex: "0 0 auto",
-                    background: "linear-gradient(135deg, var(--accent), var(--accent-hover))",
-                    color: "#fff", display: "grid", placeItems: "center", fontWeight: 700,
+                    background: "var(--accent)",
+                    color: "var(--accent-fg)", display: "grid", placeItems: "center", fontWeight: 700,
                   }}
                 >
                   {displayName.charAt(0).toUpperCase()}
@@ -347,7 +347,7 @@ export function BottomNav({
                     style={{
                       ...rowStyle,
                       paddingLeft: 18,
-                      color: s.service_id === activeServiceId ? "var(--accent)" : "var(--text)",
+                      color: s.service_id === activeServiceId ? "var(--accent-pismo, var(--accent))" : "var(--text)",
                       fontWeight: s.service_id === activeServiceId ? 700 : 500,
                     }}
                   >
@@ -406,7 +406,7 @@ export function BottomNav({
                         setBranchesOpen(false);
                         setMoreOpen(false);
                       }}
-                      style={{ ...rowStyle, paddingLeft: 18, color: selected ? "var(--accent)" : "var(--text)", fontWeight: selected ? 700 : 500 }}
+                      style={{ ...rowStyle, paddingLeft: 18, color: selected ? "var(--accent-pismo, var(--accent))" : "var(--text)", fontWeight: selected ? 700 : 500 }}
                     >
                       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{opt.name}</span>
                       {selected && <span style={{ flex: "0 0 auto" }}>✓</span>}

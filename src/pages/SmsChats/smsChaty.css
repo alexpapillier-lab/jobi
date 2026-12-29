@@ -31,7 +31,7 @@
 .sms-radek__nahled { flex: 1; min-width: 0; font-size: var(--text-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sms-radek__stitky { display: flex; gap: var(--space-2); align-items: center; margin-top: 4px; flex-wrap: wrap; }
 .sms-radek--neprectene .sms-radek__jmeno, .sms-radek--neprectene .sms-radek__nahled { font-weight: 800; color: var(--text); }
-.sms-radek--neprectene .sms-radek__cas { color: var(--accent); font-weight: 800; }
+.sms-radek--neprectene .sms-radek__cas { color: var(--accent-pismo, var(--accent)); font-weight: 800; }
 
 .sms-odznak { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--danger-strong); color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
 .sms-kod { font-size: 11px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 0 6px; }

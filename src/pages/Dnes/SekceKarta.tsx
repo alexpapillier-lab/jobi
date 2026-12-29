@@ -15,7 +15,7 @@ export type TonSekce = "danger" | "warning" | "accent" | "success" | "info" | "m
 const BARVA: Record<TonSekce, { text: string; pozadi: string }> = {
   danger: { text: "var(--danger-text)", pozadi: "var(--danger-soft)" },
   warning: { text: "var(--warning-text)", pozadi: "var(--warning-soft)" },
-  accent: { text: "var(--accent)", pozadi: "var(--accent-soft)" },
+  accent: { text: "var(--accent-citelny, var(--accent))", pozadi: "var(--accent-soft)" },
   success: { text: "var(--success-text)", pozadi: "var(--success-soft)" },
   info: { text: "var(--info-text)", pozadi: "var(--info-soft)" },
   muted: { text: "var(--muted)", pozadi: "var(--panel-2)" },
@@ -98,7 +98,7 @@ export function SekceKarta({
             border: "none",
             background: "none",
             padding: 0,
-            color: "var(--accent)",
+            color: "var(--accent-pismo, var(--accent))",
             fontWeight: 700,
             fontSize: "var(--text-sm)",
             cursor: "pointer",

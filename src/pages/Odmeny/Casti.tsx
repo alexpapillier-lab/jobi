@@ -3,7 +3,7 @@ import { popisek } from "./styly";
 
 function Pocet({ n, zvyraznit }: { n: number; zvyraznit?: boolean }) {
   return (
-    <span style={{ fontSize: 12, fontWeight: 800, padding: "1px 8px", borderRadius: 999, background: n > 0 && zvyraznit ? "var(--accent)" : "var(--panel)", color: n > 0 && zvyraznit ? "var(--accent-contrast, #fff)" : "var(--muted)", border: "1px solid var(--border)" }}>{n}</span>
+    <span style={{ fontSize: 12, fontWeight: 800, padding: "1px 8px", borderRadius: 999, background: n > 0 && zvyraznit ? "var(--accent)" : "var(--panel)", color: n > 0 && zvyraznit ? "var(--accent-fg)" : "var(--muted)", border: "1px solid var(--border)" }}>{n}</span>
   );
 }
 

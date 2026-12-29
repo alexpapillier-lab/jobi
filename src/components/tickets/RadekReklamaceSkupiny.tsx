@@ -20,7 +20,7 @@ function OdznakReklamace({ plna }: { plna: boolean }) {
   return (
     <span
       style={{
-        fontSize: "var(--text-xs)", fontWeight: 700, color: plna ? "currentColor" : "#0d9488",
+        fontSize: "var(--text-xs)", fontWeight: 700, color: plna ? "currentColor" : "var(--reklamace-text)",
         background: "color-mix(in srgb, currentColor 10%, transparent)",
         border: "1px solid color-mix(in srgb, currentColor 35%, transparent)",
         borderRadius: 999, padding: "0 7px", whiteSpace: "nowrap", flexShrink: 0,

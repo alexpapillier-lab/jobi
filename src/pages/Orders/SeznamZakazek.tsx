@@ -766,7 +766,7 @@ export function SeznamZakazek({
                         style={{
                           ...btnBase,
                           background: isCurrent ? "var(--accent)" : "var(--panel)",
-                          color: isCurrent ? "white" : "var(--text)",
+                          color: isCurrent ? "var(--accent-fg)" : "var(--text)",
                           borderColor: isCurrent ? "var(--accent)" : "var(--border)",
                           ...(isCurrent ? { boxShadow: "0 2px 8px var(--accent-glow)" } : {}),
                         }}

@@ -92,7 +92,7 @@ export function SmsRychleOdpovedi({
           borderRadius: "50%",
           border: "1px solid var(--border)",
           background: otevreno ? "var(--panel)" : "var(--panel-2)",
-          color: "var(--accent)",
+          color: "var(--accent-pismo, var(--accent))",
           cursor: disabled ? "not-allowed" : "pointer",
           display: "flex",
           alignItems: "center",
@@ -171,7 +171,7 @@ export function SmsRychleOdpovedi({
             <button
               type="button"
               onClick={otevritNastaveni}
-              style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontSize: 12, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}
+              style={{ border: "none", background: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontSize: 12, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}
             >
               {tr("Upravit rychlé odpovědi (Nastavení → Automatizace)")}
             </button>

@@ -108,7 +108,7 @@ export function PrepravaDpd({
         )}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
           {ziva.parcelNumbers.map((n) => (
-            <a key={n} href={`https://tracking.dpd.de/status/cs_CZ/parcel/${encodeURIComponent(n)}`} target="_blank" rel="noreferrer" style={{ color: "var(--accent)", fontWeight: 700 }}>{n}</a>
+            <a key={n} href={`https://tracking.dpd.de/status/cs_CZ/parcel/${encodeURIComponent(n)}`} target="_blank" rel="noreferrer" style={{ color: "var(--accent-pismo, var(--accent))", fontWeight: 700 }}>{n}</a>
           ))}
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

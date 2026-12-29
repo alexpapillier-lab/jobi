@@ -78,7 +78,7 @@ export function OboryServisuSettingsSection({ activeServiceId }: { activeService
       </div>
 
       {chyba && (
-        <div role="alert" style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
+        <div role="alert" style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger-text, #dc2626)", fontSize: 13 }}>
           {chyba}
         </div>
       )}
@@ -89,7 +89,7 @@ export function OboryServisuSettingsSection({ activeServiceId }: { activeService
           {pouzite.map((p) => (
             <div key={p.obor} style={{ color: "var(--text)" }}>
               {trD(p.nazev as TextKPrekladu)} <span style={{ color: "var(--muted)" }}>· {tr("verze {verze}", { verze: p.verze })}{p.pouzito ? ` · ${formatCZ(p.pouzito)}` : ""}</span>
-              {p.novejsi && <span style={{ color: "var(--accent)", fontWeight: 600 }}> {tr("· je k dispozici novější verze, můžete ji přidat znovu")}</span>}
+              {p.novejsi && <span style={{ color: "var(--accent-pismo, var(--accent))", fontWeight: 600 }}> {tr("· je k dispozici novější verze, můžete ji přidat znovu")}</span>}
             </div>
           ))}
         </div>

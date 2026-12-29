@@ -242,7 +242,7 @@ export function NovaZakazkaZarizeni({
                                       borderRadius: 999,
                                       border: `1px solid ${on ? "var(--accent)" : "var(--border)"}`,
                                       background: on ? "var(--accent-soft)" : "var(--panel)",
-                                      color: on ? "var(--accent)" : "var(--text)",
+                                      color: on ? "var(--accent-citelny, var(--accent))" : "var(--text)",
                                       fontSize: 12,
                                       fontWeight: 600,
                                       cursor: "pointer",
@@ -251,7 +251,7 @@ export function NovaZakazkaZarizeni({
                                     {on && <CheckIcon size={12} />}
                                     <span>{r.name}</span>
                                     {r.price > 0 && (
-                                      <span style={{ color: on ? "var(--accent)" : "var(--muted)", fontWeight: 500 }}>
+                                      <span style={{ color: on ? "var(--accent-pismo, var(--accent))" : "var(--muted)", fontWeight: 500 }}>
                                         {kcText(r.price)}
                                       </span>
                                     )}

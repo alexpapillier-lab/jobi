@@ -95,7 +95,7 @@ export function HodinyChart({
     const pct = podil >= 0.8 ? 100 : podil >= 0.6 ? 78 : podil >= 0.4 ? 56 : podil >= 0.2 ? 36 : 18;
     return `color-mix(in srgb, var(--accent) ${pct}%, var(--panel))`;
   };
-  const inkoust = (n: number): string => (n / max >= 0.6 ? "var(--accent-contrast, #fff)" : "var(--text)");
+  const inkoust = (n: number): string => (n / max >= 0.6 ? "var(--accent-fg)" : "var(--text)");
 
   const hoverSloupec = hover ? sloupce.find((sl) => sl.od === hover.hodina) ?? null : null;
   const hovered = hover && hoverSloupec ? hodnota(r.matice[hover.den], hoverSloupec) : 0;

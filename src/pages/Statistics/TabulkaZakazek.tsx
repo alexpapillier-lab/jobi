@@ -88,11 +88,11 @@ export function TabulkaZakazek({
               <div className="st-radek__1">
                 <span className="st-tecka" style={{ background: (t.status && barvaStavu(t.status)) || "var(--accent)" }} aria-hidden="true" />
                 <span className="st-radek__nazev">{t.deviceLabel || "—"}</span>
-                <span className="st-radek__castka" style={{ opacity: vObratu ? 1 : 0.5 }}>{castka(revenue, revenue > 0)}</span>
+                <span className="st-radek__castka" style={{ opacity: vObratu ? 1 : 0.85 }}>{castka(revenue, revenue > 0)}</span>
               </div>
               <div className="st-radek__2">
                 <span>{t.code ?? "—"} · {t.customerName || "—"} · {t.status ? nazevStavu(t.status) : "—"}</span>
-                <span style={{ opacity: vObratu ? 1 : 0.5 }}>{vydano ? tr("vydáno {den}", { den: datum(vydano) }) : tr("přijato {den}", { den: datum(t.createdAt) }, "zakázka")}{revenue > 0 ? ` · ${tr("zisk {castka}", { castka: formatCurrencyRounded(margin) })}` : ""}</span>
+                <span style={{ opacity: vObratu ? 1 : 0.85 }}>{vydano ? tr("vydáno {den}", { den: datum(vydano) }) : tr("přijato {den}", { den: datum(t.createdAt) }, "zakázka")}{revenue > 0 ? ` · ${tr("zisk {castka}", { castka: formatCurrencyRounded(margin) })}` : ""}</span>
               </div>
             </button>
           ))}
@@ -109,7 +109,7 @@ export function TabulkaZakazek({
             </thead>
             <tbody>
               {radky.map(({ t, revenue, cost, margin, vydano, vObratu }) => {
-                const tlumene = vObratu ? undefined : { opacity: 0.55 };
+                const tlumene = vObratu ? undefined : { opacity: 0.85 };
                 const titulek = vObratu ? undefined : tr("Zakázka není vydaná v období – do tržeb se nepočítá.");
                 return (
                   <tr

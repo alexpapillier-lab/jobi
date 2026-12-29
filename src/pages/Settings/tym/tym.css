@@ -30,7 +30,7 @@
 .tym-hlavicka__popis { font-size: var(--text-xs); color: var(--muted); margin-top: 2px; max-width: 560px; line-height: 1.45; }
 .tym-pozvat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .tym-mista { font-size: var(--text-xs); color: var(--muted); text-align: right; }
-.tym-mista--plno { color: var(--danger, #dc2626); }
+.tym-mista--plno { color: var(--danger-text, #dc2626); }
 .tym-mista__ukazatel { width: 180px; height: 5px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
 .tym-mista__ukazatel > div { height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
 
@@ -69,10 +69,10 @@
 .tym-avatar__pismeno {
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--accent-fg);
   font-weight: 800;
   font-size: var(--text-base);
-  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  background: var(--accent);
 }
 .tym-avatar__online {
   position: absolute;
@@ -100,7 +100,7 @@
 }
 .tym-role--owner { background: #f4ebff; color: #6941c6; border-color: transparent; }
 .tym-role--admin { background: var(--info-soft, #eef4ff); color: var(--info-text, #3538cd); border-color: transparent; }
-.tym-role--vy { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.tym-role--vy { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); border-color: transparent; }
 
 .tym-cipy { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .tym-cip {
@@ -120,7 +120,7 @@
 }
 select.tym-cip { appearance: auto; }
 .tym-cip:hover { border-color: var(--accent); }
-.tym-cip--domov { border-color: var(--accent); color: var(--accent); }
+.tym-cip--domov { border-color: var(--accent); color: var(--accent-pismo, var(--accent)); }
 
 .tym-akce { display: flex; gap: var(--space-2); justify-content: flex-end; align-items: center; }
 .tym-akce__pocet { color: var(--muted); font-weight: 600; margin-left: 4px; }
@@ -150,7 +150,7 @@ select.tym-cip { appearance: auto; }
   cursor: pointer;
 }
 .tym-menu button:hover, .tym-menu button:focus-visible { background: var(--panel-2); outline: none; }
-.tym-menu button.tym-menu__nebezpecne { color: var(--danger, #dc2626); }
+.tym-menu button.tym-menu__nebezpecne { color: var(--danger-text, #dc2626); }
 .tym-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 
 .tym-poznamka { font-size: var(--text-xs); color: var(--muted); margin-top: var(--space-3); line-height: 1.45; }

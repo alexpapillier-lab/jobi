@@ -21,7 +21,7 @@ describe("motivy původního vzhledu", () => {
     expect(motivy.length).toBeGreaterThan(10);
     for (const m of motivy) {
       expect(m.text, `${m.nazev}: chybí --accent-fg`).toBeTruthy();
-      expect(kontrast(m.accent!, m.text!), m.nazev).toBeGreaterThan(4.1);
+      expect(kontrast(m.accent!, m.text!), m.nazev).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

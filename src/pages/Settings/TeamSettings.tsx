@@ -1053,7 +1053,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                                 const vybrane: string[] = member.branch_ids ?? branches.map((x) => x.id);
                                 const zaskrtnuto = vybrane.includes(b.id);
                                 return (
-                                  <label key={b.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "4px 6px", cursor: "pointer", opacity: member.branch_ids == null ? 0.6 : 1 }}>
+                                  <label key={b.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "4px 6px", cursor: "pointer", opacity: member.branch_ids == null ? 0.85 : 1 }}>
                                     <input
                                       type="checkbox"
                                       checked={zaskrtnuto}
@@ -1316,7 +1316,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                               }}
                               style={{ marginTop: 2, flexShrink: 0 }}
                             />
-                            <div style={{ flex: 1, minWidth: 0, opacity: podporovano ? 1 : 0.6 }}>
+                            <div style={{ flex: 1, minWidth: 0, opacity: podporovano ? 1 : 0.85 }}>
                               <div style={{ fontWeight: 600, fontSize: 13, color: "var(--text)", marginBottom: 2 }}>
                                 {info ? trD(info.label) : key}
                               </div>
@@ -1324,7 +1324,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                                 {info ? trD(info.description) : ""}
                               </div>
                               {!podporovano && (
-                                <div style={{ fontSize: 12, color: "var(--warning, #b45309)", marginTop: 4 }}>
+                                <div style={{ fontSize: 12, color: "var(--warning-text, #b45309)", marginTop: 4 }}>
                                   {tr("Databáze tohle právo ještě nezná – je potřeba nasadit poslední migrace. Do té doby se neukládá.")}
                                 </div>
                               )}
@@ -1415,7 +1415,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                   borderRadius: 8,
                   border: "none",
                   background: "var(--accent)",
-                  color: "white",
+                  color: "var(--accent-fg)",
                   fontWeight: 600,
                   cursor: capabilitiesSaving ? "not-allowed" : "pointer",
                 }}

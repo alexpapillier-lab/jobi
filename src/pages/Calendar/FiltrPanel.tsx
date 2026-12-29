@@ -2,6 +2,7 @@ import { Button } from "../../components/ui";
 import { Spodek } from "./Spodek";
 import { StatusBadge } from "../../components/tickets/StatusBadge";
 import { barvaTechnika, inicialy } from "./VytizeniTechniku";
+import { barvaTextu } from "../../lib/zvyrazneniStavu";
 import { tr, trN } from "../../i18n/preklad";
 
 /**
@@ -70,7 +71,7 @@ export function FiltrPanel({ anchor, dole, statuses, vybrane, onVybrane, pocty, 
               .filter((t) => t.userId !== mojeId)
               .map((t) => (
                 <button key={t.userId} type="button" aria-pressed={technik === t.userId} onClick={() => onTechnik(t.userId)}>
-                  <span className="kl-technik-avatar" style={{ background: barvaTechnika(t.userId), width: 18, height: 18, fontSize: 9 }}>{inicialy(t.jmeno)}</span>
+                  <span className="kl-technik-avatar" style={{ background: barvaTechnika(t.userId), color: barvaTextu(barvaTechnika(t.userId)), width: 18, height: 18, fontSize: 9 }}>{inicialy(t.jmeno)}</span>
                   {t.jmeno}
                 </button>
               ))}

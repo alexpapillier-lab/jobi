@@ -106,7 +106,7 @@ export function CiziServis({ serviceId, onPristupZiskan }: {
         borderRadius: 12,
         border: "1px solid var(--warning-border, #f59e0b)",
         background: "var(--warning-bg, #fffbeb)",
-        color: "var(--warning-text, #92400e)",
+        color: "#92400e",
         boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
         fontSize: 13,
         fontWeight: 600,

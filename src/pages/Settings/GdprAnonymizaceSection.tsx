@@ -292,7 +292,7 @@ export function GdprAnonymizaceSection({ activeServiceId }: { activeServiceId: s
                   {b.pocetZakazekBezKarty > 0 ? ` + ${tr("{zakazky} bez karty", { zakazky: pocetZakazek(b.pocetZakazekBezKarty) })}` : ""}
                   <span style={{ color: "var(--muted)" }}> {tr("· po {poLetech} letech · {zakazky}, {konverzace}", { poLetech: b.poLetech, zakazky: pocetZakazek(b.pocetZakazek), konverzace: trN(b.pocetSmsKonverzaci, "{n} SMS konverzace", "{n} SMS konverzace", "{n} SMS konverzací") })}</span>
                 </span>
-                <span style={{ color: b.chybaSouboru ? "var(--danger, #dc2626)" : b.souboruCeka > 0 ? "var(--warning-text, #b45309)" : "var(--muted)" }}>
+                <span style={{ color: b.chybaSouboru ? "var(--danger-text, #dc2626)" : b.souboruCeka > 0 ? "var(--warning-text, #b45309)" : "var(--muted)" }}>
                   {b.pocetSouboru === 0
                     ? tr("bez souborů")
                     : b.souboruCeka > 0

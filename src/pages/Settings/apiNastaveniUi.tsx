@@ -81,7 +81,7 @@ export function Tlacitko({ children, onClick, disabled, hlavni, dataTour }: { ch
       style={{
         padding: "8px 14px", borderRadius: 10,
         border: `1px solid ${hlavni ? "var(--accent)" : "var(--border)"}`,
-        background: hlavni ? "var(--accent)" : "var(--panel)", color: hlavni ? "#fff" : "var(--text)", fontWeight: 600,
+        background: hlavni ? "var(--accent)" : "var(--panel)", color: hlavni ? "var(--accent-fg)" : "var(--text)", fontWeight: 600,
         fontFamily: "inherit", fontSize: 13,
         cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1,
       }}

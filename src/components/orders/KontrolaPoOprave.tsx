@@ -114,7 +114,7 @@ export function KontrolaPoOprave({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <span style={{ fontSize: 13, fontWeight: 600, textDecoration: p.stav === "ok" ? "none" : "none", color: p.stav === "neoverovano" ? "var(--muted)" : "var(--text)" }}>{p.text}</span>
               <span style={{ display: "flex", gap: 4 }}>
-                {tlacitko(i, "ok", p.text, tr("OK"), "var(--success-text, #16a34a)")}
+                {tlacitko(i, "ok", p.text, tr("OK"), "var(--success-strong, #15803d)")}
                 {tlacitko(i, "chyba", p.text, tr("Chyba", undefined, "kontrola"), "#dc2626")}
                 {tlacitko(i, "neoverovano", p.text, tr("Neověřeno"), "var(--muted)")}
               </span>

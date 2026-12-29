@@ -44,7 +44,7 @@ export function ChatSmsSeznam({ radky, nacitam, chyba, vybranyId, zvyraznitVybra
 
   if (radky.length === 0) {
     return (
-      <div style={{ color: chyba ? "var(--danger)" : "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: "24px 12px" }}>
+      <div style={{ color: chyba ? "var(--danger-text)" : "var(--muted)", fontSize: "var(--text-sm)", textAlign: "center", padding: "24px 12px" }}>
         {nacitam ? tr("Načítám…") : chyba ? tr("SMS konverzace se nepodařilo načíst.") : tr("Zatím žádné SMS se zákazníky.")}
       </div>
     );
@@ -80,7 +80,7 @@ export function ChatSmsSeznam({ radky, nacitam, chyba, vybranyId, zvyraznitVybra
                       <span style={{ fontSize: 11, color: "var(--muted)", flex: "0 0 auto" }}>{casVSeznamu(r.posledni_at ?? r.updated_at)}</span>
                     </span>
                     <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{popisZakazkySms(r)}</span>
-                    <span style={{ display: "block", fontSize: 12.5, color: nedorucena ? "var(--danger)" : nep ? "var(--text)" : "var(--muted)", fontWeight: nep ? 700 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ display: "block", fontSize: 12.5, color: nedorucena ? "var(--danger-text)" : nep ? "var(--text)" : "var(--muted)", fontWeight: nep ? 700 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {nedorucena ? tr("⚠ Nedoručeno · ") : ""}
                       {nahledZpravy(r, 90)}
                     </span>

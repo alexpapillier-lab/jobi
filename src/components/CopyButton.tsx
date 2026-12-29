@@ -39,7 +39,7 @@ export function CopyButton({ value, label, size = 13 }: { value: string | null |
         border: "none",
         borderRadius: 7,
         background: "transparent",
-        color: hotovo ? "var(--accent)" : "var(--muted)",
+        color: hotovo ? "var(--accent-pismo, var(--accent))" : "var(--muted)",
         cursor: "pointer",
         verticalAlign: "middle",
       }}

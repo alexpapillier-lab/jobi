@@ -673,7 +673,7 @@ export function SmsChat({
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_sms" } }))}
-          style={{ fontSize: 13, color: "var(--accent)", textDecoration: "underline", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}
+          style={{ fontSize: 13, color: "var(--accent-pismo, var(--accent))", textDecoration: "underline", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}
         >
           {tr("Aktivovat SMS v nastavení")}
         </button>
@@ -702,7 +702,7 @@ export function SmsChat({
             data-testid="sms-starsi"
             onClick={() => void nactiStarsi()}
             disabled={nacitamStarsi}
-            style={{ alignSelf: "center", margin: "0 0 8px", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+            style={{ alignSelf: "center", margin: "0 0 8px", padding: "4px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--accent-pismo, var(--accent))", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
           >
             {nacitamStarsi ? tr("Načítám…") : tr("Načíst starší zprávy")}
           </button>
@@ -747,7 +747,7 @@ export function SmsChat({
                   data-testid="sms-nove-zpravy"
                   role="separator"
                   aria-label={tr("Nové zprávy")}
-                  style={{ alignSelf: "stretch", display: "flex", alignItems: "center", gap: 8, margin: "4px 0 8px", color: "var(--danger)", fontSize: "var(--text-xs)", fontWeight: 800 }}
+                  style={{ alignSelf: "stretch", display: "flex", alignItems: "center", gap: 8, margin: "4px 0 8px", color: "var(--danger-text)", fontSize: "var(--text-xs)", fontWeight: 800 }}
                 >
                   <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.45 }} />
                   {tr("Nové zprávy")}
@@ -798,7 +798,7 @@ export function SmsChat({
                     borderRadius: 10,
                     border: "1px solid var(--danger)",
                     background: "color-mix(in srgb, var(--danger) 10%, var(--panel))",
-                    color: "var(--danger)",
+                    color: "var(--danger-text)",
                     fontSize: 12,
                     textAlign: "left",
                   }}
@@ -939,7 +939,7 @@ export function SmsChat({
           </div>
         )}
         {input.trim() && (
-          <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger)" : "var(--muted)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
+          <div style={{ marginTop: 6, fontSize: 12, color: rozbor.prilisDlouha ? "var(--danger-text)" : "var(--muted)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
             {rozbor.prilisDlouha
               ? `${hlaskaPrilisDlouha(rozbor)} ${tr("Zpráva se neodešle.")}`
               : (

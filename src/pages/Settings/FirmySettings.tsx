@@ -111,7 +111,7 @@ export function FirmySettings({ activeServiceId, hlavniFirma }: { activeServiceI
           </div>
           {!nacteno && firmy.length === 0 && <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)" }}>{tr("Načítání…")}</div>}
           {firmy.map((f) => (
-            <div key={f.id} data-testid="firma-radek" style={{ ...radek, opacity: f.archivovana ? 0.6 : 1 }}>
+            <div key={f.id} data-testid="firma-radek" style={{ ...radek, opacity: f.archivovana ? 0.85 : 1 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{ fontWeight: 700, color: "var(--text)" }}>{f.nazev}</span>

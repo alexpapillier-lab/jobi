@@ -2145,14 +2145,15 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
         {aktualizaceWebu.novaVerze && (
           <div
             role="status"
-            style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text)", width: "max-content", maxWidth: "calc(100vw - 32px)" }}
+            data-lista-nove-verze
+            style={{ position: "fixed", left: "50%", bottom: 76, transform: "translateX(-50%)", zIndex: 1200, display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel)", boxShadow: "var(--shadow)", fontSize: 13, color: "var(--text-puvodni)", width: "max-content", maxWidth: "calc(100vw - 32px)" }}
           >
-            <span>{tr("Je připravená nová verze jobi.")}</span>
+            <span style={{ color: "var(--text-puvodni)" }}>{tr("Je připravená nová verze jobi.")}</span>
             <button
               type="button"
               onClick={aktualizaceWebu.obnovit}
               title={tr("Běží build {build}", { build: AKTUALNI_BUILD })}
-              style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}
+              style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}
             >
               {tr("Obnovit")}
             </button>

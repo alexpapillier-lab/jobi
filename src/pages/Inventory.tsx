@@ -1192,7 +1192,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   const arrowBtn = (disabled: boolean): React.CSSProperties => ({
     background: "none",
     border: "none",
-    color: disabled ? "var(--muted)" : "var(--accent)",
+    color: disabled ? "var(--muted)" : "var(--accent-pismo, var(--accent))",
     cursor: disabled ? "not-allowed" : "pointer",
     fontSize: 16,
     fontWeight: 900,
@@ -2157,19 +2157,19 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
             {/* Summary */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 100px), 1fr))", gap: 12, marginBottom: 20 }}>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: 24, fontWeight: 950, color: "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.products.length}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Produktů")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.duplicates.length > 0 ? "rgba(239, 68, 68, 0.9)" : "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.duplicates.length > 0 ? "rgba(239, 68, 68, 0.9)" : "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.duplicates.length}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Duplicit")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.needsReview.length > 0 ? "rgba(255, 193, 7, 0.9)" : "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.needsReview.length > 0 ? "rgba(255, 193, 7, 0.9)" : "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.needsReview.length}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Vyžaduje kontrolu")}</div>
@@ -3003,7 +3003,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
                         borderRadius: 10,
                       border,
                       background: selectedProductCategoryId === c.id ? "var(--accent-soft)" : "var(--panel)",
-                      color: selectedProductCategoryId === c.id ? "var(--accent)" : "var(--text)",
+                      color: selectedProductCategoryId === c.id ? "var(--accent-citelny, var(--accent))" : "var(--text)",
                         fontWeight: 600,
                         fontSize: 13,
                       }}

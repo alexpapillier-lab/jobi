@@ -262,7 +262,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
                     gap: "var(--space-3)",
                     padding: "var(--space-3) 0",
                     borderTop: i === 0 ? "none" : "1px solid var(--border)",
-                    opacity: rule.active ? 1 : 0.65,
+                    opacity: rule.active ? 1 : 0.85,
                   }}
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0 }}>
@@ -332,7 +332,7 @@ export function AutomationsSection({ activeServiceId }: { activeServiceId: strin
               {quickReplies.map((rule, i) => (
                 <div
                   key={rule.id}
-                  style={{ display: "flex", alignItems: narrow ? "stretch" : "center", flexDirection: narrow ? "column" : "row", gap: "var(--space-3)", padding: "var(--space-3) 0", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: rule.active ? 1 : 0.65 }}
+                  style={{ display: "flex", alignItems: narrow ? "stretch" : "center", flexDirection: narrow ? "column" : "row", gap: "var(--space-3)", padding: "var(--space-3) 0", borderTop: i === 0 ? "none" : "1px solid var(--border)", opacity: rule.active ? 1 : 0.85 }}
                 >
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0 }}>
                     <Button size="sm" variant="ghost" iconOnly aria-label={tr("Posunout výš")} icon={<ArrowIcon dir="up" />} disabled={i === 0} onClick={() => void move(i, -1, quickReplies)} />

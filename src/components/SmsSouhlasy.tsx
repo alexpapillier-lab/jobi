@@ -113,7 +113,7 @@ export function SmsSouhlasy({
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <div>
                 <strong>{trD(NAZEV_DRUHU[druh])}</strong>
-                <div style={{ fontSize: 12, color: a && !a.udelen ? "var(--danger)" : "var(--muted)" }}>{popis}</div>
+                <div style={{ fontSize: 12, color: a && !a.udelen ? "var(--danger-text)" : "var(--muted)" }}>{popis}</div>
               </div>
               <div style={{ display: "flex", gap: 6 }}>
                 {stav && !(a?.udelen) && (

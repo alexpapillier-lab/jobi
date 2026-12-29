@@ -199,7 +199,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
                     borderRadius: 10,
                     border,
                     background: "var(--accent)",
-                    color: "white",
+                    color: "var(--accent-fg)",
                     fontSize: 13,
                     fontWeight: 700,
                             cursor: "pointer",

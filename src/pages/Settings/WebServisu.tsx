@@ -168,9 +168,9 @@ export function WebServisu({ activeServiceId, slug, config, onConfig, maFormular
             right={stav}
           />
           {prekazka ? (
-            <div style={{ fontSize: 13, color: "#d97706", lineHeight: 1.6, marginBottom: 10 }}>
+            <div style={{ fontSize: 13, color: "var(--warning-text)", lineHeight: 1.6, marginBottom: 10 }}>
               {prekazka}{" "}
-              <button type="button" onClick={onNastavitAdresu} style={{ border: 0, background: "none", color: "var(--accent)", cursor: "pointer", padding: 0, font: "inherit", fontWeight: 600 }}>{tr("Otevřít Přehled")}</button>
+              <button type="button" onClick={onNastavitAdresu} style={{ border: 0, background: "none", color: "var(--accent-pismo, var(--accent))", cursor: "pointer", padding: 0, font: "inherit", fontWeight: 600 }}>{tr("Otevřít Přehled")}</button>
             </div>
           ) : (
             <p style={stylPopis}>

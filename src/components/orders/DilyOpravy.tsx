@@ -137,7 +137,7 @@ export function DilyOpravy({
                 <button
                   type="button"
                   onClick={() => otevritObjednavkyVeSkladu(obj.orderId)}
-                  style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}
+                  style={{ background: "none", border: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}
                 >
                   {obj.orderNumber}
                 </button>{" "}

@@ -8,13 +8,19 @@
  *   …převod…
  *   PREKLAD_OTISK=/cesta/po   (stejně)
  *   node scripts/preklad/porovnej-otisky.ts /cesta/pred /cesta/po
+ *
+ * Tytéž průchody změří i kontrast textů v libovolném motivu (výpis do složky):
+ *   KONTRAST=/cesta PREKLAD_MOTIV=dark PREKLAD_JAZYKY=cs npx playwright test -c playwright.vykon-mock.config.ts mock-preklad
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import en from "../../src/i18n/en.json" with { type: "json" };
 import { pripojBackend, vytvorData, UZIVATEL, type Statistika, type Tabulky } from "./backend";
+import { zmerKontrast, type MaloCitelny } from "./kontrast";
 
 const OTISK = process.env.PREKLAD_OTISK ?? "";
+const KONTRAST = process.env.KONTRAST ?? "";
+const MOTIV = process.env.PREKLAD_MOTIV ?? "";
 const JAZYKY = (process.env.PREKLAD_JAZYKY ?? "cs,en").split(",");
 const TED = new Date("2026-12-09T10:20:00+01:00");
 export const TECHNIK2 = "22222222-2222-4222-8222-222222222222";
@@ -155,13 +161,14 @@ export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Pro
           body: JSON.stringify([{ user_id: UZIVATEL, nickname: "Karel Horák", role: "owner" }, { user_id: TECHNIK2, nickname: "Eva Malá", role: "member" }]),
         }));
         await n.server?.(page, data);
-        await page.addInitScript(([v, j, app]) => {
+        await page.addInitScript(([v, j, app, motiv]) => {
           // Rám s náhledem webu servisu je uzavřený a úložiště nemá.
           if (window !== window.top) return;
           localStorage.setItem("jobsheet_vzhled_v1", v as string);
           localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: v, novyVzhled: v === "novy", ...(app as object) } }));
+          if (motiv) localStorage.setItem("jobsheet_theme", motiv as string);
           if (j !== "cs") localStorage.setItem("jobi_jazyk_v1", j as string);
-        }, [vzhled, jazyk, n.app ?? {}] as const);
+        }, [vzhled, jazyk, n.app ?? {}, MOTIV] as const);
         await page.goto("/");
         if (!n.bezPrihlaseni) {
           await prihlas(page);
@@ -172,8 +179,14 @@ export function prohlidka(nazev: string, n: Nastaveni, scenar: (s: Scena) => Pro
         const vysledek: Record<string, { texty: string[]; uriznute: string[] }> = {};
         const cesky: string[] = [], uzke: string[] = [];
         const dat = [...dataServisu(data), ...(n.vlastni ?? [])].sort((a, b) => b.length - a.length);
+        const kontrast: Record<string, MaloCitelny[]> = {};
         const krok = async (nazevKroku: string) => {
           await page.waitForTimeout(250);
+          if (KONTRAST) {
+            kontrast[nazevKroku] = await zmerKontrast(page);
+            mkdirSync(KONTRAST, { recursive: true });
+            writeFileSync(`${KONTRAST}/${nazev}-${MOTIV}-${vzhled}-${zarizeni}.json`, JSON.stringify(kontrast, null, 1));
+          }
           vysledek[nazevKroku] = { texty: await texty(page), uriznute: await uriznute(page, n.prevedeno) };
           // Uříznout se smí jen jméno nebo zařízení, které si servis napsal sám.
           for (const u of vysledek[nazevKroku].uriznute) if (!dat.some((d) => u.includes(d.slice(0, 40)))) uzke.push(`${nazevKroku} – ${u}`);

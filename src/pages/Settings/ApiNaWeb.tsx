@@ -209,7 +209,7 @@ export function VysledekZkousky({ test, co }: { test: { stav: number; telo: stri
   if (!test) return null;
   return (
     <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 12, color: test.stav === 200 ? "var(--accent)" : stylChyba, marginBottom: 4 }}>
+      <div style={{ fontSize: 12, color: test.stav === 200 ? "var(--accent-pismo, var(--accent))" : stylChyba, marginBottom: 4 }}>
         {tr("Odpověď {stav}", { stav: test.stav })}
         {test.stav === 404 && ` – ${co === "cenik" ? tr("servis s touhle adresou nemá zapnutý ceník, nebo adresa nesedí") : tr("servis s touhle adresou nemá zapnutý modul skladu, nebo adresa nesedí")}`}
         {test.zCache && ` – ${tr("z mezipaměti, změny z posledních minut v ní ještě nemusí být")}`}

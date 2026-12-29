@@ -76,7 +76,7 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
                 boxShadow: gi === 0 ? "0 0 8px var(--accent-glow)" : "none",
               }}
             />
-            <span style={{ fontWeight: 800, fontSize: 14, color: gi === 0 ? "var(--accent)" : "var(--text)", letterSpacing: "-0.01em" }}>
+            <span style={{ fontWeight: 800, fontSize: 14, color: gi === 0 ? "var(--accent-pismo, var(--accent))" : "var(--text)", letterSpacing: "-0.01em" }}>
               {group.label}
             </span>
             <span style={{ fontSize: 11, color: "var(--muted)" }}>
@@ -171,7 +171,7 @@ export function TicketTimeline({ tickets, getByKey, normalizeStatus, onClickDeta
                   )}
 
                   {finalPrice > 0 && (
-                    <span className="zk-osa__cena" style={{ fontSize: 12, fontWeight: 700, color: stav.plnaVyplne ? "var(--text)" : "var(--accent)", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    <span className="zk-osa__cena" style={{ fontSize: 12, fontWeight: 700, color: stav.plnaVyplne ? "var(--text)" : "var(--accent-pismo, var(--accent))", whiteSpace: "nowrap", flexShrink: 0 }}>
                       {korunami(finalPrice)}
                     </span>
                   )}

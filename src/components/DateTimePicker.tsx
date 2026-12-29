@@ -262,8 +262,8 @@ export function DateTimePicker({
                       title={dnesni ? tr("Dnes") : undefined}
                       style={{
                         ...calDayBtn,
-                        ...(dnesni && !vybrany ? { boxShadow: "inset 0 0 0 2px var(--accent)", color: "var(--accent)", fontWeight: 800 } : {}),
-                        ...(vybrany ? { background: "var(--accent)", color: "white", fontWeight: 700 } : {}),
+                        ...(dnesni && !vybrany ? { boxShadow: "inset 0 0 0 2px var(--accent)", color: "var(--accent-pismo, var(--accent))", fontWeight: 800 } : {}),
+                        ...(vybrany ? { background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 700 } : {}),
                       }}
                     >
                       {day}

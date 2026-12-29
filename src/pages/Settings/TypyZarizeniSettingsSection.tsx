@@ -149,7 +149,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
   return (
     <Card>
       {chybaNacteni && (
-        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
+        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger-text, #dc2626)", fontSize: 13 }}>
           {tr("Typy zařízení se nepodařilo načíst. Dokud se nenačtou, nejde je měnit.")}
         </div>
       )}
@@ -174,7 +174,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
           const otevreny = rozbaleny === t.id;
           const aktivniPole = t.pole.filter((p) => !p.archivovano).length;
           return (
-            <div key={t.id} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: 12, display: "grid", gap: 10, opacity: t.archivovano ? 0.7 : 1 }}>
+            <div key={t.id} style={{ border: "1px solid var(--border)", borderRadius: 12, padding: 12, display: "grid", gap: 10, opacity: t.archivovano ? 0.85 : 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <button
                   type="button"
@@ -241,7 +241,7 @@ export function TypyZarizeniSettingsSection({ activeServiceId }: { activeService
                     const podminkaMoznosti = t.pole.filter((q) => q.id !== p.id && (q.typ === "vyber" || q.typ === "ano_ne") && !q.archivovano);
                     const cil = t.pole.find((q) => q.id === p.kdyz?.pole);
                     return (
-                      <div key={p.id} style={{ border: "1px dashed var(--border)", borderRadius: 10, padding: 10, display: "grid", gap: 8, opacity: p.archivovano ? 0.6 : 1 }}>
+                      <div key={p.id} style={{ border: "1px dashed var(--border)", borderRadius: 10, padding: 10, display: "grid", gap: 8, opacity: p.archivovano && !t.archivovano ? 0.85 : 1 }}>
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, alignItems: "end" }}>
                           <label style={popisek}>
                             {tr("Název")}

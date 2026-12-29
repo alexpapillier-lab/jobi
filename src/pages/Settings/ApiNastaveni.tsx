@@ -323,7 +323,7 @@ function Prehled(p: {
 
 function ZalozkaOdkaz({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", font: "inherit" }}>
+    <button type="button" onClick={onClick} style={{ border: "none", background: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", font: "inherit" }}>
       {children}
     </button>
   );

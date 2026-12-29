@@ -200,7 +200,7 @@ export function TemplateArea({
         ))}
       </div>
       {counter && value.trim() && (
-        <div style={{ fontSize: "var(--text-sm)", color: prvni.prilisDlouha ? "var(--danger)" : dalsi.segmentu > 1 ? "var(--warning-text)" : "var(--muted)" }}>
+        <div style={{ fontSize: "var(--text-sm)", color: prvni.prilisDlouha ? "var(--danger-text)" : dalsi.segmentu > 1 ? "var(--warning-text)" : "var(--muted)" }}>
           {tr("{znaku} znaků · {segmentu} SMS", { znaku: dalsi.znaku, segmentu: dalsi.segmentu })}
           {prvni.segmentu !== dalsi.segmentu && <> {tr("(první zpráva zákazníkovi {segmentu} SMS)", { segmentu: prvni.segmentu })}</>}
           {" · "}

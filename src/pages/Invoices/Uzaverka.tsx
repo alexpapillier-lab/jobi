@@ -211,7 +211,7 @@ export function ZpusobPlatbyDialog({
                 type="button"
                 aria-pressed={datum === r.datum}
                 onClick={() => setDatum(r.datum)}
-                style={{ font: "inherit", fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 999, cursor: "pointer", border: `1px solid ${datum === r.datum ? "var(--accent)" : "var(--border)"}`, background: datum === r.datum ? "var(--accent-soft)" : "transparent", color: datum === r.datum ? "var(--accent)" : "var(--muted)" }}
+                style={{ font: "inherit", fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 999, cursor: "pointer", border: `1px solid ${datum === r.datum ? "var(--accent)" : "var(--border)"}`, background: datum === r.datum ? "var(--accent-soft)" : "transparent", color: datum === r.datum ? "var(--accent-citelny, var(--accent))" : "var(--muted)" }}
               >
                 {r.label}
               </button>

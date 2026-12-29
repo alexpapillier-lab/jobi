@@ -70,7 +70,7 @@ export function AppUpdateCard() {
             display: "grid",
             placeItems: "center",
             background: phase === "error" ? "var(--danger-soft)" : phase === "ready" ? "var(--success-soft)" : "var(--accent-soft)",
-            color: phase === "error" ? "var(--danger-text)" : phase === "ready" ? "var(--success-text)" : "var(--accent)",
+            color: phase === "error" ? "var(--danger-text)" : phase === "ready" ? "var(--success-text)" : "var(--accent-pismo, var(--accent))",
           }}
         >
           {phase === "error" ? <WarningIcon size={18} /> : phase === "ready" || phase === "idle" ? <CheckIcon size={18} /> : <DownloadIcon size={18} />}

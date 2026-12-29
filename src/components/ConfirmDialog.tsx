@@ -152,7 +152,7 @@ export function ConfirmDialog({
               borderRadius: 10,
               border: "none",
               background: variant === "danger" ? "var(--danger-strong)" : "var(--accent)",
-              color: "white",
+              color: variant === "danger" ? "#fff" : "var(--accent-fg)",
               fontSize: 14,
               fontWeight: 900,
               cursor: pending ? "not-allowed" : "pointer",

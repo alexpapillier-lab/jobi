@@ -41,7 +41,8 @@ export function TextSeZminkami({ text, mentions, moje, serviceId }: { text: stri
           borderRadius: 6,
           padding: "0 3px",
           background: moje ? "rgba(255,255,255,0.18)" : "var(--accent-soft)",
-          color: moje ? "inherit" : "var(--accent)",
+          // Přimíchaná barva textu: zmínka je čitelná i na zvýrazněné (žluté) bublině.
+          color: moje ? "inherit" : "color-mix(in srgb, var(--accent-citelny, var(--accent)) 60%, var(--text))",
           cursor: klikaci ? "pointer" : "default",
           textDecoration: "none",
         };
@@ -74,7 +75,7 @@ export function Avatar({ jmeno, url, velikost = 28 }: { jmeno: string; url: stri
         height: velikost,
         borderRadius: "50%",
         background: "var(--accent-soft)",
-        color: "var(--accent)",
+        color: "color-mix(in srgb, var(--accent-citelny, var(--accent)) 60%, var(--text))",
         fontSize: velikost * 0.4,
         fontWeight: 800,
         display: "inline-flex",
@@ -183,7 +184,7 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
             lineHeight: 1.4,
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",
-            opacity: cekajici ? 0.7 : 1,
+            opacity: cekajici ? 0.85 : 1,
             outline: upravuje ? "2px dashed var(--accent)" : z.pinned ? "2px solid var(--warning, #f59e0b)" : "none",
             outlineOffset: 1,
           }}
@@ -208,7 +209,7 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
                 type="button"
                 onClick={() => onPrevzit(m)}
                 title={tr("Přiřadit zakázku {zakazka} sobě", { zakazka: m.popis })}
-                style={{ border: "1px solid var(--accent)", background: "var(--accent-soft)", color: "var(--accent)", borderRadius: 999, padding: "3px 10px", fontSize: "var(--text-xs)", fontWeight: 800, cursor: "pointer" }}
+                style={{ border: "1px solid var(--accent)", background: "var(--accent-soft)", color: "var(--accent-citelny, var(--accent))", borderRadius: 999, padding: "3px 10px", fontSize: "var(--text-xs)", fontWeight: 800, cursor: "pointer" }}
               >
                 {zakazky.length > 1 ? tr("Přebírám {zakazka}", { zakazka: m.popis }) : <>{tr("Přebírám")} </>}
               </button>
@@ -246,8 +247,8 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
           {cekajici ? (
             z.stav === "chyba" ? (
               <>
-                <span style={{ color: "var(--danger)" }}>{tr("Neodesláno – zkusí se znovu")}</span>
-                <button type="button" onClick={() => onZahodit(z)} style={{ border: "none", background: "none", color: "var(--danger)", cursor: "pointer", padding: 0, textDecoration: "underline", font: "inherit" }}>
+                <span style={{ color: "var(--danger-text)" }}>{tr("Neodesláno – zkusí se znovu")}</span>
+                <button type="button" onClick={() => onZahodit(z)} style={{ border: "none", background: "none", color: "var(--danger-text)", cursor: "pointer", padding: 0, textDecoration: "underline", font: "inherit" }}>
                   {tr("zahodit")}
                 </button>
               </>
@@ -309,12 +310,12 @@ export function ChatZprava({ zprava: z, moje, pokracovani, jmeno, avatarUrl, use
                 </button>
               )}
               {muzuPripnout && (
-                <button type="button" aria-label={z.pinned ? tr("Odepnout zprávu") : tr("Připnout zprávu")} title={z.pinned ? tr("Odepnout") : tr("Připnout")} onClick={() => onPripnout(z)} style={{ ...ikonTlacitko, color: z.pinned ? "var(--accent)" : ikonTlacitko.color }}>
+                <button type="button" aria-label={z.pinned ? tr("Odepnout zprávu") : tr("Připnout zprávu")} title={z.pinned ? tr("Odepnout") : tr("Připnout")} onClick={() => onPripnout(z)} style={{ ...ikonTlacitko, color: z.pinned ? "var(--accent-pismo, var(--accent))" : ikonTlacitko.color }}>
                   <PinIcon size={13} />
                 </button>
               )}
               {muzuSmazat && (
-                <button type="button" aria-label={tr("Smazat zprávu")} title={tr("Smazat")} onClick={() => onSmazat(z)} style={{ ...ikonTlacitko, color: "var(--danger)" }}>
+                <button type="button" aria-label={tr("Smazat zprávu")} title={tr("Smazat")} onClick={() => onSmazat(z)} style={{ ...ikonTlacitko, color: "var(--danger-text)" }}>
                   <TrashIcon size={13} />
                 </button>
               )}

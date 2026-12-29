@@ -165,7 +165,7 @@ export function PlatbyServisuPanel() {
             </div>
             <div style={{ ...dlazdice, borderColor: pripomenout.length > 0 ? "#b45309" : undefined }}>
               <div style={{ fontSize: 12, color: "var(--muted)" }}>K zaplacení teď</div>
-              <div style={{ fontSize: 20, fontWeight: 900, color: pripomenout.length > 0 ? "#b45309" : "var(--text)" }}>{pripomenout.length}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: pripomenout.length > 0 ? "var(--warning-text)" : "var(--text)" }}>{pripomenout.length}</div>
               <div style={{ fontSize: 12, color: "var(--muted)" }}>{obdobi === tentoMesic ? pripomenout.map((p) => p.nazev).join(", ") || "nikdo nedluží" : "jen pro aktuální měsíc"}</div>
             </div>
           </div>
@@ -181,7 +181,7 @@ export function PlatbyServisuPanel() {
                   const r = rozepsane[p.serviceId] ?? { cena: String(p.cenaMesicne || ""), den: String(p.denPlatby) };
                   const nastav = (zmena: Partial<{ cena: string; den: string }>) => setRozepsane((x) => ({ ...x, [p.serviceId]: { ...r, ...zmena } }));
                   return (
-                    <tr key={p.serviceId} style={{ opacity: p.aktivniServis ? 1 : 0.55 }}>
+                    <tr key={p.serviceId} style={{ opacity: p.aktivniServis ? 1 : 0.85 }}>
                       <td style={{ ...td, fontWeight: 700 }}>{p.nazev}{!p.aktivniServis && <span style={{ fontSize: 11, color: "var(--muted)", marginLeft: 6 }}>deaktivovaný</span>}</td>
                       <td style={td}><input type="checkbox" checked={p.maNastaveni && p.aktivni} onChange={(e) => void ulozNastaveni(p, { aktivni: e.target.checked })} aria-label={`Servis ${p.nazev} platí`} /></td>
                       <td style={td}>
@@ -201,7 +201,7 @@ export function PlatbyServisuPanel() {
                         )}
                         {/* Servis sám nahlásil zaplaceno – ověřit v bance a zapsat. */}
                         {p.nahlasenoAt && !p.zaplacenoAt && (
-                          <div style={{ fontSize: 11, fontWeight: 700, color: "#15803d" }} title="Servis klikl na Zaplaceno v okně s QR platbou – ověřte v bance a zapište">
+                          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--success-text)" }} title="Servis klikl na Zaplaceno v okně s QR platbou – ověřte v bance a zapište">
                             hlásí zaplaceno {new Date(p.nahlasenoAt).toLocaleDateString("cs-CZ")}{p.nahlasenoCastka ? ` · ${kc(p.nahlasenoCastka)}` : ""}
                           </div>
                         )}

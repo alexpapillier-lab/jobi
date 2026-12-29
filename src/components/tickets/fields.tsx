@@ -131,7 +131,7 @@ export function TicketTechnik({ name }: { name?: string | null }) {
   return (
     <span
       title={tr("Technik: {name}", { name })}
-      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--accent)", background: "var(--accent-soft)", borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap", flexShrink: 0 }}
+      style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--accent-citelny, var(--accent))", background: "var(--accent-soft)", borderRadius: 999, padding: "1px 8px", whiteSpace: "nowrap", flexShrink: 0 }}
     >
       {name}
     </span>

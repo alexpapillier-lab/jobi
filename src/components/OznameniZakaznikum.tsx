@@ -48,7 +48,7 @@ export function OznameniZakaznikum({ prihlasen, serviceId }: { prihlasen: boolea
           <div style={{ flex: 1, minWidth: 0 }}>
             <b>{NAZEV_TYPU[o.typ] ? trD(NAZEV_TYPU[o.typ]) : tr("Oznámení")}: {o.nazev}</b>
             <div style={{ whiteSpace: "pre-wrap", marginTop: 2 }}>{o.text}</div>
-            {o.odkaz && <a href={o.odkaz} target="_blank" rel="noreferrer noopener" style={{ color: "var(--accent)" }}>{tr("Více informací")}</a>}
+            {o.odkaz && <a href={o.odkaz} target="_blank" rel="noreferrer noopener" style={{ color: "var(--accent-pismo, var(--accent))" }}>{tr("Více informací")}</a>}
           </div>
           <button
             type="button"

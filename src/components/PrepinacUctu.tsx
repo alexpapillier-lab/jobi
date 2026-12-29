@@ -387,7 +387,7 @@ export function PrepinacUctu({ userId, email, profil }: {
     return url ? (
       <img src={url} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
     ) : (
-      <span style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--accent-soft)", color: "var(--accent)", display: "grid", placeItems: "center", fontWeight: 800 }}>
+      <span style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--accent-soft)", color: "var(--accent-citelny, var(--accent))", display: "grid", placeItems: "center", fontWeight: 800 }}>
         {text.slice(0, 2).toUpperCase()}
       </span>
     );
@@ -506,7 +506,7 @@ export function PrepinacUctu({ userId, email, profil }: {
               style={{ position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden", pointerEvents: "none" }}
             />
             {klavesnice}
-            <div role="status" aria-live="polite" style={{ minHeight: 18, textAlign: "center", fontSize: 13, color: chyba ? "var(--danger, #c0392b)" : "var(--muted)" }}>
+            <div role="status" aria-live="polite" style={{ minHeight: 18, textAlign: "center", fontSize: 13, color: chyba ? "var(--danger-text, #c0392b)" : "var(--muted)" }}>
               {chyba ? <span role="alert">{chyba}</span> : pracuje ? tr("Ověřuji…") : ""}
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
@@ -529,7 +529,7 @@ export function PrepinacUctu({ userId, email, profil }: {
             </div>
             <input inputMode="numeric" autoComplete="one-time-code" required autoFocus placeholder={tr("Kód z e-mailu")} value={kodObnovy} onChange={(e) => setKodObnovy(e.target.value)} disabled={pracuje} aria-label={tr("Kód z e-mailu")} style={poleStyl} />
             <input type="password" required autoComplete="new-password" placeholder={trD(PLACEHOLDER_HESLA, { MIN_DELKA_HESLA })} value={hesloObnovy} onChange={(e) => setHesloObnovy(e.target.value)} disabled={pracuje} aria-label={tr("Nové heslo")} style={poleStyl} />
-            {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
+            {chyba && <div role="alert" style={{ color: "var(--danger-text, #c0392b)", fontSize: 13 }}>{chyba}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
               <Button variant="ghost" size="sm" type="button" onClick={() => { setObnova(null); setChyba(null); }} disabled={pracuje}>{tr("Zpět")}</Button>
               <Button variant="primary" size="sm" type="submit" disabled={pracuje || !kodObnovy || !hesloObnovy}>{pracuje ? tr("Ukládám…") : tr("Změnit heslo")}</Button>
@@ -544,8 +544,8 @@ export function PrepinacUctu({ userId, email, profil }: {
             </div>
             <input type="email" required autoComplete="username" placeholder={tr("E-mail")} value={novyEmail} onChange={(e) => setNovyEmail(e.target.value)} readOnly={!!heslem.userId} disabled={pracuje} aria-label={tr("E-mail")} style={{ ...poleStyl, opacity: heslem.userId ? 0.7 : 1 }} />
             <input type="password" required autoComplete="current-password" placeholder={tr("Heslo")} value={noveHeslo} onChange={(e) => setNoveHeslo(e.target.value)} disabled={pracuje} aria-label={tr("Heslo")} autoFocus={!!heslem.userId} style={poleStyl} />
-            <button type="button" onClick={posliKodObnovy} disabled={pracuje || !novyEmail} style={{ justifySelf: "start", background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, cursor: "pointer" }}>{tr("Zapomněl jsem heslo")}</button>
-            {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
+            <button type="button" onClick={posliKodObnovy} disabled={pracuje || !novyEmail} style={{ justifySelf: "start", background: "none", border: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontSize: 13, cursor: "pointer" }}>{tr("Zapomněl jsem heslo")}</button>
+            {chyba && <div role="alert" style={{ color: "var(--danger-text, #c0392b)", fontSize: 13 }}>{chyba}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
               <Button variant="ghost" size="sm" type="button" onClick={() => { setHeslem(null); setChyba(null); }} disabled={pracuje}>{tr("Zpět")}</Button>
               <Button variant="primary" size="sm" type="submit" disabled={pracuje || !novyEmail || !noveHeslo}>{pracuje ? tr("Přihlašuji…") : tr("Přihlásit a přepnout")}</Button>
@@ -562,7 +562,7 @@ export function PrepinacUctu({ userId, email, profil }: {
               <input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} required autoFocus placeholder={tr("PIN")} value={novyPin} onChange={(e) => setNovyPin(e.target.value.replace(/\D/g, ""))} disabled={pracuje} aria-label={tr("Nový PIN")} autoComplete="new-password" style={{ ...poleStyl, textAlign: "center", letterSpacing: 8 }} />
               <input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} required placeholder={tr("PIN znovu")} value={novyPinZnovu} onChange={(e) => setNovyPinZnovu(e.target.value.replace(/\D/g, ""))} disabled={pracuje} aria-label={tr("Nový PIN znovu")} autoComplete="new-password" style={{ ...poleStyl, textAlign: "center", letterSpacing: 8 }} />
             </div>
-            {chyba && <div role="alert" style={{ color: "var(--danger, #c0392b)", fontSize: 13 }}>{chyba}</div>}
+            {chyba && <div role="alert" style={{ color: "var(--danger-text, #c0392b)", fontSize: 13 }}>{chyba}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <Button variant="primary" size="sm" type="submit" disabled={pracuje || novyPin.length !== 4 || novyPinZnovu.length !== 4}>{pracuje ? tr("Ukládám…") : tr("Uložit PIN a pokračovat")}</Button>
             </div>

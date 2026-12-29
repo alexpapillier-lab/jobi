@@ -17,7 +17,7 @@
 .sk-ukol__ikona { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: var(--panel-2); color: var(--muted); }
 .sk-ukol--warn .sk-ukol__ikona { background: var(--warning-soft); color: var(--warning-text); }
 .sk-ukol--res .sk-ukol__ikona { background: var(--danger-soft); color: var(--danger-text); }
-.sk-ukol--cesta .sk-ukol__ikona { background: var(--accent-soft); color: var(--accent); }
+.sk-ukol--cesta .sk-ukol__ikona { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
 .sk-ukol__cislo { font-size: 22px; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sk-ukol__text { font-size: 12px; color: var(--muted); }
 .sk-ukol > div { min-width: 0; }
@@ -40,8 +40,8 @@
   white-space: nowrap; cursor: pointer; min-height: 30px;
 }
 .sk-cip b { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.sk-cip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.sk-cip[aria-pressed="true"] b { color: var(--accent); }
+.sk-cip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-citelny, var(--accent)); }
+.sk-cip[aria-pressed="true"] b { color: var(--accent-citelny, var(--accent)); }
 
 .sk-filtry { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; padding-top: 2px; }
 
@@ -81,7 +81,7 @@
 .sk-stitek--dochazi { background: var(--warning-soft); color: var(--warning-text); }
 .sk-stitek--vyprodano { background: var(--danger-soft); color: var(--danger-text); }
 .sk-stitek--rez { background: var(--panel-2); color: var(--text); border-color: var(--border); }
-.sk-stitek--cesta { background: var(--accent-soft); color: var(--accent); }
+.sk-stitek--cesta { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
 .sk-stitek--tlumeny { background: var(--panel-2); color: var(--muted); border-color: var(--border); }
 .sk-stitky { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -102,7 +102,7 @@
 .sk-akce__ik { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); font-weight: 900; font-size: 16px; }
 .sk-akce__tl--prijem .sk-akce__ik { background: var(--success-soft); color: var(--success-text); }
 .sk-akce__tl--vydej .sk-akce__ik { background: var(--danger-soft); color: var(--danger-text); }
-.sk-akce__tl--presun .sk-akce__ik { background: var(--accent-soft); color: var(--accent); }
+.sk-akce__tl--presun .sk-akce__ik { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
 .sk-akce__tl--objednat .sk-akce__ik { background: var(--warning-soft); color: var(--warning-text); }
 .sk-oddil { padding: 12px 16px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
 .sk-oddil:last-child { border-bottom: 0; }
@@ -114,7 +114,7 @@
 .sk-radka { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 13px; min-height: 28px; }
 .sk-radka__l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sk-radka__l--zalom { white-space: normal; }
-.sk-odkaz { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; text-align: left; }
+.sk-odkaz { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent-pismo, var(--accent)); cursor: pointer; text-align: left; }
 .sk-krokovac { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; flex-shrink: 0; }
 .sk-krokovac button {
   width: 36px; height: 36px; border: 0; background: var(--panel-2); color: var(--text); font: inherit; font-size: 18px; font-weight: 800; cursor: pointer;
@@ -127,7 +127,7 @@
 .sk-krokovac--velky input { height: 48px; font-size: 20px; flex: 1; width: auto; }
 .sk-krokovac--velky { display: flex; }
 .sk-rada { border-radius: 10px; padding: 8px 10px; font-size: 12.5px; background: var(--warning-soft); color: var(--warning-text); }
-.sk-rada--info { background: var(--accent-soft); color: var(--accent); }
+.sk-rada--info { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
 .sk-plus { color: var(--success-text); font-weight: 800; font-variant-numeric: tabular-nums; }
 .sk-minus { color: var(--danger-text); font-weight: 800; font-variant-numeric: tabular-nums; }
 .sk-tlumene { color: var(--muted); font-size: 12px; }
@@ -202,5 +202,5 @@
 
 /* Pole pro čtečku – stejné jako v Zásilkách (zasilky.css, .zs-sken). */
 .zs-sken { display: flex; gap: 10px; align-items: center; border: 2px dashed var(--accent-soft); background: var(--panel-2); border-radius: 12px; padding: 8px 10px; }
-.zs-sken__ikona { color: var(--accent); flex-shrink: 0; display: grid; }
+.zs-sken__ikona { color: var(--accent-citelny, var(--accent)); flex-shrink: 0; display: grid; }
 .zs-sken input { flex: 1; min-width: 0; }

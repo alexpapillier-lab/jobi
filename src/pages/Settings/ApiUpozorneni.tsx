@@ -209,7 +209,7 @@ export function ApiUpozorneni({ activeServiceId, webhook, log, onZmena }: {
             </div>
           </div>
           {vysledekZkousky && (
-            <p style={{ ...stylPopis, margin: "10px 0 0", color: vysledekZkousky.ok ? "var(--accent)" : stylChyba }}>{vysledekZkousky.text}</p>
+            <p style={{ ...stylPopis, margin: "10px 0 0", color: vysledekZkousky.ok ? "var(--accent-pismo, var(--accent))" : stylChyba }}>{vysledekZkousky.text}</p>
           )}
           {webhook && (
             <p style={{ ...stylPopis, margin: "10px 0 0" }}>
@@ -235,7 +235,7 @@ export function ApiUpozorneni({ activeServiceId, webhook, log, onZmena }: {
           <div style={{ marginTop: 12 }}>
             <Advanced label={tr("Pro programátora")}>
               <p style={{ ...stylPopis, marginTop: 8 }}>
-                <Tr t="Na adresu přijde <code>POST</code> s JSONem a hlavičkami <code>X-Jobi-Event</code> a <code>X-Jobi-Signature: sha256=…</code> (HMAC tajným klíčem). Nedoručené zkusíme znovu 3× – po 1, 5 a 30 minutách. Jen <code>https</code> a jen veřejné adresy. Tvar zpráv a ověření podpisu popisuje <a>dokumentace API</a>." code={(o) => <code>{o}</code>} a={(o) => <a href={`${VEREJNE_API}/docs`} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>{o}</a>} />
+                <Tr t="Na adresu přijde <code>POST</code> s JSONem a hlavičkami <code>X-Jobi-Event</code> a <code>X-Jobi-Signature: sha256=…</code> (HMAC tajným klíčem). Nedoručené zkusíme znovu 3× – po 1, 5 a 30 minutách. Jen <code>https</code> a jen veřejné adresy. Tvar zpráv a ověření podpisu popisuje <a>dokumentace API</a>." code={(o) => <code>{o}</code>} a={(o) => <a href={`${VEREJNE_API}/docs`} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-pismo, var(--accent))" }}>{o}</a>} />
               </p>
             </Advanced>
           </div>
@@ -262,7 +262,7 @@ export function ApiUpozorneni({ activeServiceId, webhook, log, onZmena }: {
                       {d.payload?.external_id ?? ""}{d.payload?.ticket_code ? ` → ${d.payload.ticket_code}` : ""}
                       {stav && d.udalost !== "ping" ? ` · ${stav}` : ""}
                     </span>
-                    <span style={{ marginLeft: "auto", fontWeight: 700, color: d.stav === "odeslano" ? "var(--accent)" : d.stav === "chyba" ? stylChyba : "var(--muted)" }}>
+                    <span style={{ marginLeft: "auto", fontWeight: 700, color: d.stav === "odeslano" ? "var(--accent-pismo, var(--accent))" : d.stav === "chyba" ? stylChyba : "var(--muted)" }}>
                       {trD(POPIS_STAVU_DORUCENI[d.stav])}
                       {d.http_status ? ` (${d.http_status})` : ""}
                       {d.pokusy > 1 ? ` · ${tr("{n}. pokus", { n: d.pokusy })}` : ""}

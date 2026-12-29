@@ -13,6 +13,8 @@ import { denMesicRok } from "../../i18n/format";
  * od zakázky odlišuje odznak „Reklamace“ a čárkovaný rámeček.
  */
 const CLAIM_ACCENT = "#0d9488";
+/** Táž tyrkysová jako písmo – odstín podle motivu (theme.css), ať jde přečíst i na tmavém. */
+const CLAIM_PISMO = "var(--reklamace-text)";
 
 type ClaimData = {
   id: string;
@@ -51,7 +53,7 @@ function formatCZ(dtIso: string): string {
 function ClaimBadge({ size = "normal", plna = false }: { size?: "small" | "normal"; plna?: boolean }) {
   const isSmall = size === "small";
   /* Na plné výplni by zelenomodrý odznak splynul; použije se písmo řádku. */
-  const barva = plna ? "currentColor" : CLAIM_ACCENT;
+  const barva = plna ? "currentColor" : CLAIM_PISMO;
   return (
     <span style={{
       fontSize: isSmall ? 8 : 9, fontWeight: 800, padding: isSmall ? "2px 5px" : "2px 6px", borderRadius: 4,
@@ -70,8 +72,8 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
   const stav = stylStavu(statusColor.startsWith("#") ? statusColor : undefined, zvyrazneni, isFinal);
   const plna = stav.plnaVyplne;
   /* Kód reklamace zelenomodře jen tam, kde je na světlém podkladu čitelný. */
-  const barvaKodu = plna ? "var(--text)" : CLAIM_ACCENT;
-  const ikona = plna ? "currentColor" : CLAIM_ACCENT;
+  const barvaKodu = plna ? "var(--text)" : CLAIM_PISMO;
+  const ikona = plna ? "currentColor" : CLAIM_PISMO;
   const ovladani = (
     /* marginLeft: auto drží dvojici u pravého okraje i tehdy, když se
        řádek na úzké obrazovce zalomí a zbylo na ni málo místa. */
@@ -205,7 +207,7 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
           {ovladani}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, fontWeight: 700, fontSize: 13, color: plna ? "var(--text)" : CLAIM_ACCENT, minWidth: 0, overflow: "hidden" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, fontWeight: 700, fontSize: 13, color: plna ? "var(--text)" : CLAIM_PISMO, minWidth: 0, overflow: "hidden" }}>
             <DeviceIcon size={12} color={ikona} />
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.device_label || "—"}</span>
           </div>

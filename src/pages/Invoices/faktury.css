@@ -55,9 +55,9 @@
 .fa-stav__pocet {
   margin-left: 5px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.75;
+  opacity: 0.9;
 }
-.fa-stav[aria-pressed="true"] .fa-stav__pocet { color: var(--accent); opacity: 1; }
+.fa-stav[aria-pressed="true"] .fa-stav__pocet { color: var(--accent-pismo, var(--accent)); opacity: 1; }
 .fa-stav--cervena .fa-stav__pocet { color: var(--danger-text); opacity: 1; }
 
 .fa-vyber {

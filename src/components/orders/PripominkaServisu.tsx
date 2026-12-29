@@ -333,7 +333,7 @@ export function PripominkaServisu({ serviceId, ticketId, telefon, email, custome
               />
               <div style={{ color: "var(--muted)", fontSize: 12 }}>{tr("Proměnné jako v automatizacích: {{customer_name}}, {{device_label}}, {{service_name}}, {{service_phone}}.")}</div>
             </div>
-            {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 12 }}>{chyba}</div>}
+            {chyba && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 12 }}>{chyba}</div>}
             <div style={{ display: "flex", gap: 8 }}>
               <Button variant="primary" disabled={ukladam || !!chyba} onClick={() => void uloz()}>{ukladam ? tr("Ukládám…") : tr("Uložit")}</Button>
               <Button variant="ghost" disabled={ukladam} onClick={() => setUpravuji(false)}>{tr("Zpět")}</Button>

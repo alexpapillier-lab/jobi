@@ -151,7 +151,7 @@ export function ImportCeniku({
             <input type="file" accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label={tr("Soubor CSV s ceníkem")} disabled={bezi} onChange={(e) => { const f = e.target.files?.[0]; if (f) void nactiSoubor(f); }} style={{ ...input, padding: "8px 10px", cursor: "pointer" }} />
           </label>
         )}
-        {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{chyba}</div>}
+        {chyba && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 13 }}>{chyba}</div>}
 
         {tabulka && !vysledek && (
           <>
@@ -182,10 +182,10 @@ export function ImportCeniku({
                 </tbody>
               </table>
             </div>
-            {!maZnackuAModel && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{tr("Určete, který sloupec je značka a který model.")}</div>}
+            {!maZnackuAModel && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 13 }}>{tr("Určete, který sloupec je značka a který model.")}</div>}
 
             {plan && plan.chyby.length > 0 && (
-              <div role="alert" style={{ fontSize: 12, color: "#dc2626", display: "grid", gap: 2 }}>
+              <div role="alert" style={{ fontSize: 12, color: "var(--danger-text)", display: "grid", gap: 2 }}>
                 <div style={{ fontWeight: 700 }}>{tr("Řádky s chybou se neimportují ({pocet}):", { pocet: plan.chyby.length })}</div>
                 {plan.chyby.slice(0, 10).map((c) => <div key={c.radek}>{tr("řádek {radek}: {zprava}", { radek: c.radek, zprava: c.zprava })}</div>)}
                 {plan.chyby.length > 10 && <div>{tr("… a dalších {pocet}", { pocet: plan.chyby.length - 10 })}</div>}
@@ -216,7 +216,7 @@ export function ImportCeniku({
               {trN(vysledek.znacek, "Založena", "Založeny", "Založeno")} <b>{vysledek.znacek}</b> {slovoZnacky(vysledek.znacek)}, <b>{vysledek.kategorii}</b> {slovoKategorie(vysledek.kategorii)}, <b>{vysledek.modelu}</b> {slovoModely(vysledek.modelu)} {tr("a")} <b>{vysledek.oprav}</b> {slovoOpravy(vysledek.oprav)}{vysledek.rozsireno > 0 ? trN(vysledek.rozsireno, ", {n} oprava rozšířena o další modely", ", {n} opravy rozšířeny o další modely", ", {n} oprav rozšířeno o další modely") : ""}.
             </div>
             {vysledek.chyby.length > 0 && (
-              <div role="alert" style={{ fontSize: 12, color: "#dc2626", display: "grid", gap: 2 }}>
+              <div role="alert" style={{ fontSize: 12, color: "var(--danger-text)", display: "grid", gap: 2 }}>
                 {vysledek.chyby.map((c, i) => <div key={i}>{c}</div>)}
               </div>
             )}

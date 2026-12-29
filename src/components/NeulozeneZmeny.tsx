@@ -95,7 +95,7 @@ export function NeulozeneZmeny() {
               <li key={p.poradi ?? p.klic} style={{ fontSize: 12, color: "var(--muted)" }}>
                 <span style={{ color: "var(--text)" }}>{p.popis}</span>
                 {p.zaseknuto && (
-                  <span style={{ color: "var(--danger, #dc2626)" }}>
+                  <span style={{ color: "var(--danger-text, #dc2626)" }}>
                     {" "}
                     {p.posledniChyba ? tr("· nedaří se uložit: {chyba}", { chyba: p.posledniChyba }) : tr("· nedaří se uložit")}
                   </span>
@@ -109,7 +109,7 @@ export function NeulozeneZmeny() {
                       setZahoditId(null);
                       zahodZmenu(p);
                     }}
-                    style={{ marginLeft: 6, padding: 0, border: "none", background: "none", color: "var(--danger, #dc2626)", textDecoration: "underline", cursor: "pointer", font: "inherit", fontSize: 12 }}
+                    style={{ marginLeft: 6, padding: 0, border: "none", background: "none", color: "var(--danger-text, #dc2626)", textDecoration: "underline", cursor: "pointer", font: "inherit", fontSize: 12 }}
                   >
                     {zahoditId === p.poradi ? tr("Opravdu zahodit?") : tr("Zahodit")}
                   </button>

@@ -7,6 +7,6 @@ export const velke: CSSProperties = { fontSize: 22, fontWeight: 900, color: "var
 export const th: CSSProperties = { padding: "8px 10px", borderBottom: border, fontWeight: 600, whiteSpace: "nowrap", textAlign: "left", color: "var(--muted)", fontSize: 12 };
 export const td: CSSProperties = { padding: "8px 10px", borderBottom: border, fontSize: 13, whiteSpace: "nowrap" };
 export const pole: CSSProperties = { padding: "8px 10px", borderRadius: 10, border, background: "var(--panel)", color: "var(--text)", fontSize: 13, fontFamily: "inherit" };
-export const odkaz: CSSProperties = { background: "transparent", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 12 };
+export const odkaz: CSSProperties = { background: "transparent", border: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 12 };
 export const tabulka: CSSProperties = { overflowX: "auto", border, borderRadius: 12, background: "var(--panel)" };
 export const upozorneni: CSSProperties = { padding: "6px 8px", borderRadius: 8, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.45)", lineHeight: 1.45 };

@@ -1,3 +1,4 @@
+import { pismoNaBarve } from "../../../lib/barvyStavu";
 import type { StatusMeta } from "../../../state/StatusesStore";
 import { Button } from "../../../components/ui";
 
@@ -30,7 +31,7 @@ export function StatusRow({ status: s, fallbackKey, border, onEdit, onDelete }: 
             borderRadius: 999,
             border,
             background: s.bg || "var(--panel)",
-            color: s.fg || "var(--text)",
+            color: pismoNaBarve(s.bg, s.fg),
             fontWeight: 900,
             fontSize: 12,
           }}
@@ -39,7 +40,7 @@ export function StatusRow({ status: s, fallbackKey, border, onEdit, onDelete }: 
         </div>
         {s.isFinal && <div style={{ fontSize: 11, fontWeight: 900, color: "var(--muted)" }}>FINAL</div>}
         {s.key === fallbackKey && (
-          <div style={{ fontSize: 11, fontWeight: 900, color: "var(--accent)" }}>FALLBACK</div>
+          <div style={{ fontSize: 11, fontWeight: 900, color: "var(--accent-pismo, var(--accent))" }}>FALLBACK</div>
         )}
       </div>
 

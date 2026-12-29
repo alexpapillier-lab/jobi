@@ -75,7 +75,7 @@ export function ChatPriloha({ priloha, moje }: { priloha: PrilohaChatu; moje: bo
     >
       <DocumentIcon size={16} />
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{priloha.name}</span>
-      <span style={{ opacity: 0.75, flex: "0 0 auto" }}>{chyba ? tr("nedostupné") : velikost(priloha.size)}</span>
+      <span style={{ opacity: 0.9, flex: "0 0 auto" }}>{chyba ? tr("nedostupné") : velikost(priloha.size)}</span>
     </a>
   );
 }

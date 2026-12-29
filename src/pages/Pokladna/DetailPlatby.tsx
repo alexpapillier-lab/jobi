@@ -29,7 +29,7 @@ function Nadpis({ children }: { children: ReactNode }) {
 
 const STAV_FAKTURY: Record<string, string> = { draft: "koncept", issued: "vystavená", sent: "odeslaná", paid: "zaplacená", overdue: "po splatnosti", cancelled: "stornovaná" };
 
-const odkaz = { border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" as const };
+const odkaz = { border: "none", background: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" as const };
 
 /**
  * Detail pohybu v pokladně po klepnutí na řádek historie: co, kdy, kdo,

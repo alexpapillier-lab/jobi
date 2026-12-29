@@ -178,7 +178,7 @@ export function StatistikyReportSection({ activeServiceId }: { activeServiceId: 
   if (nacitam) return <div style={{ color: "var(--muted)" }}>{tr("Načítám…")}</div>;
   if (chybaNacteni) {
     return (
-      <div style={{ color: "var(--danger, #dc2626)" }}>
+      <div style={{ color: "var(--danger-text, #dc2626)" }}>
         {tr("Nastavení reportu se nepodařilo načíst. Zkuste to za chvíli – měnit ho teď nejde, přepsali by se příjemci.")}
       </div>
     );
@@ -238,7 +238,7 @@ export function StatistikyReportSection({ activeServiceId }: { activeServiceId: 
         <div data-tour="report-prijemci" style={{ marginTop: "var(--space-4)" }}>
           <div style={{ fontWeight: 700, fontSize: "var(--text-sm)", marginBottom: 6 }}>{tr("Příjemci")}</div>
           {bezPrijemcu && (
-            <div role="alert" style={{ fontSize: "var(--text-sm)", color: "var(--danger, #dc2626)", marginBottom: 8 }}>
+            <div role="alert" style={{ fontSize: "var(--text-sm)", color: "var(--danger-text, #dc2626)", marginBottom: 8 }}>
               {tr("Report je zapnutý, ale nemá komu chodit – přidejte aspoň jednu adresu.")}
             </div>
           )}
@@ -309,11 +309,11 @@ export function StatistikyReportSection({ activeServiceId }: { activeServiceId: 
             <div style={{ display: "grid", gap: 4 }}>
               {odeslani.map((o) => (
                 <div key={o.id} style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline", fontSize: "var(--text-sm)", padding: "6px 0", borderTop: "1px solid var(--border)" }}>
-                  <span style={{ color: o.ok ? "var(--success, #16a34a)" : "var(--danger, #dc2626)", fontWeight: 700 }}>{o.ok ? "✓" : "✕"}</span>
+                  <span style={{ color: o.ok ? "var(--success-text, #16a34a)" : "var(--danger-text, #dc2626)", fontWeight: 700 }}>{o.ok ? "✓" : "✕"}</span>
                   <span style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>{datumCasText(new Date(o.sent_at), { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                   <span style={{ fontWeight: 600 }}>{obdobiReportuText(o.nazev_obdobi)}</span>
                   <span style={{ color: "var(--muted)" }}>{o.planovane ? tr("plánované") : tr("ručně")} · {o.prijemci.join(", ")}</span>
-                  {!o.ok && o.chyba && <span style={{ color: "var(--danger, #dc2626)" }}>{vetaServeru(o.chyba)}</span>}
+                  {!o.ok && o.chyba && <span style={{ color: "var(--danger-text, #dc2626)" }}>{vetaServeru(o.chyba)}</span>}
                 </div>
               ))}
             </div>

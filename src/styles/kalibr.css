@@ -86,7 +86,7 @@ html[data-ui="kalibr"][data-theme="dark"] {
   --panel: #161b21;
   --panel-2: #1b2128;
   --text: #e8edf2;
-  --muted: #9aa6b2;
+  --muted: #a8b3be;
   --border: #2a323b;
   --icon: #9aa6b2;
 
@@ -97,6 +97,8 @@ html[data-ui="kalibr"][data-theme="dark"] {
   --accent-fg: #101820;
   --accent: #4fc3f0;
   --accent-hover: #7ad4f5;
+  /* Písmo v barvě akcentu na podbarvené ploše (vybraná položka, štítek technika). */
+  --accent-citelny: var(--accent-hover);
   --accent-soft: rgba(46, 200, 255, 0.18);
   --brand: #2ec8ff;
   --brand-hover: #5fd4ff;
@@ -115,6 +117,10 @@ html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="green"]  { --accent: #
 html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="orange"] { --accent: #fb923c; --accent-hover: #fdba74; --accent-soft: rgba(251, 146, 60, 0.18); --brand: #fb923c; --brand-hover: #fdba74; --on-brand: #101820; }
 html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="purple"] { --accent: #b197fc; --accent-hover: #c9b8fd; --accent-soft: rgba(167, 139, 250, 0.2); --brand: #a78bfa; --brand-hover: #c4b5fd; --on-brand: #101820; }
 html[data-ui="kalibr"][data-theme="dark"][data-ui-accent="pink"]   { --accent: #f472b6; --accent-hover: #f9a8d4; --accent-soft: rgba(244, 114, 182, 0.18); --brand: #f472b6; --brand-hover: #f9a8d4; --on-brand: #101820; }
+
+/* Výchozí šedá nápověda v polích má na tmavém panelu jen 3,8 : 1. */
+html[data-ui="kalibr"][data-theme="dark"] input::placeholder,
+html[data-ui="kalibr"][data-theme="dark"] textarea::placeholder { color: var(--muted); opacity: 1; }
 
 /* ---------- Základ stránky ---------- */
 html[data-ui="kalibr"] body {

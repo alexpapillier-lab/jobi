@@ -202,7 +202,7 @@ export function ImportZakazek({
             </label>
           </div>
         )}
-        {chyba && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{chyba}</div>}
+        {chyba && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 13 }}>{chyba}</div>}
 
         {tabulka && !vysledek && (
           <>
@@ -233,7 +233,7 @@ export function ImportZakazek({
                 </tbody>
               </table>
             </div>
-            {!maKod && <div role="alert" style={{ color: "#dc2626", fontSize: 13 }}>{tr("Určete, který sloupec je číslo zakázky – podle něj se poznají duplicity.")}</div>}
+            {!maKod && <div role="alert" style={{ color: "var(--danger-text)", fontSize: 13 }}>{tr("Určete, který sloupec je číslo zakázky – podle něj se poznají duplicity.")}</div>}
 
             {priprava && priprava.stavyVeVstupu.length > 0 && (
               <div style={{ display: "grid", gap: 6 }}>
@@ -254,7 +254,7 @@ export function ImportZakazek({
             )}
 
             {priprava && priprava.chyby.length > 0 && (
-              <div role="alert" style={{ fontSize: 12, color: "#dc2626", display: "grid", gap: 2 }}>
+              <div role="alert" style={{ fontSize: 12, color: "var(--danger-text)", display: "grid", gap: 2 }}>
                 <div style={{ fontWeight: 700 }}>{tr("Řádky s chybou se neimportují ({pocet}):", { pocet: priprava.chyby.length })}</div>
                 {priprava.chyby.slice(0, 10).map((c) => <div key={c.radek}>{tr("řádek {radek}: {zprava}", { radek: c.radek, zprava: c.zprava })}</div>)}
                 {priprava.chyby.length > 10 && <div>{tr("… a dalších {pocet}", { pocet: priprava.chyby.length - 10 })}</div>}
@@ -290,7 +290,7 @@ export function ImportZakazek({
               {vysledek.historie ? <> {trN(vysledek.historie.zapsano, "Historie stavů: {n} změna", "Historie stavů: {n} změny", "Historie stavů: {n} změn")}{vysledek.historie.chyb > 0 ? trN(vysledek.historie.chyb, ", {n} se nezapsala", ", {n} se nezapsaly", ", {n} se nezapsalo") : ""}.</> : null}
             </div>
             {vysledek.chyby.length > 0 && (
-              <div style={{ fontSize: 12, color: "#dc2626", display: "grid", gap: 2 }}>
+              <div style={{ fontSize: 12, color: "var(--danger-text)", display: "grid", gap: 2 }}>
                 {vysledek.chyby.slice(0, 10).map((c) => <div key={c.kod}>{c.kod}: {c.zprava}</div>)}
               </div>
             )}

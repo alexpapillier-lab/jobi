@@ -122,6 +122,8 @@
   --warning-text: #9a3412;  /* i na barevném štítku přes 6:1 (#c2410c tam měla 4,0) */
   --success-text: #166534;  /* i na barevném štítku přes 6:1 (#15803d tam měla 4,2) */
   --info-text: #0369a1;     /* 5,54:1 */
+  --reklamace-text: #0f766e; /* tyrkysová reklamací jako písmo */
+  --reklamace-text-silny: #134e4a;
 
   /* Accent */
   --accent: #2563eb;
@@ -143,6 +145,8 @@
   --muted-puvodni: var(--muted);
   --border-puvodni: var(--border);
   --accent-puvodni: var(--accent);
+  --accent-citelny-puvodni: var(--accent-citelny, var(--accent));
+  --accent-pismo-puvodni: var(--accent-pismo, var(--accent));
   --accent-soft-puvodni: var(--accent-soft);
 
   /* Backdrop blur pro glassmorphism */
@@ -171,16 +175,18 @@
   --success-strong: #15803d;
   --info-strong: #075985;
 
-  --danger-text: #f87171;
-  --warning-text: #fb923c;
+  --danger-text: #fb9a9a;   /* i na červeně podbarveném řádku přes 4,5:1 */
+  --warning-text: #fdba74;
   --success-text: #4ade80;
   --info-text: #38bdf8;
+  --reklamace-text: #2dd4bf;
+  --reklamace-text-silny: var(--reklamace-text);
 
   --bg: linear-gradient(135deg, #0a0c10 0%, #141720 100%);
   --panel: rgba(30, 32, 40, 0.92);
   --panel-2: rgba(35, 38, 48, 0.88);
   --text: #f3f4f6;
-  --muted: #9ca3af;
+  --muted: #aab1bc;
   --border: rgba(243, 244, 246, 0.12);
   --icon: #9ca3af;
 
@@ -199,10 +205,12 @@
   color-scheme: dark;
 }
 
+/* Barevné tmavé motivy mají panely plnou barvou. Průsvitné (30–40 %) se na sobě
+   vrstvily, v detailu zakázky zesvětlaly a text na nich měl jen 2–3 : 1. */
 [data-theme="blue"] {
   --bg: linear-gradient(135deg, #0a1628 0%, #0f1e3a 100%);
-  --panel: rgba(14, 116, 184, 0.4);
-  --panel-2: rgba(14, 116, 184, 0.3);
+  --panel: #0f3358;
+  --panel-2: #0f3a62;
   --text: #e0f2fe;
   --muted: #7dd3fc;
   --border: rgba(14, 165, 233, 0.35);
@@ -224,8 +232,8 @@
 
 [data-theme="green"] {
   --bg: linear-gradient(135deg, #0a1f0e 0%, #0f2a14 100%);
-  --panel: rgba(34, 197, 94, 0.4);
-  --panel-2: rgba(34, 197, 94, 0.3);
+  --panel: #144f26;
+  --panel-2: #155c2c;
   --text: #dcfce7;
   --muted: #86efac;
   --border: rgba(34, 197, 94, 0.35);
@@ -247,8 +255,8 @@
 
 [data-theme="orange"] {
   --bg: linear-gradient(135deg, #2a1a0a 0%, #3a2410 100%);
-  --panel: rgba(249, 115, 22, 0.4);
-  --panel-2: rgba(249, 115, 22, 0.3);
+  --panel: #683711;
+  --panel-2: #773d12;
   --text: #fff7ed;
   --muted: #fed7aa;
   --border: rgba(249, 115, 22, 0.35);
@@ -270,8 +278,8 @@
 
 [data-theme="purple"] {
   --bg: linear-gradient(135deg, #1a0f2a 0%, #251438 100%);
-  --panel: rgba(139, 92, 246, 0.4);
-  --panel-2: rgba(139, 92, 246, 0.3);
+  --panel: #3d2566;
+  --panel-2: #462b75;
   --text: #faf5ff;
   --muted: #c4b5fd;
   --border: rgba(139, 92, 246, 0.35);
@@ -283,7 +291,7 @@
   --glow: 0 0 30px rgba(139, 92, 246, 0.5);
 
   --accent: #8b5cf6;
-  --accent-fg: #111827;
+  --accent-fg: #07030f;
   --accent-soft: rgba(139, 92, 246, 0.25);
   --accent-hover: #7c3aed;
   --accent-glow: rgba(139, 92, 246, 0.6);
@@ -293,8 +301,8 @@
 
 [data-theme="pink"] {
   --bg: linear-gradient(135deg, #2a0f1a 0%, #381420 100%);
-  --panel: rgba(236, 72, 153, 0.4);
-  --panel-2: rgba(236, 72, 153, 0.3);
+  --panel: #63203d;
+  --panel-2: #722547;
   --text: #fdf2f8;
   --muted: #f9a8d4;
   --border: rgba(236, 72, 153, 0.35);
@@ -399,7 +407,7 @@
   --glow: 0 0 25px rgba(139, 92, 246, 0.3);
 
   --accent: #8b5cf6;
-  --accent-fg: #111827;
+  --accent-fg: #07030f;
   --accent-soft: rgba(139, 92, 246, 0.2);
   --accent-hover: #7c3aed;
   --accent-glow: rgba(139, 92, 246, 0.4);
@@ -442,11 +450,18 @@
   --warning-text: #fed7aa;
   --success-text: #bbf7d0;
   --info-text: #bae6fd;
+  --reklamace-text: #99f6e4;
+  --reklamace-text-silny: var(--reklamace-text);
 }
 
 /* Text v barvě motivu na světle podbarvené ploše (vybraná položka menu, přepínač,
    filtr). Samotný --accent je na písmo moc bledý, proto tmavší – v tmavých
    motivech světlejší – odstín téže barvy. Kde není, platí --accent. */
+/* Totéž pro odkazy a text přímo na panelu. Jen v tmavých motivech: ve světlých
+   je samotný --accent čitelný dost, tam proměnná není a platí --accent. */
+:is([data-theme="dark"], [data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]) { --accent-pismo: var(--accent-citelny); }
+html:not([data-ui="kalibr"])[data-theme="light"] { --accent-citelny: #1d4ed8; }
+[data-theme="dark"] { --accent-citelny: #93c5fd; }
 [data-theme="paper-mint"] { --accent-citelny: #0f766e; }
 [data-theme="sand-ink"] { --accent-citelny: #92400e; }
 [data-theme="light-blue"] { --accent-citelny: #0369a1; }
@@ -460,17 +475,22 @@
 [data-theme="purple"] { --accent-citelny: #ddd6fe; }
 [data-theme="pink"] { --accent-citelny: #fbcfe8; }
 
+/* Výchozí šedá nápověda v polích se na tmavých a sytých motivech ztrácela. */
+html:is([data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+html:is([data-theme="dark"], [data-theme="synthwave"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+/* Ověření kódem má vždy bílou kartu i pole. */
+html[data-theme] [data-overeni-kodem] input[placeholder]::placeholder { color: #64748b; }
+
 /* Hlavní tlačítko nese bílý text; na těchto odstínech měl kontrast jen 2,6–3,2:1.
    Táž barva, o stupeň tmavší. (Nový vzhled má vlastní pravidlo.) */
-/* Výchozí šedá nápověda v polích se na tmavých a sytých motivech ztrácela. */
-html:is([data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--text); opacity: 0.72; }
-html:is([data-theme="dark"], [data-theme="synthwave"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--muted); opacity: 0.85; }
-
 html[data-theme="paper-mint"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #0d9488, #0f766e); }
 html[data-theme="sand-ink"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #b45309, #92400e); }
 html[data-theme$="green"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #15803d, #166534); }
 html[data-theme$="orange"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #c2410c, #9a3412); }
-html[data-theme="dark"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+html[data-theme="dark"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+html:is([data-theme="blue"], [data-theme="light-blue"]):not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #0369a1, #075985); }
+html[data-theme$="purple"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+html[data-theme$="pink"]:not([data-ui="kalibr"]) .ui-btn--primary { background: linear-gradient(135deg, #be185d, #9d174d); }
 
 /* Synthwave: tlačítka a panely = tenká neonová linie, ne velký glow */
 
@@ -686,6 +706,8 @@ html[data-theme="zl"] .ui-card {
   --warning-text: #ffc978;
   --success-text: #7dffc9;
   --info-text: #a9fbff;
+  --reklamace-text: #5eead4;
+  --reklamace-text-silny: var(--reklamace-text);
 
   /* Obloha: hvězdy, magentová záře u obzoru (64 % výšky), azurové záře po
      stranách a fialový přechod, který se u obzoru rozsvítí do růžova. */

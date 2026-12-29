@@ -351,7 +351,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 podtitulek={[r.deviceLabel, r.repairName].filter(Boolean).join(" · ")}
                 poznamka={r.kdykoliv ? tr("kdykoliv") : r.preferredAt ? casFmt(r.preferredAt) : undefined}
                 poznamkaTon="info"
-                vpravo={<span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>{maZakazku ? tr("Zakázka") : tr("Založit zakázku")}</span>}
+                vpravo={<span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--accent-pismo, var(--accent))", whiteSpace: "nowrap" }}>{maZakazku ? tr("Zakázka") : tr("Založit zakázku")}</span>}
                 title={maZakazku ? tr("Otevřít zakázku z rezervace") : tr("Založit zakázku s údaji z rezervace")}
               />
             );
@@ -378,7 +378,7 @@ export default function Dnes({ activeServiceId, onZalozitZakazku }: Props) {
                 podtitulek={[r.deviceLabel, r.repairName].filter(Boolean).join(" · ")}
                 poznamka={r.preferredAt && r.kdykoliv ? popisTerminu({ preferred_at: r.preferredAt, preferred_kdykoliv: true }) : r.preferredAt ? datumCasText(new Date(r.preferredAt), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : tr("bez termínu")}
                 poznamkaTon="info"
-                vpravo={<span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--accent)", whiteSpace: "nowrap" }}>{tr("Potvrdit")}</span>}
+                vpravo={<span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--accent-pismo, var(--accent))", whiteSpace: "nowrap" }}>{tr("Potvrdit")}</span>}
                 title={tr("Potvrdit rezervaci v Kalendáři")}
               />
             ))}
@@ -573,7 +573,7 @@ function LinkNastaveni({ sub, children }: { sub: string; children: ReactNode }) 
     <button
       type="button"
       onClick={() => otevriStranku("settings", sub)}
-      style={{ border: "none", background: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit" }}
+      style={{ border: "none", background: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit" }}
     >
       {children}
     </button>

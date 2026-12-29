@@ -100,11 +100,15 @@ describe("stylStavu", () => {
 });
 
 describe("promenneRadku", () => {
-  it("bez plné výplně nic nepřepisuje", () => {
-    expect(promenneRadku(stylStavu("#0E7C6B", "jemne"))).toEqual({});
+  it("bez podbarvení nic nepřepisuje", () => {
     expect(promenneRadku(stylStavu("#0E7C6B", "zadne"))).toEqual({});
-    // Ztlumený hotový stav není plná výplň – písmo zůstává z motivu.
-    expect(promenneRadku(stylStavu("#0E7C6B", "vyrazne", true))).toEqual({});
+  });
+
+  it("na jemném podbarvení jen zvýrazní tlumený text, písmo zůstává z motivu", () => {
+    // Ztlumený hotový stav není plná výplň.
+    for (const stav of [stylStavu("#0E7C6B", "jemne"), stylStavu("#0E7C6B", "vyrazne", true)]) {
+      expect(Object.keys(promenneRadku(stav))).toEqual(["--muted"]);
+    }
   });
 
   // Sdílené prvky karty berou barvu z proměnných, ne z rodiče. Bez přepisu

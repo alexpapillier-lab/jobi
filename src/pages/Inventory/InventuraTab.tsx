@@ -863,7 +863,7 @@ export function InventuraTab({
                           background: zvyraznenyId === p.id ? "var(--accent-soft)" : nespocitano && otevrena && !smazany ? "var(--warning-soft)" : undefined,
                           boxShadow: nespocitano && otevrena && !smazany ? "inset 3px 0 0 var(--warning)" : undefined,
                           transition: "background 0.3s",
-                          opacity: smazany ? 0.6 : 1,
+                          opacity: smazany ? 0.85 : 1,
                         }}
                       >
                         <td style={{ padding: "6px 8px", minWidth: 180 }}>
@@ -1089,7 +1089,7 @@ export function InventuraTab({
                     {branchName(i.branchId) ? ` · ${branchName(i.branchId)}` : ""} · {tr("zahájil {kdo} {kdy}", { kdo: jmeno(i.zahajil), kdy: formatDatum(i.zahajenoAt) })}
                   </div>
                 </div>
-                <span style={{ fontWeight: 800, color: "var(--accent)" }}>{tr("Pokračovat v počítání →")}</span>
+                <span style={{ fontWeight: 800, color: "var(--accent-pismo, var(--accent))" }}>{tr("Pokračovat v počítání →")}</span>
               </button>
             ))}
           </div>
