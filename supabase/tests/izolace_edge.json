@@ -189,6 +189,9 @@
     "sms-budik": {
       "poznamka": "volá jen databáze – bez tajemství z Vaultu 403, GET 405"
     },
+    "sms-fotka": {
+      "poznamka": "volá jen spárovaný iPhone se svým klíčem (jinak 401) a databáze s tajemstvím z Vaultu, GET 405"
+    },
     "sms-incoming": {
       "smi_2xx": "webhook Twilio: na GET vrací jen prázdné/statické TwiML; POST bez podpisu Twilio musí skončit 403 (v CI je nastavený testovací TWILIO_AUTH_TOKEN)"
     },

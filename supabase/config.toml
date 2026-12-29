@@ -446,6 +446,10 @@ verify_jwt = false
 [functions.sms-budik]
 verify_jwt = false
 
+# Fotky z příchozích MMS: iPhone se prokazuje klíčem z párování, úklid tajemstvím z Vaultu.
+[functions.sms-fotka]
+verify_jwt = false
+
 [functions.sms-send]
 verify_jwt = false
 
