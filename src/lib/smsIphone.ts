@@ -163,3 +163,28 @@ export function useCisloSms(serviceId: string | null | undefined, telefon?: stri
   }, [klic, serviceId, telefon, ticketId]);
   return stav?.klic === klic ? stav.data : null;
 }
+
+/** SMS po zmeškaném hovoru (migrace 20270304130000). */
+export type SmsHovory = {
+  zapnuto: boolean;
+  text: string;
+  od: string;
+  do: string;
+  vikend: boolean;
+  /** Uložený text tak, jak opravdu odejde (s názvem servisu a STOP). */
+  odejde: string;
+  /** Všechny spárované telefony vidí na hovory. */
+  telefon_vidi: boolean;
+  poslano: number;
+};
+
+export async function nactiSmsHovory(serviceId: string): Promise<SmsHovory> {
+  const { data, error } = await rpc("sms_hovory_nastaveni", { p_service_id: serviceId });
+  if (error || !data) throw new Error(error?.message ?? "");
+  return data as SmsHovory;
+}
+
+export async function ulozSmsHovory(serviceId: string, n: SmsHovory): Promise<void> {
+  const { error } = await rpc("sms_hovory_uloz", { p_service_id: serviceId, p_zapnuto: n.zapnuto, p_text: n.text, p_od: n.od, p_do: n.do, p_vikend: n.vikend });
+  if (error) throw new Error(error.message);
+}
