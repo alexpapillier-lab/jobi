@@ -6,6 +6,7 @@ import { showToast } from "../../components/Toast";
 import { duvodTelefonu, nactiBrany, nactiStavTelefonu, naposledySeOzval, odpojIphone, parovaniIphonuZapnute, udajeTelefonu, varovaniTelefonu, type StavBrany, type TelefonStav } from "../../lib/smsIphone";
 import { PruvodceIphonem, ZkusebniSms } from "./SmsIphonePruvodce";
 import { telefonCitelne } from "../../lib/smsPrehled";
+import { SmsVypadekMail } from "./SmsVypadekMail";
 import { tr, trD } from "../../i18n/preklad";
 
 /**
@@ -68,6 +69,7 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
           </section>
         ))}
       </div>
+      {brany.some((b) => b.sparovano) && <SmsVypadekMail serviceId={serviceId} />}
     </Card>
   );
 }

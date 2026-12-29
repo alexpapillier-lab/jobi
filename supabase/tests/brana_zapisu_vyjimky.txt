@@ -69,3 +69,4 @@ rezervace_potvrzeni         # počítadlo potvrzení rezervací – zapisuje jen
 odmeny_zamek                # snímek vyplacených odměn – jen triggery nad odmeny_vyplaty (ta bránu má)
 sms_brany                   # spárovaný iPhone – zapisují jen RPC sms_brana_* (zámek servisu ověřují samy), klienti bez práv
 sms_brana_fronta            # fronta SMS pro iPhone – zapisuje jen sms_brana_zarad (service_role) a telefon svým klíčem
+sms_brana_vypadky           # výpadky iPhonu – zapisuje jen hlídání z cronu (sms_vypadky_hlidej), klienti bez práv

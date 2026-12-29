@@ -190,6 +190,7 @@ jobs:
             supabase/functions/faktury-automaticky/index.ts \
             supabase/functions/sms-budik/index.ts \
             supabase/functions/sms-fotka/index.ts \
+            supabase/functions/sms-vypadek/index.ts \
             supabase/functions/_shared/fakturyAutomaticky.ts \
             supabase/functions/_shared/fakturaZeZakazky.ts \
             supabase/functions/api-tokens-manage/index.ts \

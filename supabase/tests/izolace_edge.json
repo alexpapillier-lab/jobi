@@ -189,6 +189,9 @@
     "sms-budik": {
       "poznamka": "volá jen databáze – bez tajemství z Vaultu 403, GET 405"
     },
+    "sms-vypadek": {
+      "poznamka": "volá jen databáze – bez tajemství z Vaultu 403, GET 405"
+    },
     "sms-fotka": {
       "poznamka": "volá jen spárovaný iPhone se svým klíčem (jinak 401) a databáze s tajemstvím z Vaultu, GET 405"
     },

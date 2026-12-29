@@ -4,6 +4,7 @@ import { clearOnSignOut } from "../lib/storageInvalidation";
 import { TrialBanner } from "../components/TrialBanner";
 import { OznameniZakaznikum } from "../components/OznameniZakaznikum";
 import { PortalUpozorneniServisu } from "../components/PortalUpozorneniServisu";
+import { VypadkyIphonu } from "../components/VypadkyIphonu";
 import { JobiDocsGuideModal } from "../components/JobiDocsGuideModal";
 import { useIsNarrow } from "../hooks/useIsNarrow";
 import { BottomNav } from "./BottomNav";
@@ -363,6 +364,8 @@ export function AppLayout({
         <OznameniZakaznikum prihlasen serviceId={activeServiceId ?? null} />
         {/* Zákazník v portálu schválil/zamítl nabídku nebo podepsal – bublina s odkazem na zakázku. */}
         <PortalUpozorneniServisu serviceId={activeServiceId ?? null} />
+        {/* iPhone pro SMS přestal fungovat nebo už zase funguje – záznam ve zvonku Oznámení. */}
+        {smsEnabled && <VypadkyIphonu serviceId={activeServiceId ?? null} />}
         {/* Aktivní pobočka na očích – na každé stránce, ne jen dole v liště. */}
         <BranchBar narrow={isNarrow} />
         <JobiDocsGuideModal open={showJobiDocsGuide} onClose={handleCloseJobiDocsGuide} />
