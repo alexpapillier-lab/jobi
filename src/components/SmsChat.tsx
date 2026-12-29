@@ -11,6 +11,9 @@ import { klicOdeslani, odeslaniPotvrzeno } from "../lib/idempotence";
 import { oznacKonverzaciPrectenou, chatJeVidet, maNeprectenePrichozi, registrujOtevrenyChat, type KlientPrecteni } from "../lib/smsPrecteni";
 import { poradiStavu, smiPrepsatStav } from "../../supabase/functions/_shared/smsDorucenky";
 import { SmsRychleOdpovedi } from "./SmsRychleOdpovedi";
+import { SmsNahrada } from "./SmsNahrada";
+import { useCisloJobi } from "../lib/smsNahrada";
+import { moznostNahrady } from "../../supabase/functions/_shared/smsNahrada";
 import { vlozitText } from "../lib/rychleOdpovedi";
 import { klicDne, nazevDne, stavSmsText } from "../lib/smsPrehled";
 import { odebirejZmeny } from "../lib/zivyOdber";
@@ -25,7 +28,7 @@ import { normalizeE164 } from "../../supabase/functions/_shared/sms";
 
 /** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
 const STRANKA_ZPRAV = 200;
-const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod";
+const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod, nahrazuje_id";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
 const rpcSms = (fn: string, args: Record<string, unknown>) => (getTypedSupabaseClient() as any)?.rpc(fn, args) as Promise<{ data: unknown; error: { message?: string } | null }> | undefined;
@@ -61,6 +64,8 @@ export type SmsMessage = {
   status?: string | null;
   /** Twilio ErrorCode u nedoručené zprávy. */
   chyba_kod?: string | null;
+  /** Neodeslaná zpráva, místo které obsluha poslala tuhle. */
+  nahrazuje_id?: string | null;
   pending?: boolean;
 };
 
@@ -321,6 +326,7 @@ export function SmsChat({
               read_at: (row.read_at as string) ?? null,
               status: row.status as string | null,
               chyba_kod: (row.chyba_kod as string | null) ?? null,
+              nahrazuje_id: (row.nahrazuje_id as string | null) ?? null,
               pending: false,
             }];
           });
@@ -472,6 +478,18 @@ export function SmsChat({
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight + 2, 120)}px`;
   }, [input]);
+
+  // Neodeslané SMS z iPhonu: náhrada je novější než původní, takže je vždy taky načtená.
+  const nahrazene = new Set(messages.map((m) => m.nahrazuje_id).filter(Boolean));
+  const cisloJobi = useCisloJobi(serviceId, active && messages.some((m) => m.direction === "outbound" && !nahrazene.has(m.id) && moznostNahrady(m.status, m.chyba_kod) !== null));
+  /** Náhrada se ukáže hned, i když realtime zrovna nejede. */
+  const poNahrazeni = async (idNove: string | null) => {
+    void nactiZbyva();
+    const client = getTypedSupabaseClient();
+    if (!client || !idNove) return;
+    const { data } = await client.from("sms_messages").select(SLOUPCE_ZPRAV).eq("id", idNove).eq("conversation_id", conversationId ?? "").maybeSingle();
+    if (data) setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, { ...data, direction: "outbound", pending: false }]));
+  };
 
   const prvniZprava = !messages.some((m) => m.direction === "outbound" && !m.pending);
   const moznost = moznostOdeslani(souhlasy, messages);
@@ -678,6 +696,21 @@ export function SmsChat({
           const sameSender = !novyDen && prev && prev.direction === msg.direction;
           const showTime = !sameSender || (prev && formatMessageTime(prev.sent_at) !== formatMessageTime(msg.sent_at));
           const isOut = msg.direction === "outbound";
+          const nahrazena = nahrazene.has(msg.id);
+          const moznostNahradit = isOut && !msg.pending && !nahrazena ? moznostNahrady(msg.status, msg.chyba_kod) : null;
+          const nahrada = moznostNahradit && (
+            <SmsNahrada
+              serviceId={serviceId}
+              zpravaId={msg.id}
+              moznost={moznostNahradit}
+              zIphonu={zIphonu}
+              cisloJobi={cisloJobi}
+              zJobi={rozborSms(msg.body, nazevServisu ?? "", false, { doplnky: smsNastaveni?.doplnky, ucel: "servisni" })}
+              zbyva={zbyva}
+              onStazeno={() => setMessages((p) => p.map((m) => (m.id === msg.id ? sloucitStav(m, "canceled", "iphone_stazeno") : m)))}
+              onNahrazeno={(id) => void poNahrazeni(id)}
+            />
+          );
           return (
             <div key={msg.id} style={{ display: "flex", flexDirection: "column", alignItems: isOut ? "flex-end" : "flex-start", marginTop: sameSender ? 4 : 12 }}>
               {novyDen && (
@@ -723,7 +756,16 @@ export function SmsChat({
               {msg.pending && msg.direction === "outbound" && (
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginRight: 2 }}>{tr("Odesílá se…")}</span>
               )}
-              {ukazatStav && stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" ? (
+              {msg.nahrazuje_id && (
+                <span data-testid="sms-je-nahrada" style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginRight: 2 }}>
+                  {tr("↻ Posláno místo dřívější zprávy")}
+                </span>
+              )}
+              {nahrazena ? (
+                <span data-testid="sms-nahrazena" style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginRight: 2 }}>
+                  {msg.chyba_kod === "iphone_nejiste" ? tr("Odeslání nepotvrzené, nahrazena novou zprávou") : tr("Neodešla, nahrazena novou zprávou")}
+                </span>
+              ) : ukazatStav && stav && (stav.druh === "nedoruceno" || stav.druh === "zruseno" ? (
                 <div
                   data-testid="sms-stav-nedoruceno"
                   role="status"
@@ -740,6 +782,7 @@ export function SmsChat({
                   }}
                 >
                   <strong>{stav.text}.</strong> {stav.vysvetleni}
+                  {nahrada}
                 </div>
               ) : (
                 <span
@@ -750,6 +793,7 @@ export function SmsChat({
                   {stav.druh === "doruceno" ? "✓ " : ""}{stav.text}
                 </span>
               ))}
+              {moznostNahradit === "fronta" && nahrada}
             </div>
           );
         })}
