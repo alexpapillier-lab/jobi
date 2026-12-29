@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HLASKA_IPHONE_NESPAROVANY, cisloProOdeslani, odesliSms, rozborSms, type SmsRpc } from "../../supabase/functions/_shared/sms";
-import { druhStavu, odkazParovani, telefonyProPobocku, type TelefonStav } from "./smsIphone";
+import { druhStavu, duvodTelefonu, naposledySeOzval, odkazParovani, telefonyProPobocku, udajeTelefonu, varovaniTelefonu, type TelefonStav, type ZdraviTelefonu } from "./smsIphone";
 import { popisStavuSms } from "../../supabase/functions/_shared/smsDorucenky";
 
 const zprava = { serviceId: "s", rezervaceId: "r", accountSid: "AC", authToken: "t", from: "+420601000091", to: "+420601000001", body: "Hotovo" };
@@ -87,5 +87,40 @@ describe("ikonka telefonu", () => {
     expect(telefonyProPobocku(vse, "praha").map((x) => x.branch_id)).toEqual(["praha"]);
     expect(telefonyProPobocku(vse, "plzen").map((x) => x.branch_id)).toEqual([null]);
     expect(telefonyProPobocku([t("brno")], "praha")).toEqual([]);
+  });
+});
+
+describe("kondice telefonu", () => {
+  const z = (x: Partial<ZdraviTelefonu> = {}): ZdraviTelefonu => ({ rezim: "server", baterie: 80, nabijeni: true, usporny: false, oznameni: true, zvuk_chyba: false, duvod: null, verze: "1.0 (4)", ...x });
+  it.each<[string, Partial<ZdraviTelefonu>, RegExp | null]>([
+    ["v pořádku", {}, null],
+    ["slabá baterie bez nabíječky", { baterie: 19, nabijeni: false }, /slabou baterii/],
+    ["slabá baterie na nabíječce", { baterie: 5 }, null],
+    ["20 % ještě stačí", { baterie: 20, nabijeni: false }, null],
+    ["nízká spotřeba při probouzení", { usporny: true }, /nízké spotřeby/],
+    ["nízká spotřeba se zvukem nevadí", { rezim: "zvuk", usporny: true }, null],
+    ["vypnutá oznámení při probouzení", { oznameni: false }, /oznámení/],
+    ["vypnutá oznámení se zvukem nevadí", { rezim: "zvuk", oznameni: false }, null],
+    ["zvuk nejde spustit", { rezim: "zvuk", zvuk_chyba: true }, /Zvuk na pozadí/],
+    ["neznámé údaje nejsou varování", { baterie: null, nabijeni: null, usporny: null, oznameni: null, zvuk_chyba: null }, null],
+  ])("%s", (_n, x, vzor) => {
+    const v = varovaniTelefonu(z(x));
+    expect(v).toHaveLength(vzor ? 1 : 0);
+    if (vzor) expect(v[0]).toMatch(vzor);
+  });
+  it("starší aplikace bez kondice nic netvrdí", () => {
+    expect(varovaniTelefonu(null)).toEqual([]);
+    expect(udajeTelefonu(undefined)).toEqual([]);
+    expect(duvodTelefonu(null)).toMatch(/^Zkontrolujte signál/);
+  });
+  it("ukáže jen to, co telefon nahlásil", () => {
+    expect(udajeTelefonu(z({ baterie: null, nabijeni: null, verze: null }))).toEqual(["Režim nízké spotřeby: vypnutý", "Když je telefon zamčený: Probuzení z Jobi", "Oznámení: povolená"]);
+    expect(duvodTelefonu(z({ duvod: "sim" }))).toBe("V telefonu není aktivní SIM karta.");
+  });
+  it("u spícího telefonu přizná, z kdy údaje jsou", () => {
+    const ted = Date.parse("2027-03-04T12:00:00Z");
+    expect(naposledySeOzval("2027-03-04T11:55:00Z", true, ted)).toBe("");
+    expect(naposledySeOzval("2027-03-04T08:00:00Z", true, ted)).toMatch(/^Naposledy se ozval/);
+    expect(naposledySeOzval("2027-03-04T11:55:00Z", false, ted)).toMatch(/^Naposledy se ozval/);
   });
 });

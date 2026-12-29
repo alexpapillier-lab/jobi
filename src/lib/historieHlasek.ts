@@ -22,9 +22,27 @@ export function pridejDoHistorie(s: Stav, z: ZaznamHlasky): Stav {
   return { polozky: [z, ...bez].slice(0, NEJVYS_V_HISTORII), neprectene: Math.min(NEJVYS_V_HISTORII, s.neprectene + (pribylo ? 1 : 0)) };
 }
 
+/**
+ * Čistý krok: záznamy jednoho zdroje (id začíná `predpona`) nahradí jejich
+ * aktuálním stavem. Nepřečtený je jen záznam, který tu ještě nebyl a není v `prectene`.
+ */
+export function nahradTrvale(s: Stav, predpona: string, zaznamy: readonly ZaznamHlasky[], prectene: ReadonlySet<string>): Stav {
+  const mel = new Set(s.polozky.map((p) => p.id));
+  const pribylo = zaznamy.filter((z) => !mel.has(z.id) && !prectene.has(z.id)).length;
+  const polozky = [...zaznamy, ...s.polozky.filter((p) => !p.id.startsWith(predpona))].sort((a, b) => b.kdy - a.kdy).slice(0, NEJVYS_V_HISTORII);
+  return { polozky, neprectene: Math.min(polozky.length, s.neprectene + pribylo) };
+}
+
+/** Vymazané záznamy se při dalším načtení nevrátí. */
+const vymazane = new Set<string>();
+export function zapisTrvaleHlasky(predpona: string, zaznamy: readonly ZaznamHlasky[], prectene: ReadonlySet<string>): void {
+  stav = nahradTrvale(stav, predpona, zaznamy.filter((z) => !vymazane.has(z.id)), prectene);
+  oznam();
+}
+
 export function zapisHlasku(z: ZaznamHlasky): void { stav = pridejDoHistorie(stav, z); oznam(); }
 export function oznacHlaskyPrectene(): void { if (stav.neprectene === 0) return; stav = { ...stav, neprectene: 0 }; oznam(); }
-export function vymazHistoriiHlasek(): void { stav = { polozky: [], neprectene: 0 }; oznam(); }
+export function vymazHistoriiHlasek(): void { for (const p of stav.polozky) vymazane.add(p.id); stav = { polozky: [], neprectene: 0 }; oznam(); }
 
 export function useHistorieHlasek(): Stav {
   return useSyncExternalStore((cb) => { posluchaci.add(cb); return () => posluchaci.delete(cb); }, () => stav, () => stav);

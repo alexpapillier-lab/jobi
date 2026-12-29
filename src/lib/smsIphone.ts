@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
+import { datumCasText } from "../i18n/format";
+import { tr } from "../i18n/preklad";
 
 /** SMS z vlastního čísla přes spárovaný iPhone (migrace 20270226100000). */
 export type StavBrany = {
@@ -32,23 +34,38 @@ export function parovaniIphonuZapnute(): boolean {
 
 // Funkce nejsou v generovaných typech, dokud se po migraci nepřegenerují.
 type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-const rpc = (fn: string, args: Record<string, unknown>) => {
+export const rpcSms = (fn: string, args: Record<string, unknown>) => {
   if (!supabase) return Promise.resolve({ data: null, error: { message: "Bez připojení" } }); // bez-prekladu: vývojářská pojistka
   return (supabase.rpc.bind(supabase) as unknown as Rpc)(fn, args);
 };
 
 /** Telefony servisu (i rozpracovaná párování); chyba se vyhodí, ať se nezamění za „nemá telefon“. */
 export async function nactiBrany(serviceId: string): Promise<StavBrany[]> {
-  const { data, error } = await rpc("sms_brany_prehled", { p_service_id: serviceId });
+  const { data, error } = await rpcSms("sms_brany_prehled", { p_service_id: serviceId });
   if (error) throw new Error(error.message);
   return (data as StavBrany[] | null) ?? [];
 }
 
 /** Stav telefonu pro ikonku v liště (vidí ho každý člen servisu). */
-export type TelefonStav = Pick<StavBrany, "branch_id" | "naposledy_at" | "pripraveno" | "online" | "ceka"> & { pobocka: string | null };
+export type TelefonStav = Pick<StavBrany, "branch_id" | "naposledy_at" | "pripraveno" | "online" | "ceka"> & { pobocka: string | null; zdravi?: ZdraviTelefonu | null };
+
+/**
+ * Kondice, kterou hlásí aplikace (migrace 20270304120000); null = údaj iOS nedal
+ * a celé `zdravi` chybí u starší verze aplikace. Platí k času `naposledy_at`.
+ */
+export type ZdraviTelefonu = {
+  rezim: "zvuk" | "server" | "otevrena";
+  baterie: number | null;
+  nabijeni: boolean | null;
+  usporny: boolean | null;
+  oznameni: boolean | null;
+  zvuk_chyba: boolean | null;
+  duvod: "vychozi" | "sim" | "vyber_sim" | "sluzba" | null;
+  verze: string | null;
+};
 
 export async function nactiStavTelefonu(serviceId: string): Promise<TelefonStav[]> {
-  const { data, error } = await rpc("sms_telefony_stav", { p_service_id: serviceId });
+  const { data, error } = await rpcSms("sms_telefony_stav", { p_service_id: serviceId });
   if (error) throw new Error(error.message);
   return Array.isArray(data) ? (data as TelefonStav[]) : [];
 }
@@ -59,6 +76,51 @@ export function druhStavu(t: Pick<TelefonStav, "online" | "pripraveno">): DruhSt
   return !t.online ? "probudit" : t.pripraveno ? "pripojeno" : "nemuze";
 }
 
+/** Telefon funguje, ale brzy nemusí. Stejná pravidla má aplikace (Zdravi.varovani). */
+export function varovaniTelefonu(z: ZdraviTelefonu | null | undefined): string[] {
+  if (!z) return [];
+  return [
+    z.baterie !== null && z.baterie < 20 && z.nabijeni === false && tr("Telefon má slabou baterii. Připojte ho k nabíječce."),
+    z.rezim === "server" && z.usporny && tr("Vypněte v iPhonu režim nízké spotřeby, jinak ho jobi nemusí probudit."),
+    z.rezim === "server" && z.oznameni === false && tr("Povolte v iPhonu oznámení pro Jobi SMS, jinak telefon neupozorní na čekající zprávu."),
+    z.rezim === "zvuk" && z.zvuk_chyba && tr("Zvuk na pozadí se nepodařilo spustit. Nechte aplikaci Jobi SMS otevřenou a telefon nezamykejte."),
+  ].filter((v): v is string => !!v);
+}
+
+/** Proč telefon nemůže posílat. Bez hlášeného důvodu obecná rada. */
+export function duvodTelefonu(z: ZdraviTelefonu | null | undefined): string {
+  switch (z?.duvod) {
+    case "vychozi": return tr("Jobi SMS není v iPhonu nastavená jako výchozí aplikace pro zprávy.");
+    case "sim": return tr("V telefonu není aktivní SIM karta.");
+    case "vyber_sim": return tr("V aplikaci Jobi SMS vyberte SIM kartu, ze které se má posílat.");
+    case "sluzba": return tr("iPhone hlásí, že SMS teď nejdou odeslat. Zkontrolujte signál a SIM kartu.");
+    default: return tr("Zkontrolujte signál, SIM kartu a že je Jobi SMS v iPhonu nastavená jako výchozí aplikace pro zprávy.");
+  }
+}
+
+/**
+ * Čas posledního ozvání. Spící telefon (probuzení ze serveru) je v pořádku, i když
+ * mlčí hodiny: bez času by jeho stará baterie vypadala jako dnešní.
+ */
+export function naposledySeOzval(naposledy: string | null, vPoradku: boolean, ted = Date.now()): string {
+  if (!naposledy || (vPoradku && ted - new Date(naposledy).getTime() < 10 * 60_000)) return "";
+  return tr("Naposledy se ozval {kdy}.", { kdy: datumCasText(new Date(naposledy), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) });
+}
+
+/** Údaje o telefonu po řádcích; co telefon nenahlásil, se vynechá. */
+export function udajeTelefonu(z: ZdraviTelefonu | null | undefined): string[] {
+  if (!z) return [];
+  const rezim = { zvuk: tr("Neslyšitelný zvuk"), server: tr("Probuzení z Jobi"), otevrena: tr("Jen otevřená aplikace") }[z.rezim];
+  return [
+    z.baterie !== null && tr("Baterie: asi {n} %", { n: z.baterie }),
+    z.nabijeni !== null && (z.nabijeni ? tr("Nabíječka: připojená") : tr("Nabíječka: odpojená")),
+    z.usporny !== null && (z.usporny ? tr("Režim nízké spotřeby: zapnutý") : tr("Režim nízké spotřeby: vypnutý")),
+    rezim && tr("Když je telefon zamčený: {rezim}", { rezim }),
+    z.oznameni !== null && (z.oznameni ? tr("Oznámení: povolená") : tr("Oznámení: vypnutá")),
+    z.verze && tr("Verze aplikace: {verze}", { verze: z.verze }),
+  ].filter((v): v is string => !!v);
+}
+
 /** Vybraná pobočka hlídá svůj telefon; bez vlastního posílá z telefonu celého servisu. */
 export function telefonyProPobocku(telefony: TelefonStav[], pobocka: string | null): TelefonStav[] {
   if (!pobocka) return telefony;
@@ -67,13 +129,13 @@ export function telefonyProPobocku(telefony: TelefonStav[], pobocka: string | nu
 }
 
 export async function zalozParovani(serviceId: string, cislo: string, branchId: string | null): Promise<string> {
-  const { data, error } = await rpc("sms_brana_zaloz", { p_service_id: serviceId, p_cislo: cislo, p_branch_id: branchId });
+  const { data, error } = await rpcSms("sms_brana_zaloz", { p_service_id: serviceId, p_cislo: cislo, p_branch_id: branchId });
   if (error) throw new Error(error.message);
   return String(data);
 }
 
 export async function odpojIphone(serviceId: string, branchId: string | null): Promise<void> {
-  const { error } = await rpc("sms_brana_odpoj", { p_service_id: serviceId, p_branch_id: branchId });
+  const { error } = await rpcSms("sms_brana_odpoj", { p_service_id: serviceId, p_branch_id: branchId });
   if (error) throw new Error(error.message);
 }
 
@@ -95,7 +157,7 @@ export function useCisloSms(serviceId: string | null | undefined, telefon?: stri
   useEffect(() => {
     if (!serviceId) return;
     let zruseno = false;
-    void rpc("sms_cislo_nahled", { p_service_id: serviceId, p_telefon: telefon || null, p_ticket_id: ticketId || null })
+    void rpcSms("sms_cislo_nahled", { p_service_id: serviceId, p_telefon: telefon || null, p_ticket_id: ticketId || null })
       .then(({ data, error }) => { if (!zruseno && !error && data) setStav({ klic, data: data as CisloNahled }); });
     return () => { zruseno = true; };
   }, [klic, serviceId, telefon, ticketId]);

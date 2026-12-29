@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Card, Field, Input } from "../../components/ui";
+import { Button, Card } from "../../components/ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useBranches } from "../../context/BranchContext";
 import { showToast } from "../../components/Toast";
-import { nactiBrany, odkazParovani, odpojIphone, parovaniIphonuZapnute, zalozParovani, type StavBrany } from "../../lib/smsIphone";
-import { qrDataUrl } from "../../../jobidocs/src/qr";
+import { duvodTelefonu, nactiBrany, nactiStavTelefonu, naposledySeOzval, odpojIphone, parovaniIphonuZapnute, udajeTelefonu, varovaniTelefonu, type StavBrany, type TelefonStav } from "../../lib/smsIphone";
+import { PruvodceIphonem, ZkusebniSms } from "./SmsIphonePruvodce";
 import { telefonCitelne } from "../../lib/smsPrehled";
-import { datumCasText } from "../../i18n/format";
+import { SmsVypadekMail } from "./SmsVypadekMail";
 import { tr, trD } from "../../i18n/preklad";
 
 /**
@@ -17,12 +17,15 @@ import { tr, trD } from "../../i18n/preklad";
 export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: string; onZmenaCisla: () => void }) {
   const { branches: pobocky } = useBranches();
   const [brany, setBrany] = useState<StavBrany[] | null>(null);
+  /** Kondice telefonů je jen navíc: její výpadek nesmí skrýt párování. */
+  const [telefony, setTelefony] = useState<TelefonStav[]>([]);
   const [paruje, setParuje] = useState(false);
   const [nabizet] = useState(parovaniIphonuZapnute);
   /** null = ještě nenačteno; první načtení není změna. */
   const predtim = useRef<string | null>(null);
 
   const nacti = useCallback(async () => {
+    void nactiStavTelefonu(serviceId).then(setTelefony, () => {});
     try {
       const b = await nactiBrany(serviceId);
       setBrany(b);
@@ -62,36 +65,20 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
         {mista.map((m) => (
           <section key={m.id ?? "servis"} aria-label={m.nazev ?? tr("Celý servis")} data-testid={`sms-iphone-${m.id ?? "servis"}`}>
             {m.nazev && <div style={{ fontWeight: 700, fontSize: "var(--text-sm)", color: "var(--text)", marginBottom: "var(--space-2)" }}>{m.nazev}</div>}
-            <TelefonPobocky serviceId={serviceId} branchId={m.id} stav={najdi(m.id)} obnov={nacti} onParuje={setParuje} />
+            <TelefonPobocky serviceId={serviceId} branchId={m.id} stav={najdi(m.id)} zdravi={telefony.find((t) => t.branch_id === m.id)?.zdravi} obnov={nacti} onParuje={setParuje} />
           </section>
         ))}
       </div>
+      {brany.some((b) => b.sparovano) && <SmsVypadekMail serviceId={serviceId} />}
     </Card>
   );
 }
 
-function TelefonPobocky({ serviceId, branchId, stav, obnov, onParuje }: { serviceId: string; branchId: string | null; stav: StavBrany | null; obnov: () => Promise<void>; onParuje: (ano: boolean) => void }) {
-  const [cislo, setCislo] = useState("");
-  const [kod, setKod] = useState<string | null>(null);
+function TelefonPobocky({ serviceId, branchId, stav, zdravi, obnov, onParuje }: { serviceId: string; branchId: string | null; stav: StavBrany | null; zdravi: TelefonStav["zdravi"]; obnov: () => Promise<void>; onParuje: (ano: boolean) => void }) {
   const [pracuji, setPracuji] = useState(false);
-  const [chyba, setChyba] = useState<string | null>(null);
   const [odpojit, setOdpojit] = useState(false);
   const sparovano = !!stav?.sparovano;
-  const zrusKod = useCallback(() => { setKod(null); onParuje(false); }, [onParuje]);
-  useEffect(() => { if (sparovano && kod) zrusKod(); }, [sparovano, kod, zrusKod]);
 
-  const sparuj = async () => {
-    setPracuji(true);
-    setChyba(null);
-    try {
-      setKod(await zalozParovani(serviceId, cislo, branchId));
-      onParuje(true);
-    } catch (e) {
-      setChyba(trD(e instanceof Error ? e.message : String(e)));
-    } finally {
-      setPracuji(false);
-    }
-  };
   const potvrdOdpojeni = async () => {
     setOdpojit(false);
     setPracuji(true);
@@ -107,22 +94,29 @@ function TelefonPobocky({ serviceId, branchId, stav, obnov, onParuje }: { servic
   };
 
   const vPoradku = sparovano && stav.online && stav.pripraveno;
+  const varovani = vPoradku ? varovaniTelefonu(zdravi) : [];
   return (
     <>
       {sparovano ? (
         <>
-          <div role="status" data-testid="sms-iphone-stav" style={{ padding: "var(--space-3)", borderRadius: "var(--radius-xs)", border: `1px solid ${vPoradku ? "var(--border)" : "var(--danger)"}`, background: "var(--panel-2)", fontSize: "var(--text-sm)", color: "var(--text)", lineHeight: 1.6 }}>
-            <strong style={{ color: vPoradku ? "var(--success)" : "var(--danger)" }}>
-              {vPoradku ? tr("Telefon je připravený") : stav.online ? tr("Telefon teď nemůže posílat SMS") : tr("Telefon se neozývá")}
+          <div role="status" data-testid="sms-iphone-stav" style={{ padding: "var(--space-3)", borderRadius: "var(--radius-xs)", border: `1px solid ${!vPoradku ? "var(--danger)" : varovani.length ? "var(--warning)" : "var(--border)"}`, background: "var(--panel-2)", fontSize: "var(--text-sm)", color: "var(--text)", lineHeight: 1.6 }}>
+            <strong style={{ color: !vPoradku ? "var(--danger)" : varovani.length ? "var(--warning-text)" : "var(--success)" }}>
+              {vPoradku ? varovani.length ? `⚠ ${tr("Telefon posílá, ale brzy nemusí")}` : tr("Telefon je připravený") : stav.online ? tr("Telefon teď nemůže posílat SMS") : tr("Telefon se neozývá")}
             </strong>
+            {varovani.map((v) => <div key={v}>{v}</div>)}
             <div>{telefonCitelne(stav.cislo)}{stav.zarizeni ? ` · ${stav.zarizeni}` : ""}</div>
             {!vPoradku && (
               <div>{stav.online
-                ? tr("Zkontrolujte signál, SIM kartu a že je Jobi SMS v iPhonu nastavená jako výchozí aplikace pro zprávy.")
+                ? duvodTelefonu(zdravi)
                 : tr("Otevřete v něm aplikaci Jobi SMS a nechte ji puštěnou na nabíječce.")}
-                {stav.naposledy_at ? ` ${tr("Naposledy se ozval {kdy}.", { kdy: datumCasText(new Date(stav.naposledy_at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) })}` : ""}</div>
+              </div>
             )}
+            {naposledySeOzval(stav.naposledy_at, vPoradku) && <div>{naposledySeOzval(stav.naposledy_at, vPoradku)}</div>}
+            {udajeTelefonu(zdravi).map((u) => <div key={u} style={{ color: "var(--muted)" }}>{u}</div>)}
             {stav.ceka > 0 && <div>{tr("Čeká na odeslání: {n}", { n: stav.ceka })}</div>}
+          </div>
+          <div style={{ marginTop: "var(--space-3)" }}>
+            <ZkusebniSms serviceId={serviceId} branchId={branchId} stav={stav} onParuje={onParuje} />
           </div>
           <div style={{ marginTop: "var(--space-3)" }}>
             <Button variant="ghost" disabled={pracuji} onClick={() => setOdpojit(true)}>{tr("Odpojit telefon")}</Button>
@@ -137,25 +131,8 @@ function TelefonPobocky({ serviceId, branchId, stav, obnov, onParuje }: { servic
             onConfirm={() => void potvrdOdpojeni()}
           />
         </>
-      ) : kod ? (
-        <div data-testid="sms-iphone-kod">
-          <div style={{ fontSize: "var(--text-sm)", color: "var(--text)" }}>{tr("V aplikaci Jobi SMS v iPhonu klepněte na Naskenovat QR kód. Platí 15 minut.")}</div>
-          {/* Bílý okraj patří ke kódu – bez něj ho foťák v tmavém vzhledu nepřečte. */}
-          <img src={qrDataUrl(odkazParovani(kod), 200)} alt={tr("QR kód pro spárování telefonu")} style={{ display: "block", width: 200, height: 200, padding: 16, background: "#fff", borderRadius: "var(--radius-xs)", border: "1px solid var(--border)", margin: "var(--space-3) 0", imageRendering: "pixelated" }} />
-          <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", marginBottom: "var(--space-3)" }}>
-            {tr("Nejde naskenovat? Opište kód:")} <strong style={{ color: "var(--text)", letterSpacing: 1, whiteSpace: "nowrap" }}>{kod}</strong>
-          </div>
-          <Button variant="ghost" onClick={zrusKod}>{tr("Zrušit")}</Button>
-        </div>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); void sparuj(); }} style={{ display: "grid", gap: "var(--space-3)", maxWidth: 360 }}>
-          <Field label={tr("Číslo SIM karty v iPhonu")} hint={tr("Vyhraďte na to samostatný telefon: aplikace Jobi SMS v něm nahradí Zprávy.")} error={chyba}>
-            {({ id, describedBy, invalid }) => (
-              <Input id={id} aria-describedby={describedBy} invalid={invalid} type="tel" value={cislo} placeholder="+420 601 000 000" onChange={(e) => { setCislo(e.target.value); setChyba(null); }} />
-            )}
-          </Field>
-          <div><Button type="submit" variant="primary" disabled={pracuji || cislo.trim().length < 9}>{tr("Spárovat telefon")}</Button></div>
-        </form>
+        <PruvodceIphonem serviceId={serviceId} branchId={branchId} stav={stav} obnov={obnov} onParuje={onParuje} />
       )}
     </>
   );

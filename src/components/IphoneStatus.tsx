@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useBranches } from "../context/BranchContext";
-import { druhStavu, nactiStavTelefonu, telefonyProPobocku, type TelefonStav } from "../lib/smsIphone";
-import { datumCasText } from "../i18n/format";
+import { druhStavu, duvodTelefonu, nactiStavTelefonu, naposledySeOzval, telefonyProPobocku, udajeTelefonu, varovaniTelefonu, type TelefonStav } from "../lib/smsIphone";
 import { tr } from "../i18n/preklad";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -9,16 +8,17 @@ const INTERVAL_MS = 30_000;
 
 function popis(t: TelefonStav): string {
   const druh = druhStavu(t);
+  const varovani = varovaniTelefonu(t.zdravi);
   const casti = [
     druh === "pripojeno"
-      ? tr("Telefon je připravený")
+      ? varovani.length ? `${tr("Telefon posílá, ale brzy nemusí")}. ${varovani.join(" ")}` : tr("Telefon je připravený")
       : druh === "nemuze"
-        ? `${tr("Telefon teď nemůže posílat SMS")}. ${tr("Zkontrolujte signál, SIM kartu a že je Jobi SMS v iPhonu nastavená jako výchozí aplikace pro zprávy.")}`
+        ? `${tr("Telefon teď nemůže posílat SMS")}. ${duvodTelefonu(t.zdravi)}`
         : `${tr("Telefon se neozývá")}. ${tr("Otevřete v něm aplikaci Jobi SMS a nechte ji puštěnou na nabíječce.")}`,
-    druh !== "pripojeno" && t.naposledy_at ? tr("Naposledy se ozval {kdy}.", { kdy: datumCasText(new Date(t.naposledy_at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) }) : "",
+    naposledySeOzval(t.naposledy_at, druh === "pripojeno"),
     t.ceka > 0 ? tr("Čeká na odeslání: {n}", { n: t.ceka }) : "",
   ].filter(Boolean).join(" ");
-  return t.pobocka ? `${t.pobocka}: ${casti}` : casti;
+  return [t.pobocka ? `${t.pobocka}: ${casti}` : casti, ...udajeTelefonu(t.zdravi)].join("\n");
 }
 
 /**
@@ -63,19 +63,20 @@ export function IphoneStatus({ serviceId, compact = false }: { serviceId: string
   if (!telefony.length) return null;
 
   const spatne = telefony.filter((t) => druhStavu(t) !== "pripojeno");
-  const vPoradku = spatne.length === 0;
-  const text = vPoradku
+  const stavIkony = spatne.length ? "problem" : telefony.some((t) => varovaniTelefonu(t.zdravi).length) ? "pozor" : "pripojeno";
+  const text = stavIkony === "pripojeno"
     ? tr("iPhone připojen")
+    : stavIkony === "pozor" ? tr("Zkontrolujte iPhone")
     : spatne.some((t) => druhStavu(t) === "probudit") ? tr("Probudit iPhone") : tr("iPhone neposílá SMS");
   const podrobnosti = telefony.map(popis).join("\n\n");
-  const barva = vPoradku ? "var(--success)" : "var(--danger)";
+  const barva = { pripojeno: "var(--success)", pozor: "var(--warning)", problem: "var(--danger)" }[stavIkony];
 
   return (
     <>
       <button
         type="button"
         data-testid="iphone-stav"
-        data-stav={vPoradku ? "pripojeno" : "problem"}
+        data-stav={stavIkony}
         aria-label={`${tr("SMS přes iPhone")}: ${text}`}
         title={podrobnosti}
         onClick={() => setOtevreno(true)}
@@ -85,13 +86,13 @@ export function IphoneStatus({ serviceId, compact = false }: { serviceId: string
           padding: compact ? "8px 4px" : "6px 10px", borderRadius: compact ? 12 : 8,
           border: `1px solid color-mix(in srgb, ${barva} 35%, transparent)`,
           background: `color-mix(in srgb, ${barva} 13%, transparent)`,
-          color: barva, fontFamily: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer",
+          color: stavIkony === "pozor" ? "var(--warning-text)" : barva, fontFamily: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer",
         }}
       >
         <svg aria-hidden width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
           <rect x="6" y="2" width="12" height="20" rx="2.5" />
-          {/* Tvar se liší i bez barvy: fajfka × vykřičník. */}
-          <path d={vPoradku ? "M9.5 12l2 2 3-4" : "M12 7.5v5M12 16.5h.01"} />
+          {/* Tvar se liší i bez barvy: fajfka × trojúhelník × vykřičník. */}
+          <path d={{ pripojeno: "M9.5 12l2 2 3-4", pozor: "M12 8.5l3 6H9z", problem: "M12 7.5v5M12 16.5h.01" }[stavIkony]} />
         </svg>
         {!compact && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{text}</span>}
       </button>
