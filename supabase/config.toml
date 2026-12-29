@@ -446,6 +446,10 @@ verify_jwt = false
 [functions.sms-budik]
 verify_jwt = false
 
+# E-maily o výpadku iPhonu pro SMS: volá ji jen databáze s tajemstvím z Vaultu.
+[functions.sms-vypadek]
+verify_jwt = false
+
 [functions.sms-send]
 verify_jwt = false
 
