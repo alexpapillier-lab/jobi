@@ -18,6 +18,7 @@ import {
   inicialy,
   jmenoRadku,
   nactiSmsPrehled,
+  jeHovor,
   nahledZpravy,
   posledniNedorucena,
   telefonCitelne,
@@ -27,7 +28,7 @@ import {
 } from "../lib/smsPrehled";
 import "./SmsChats/smsChaty.css";
 import { Znak } from "../components/Znak";
-import { ArchiveIcon, ChatIcon, CheckIcon, DocumentIcon, MailIcon, SearchIcon, UndoIcon, UserIcon } from "../components/icons";
+import { ArchiveIcon, ChatIcon, CheckIcon, DocumentIcon, MailIcon, PhoneIcon, SearchIcon, UndoIcon, UserIcon } from "../components/icons";
 import { NovaSms } from "./SmsChats/NovaSms";
 import { tr, trN } from "../i18n/preklad";
 
@@ -377,7 +378,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                           <span className="sms-radek__cas">{casVSeznamu(r.posledni_at ?? r.updated_at)}</span>
                         </span>
                         <span className="sms-radek__text">
-                          <span className="sms-radek__nahled">{nahledZpravy(r) || telefonKratce(r.customer_phone)}</span>
+                          <span className="sms-radek__nahled">{jeHovor({ druh: r.posledni_druh }) && <span aria-hidden="true" style={{ color: "var(--danger)", marginRight: 5, verticalAlign: "-1px", display: "inline-block" }}><PhoneIcon size={12} /></span>}{nahledZpravy(r) || telefonKratce(r.customer_phone)}</span>
                           {r.neprectene > 0 && (
                             <span className="sms-odznak" aria-label={tr("Nepřečteno: {pocet}", { pocet: r.neprectene })}>{r.neprectene > 99 ? "99+" : r.neprectene}</span>
                           )}
