@@ -446,8 +446,175 @@ verify_jwt = false
 [functions.sms-budik]
 verify_jwt = false
 
+# Fotky z příchozích MMS: iPhone se prokazuje klíčem z párování, úklid tajemstvím z Vaultu.
 [functions.sms-fotka]
 verify_jwt = false
 
 # E-maily o výpadku iPhonu pro SMS: volá ji jen databáze s tajemstvím z Vaultu.
 [functions.sms-vypadek]
+verify_jwt = false
+
+[functions.sms-send]
+verify_jwt = false
+
+# Veřejné API – čte se z cizích webů bez přihlášení. Token v JavaScriptu
+# na stránce stejně není tajemství a rozbíjel by cachování na CDN.
+# Viz docs/ZADANI_API.md, kapitola „Čtení bez tokenu“.
+[functions.public-catalog]
+verify_jwt = false
+
+[functions.public-inventory]
+verify_jwt = false
+
+# Zápis přes veřejné API – ověřuje se vlastním tokenem (Bearer jobi_…),
+# ne přihlášením do aplikace, takže JWT kontrola by ho jen odmítla.
+[functions.api-write]
+verify_jwt = false
+
+# Objednávky z webu servisu: ověřuje se tokenem API (Bearer jobi_…, scope
+# orders), ne přihlášením do aplikace. Viz docs/API_OBJEDNAVKY.md.
+[functions.api-orders]
+verify_jwt = false
+
+# API na faktury (/v1/invoices): ověřuje token jobi_… sám, JWT Supabase nemá.
+[functions.api-invoices]
+verify_jwt = false
+
+# Odesílání webhooků objednávek: volá ho pg_cron (tajemství z Vaultu v těle)
+# i aplikace s tokenem člena (zkušební webhook, „pošli hned“) – identitu
+# ověřuje sama uvnitř.
+[functions.api-webhooks]
+verify_jwt = false
+
+# Vložitelný formulář objednávky opravy – veřejný jako rezervace, chrání ho
+# limit na adresu a servis.
+[functions.public-order-form]
+verify_jwt = false
+
+[functions.public-site]
+verify_jwt = false
+
+[functions.public-embed]
+verify_jwt = false
+
+[functions.public-webhook-ping]
+verify_jwt = false
+
+[functions.public-docs]
+verify_jwt = false
+
+# Volají je zvenčí bez přihlášení Jobi: zákaznický portál (token v URL),
+# Twilio webhooky a cron pro automatizace. Bez tohohle by je brána odmítla
+# hned po nasazení bez --no-verify-jwt – identitu si ověřují samy uvnitř.
+[functions.portal-ticket]
+verify_jwt = false
+
+[functions.sms-incoming]
+verify_jwt = false
+
+[functions.sms-voice]
+verify_jwt = false
+
+# Doručenky SMS (Twilio StatusCallback) – podpis X-Twilio-Signature ověřuje funkce.
+[functions.sms-status]
+verify_jwt = false
+
+[functions.automations-run]
+verify_jwt = false
+
+# Automatická faktura: pg_cron volá bez JWT (tajemství v těle), aplikace s JWT – ověřuje si ho funkce sama.
+[functions.faktury-automaticky]
+verify_jwt = false
+
+# Stripe volá webhook bez přihlášení Jobi; identitu ověřuje podpis v hlavičce.
+[functions.billing-webhook]
+verify_jwt = false
+
+# Hlídač provozu volá pg_cron, který JWT nemá – dovnitř se dostane jen se
+# sdíleným tajemstvím z Vaultu (nebo tokenem root ownera při ruční zkoušce).
+[functions.alerts-check]
+verify_jwt = false
+
+# Report statistik e-mailem: volá ho pg_cron (tajemství z Vaultu) i aplikace
+# (token majitele/správce, ověřuje se uvnitř). Písma pro PDF s českými znaky
+# se přibalují jako statické soubory – vestavěná Helvetica diakritiku neumí.
+[functions.statistics-report-send]
+verify_jwt = false
+static_files = ["functions/statistics-report-send/LiberationSans-Regular.ttf", "functions/statistics-report-send/LiberationSans-Bold.ttf"]
+
+# Připomínka plateb servisů: volá ji pg_cron bez uživatelského JWT (tajemství v těle).
+[functions.platby-pripominka]
+verify_jwt = false
+
+# GDPR anonymizace starých zákazníků: volá ji pg_cron (tajemství z Vaultu
+# v těle) i aplikace s tokenem správce – identitu ověřuje sama uvnitř.
+[functions.gdpr-anonymizace]
+verify_jwt = false
+
+[functions.eet]
+# EET 2.0: volá ji i pg_cron (eet_tick) s tajemstvím z Vaultu, bez JWT; uživatele ověřuje funkce sama.
+verify_jwt = false
+
+[functions.zasilka-dpd]
+# Volá ji i pg_cron (preprava_dpd_tick) s tajemstvím z Vaultu, bez JWT; uživatele ověřuje funkce sama.
+verify_jwt = false
+
+[functions.zasilka-ppl]
+# Volá ji i pg_cron (preprava_ppl_tick) s tajemstvím z Vaultu, bez JWT; uživatele ověřuje funkce sama.
+verify_jwt = false
+
+[functions.kontakty]
+# Telefony (CardDAV přes Worker api.appjobi.com) se přihlašují jménem a heslem z Jobi, ne JWT.
+verify_jwt = false
+
+# Konzultační formulář na appjobi.com – návštěvník webu nemá přihlášení.
+# Pouští jen původ https://appjobi.com, chrání ho skryté pole a limit na
+# otisk IP i celkový denní (rate_hits). Viz supabase/functions/kontakt-web.
+[functions.kontakt-web]
+verify_jwt = false
+
+# Automatická fakturace: odeslání fronty faktur a upomínek. Volá ji pg_cron bez uživatelského JWT (tajemství v těle).
+[functions.jobi-fakturace-automat]
+verify_jwt = false
+
+# Odhlášení z marketingových e-mailů (připomínky servisu, E5): zákazník nemá
+# přihlášení, chrání to jednorázový token připomínky. Stránka je na appjobi.com/odhlaseni.
+[functions.email-odhlaseni]
+verify_jwt = false
+
+# Shoda s produkcí (8. 12. 2026): tyhle funkce běží na produkci s verify_jwt
+# = false, ale v config.toml chyběly – nasazení z větve by jim ověřování JWT
+# zapnulo. public-booking volají weby zákazníků bez klíče (Worker
+# api.appjobi.com/v1/booking); ostatní si přihlášení ověřují samy v kódu.
+[functions.public-booking]
+verify_jwt = false
+
+[functions.invite-delete]
+verify_jwt = false
+
+[functions.invite-info]
+verify_jwt = false
+
+[functions.invoice-send-email]
+verify_jwt = false
+
+[functions.statuses-init-defaults]
+verify_jwt = false
+
+[functions.team-invite-list]
+verify_jwt = false
+
+# Oznámení zákazníkovi o potvrzení / přesunu / zrušení rezervace. Přihlášení
+# a členství si funkce ověřuje sama (jako sms-send, invoice-send-email).
+[functions.rezervace-oznameni]
+verify_jwt = false
+
+# Změna / zrušení rezervace zákazníkem přes odkaz z e-mailu (appjobi.com/rezervace).
+# Oprávnění = token v adrese, jako u email-odhlaseni.
+[functions.rezervace-zakaznik]
+verify_jwt = false
+
+# Připomínka rezervace den předem – volá jen pg_cron se sdíleným tajemstvím
+# z Vaultu (rezervace_pripominka_tick), jako zasilka-dpd nebo platby-pripominka.
+[functions.rezervace-pripominka]
+verify_jwt = false

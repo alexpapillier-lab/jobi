@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { pripojBackend, vytvorData } from "./mock/backend";
 
 /** Nastavení → SMS: spárování iPhonu, přes který servis posílá SMS z vlastního čísla. */
@@ -11,9 +11,9 @@ async function otevri(page: Page, adresa: string, stav: () => unknown, uprav?: (
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
     if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
     const fn = new URL(r.request().url()).pathname.split("/").pop()!;
-    const cteni = fn === "sms_brany_prehled" || fn === "sms_telefony_stav";
+    const cteni = fn === "sms_brany_prehled" || fn === "sms_telefony_stav" || fn === "sms_brana_zkouska_stav";
     if (!cteni) volani.push(`${fn} ${JSON.stringify(r.request().postDataJSON())}`);
-    const telo = cteni ? [stav()].flat().filter(Boolean) : fn === "sms_brana_zaloz" ? "ABCDE-FGH23" : null;
+    const telo = fn === "sms_brana_zkouska_stav" ? null : cteni ? [stav()].flat().filter(Boolean) : fn === "sms_brana_zaloz" ? "ABCDE-FGH23" : null;
     return r.fulfill({ status: 200, headers: cors, body: JSON.stringify(telo) });
   });
   await page.goto(adresa);
@@ -26,6 +26,15 @@ async function otevri(page: Page, adresa: string, stav: () => unknown, uprav?: (
 }
 const telefon = (z: Record<string, unknown> = {}) => ({ branch_id: null, cislo: "+420601000091", sparovano: true, zarizeni: "iPhone", naposledy_at: new Date().toISOString(), pripraveno: true, online: true, ceka: 0, ...z });
 
+/** Průvodce až ke QR kódu (kroky samotné hlídá mock-iphone-pruvodce). */
+async function keKodu(k: Locator, cislo: string) {
+  await k.getByRole("button", { name: "Zapojit iPhone" }).click();
+  await k.getByRole("button", { name: "Všechno mám" }).click();
+  await k.getByRole("button", { name: "Aplikace je nainstalovaná" }).click();
+  await k.getByLabel("Číslo SIM karty v iPhonu").fill(cislo);
+  await k.getByRole("button", { name: "Zobrazit QR kód" }).click();
+}
+
 test("bez zapnutí zkoušky se párování nenabízí", async ({ page }) => {
   await otevri(page, "/", () => null);
   await expect(page.getByTestId("sms-doplnky")).toBeVisible();
@@ -36,8 +45,7 @@ test("spárování ukáže kód, potom stav, a telefon jde odpojit", async ({ pa
   let stav: unknown = null;
   const volani = await otevri(page, "/?iphone-sms=1", () => stav);
   const karta = page.getByTestId("sms-iphone");
-  await karta.getByLabel("Číslo SIM karty v iPhonu").fill("601 000 091");
-  await karta.getByRole("button", { name: "Spárovat telefon" }).click();
+  await keKodu(karta, "601 000 091");
   await expect(karta.getByText("ABCDE-FGH23")).toBeVisible();
   await expect(karta.getByRole("img", { name: "QR kód pro spárování telefonu" })).toHaveAttribute("src", /^data:image\//);
   stav = telefon();
@@ -65,8 +73,7 @@ test("servis s pobočkami páruje telefon u každé zvlášť", async ({ page })
   await expect(brno.getByText("Brno")).toBeVisible();
   await expect(brno.getByText("Telefon je připravený")).toBeVisible();
   const praha = page.getByTestId("sms-iphone").locator("section").filter({ hasText: "Hlavní pobočka" });
-  await praha.getByLabel("Číslo SIM karty v iPhonu").fill("601 000 092");
-  await praha.getByRole("button", { name: "Spárovat telefon" }).click();
+  await keKodu(praha, "601 000 092");
   await expect(praha.getByText("ABCDE-FGH23")).toBeVisible();
   expect(volani[0]).toMatch(/^sms_brana_zaloz .*"p_branch_id":"(?!b2b2)[0-9a-f-]{36}"/);
 });

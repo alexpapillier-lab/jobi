@@ -7,8 +7,8 @@ set -u
 : "${PSQL:?Nastav PSQL na příkaz psql k lokální testovací DB}"
 q() { PGOPTIONS='--client-min-messages=warning -c request.jwt.claim.role=service_role' $PSQL -qAtX -v ON_ERROR_STOP=1 -c "$1"; }
 N=30
-S=5c000000-0000-0000-0000-000000000001
-U=5c000000-0000-0000-0000-0000000000a1
+S=5e000000-0000-0000-0000-000000000001
+U=5e000000-0000-0000-0000-0000000000a1
 KLIC=$(printf 'k%.0s' $(seq 1 64))
 TMP=$(mktemp -d)
 chyba=0
@@ -34,12 +34,12 @@ q "insert into auth.users (id, email) values ('$U', 'soubeh-zachrana@example.com
    insert into public.sms_brany (service_id, cislo, token_otisk) values ('$S', '+420601000072', public._sms_brana_otisk('$KLIC'));
    insert into public.sms_conversations (id, service_id, customer_phone) values ('$S', '$S', '+420609000003');
    insert into public.sms_messages (id, conversation_id, direction, body, status, twilio_sid)
-   select ('5c000000-0000-0000-0001-' || lpad(i::text, 12, '0'))::uuid, '$S', 'outbound', 'x', 'accepted',
+   select ('5e000000-0000-0000-0001-' || lpad(i::text, 12, '0'))::uuid, '$S', 'outbound', 'x', 'accepted',
           public.sms_brana_zarad('$S', '+420601000072', '+420609000003', 'x', gen_random_uuid()) ->> 'sid' from generate_series(1, $N) i;" >/dev/null || exit 1
 
 for i in $(seq 1 $N); do
   q "select set_config('request.jwt.claims', '{\"sub\":\"$U\",\"role\":\"authenticated\"}', false), set_config('request.jwt.claim.sub', '$U', false);
-     select 'V ' || public.sms_brana_stahni('5c000000-0000-0000-0001-$(printf %012d $i)')" 2>&1 | grep -E '^V|ERROR' > "$TMP/s$i" &
+     select 'V ' || public.sms_brana_stahni('5e000000-0000-0000-0001-$(printf %012d $i)')" 2>&1 | grep -E '^V|ERROR' > "$TMP/s$i" &
   [ $((i % 3)) = 0 ] && q "select jsonb_array_length(public.sms_brana_vyzvedni('$KLIC', true) -> 'zpravy')" > "$TMP/t$i" 2>&1 &
 done; wait
 stazeno=$(cat "$TMP"/s* | grep -c '^V stazeno')
