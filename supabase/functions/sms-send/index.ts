@@ -3,14 +3,17 @@
  * Send an SMS via Twilio. Caller must be a member of the service.
  * POST body: { service_id, to (E.164), body, ticket_id?, idempotency_key? }
  * idempotency_key: stejný při opakování téhož odeslání → zpráva neodejde dvakrát.
+ * nahrada { id, cesta: "iphone" | "jobi", potvrzeno? }: místo `to` a `body` pošle znovu
+ * neodeslanou zprávu z iPhonu (smsNahrada.ts). Platí všechny kontroly běžné zprávy.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMS_MAX_BODY_LENGTH, cisloProOdeslani, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, smsNastaveniServisu, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { HLASKA_IPHONE_NESPAROVANY, SMS_MAX_BODY_LENGTH, cisloProOdeslani, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, smsNastaveniServisu, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
+import { klicNahrady, odmitnutiNahrady, zadostONahradu } from "../_shared/smsNahrada.ts";
 import { HLASKA_CIZI_POBOCKA, smiPsatKZakazce, zakazkyKOvereni, type KlientUzivatele, type KlientZakazek } from "../_shared/smsPristupZakazky.ts";
 
 const corsHeaders = {
@@ -63,10 +66,38 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const serviceId = body?.service_id?.trim?.();
     let to = body?.to?.trim?.();
-    const messageBody = body?.body;
-    const ticketId = body?.ticket_id?.trim?.() || null;
+    let messageBody = body?.body;
+    let ticketId = body?.ticket_id?.trim?.() || null;
     const customerName =
       typeof body?.customer_name === "string" ? body.customer_name.trim().slice(0, 200) || null : null;
+
+    // Náhrada neodeslané zprávy: text, příjemce i zakázka se berou z databáze,
+    // a to klientem uživatele – cizí servis ani cizí pobočka zprávu nenajdou.
+    const nahrada = zadostONahradu(body);
+    if (nahrada === null || (nahrada && !serviceId)) {
+      return new Response(JSON.stringify({ error: "Invalid field: nahrada" }), { status: 400, headers: jsonHeaders });
+    }
+    if (nahrada) {
+      const { data: puvodni, error: puvodniErr } = await userClient
+        .from("sms_messages")
+        .select("body, status, chyba_kod, sms_conversations!inner(service_id, customer_phone, ticket_id)")
+        .eq("id", nahrada.id)
+        .eq("direction", "outbound")
+        .eq("sms_conversations.service_id", serviceId)
+        .maybeSingle();
+      if (puvodniErr) {
+        return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
+      }
+      if (!puvodni) {
+        return new Response(JSON.stringify({ error: "Původní zpráva neexistuje, nebo k ní nemáte přístup.", code: "nenalezeno" }), { status: 404, headers: jsonHeaders });
+      }
+      const nejde = odmitnutiNahrady(nahrada, puvodni.status, puvodni.chyba_kod);
+      if (nejde) return new Response(JSON.stringify(nejde), { status: 409, headers: jsonHeaders });
+      const konverzace = puvodni.sms_conversations as unknown as { customer_phone: string; ticket_id: string | null };
+      to = konverzace.customer_phone;
+      messageBody = puvodni.body;
+      ticketId = konverzace.ticket_id;
+    }
 
     if (!serviceId || !to) {
       return new Response(
@@ -185,7 +216,18 @@ serve(async (req) => {
     }
 
     // Číslo podle pobočky zakázky; odpověď z čísla, na které zákazník psal.
-    const odesilatel = await cisloProOdeslani(svc as unknown as SmsRpc, serviceId, { telefon: to, ticketId, odpoved: true });
+    let odesilatel = await cisloProOdeslani(svc as unknown as SmsRpc, serviceId, { telefon: to, ticketId, odpoved: true });
+    if (nahrada?.cesta === "jobi") {
+      // Hlavní číslo Jobi, nebo to, které servis měl před přepnutím na iPhone.
+      const { data: cisloJobi, error: cisloErr } = await svc.rpc("sms_cislo_jobi", { p_service_id: serviceId });
+      if (!cisloErr && !cisloJobi) {
+        return new Response(JSON.stringify({ error: "Servis nemá číslo jobi, ze kterého by zpráva mohla odejít.", code: "bez_cisla_jobi" }), { status: 409, headers: jsonHeaders });
+      }
+      odesilatel = cisloErr ? "chyba" : { cislo: cisloJobi as string, druh: "twilio" };
+    } else if (nahrada && odesilatel && odesilatel !== "chyba" && odesilatel.druh !== "iphone") {
+      // „Poslat znovu“ slibuje vlastní číslo; na číslo Jobi se nikdy nepřepne samo.
+      return new Response(JSON.stringify({ error: HLASKA_IPHONE_NESPAROVANY, code: "iphone_nesparovany" }), { status: 409, headers: jsonHeaders });
+    }
     if (odesilatel === "chyba" || !odesilatel) {
       await zapisChybu(svc, "sms-send", "cislo", "Nepodařilo se vybrat číslo pro odeslání.", { serviceId, userId: userRes.user.id });
       return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
@@ -255,7 +297,7 @@ serve(async (req) => {
     const klicKlienta = typeof body?.idempotency_key === "string" && /^[A-Za-z0-9_-]{8,100}$/.test(body.idempotency_key)
       ? body.idempotency_key
       : null;
-    const klic = `chat:${klicKlienta ?? crypto.randomUUID()}`;
+    const klic = nahrada ? klicNahrady(nahrada.id) : `chat:${klicKlienta ?? crypto.randomUUID()}`;
     const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, potreba, klic, "chat", undefined, iphone);
     if (rezervace.vysledek === "chyba") {
       // Rozbité počítadlo neznamená „posílej“ (fail closed).
@@ -416,6 +458,7 @@ serve(async (req) => {
         twilio_sid: twilioSid,
         status: odeslani.status,
         sms_rezervace_id: rezervaceId,
+        ...(nahrada ? { nahrazuje_id: nahrada.id } : {}),
       })
       // status: doručenka mohla přijít dřív než zápis (trigger ji převezme).
       .select("id, status")
