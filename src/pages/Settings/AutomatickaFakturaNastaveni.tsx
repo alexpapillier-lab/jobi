@@ -125,6 +125,15 @@ export function AutomatickaFakturaNastaveni({ activeServiceId, smiUpravit }: { a
                   </Select>
                 }
               />
+              {draft.rezim === "vystavit" && (
+                <SettingRow
+                  clickable={!zamceno}
+                  label="Po zaplacení fakturu vytisknout"
+                  description="Když zakázku zaplatíte v Pokladně, faktura se hned vytiskne. Ve webové verzi se otevře tiskový dialog prohlížeče."
+                  control={<Switch aria-label="Po zaplacení fakturu vytisknout" checked={draft.tiskPoZaplaceni} disabled={zamceno}
+                    onChange={(e) => void uloz({ ...draft, tiskPoZaplaceni: e.target.checked })} />}
+                />
+              )}
             </>
           )}
           <SettingRow

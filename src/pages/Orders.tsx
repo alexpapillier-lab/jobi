@@ -1715,7 +1715,7 @@ export default function Orders({
     });
   };
 
-  const provedZmenuStavu = async (ticketId: string, next: string): Promise<boolean> => {
+  const provedZmenuStavu = async (ticketId: string, next: string, poPlatbe = false): Promise<boolean> => {
     // Guard: check if selectedStatusKey is valid (exists in statuses array)
     if (!statusKeysSet.has(next)) {
       showToast(tr("Neplatný status pro tento servis (obnovte statusy)."), "error");
@@ -1827,7 +1827,7 @@ export default function Orders({
             statusKey: next,
             hasRules: hasAutomationRulesFor(next),
           });
-          autoFaktura.poZmeneStavu(ticketId, next);
+          autoFaktura.poZmeneStavu(ticketId, next, poPlatbe);
         }
       return true;
       } catch (err: any) {
@@ -1862,14 +1862,25 @@ export default function Orders({
      je připojená vždycky (App ji má mezi navštívenými od startu). */
   const provedZmenuStavuRef = useRef(provedZmenuStavu);
   provedZmenuStavuRef.current = provedZmenuStavu;
+  const poPlatbeRef = useRef(autoFaktura.poPlatbe);
+  poPlatbeRef.current = autoFaktura.poPlatbe;
   useEffect(() => {
     const onZmena = (e: Event) => {
       const d = (e as CustomEvent<{ ticketId?: string; statusKey?: string; hotovo?: (ok: boolean) => void }>).detail;
       if (!d?.ticketId || !d.statusKey) return;
-      void provedZmenuStavuRef.current(d.ticketId, d.statusKey).then((ok) => d.hotovo?.(ok), () => d.hotovo?.(false));
+      void provedZmenuStavuRef.current(d.ticketId, d.statusKey, true).then((ok) => d.hotovo?.(ok), () => d.hotovo?.(false));
+    };
+    // Zaplaceno beze změny stavu: faktura vydané zakázky se jen vytiskne.
+    const onPlatba = (e: Event) => {
+      const id = (e as CustomEvent<{ ticketId?: string }>).detail?.ticketId;
+      if (id) poPlatbeRef.current(id);
     };
     window.addEventListener("jobsheet:zmen-stav-zakazky", onZmena);
-    return () => window.removeEventListener("jobsheet:zmen-stav-zakazky", onZmena);
+    window.addEventListener("jobsheet:zakazka-zaplacena", onPlatba);
+    return () => {
+      window.removeEventListener("jobsheet:zmen-stav-zakazky", onZmena);
+      window.removeEventListener("jobsheet:zakazka-zaplacena", onPlatba);
+    };
   }, []);
 
 

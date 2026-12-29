@@ -381,6 +381,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     const meni = !v.zaloha && polozka.ticketId && cilovyStav && polozka.stav !== cilovyStav && !(polozka.stav && getByKey(polozka.stav)?.isFinal);
     if (!meni) {
       showToast(`${v.zaloha ? "Záloha" : "Zaplaceno"} ${kc(v.castka)}${v.dysko > 0 ? ` + dýško ${kc(v.dysko)}` : ""} · ${co}`, "success");
+      if (!v.zaloha && polozka.ticketId) window.dispatchEvent(new CustomEvent("jobsheet:zakazka-zaplacena", { detail: { ticketId: polozka.ticketId } }));
       return;
     }
     const nazevStavu = getByKey(cilovyStav!)?.label ?? cilovyStav!;

@@ -31,6 +31,7 @@ jobi může fakturu vytvořit samo, když zakázka přejde do zvoleného stavu (
 - **Platí od** – den, od kterého se faktury vytvářejí. Zakázky vydané dřív fakturu nedostanou, ani zpětně. Prázdné pole znamená hned.
 - **Připravit koncept** – připraví se koncept faktury. V detailu zakázky se pak ukáže **Zkontrolovat a vystavit fakturu** a na stránce Faktury lišta s koncepty, které čekají na kontrolu.
 - **Rovnou vystavit** – faktura se vystaví s číslem z řady. Když chybí jméno odběratele nebo údaje firmy, připraví se jen koncept.
+- **Po zaplacení fakturu vytisknout** – jen u volby Rovnou vystavit. Když zakázku zaplatíte v Pokladně nebo tlačítkem **Zaplatit** v zakázce, faktura se hned vytiskne s poznámkou „Uhrazeno“. Ve webové verzi se otevře tiskový dialog prohlížeče, v počítačové aplikaci jde tisk rovnou přes JobiDocs. Koncept se netiskne a po záloze faktura nevyjede.
 
 Položky, ceny a sleva jsou stejné jako u tlačítka **Vystavit fakturu** v zakázce. Faktura jde na firmu (IČO) zakázky a do její číselné řady.
 

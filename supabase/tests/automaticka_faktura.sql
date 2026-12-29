@@ -225,6 +225,9 @@ update public.faktury_auto_nastaveni set zapnuto = false where service_id = 'af1
 select testy.rovno('vypnuto', public.faktura_auto_vytvor('af100000-0000-0000-0000-0000000000d8', pg_temp.telo(800), pg_temp.polozky(800))->>'duvod', '6 vypnuto mezi zařazením a zpracováním');
 update public.faktury_auto_nastaveni set zapnuto = true where service_id = 'af100000-0000-0000-0000-00000000000a';
 
+-- Tisk po zaplacení je volba, ve výchozím stavu vypnutá.
+select testy.rovno(false, (select tisk_po_zaplaceni from public.faktury_auto_nastaveni where service_id = 'af100000-0000-0000-0000-00000000000a'), '6 tisk po zaplacení je bez zásahu vypnutý');
+
 -- Platí až od zvoleného dne: dřívější vydání se nezařadí, od toho dne ano.
 delete from public.faktury_auto_zakazky where ticket_id = 'af100000-0000-0000-0000-0000000000d8';
 update public.tickets set status = 'done' where id = 'af100000-0000-0000-0000-0000000000d8';
