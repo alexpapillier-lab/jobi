@@ -195,11 +195,16 @@ async function listServiceFiles(
   );
   const podleCesty = new Map<string, string>();
   fotky.forEach((r, i) => podleCesty.set(r.name, podepsane[i]));
+  // Fotky ze SMS chatu leží ve vlastním neveřejném bucketu.
+  for (const davka of poDavkach(radky.filter((r) => r.bucket_id === "sms-fotky").map((r) => r.name), 100)) {
+    const { data: odkazy } = await svc.storage.from("sms-fotky").createSignedUrls(davka, PLATNOST_EXPORT_S);
+    for (const o of odkazy ?? []) if (o.path && o.signedUrl) podleCesty.set(o.path, o.signedUrl);
+  }
   const platiDo = new Date(Date.now() + PLATNOST_EXPORT_S * 1000).toISOString();
 
   return radky.map((r) => {
     const podepsana = podleCesty.get(r.name);
-    return r.bucket_id === "diagnostic-photos" && podepsana
+    return ["diagnostic-photos", "sms-fotky"].includes(r.bucket_id) && podepsana
       ? { bucket: r.bucket_id, path: r.name, url: podepsana, url_expires_at: platiDo }
       : { bucket: r.bucket_id, path: r.name, url: verejnaUrl(r.bucket_id, r.name) };
   });
