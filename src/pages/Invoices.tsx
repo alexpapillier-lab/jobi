@@ -24,7 +24,7 @@ import { useServiceVat, sazbaProNovouPolozku } from "../hooks/useServiceVat";
 import { invoiceNumberToVS, jeCisloKonceptu, konceptCislo } from "../lib/invoiceNumbering";
 import { AutoFakturyLista } from "./Invoices/AutoFakturyLista";
 import { UzaverkaDialog, ZpusobPlatbyDialog } from "./Invoices/Uzaverka";
-import { invoiceDocumentData } from "../lib/documentData";
+import { dataFakturyProTisk } from "../lib/tiskFaktury";
 import { printDocument, exportDocument, isJobiDocsRunning, renderPdf, formatJobiDocsErrorForUser } from "../lib/jobidocs";
 import { zajistiJobiDocs } from "./Orders/tiskZakazky";
 import { spojCestu, vychoziSlozkaProExport } from "../lib/tiskDokumentu";
@@ -1358,40 +1358,10 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
 
   // ─── Tisk, PDF, náhled ─────────────────────────────────────
 
-  /**
-   * Položky pro tisk. Chyba čtení se musí vyhodit, ne spolknout: doklad bez
-   * řádků se s hlavičkou a celkovou částkou vytiskne a odejde zákazníkovi,
-   * aniž by kdokoli poznal, že v něm něco chybí.
-   */
-  const loadItemsFor = useCallback(async (inv: Invoice) => {
-    const { data, error } = await typedSupabase.from("invoice_items").select("*").eq("invoice_id", inv.id).order("sort_order");
-    if (error) throw new Error("Položky dokladu se nepodařilo načíst, tisk jsem zastavil.");
-    return data || [];
-  }, []);
-
   /** Data dokladu pro tisk – položky a číslo souvisejícího dokladu (u dobropisu původní faktura). */
   const dataProTisk = useCallback(
-    async (inv: Invoice) => {
-      const items = await loadItemsFor(inv);
-      let souvisejici: string | undefined;
-      if (inv.related_invoice_id) {
-        const { data } = await typedSupabase.from("invoices").select("number").eq("id", inv.related_invoice_id).maybeSingle();
-        souvisejici = data?.number ?? undefined;
-      }
-      // Prázdné pole dodavatele doplní doklad z firemních údajů – musí to být údaje
-      // firmy faktury, jinak by neplátci bez DIČ přibylo DIČ hlavní firmy.
-      const cdFaktury = companyDataForFirma(companyDataForBranch(safeLoadCompanyData(), getCachedBranch(activeServiceId, inv.branch_id)), getCachedFirma(activeServiceId, inv.firma_id));
-      // Firma faktury, která není plátce DPH, vypne rekapitulaci i v servisu plátce
-      // (opačný případ – plátce ve servisu neplátce – zatím neřešíme, viz PR).
-      // Číslo zakázky na doklad; souhrnná faktura (víc zakázek) ho nemá.
-      let kodZakazky: string | undefined;
-      if (inv.ticket_id) {
-        const { data } = await typedSupabase.from("tickets").select("code").eq("id", inv.ticket_id).maybeSingle();
-        kodZakazky = data?.code?.trim() || undefined;
-      }
-      return invoiceDocumentData(inv, items, cdFaktury, dph.vatPayer && cdFaktury.vatPayer !== false, kodZakazky, souvisejici);
-    },
-    [loadItemsFor, dph.vatPayer],
+    (inv: Invoice) => dataFakturyProTisk(inv, activeServiceId, dph.vatPayer),
+    [activeServiceId, dph.vatPayer],
   );
 
   const handlePrint = useCallback(

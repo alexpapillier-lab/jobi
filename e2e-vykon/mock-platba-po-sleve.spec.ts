@@ -107,6 +107,71 @@ test("okno platby ukáže firmu a její terminál", async ({ page }) => {
   await expect(stitek).toHaveCount(0);
 });
 
+/**
+ * Po zaplacení se vystavená automatická faktura rovnou vytiskne; koncept,
+ * vypnutá volba ani záloha netisknou. Tisk ve webu = print() skrytého rámu.
+ */
+for (const p of [
+  { nazev: "vystavená faktura se vytiskne", rezim: "vystavit", tisk: true, stavFaktury: "paid", tisku: 1 },
+  { nazev: "koncept se netiskne", rezim: "vystavit", tisk: true, stavFaktury: "draft", tisku: 0 },
+  { nazev: "vypnutá volba netiskne", rezim: "vystavit", tisk: false, stavFaktury: "paid", tisku: 0 },
+]) {
+  test(`po zaplacení: ${p.nazev}`, async ({ page }) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
+    await page.addInitScript(() => {
+      const w = window as unknown as { __tisky: string[] };
+      w.__tisky = [];
+      const puvodni = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow")!;
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
+        configurable: true,
+        get(this: HTMLIFrameElement) {
+          const win = puvodni.get!.call(this) as Window | null;
+          if (win && this.title === "Tiskový náhled") win.print = () => { w.__tisky.push(win.document.body.innerText); };
+          return win;
+        },
+      });
+    });
+    const data = await otevriZakazku(page);
+    const zakazka = data.tickets[0];
+    const fakturaId = "aaaa1111-0000-4000-8000-0000000000aa";
+    data.faktury_auto_nastaveni = [{ service_id: data.services[0].id, zapnuto: true, stav_key: "issued", rezim: p.rezim, platne_od: null, tisk_po_zaplaceni: p.tisk }];
+    data.invoices = [{ id: fakturaId, service_id: data.services[0].id, ticket_id: zakazka.id, branch_id: null, firma_id: null, kind: "invoice", status: p.stavFaktury, number: "FV2027-0001", variable_symbol: "120270001", issue_date: "2027-01-04", due_date: "2027-01-18", currency: "CZK", subtotal: 900, vat_amount: 0, total: 900, rounding: 0, supplier_name: "Zkušební servis", customer_name: "Zkušební Zákazník", paid_at: "2027-01-04T10:00:00Z", payment_method: "cash", deleted_at: null, related_invoice_id: null }];
+    data.invoice_items = [{ id: "p1", invoice_id: fakturaId, sort_order: 0, name: "Výměna displeje", qty: 1, unit: "ks", unit_price: 900, vat_rate: 0, line_total: 900 }];
+    const volani: Record<string, unknown>[] = [];
+    await page.route("**/functions/v1/faktury-automaticky", async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 200, headers: cors });
+      volani.push(route.request().postDataJSON());
+      return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, vysledek: { stav: "hotovo", duvod: p.stavFaktury === "draft" ? "koncept" : null, zprava: null, invoice_id: fakturaId, cislo: "FV2027-0001" } }) });
+    });
+    await page.route("**/rest/v1/rpc/pokladna_zaplatit", (route) => route.request().method() === "POST"
+      ? route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ id: "99999999-0000-4000-8000-000000000003", service_id: data.services[0].id, pokladna_id: data.pokladny[0].id, ticket_id: zakazka.id, smer: "prijem", druh: "zakazka", castka: 900, zpusob: "cash", created_at: new Date().toISOString() }) })
+      : route.fallback());
+    await page.route("**/rest/v1/rpc/change_ticket_status", (route) => route.request().method() === "POST"
+      ? route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ...zakazka, status: "issued" }) })
+      : route.fallback());
+    // Nastavení se čte při návratu do okna – teď už je v datech.
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /^Zaplatit/ }).click();
+    await page.getByRole("dialog").filter({ hasText: "K zaplacení" }).getByRole("button", { name: /^Zaplaceno/ }).click();
+    await expect.poll(() => volani.length).toBeGreaterThan(0);
+    const tisky = () => page.evaluate(() => (window as unknown as { __tisky: string[] }).__tisky);
+    if (p.tisku) {
+      await expect.poll(async () => (await tisky()).length, { timeout: 10_000 }).toBe(p.tisku);
+      const text = (await tisky())[0];
+      expect(text).toContain("FV2027-0001");
+      expect(text).toContain("Výměna displeje");
+      expect(text).toContain("Uhrazeno");
+    } else {
+      if (p.stavFaktury === "draft") await expect(page.getByText(/Faktura je zatím koncept/).first()).toBeVisible();
+      await page.waitForTimeout(1500);
+    }
+    // Ani po chvíli se nic nevytiskne podruhé.
+    await page.waitForTimeout(500);
+    expect(await tisky()).toHaveLength(p.tisku);
+  });
+}
+
 /** Moduly se po obnovení teprve načítají; dočasné „nemáte“ nesmí uživatele odhodit na Zakázky. */
 test("obnovení na novou verzi vrátí uživatele na Faktury", async ({ page }) => {
   await pripojBackend(page, vytvorData(3), { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
