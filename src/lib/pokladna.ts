@@ -796,6 +796,24 @@ export async function nactiPolozkuZakazky(serviceId: string, ticketId: string): 
   return (await zakazkyNaPolozky(serviceId, [mapZakazka(data as Record<string, unknown>)]))[0] ?? null;
 }
 
+/** Firma, pod kterou platba půjde (a jejíž platební terminál použít). */
+export type FirmaPlatby = { nazev: string | null; kod: string | null; eet: boolean };
+
+/**
+ * Určuje ji server stejnou funkcí jako poplatníka v EET. Null = servis má jen
+ * jednu firmu (nebo server funkci ještě nemá) a není co ukazovat.
+ */
+export async function nactiFirmuPlatby(v: { pokladnaId: string; ticketId: string | null; invoiceId: string | null }): Promise<FirmaPlatby | null> {
+  if (!supabase) return null;
+  const { data, error } = await db().rpc("platba_firma", { p_pokladna_id: v.pokladnaId, p_ticket_id: v.ticketId, p_invoice_id: v.invoiceId });
+  if (error) {
+    if ((error as { code?: string }).code === "PGRST202") return null;
+    throw chyba(error, "Firmu platby se nepodařilo zjistit.");
+  }
+  const r = data as { nazev?: string | null; kod?: string | null; eet?: boolean } | null;
+  return r ? { nazev: r.nazev ?? null, kod: r.kod ?? null, eet: r.eet === true } : null;
+}
+
 /**
  * Vydané zakázky bez platby od spuštění pokladny – pro upozornění na Dnes.
  * Zaplacená = má v pokladně platbu, nebo zaplacenou fakturu.

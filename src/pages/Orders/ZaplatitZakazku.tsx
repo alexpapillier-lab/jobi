@@ -16,6 +16,7 @@ import {
 } from "../../lib/pokladna";
 import { PlatbaOkno, type VysledekPlatby } from "../Pokladna/Okna";
 import { eetPoPlatbe, eetVJobiZapnuta, useEetNastaveni } from "../../lib/eet";
+import { useFirmy } from "../../lib/firmy";
 import { kc } from "../Pokladna/format";
 
 /**
@@ -61,6 +62,7 @@ export function ZaplatitZakazku({
   const [vOkne, setVOkne] = useState<KZaplaceni | null>(null);
   const { nastaveni: eetNastaveni } = useEetNastaveni(serviceId);
   const eetAktivni = eetVJobiZapnuta(eetNastaveni);
+  const { firmy } = useFirmy(serviceId);
 
   const [oteviram, setOteviram] = useState(false);
 
@@ -191,6 +193,8 @@ export function ZaplatitZakazku({
           zaokrouhlovat={nastaveni.zaokrouhlovat}
           stavPoPlatbe={cilovyStav && !(stav && getByKey(stav)?.isFinal) && stav !== cilovyStav ? getByKey(cilovyStav)?.label ?? null : null}
           pokladna={kandidati.length > 1 ? pokladna.nazev : undefined}
+          pokladnaId={pokladna.id}
+          viceFirem={firmy.length > 0}
           eetAktivni={eetAktivni}
           onClose={() => setVOkne(null)}
           onPotvrdit={(v) => potvrdit(vOkne, v)}

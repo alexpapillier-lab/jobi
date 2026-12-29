@@ -597,12 +597,14 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       )}
 
       {/* Okna */}
-      {okno?.typ === "platba" && (
+      {okno?.typ === "platba" && vybrana && (
         <PlatbaOkno
           polozka={okno.polozka}
           vychoziZpusob={okno.zpusob}
           zaokrouhlovat={nastaveni.zaokrouhlovat}
           stavPoPlatbe={okno.polozka.ticketId && cilovyStav && !(okno.polozka.stav && getByKey(okno.polozka.stav)?.isFinal) && okno.polozka.stav !== cilovyStav ? getByKey(cilovyStav)?.label ?? null : null}
+          pokladnaId={vybrana.id}
+          viceFirem={firmy.length > 0}
           eetAktivni={eetAktivni}
           onClose={() => setOkno(null)}
           onPotvrdit={(v) => potvrditPlatbu(okno.polozka, v)}

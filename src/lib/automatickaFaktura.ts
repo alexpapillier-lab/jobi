@@ -21,9 +21,11 @@ export type NastaveniAutoFaktury = {
   zapnuto: boolean;
   stavKey: string | null;
   rezim: RezimAutoFaktury;
+  /** Od kterého dne se faktury vytvářejí (RRRR-MM-DD); null = hned. */
+  platneOd: string | null;
 };
 
-export const VYCHOZI_NASTAVENI: NastaveniAutoFaktury = { zapnuto: false, stavKey: null, rezim: "koncept" };
+export const VYCHOZI_NASTAVENI: NastaveniAutoFaktury = { zapnuto: false, stavKey: null, rezim: "koncept", platneOd: null };
 
 export type StavFronty = "ceka" | "zpracovava" | "hotovo" | "preskoceno" | "chyba";
 
@@ -57,12 +59,13 @@ export function chybiTabulka(err: unknown): boolean {
   return m.includes("does not exist") || m.includes("could not find") || m.includes("schema cache");
 }
 
-export function nastaveniZRadku(r: { zapnuto?: unknown; stav_key?: unknown; rezim?: unknown } | null | undefined): NastaveniAutoFaktury {
+export function nastaveniZRadku(r: { zapnuto?: unknown; stav_key?: unknown; rezim?: unknown; platne_od?: unknown } | null | undefined): NastaveniAutoFaktury {
   if (!r) return { ...VYCHOZI_NASTAVENI };
   return {
     zapnuto: r.zapnuto === true,
     stavKey: typeof r.stav_key === "string" && r.stav_key.trim() ? r.stav_key : null,
     rezim: r.rezim === "vystavit" ? "vystavit" : "koncept",
+    platneOd: typeof r.platne_od === "string" && r.platne_od ? r.platne_od : null,
   };
 }
 
@@ -70,7 +73,7 @@ export function nastaveniZRadku(r: { zapnuto?: unknown; stav_key?: unknown; rezi
 export async function nactiNastaveni(serviceId: string): Promise<NastaveniAutoFaktury | null> {
   if (!supabase) return null;
   const { data, error } = await (supabase.from("faktury_auto_nastaveni") as any)
-    .select("zapnuto, stav_key, rezim")
+    .select("zapnuto, stav_key, rezim, platne_od")
     .eq("service_id", serviceId)
     .maybeSingle();
   if (error) return null;
@@ -81,7 +84,7 @@ export async function ulozNastaveni(serviceId: string, n: NastaveniAutoFaktury):
   if (!supabase) return { ok: false, error: "Supabase není k dispozici" };
   if (n.zapnuto && !n.stavKey) return { ok: false, error: "Vyberte stav, při kterém se má faktura vytvořit." };
   const { error } = await (supabase.from("faktury_auto_nastaveni") as any)
-    .upsert({ service_id: serviceId, zapnuto: n.zapnuto, stav_key: n.stavKey, rezim: n.rezim }, { onConflict: "service_id" });
+    .upsert({ service_id: serviceId, zapnuto: n.zapnuto, stav_key: n.stavKey, rezim: n.rezim, platne_od: n.platneOd }, { onConflict: "service_id" });
   if (error) return { ok: false, error: error.message ?? String(error) };
   return { ok: true };
 }

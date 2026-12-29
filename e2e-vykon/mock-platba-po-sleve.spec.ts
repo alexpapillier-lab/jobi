@@ -76,6 +76,37 @@ test("načtení na pozadí nezmění, s čím se okno platby otevřelo", async (
   expect(zapisy.map((z) => z.p_zaplaceno_dosud)).toEqual([0]);
 });
 
+/** Servis s více firmami: obsluha musí vidět, čí terminál vzít, a u firmy bez EET se zeptat. */
+test("okno platby ukáže firmu a její terminál", async ({ page }) => {
+  let firma: Record<string, unknown> | null = { nazev: "Druhá opravna s.r.o.", kod: "DO", eet: true };
+  const dotazy: Record<string, unknown>[] = [];
+  await otevriZakazku(page);
+  await page.route("**/rest/v1/rpc/platba_firma", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    dotazy.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify(firma) });
+  });
+  await page.route("**/rest/v1/eet_nastaveni*", (route) => route.request().method() === "GET"
+    ? route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify([{ id: "e1", firma_id: null, branch_id: null, rezim: "jobi", prostredi: "produkce" }]) })
+    : route.fallback());
+  const okno = page.getByRole("dialog").filter({ hasText: "K zaplacení" });
+  const stitek = okno.locator("[data-firma-platby]");
+  await page.getByRole("button", { name: /^Zaplatit/ }).click();
+  await expect(stitek).toContainText("Platba jde pod firmu");
+  await expect(stitek).toContainText("Druhá opravna s.r.o. (DO)");
+  await okno.getByRole("button", { name: "Kartou" }).click();
+  await expect(stitek).toContainText("Použijte terminál firmy");
+  if (process.env.SNIMEK) await page.screenshot({ path: process.env.SNIMEK });
+  expect(dotazy[0].p_ticket_id).toBeTruthy();
+  await okno.getByRole("button", { name: "Zrušit" }).click();
+  // Jediná firma: nic navíc.
+  firma = null;
+  await page.getByRole("button", { name: /^Zaplatit/ }).click();
+  await expect(okno).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(stitek).toHaveCount(0);
+});
+
 /** Moduly se po obnovení teprve načítají; dočasné „nemáte“ nesmí uživatele odhodit na Zakázky. */
 test("obnovení na novou verzi vrátí uživatele na Faktury", async ({ page }) => {
   await pripojBackend(page, vytvorData(3), { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });

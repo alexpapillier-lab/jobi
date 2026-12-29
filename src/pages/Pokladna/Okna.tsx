@@ -9,9 +9,11 @@ import {
   ctiCasPlatby,
   ctiCastku,
   kolikVratit,
+  nactiFirmuPlatby,
   poleCasu,
   soucetPlatidel,
   zaokrouhliHotovost,
+  type FirmaPlatby,
   type KZaplaceni,
   type Pokladna,
   type ZpusobPlatby,
@@ -161,6 +163,43 @@ function VolbaCasuPlatby({ zapnuto, onZapnuto, value, onChange }: { zapnuto: boo
 }
 
 /**
+ * Pod kterou firmou platba půjde. U karty je to pokyn, který terminál vzít;
+ * firma bez EET dostane upozornění, než se peníze přijmou na provozovně.
+ */
+function FirmaVPlatbe({ pokladnaId, ticketId, invoiceId, zpusob, viceFirem, naProvozovne }: {
+  pokladnaId: string; ticketId: string | null; invoiceId: string | null; zpusob: ZpusobPlatby; viceFirem: boolean;
+  /** Platba, která patří do EET (hotově, kartou, převod u pultu), a servis EET používá. */
+  naProvozovne: boolean;
+}) {
+  const [stav, setStav] = useState<{ firma: FirmaPlatby | null; chyba: boolean }>({ firma: null, chyba: false });
+  useEffect(() => {
+    let zruseno = false;
+    setStav({ firma: null, chyba: false });
+    nactiFirmuPlatby({ pokladnaId, ticketId, invoiceId })
+      .then((firma) => { if (!zruseno) setStav({ firma, chyba: false }); })
+      .catch(() => { if (!zruseno) setStav({ firma: null, chyba: true }); });
+    return () => { zruseno = true; };
+  }, [pokladnaId, ticketId, invoiceId]);
+
+  const { firma } = stav;
+  if (!firma && !(stav.chyba && viceFirem)) return null;
+  const varovat = !firma || (naProvozovne && !firma.eet);
+  return (
+    <div role="status" data-firma-platby style={{ display: "grid", gap: 4, padding: "12px 16px", borderRadius: 14, border: `2px solid ${varovat ? "var(--danger)" : "var(--accent)"}`, background: varovat ? "var(--panel)" : "var(--accent-soft)" }}>
+      {firma ? (
+        <>
+          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>{zpusob === "card" ? "Použijte terminál firmy" : "Platba jde pod firmu"}</span>
+          <span style={{ fontSize: 22, fontWeight: 900, overflowWrap: "anywhere" }}>{firma.nazev ?? "Hlavní firma"}{firma.kod ? ` (${firma.kod})` : ""}</span>
+          {varovat && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--danger-text, var(--danger))" }}>Tato firma nemá nastavenou EET. Než platbu přijmete, zeptejte se vedoucího.</span>}
+        </>
+      ) : (
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--danger-text, var(--danger))" }}>Firmu platby se nepodařilo zjistit. Než platbu přijmete, ověřte ji v detailu zakázky.</span>
+      )}
+    </div>
+  );
+}
+
+/**
  * Platba zakázky nebo faktury. Hotově: na celé koruny (podle nastavení)
  * a výpočet, kolik vrátit. Záloha jen u zakázky – zaplatí se část a zakázka
  * zůstane, kde je.
@@ -171,6 +210,8 @@ export function PlatbaOkno({
   zaokrouhlovat,
   stavPoPlatbe,
   pokladna,
+  pokladnaId,
+  viceFirem = false,
   eetAktivni = false,
   onClose,
   onPotvrdit,
@@ -182,6 +223,10 @@ export function PlatbaOkno({
   stavPoPlatbe: string | null;
   /** Název pokladny, do které se platba zapíše – ukáže se v hlavičce okna (jen když se vybírá mimo stránku Pokladna). */
   pokladna?: string;
+  /** Pokladna, do které platba půjde – podle ní a podle zakázky server určí firmu. */
+  pokladnaId: string;
+  /** Servis má víc firem: když se firma nezjistí, okno na to upozorní. */
+  viceFirem?: boolean;
   /** Servis eviduje tržby v EET přes Jobi – ukáže volbu „převod na provozovně“. */
   eetAktivni?: boolean;
   onClose: () => void;
@@ -252,6 +297,8 @@ export function PlatbaOkno({
       onClose={onClose}
     >
       <VolbaZpusobu value={zpusob} onChange={setZpusob} moznosti={["cash", "card", "transfer"]} />
+      <FirmaVPlatbe pokladnaId={pokladnaId} ticketId={polozka.ticketId} invoiceId={zaloha ? null : polozka.invoiceId} zpusob={zpusob} viceFirem={viceFirem}
+        naProvozovne={eetAktivni && (zpusob !== "transfer" || naProvozovne)} />
       {zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
 
       {zaloha || bezCeny ? (
