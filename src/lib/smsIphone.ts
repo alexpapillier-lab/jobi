@@ -32,14 +32,14 @@ export function parovaniIphonuZapnute(): boolean {
 
 // Funkce nejsou v generovaných typech, dokud se po migraci nepřegenerují.
 type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-const rpc = (fn: string, args: Record<string, unknown>) => {
+export const rpcSms = (fn: string, args: Record<string, unknown>) => {
   if (!supabase) return Promise.resolve({ data: null, error: { message: "Bez připojení" } }); // bez-prekladu: vývojářská pojistka
   return (supabase.rpc.bind(supabase) as unknown as Rpc)(fn, args);
 };
 
 /** Telefony servisu (i rozpracovaná párování); chyba se vyhodí, ať se nezamění za „nemá telefon“. */
 export async function nactiBrany(serviceId: string): Promise<StavBrany[]> {
-  const { data, error } = await rpc("sms_brany_prehled", { p_service_id: serviceId });
+  const { data, error } = await rpcSms("sms_brany_prehled", { p_service_id: serviceId });
   if (error) throw new Error(error.message);
   return (data as StavBrany[] | null) ?? [];
 }
@@ -48,7 +48,7 @@ export async function nactiBrany(serviceId: string): Promise<StavBrany[]> {
 export type TelefonStav = Pick<StavBrany, "branch_id" | "naposledy_at" | "pripraveno" | "online" | "ceka"> & { pobocka: string | null };
 
 export async function nactiStavTelefonu(serviceId: string): Promise<TelefonStav[]> {
-  const { data, error } = await rpc("sms_telefony_stav", { p_service_id: serviceId });
+  const { data, error } = await rpcSms("sms_telefony_stav", { p_service_id: serviceId });
   if (error) throw new Error(error.message);
   return Array.isArray(data) ? (data as TelefonStav[]) : [];
 }
@@ -67,13 +67,13 @@ export function telefonyProPobocku(telefony: TelefonStav[], pobocka: string | nu
 }
 
 export async function zalozParovani(serviceId: string, cislo: string, branchId: string | null): Promise<string> {
-  const { data, error } = await rpc("sms_brana_zaloz", { p_service_id: serviceId, p_cislo: cislo, p_branch_id: branchId });
+  const { data, error } = await rpcSms("sms_brana_zaloz", { p_service_id: serviceId, p_cislo: cislo, p_branch_id: branchId });
   if (error) throw new Error(error.message);
   return String(data);
 }
 
 export async function odpojIphone(serviceId: string, branchId: string | null): Promise<void> {
-  const { error } = await rpc("sms_brana_odpoj", { p_service_id: serviceId, p_branch_id: branchId });
+  const { error } = await rpcSms("sms_brana_odpoj", { p_service_id: serviceId, p_branch_id: branchId });
   if (error) throw new Error(error.message);
 }
 
@@ -95,7 +95,7 @@ export function useCisloSms(serviceId: string | null | undefined, telefon?: stri
   useEffect(() => {
     if (!serviceId) return;
     let zruseno = false;
-    void rpc("sms_cislo_nahled", { p_service_id: serviceId, p_telefon: telefon || null, p_ticket_id: ticketId || null })
+    void rpcSms("sms_cislo_nahled", { p_service_id: serviceId, p_telefon: telefon || null, p_ticket_id: ticketId || null })
       .then(({ data, error }) => { if (!zruseno && !error && data) setStav({ klic, data: data as CisloNahled }); });
     return () => { zruseno = true; };
   }, [klic, serviceId, telefon, ticketId]);
