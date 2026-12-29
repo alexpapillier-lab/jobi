@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { HLASKA_IPHONE_NESPAROVANY, odesliSms, type SmsRpc } from "../../supabase/functions/_shared/sms";
+import { HLASKA_IPHONE_NESPAROVANY, cisloProOdeslani, odesliSms, rozborSms, type SmsRpc } from "../../supabase/functions/_shared/sms";
 import { odkazParovani } from "./smsIphone";
 import { popisStavuSms } from "../../supabase/functions/_shared/smsDorucenky";
 
@@ -45,4 +45,31 @@ it("zpráva ve frontě se netváří jako odeslaná a chyby telefonu mají vysv�
 
 it("QR nese kód ve tvaru, který čte aplikace Jobi SMS", () => {
   expect(odkazParovani("ABCDE-FGH23")).toBe("jobisms://parovani?kod=ABCDE-FGH23");
+});
+
+describe("cisloProOdeslani", () => {
+  it("předá zakázku a rozliší odpověď v chatu od automatické zprávy", async () => {
+    const svc = db(async () => ({ data: { cislo: "+420601000082", druh: "iphone" }, error: null }));
+    expect(await cisloProOdeslani(svc, "s", { telefon: "+420601000001", ticketId: "t" })).toEqual({ cislo: "+420601000082", druh: "iphone" });
+    expect(svc.rpc).toHaveBeenCalledWith("sms_cislo_pro_odeslani", { p_service: "s", p_telefon: "+420601000001", p_ticket: "t", p_odpoved: false });
+  });
+  it("chyba databáze neznamená „servis SMS nemá“", async () => {
+    expect(await cisloProOdeslani(db(async () => ({ data: null, error: { message: "x" } })), "s", { telefon: "x" })).toBe("chyba");
+    expect(await cisloProOdeslani(db(async () => ({ data: null, error: null })), "s", { telefon: "x" })).toBeNull();
+  });
+});
+
+describe("diakritika z vlastního čísla", () => {
+  const text = "Vaše zakázka je hotová – můžete si ji vyzvednout.";
+  it("z iPhonu zůstanou háčky a čárky i v podpisu a dovětku, pomlčka se zjednoduší", () => {
+    expect(rozborSms(text, "Servis Žižkov", true, { diakritika: true }).text)
+      .toBe("Vaše zakázka je hotová - můžete si ji vyzvednout.\n- Servis Žižkov\nPro odhlášení odpovězte STOP.");
+  });
+  it("výsledek se podruhé nepodepíše ani neprodlouží o další dovětek", () => {
+    const r = rozborSms(text, "Servis Žižkov", true, { diakritika: true }).text;
+    expect(rozborSms(r, "Servis Žižkov", true, { diakritika: true }).text).toBe(r);
+  });
+  it("z čísla Jobi beze změny bez diakritiky", () => {
+    expect(rozborSms(text, "Servis Žižkov", false).text).toBe("Vase zakazka je hotova - muzete si ji vyzvednout.\n- Servis Zizkov");
+  });
 });

@@ -2,16 +2,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { pripojBackend, vytvorData } from "./mock/backend";
 
 /** Nastavení → SMS: spárování iPhonu, přes který servis posílá SMS z vlastního čísla. */
-async function otevri(page: Page, adresa: string, stav: () => unknown) {
+async function otevri(page: Page, adresa: string, stav: () => unknown, uprav?: (d: Record<string, Record<string, unknown>[]>) => void) {
   const data = vytvorData(5) as Record<string, Record<string, unknown>[]>;
+  uprav?.(data);
   await pripojBackend(page, data as never, { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
   const volani: string[] = [];
-  await page.route("**/rest/v1/rpc/sms_brana_*", async (r) => {
+  await page.route("**/rest/v1/rpc/sms_bran*", async (r) => {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
     if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
     const fn = new URL(r.request().url()).pathname.split("/").pop()!;
-    if (fn !== "sms_brana_stav") volani.push(`${fn} ${JSON.stringify(r.request().postDataJSON())}`);
-    const telo = fn === "sms_brana_stav" ? stav() : fn === "sms_brana_zaloz" ? "ABCDE-FGH23" : null;
+    if (fn !== "sms_brany_prehled") volani.push(`${fn} ${JSON.stringify(r.request().postDataJSON())}`);
+    const telo = fn === "sms_brany_prehled" ? [stav()].flat().filter(Boolean) : fn === "sms_brana_zaloz" ? "ABCDE-FGH23" : null;
     return r.fulfill({ status: 200, headers: cors, body: JSON.stringify(telo) });
   });
   await page.goto(adresa);
@@ -22,7 +23,7 @@ async function otevri(page: Page, adresa: string, stav: () => unknown) {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jobsheet:navigate", { detail: { page: "settings", subsection: "service_sms" } })));
   return volani;
 }
-const telefon = (z: Record<string, unknown> = {}) => ({ cislo: "+420601000091", sparovano: true, zarizeni: "iPhone", naposledy_at: new Date().toISOString(), pripraveno: true, online: true, ceka: 0, ...z });
+const telefon = (z: Record<string, unknown> = {}) => ({ branch_id: null, cislo: "+420601000091", sparovano: true, zarizeni: "iPhone", naposledy_at: new Date().toISOString(), pripraveno: true, online: true, ceka: 0, ...z });
 
 test("bez zapnutí zkoušky se párování nenabízí", async ({ page }) => {
   await otevri(page, "/", () => null);
@@ -52,4 +53,19 @@ test("telefon, který se neozývá, je vidět i s počtem čekajících SMS", as
   const karta = page.getByTestId("sms-iphone");
   await expect(karta.getByText("Telefon se neozývá")).toBeVisible();
   await expect(karta.getByText("Čeká na odeslání: 2")).toBeVisible();
+});
+
+test("servis s pobočkami páruje telefon u každé zvlášť", async ({ page }) => {
+  const BRNO = "b2b2b2b2-0000-4000-8000-000000000001";
+  const volani = await otevri(page, "/?iphone-sms=1", () => telefon({ branch_id: BRNO }), (d) => {
+    d.branches = [...d.branches, { ...d.branches[0], id: BRNO, name: "Brno", is_default: false }];
+  });
+  const brno = page.getByTestId(`sms-iphone-${BRNO}`);
+  await expect(brno.getByText("Brno")).toBeVisible();
+  await expect(brno.getByText("Telefon je připravený")).toBeVisible();
+  const praha = page.getByTestId("sms-iphone").locator("section").filter({ hasText: "Hlavní pobočka" });
+  await praha.getByLabel("Číslo SIM karty v iPhonu").fill("601 000 092");
+  await praha.getByRole("button", { name: "Spárovat telefon" }).click();
+  await expect(praha.getByText("ABCDE-FGH23")).toBeVisible();
+  expect(volani[0]).toMatch(/^sms_brana_zaloz .*"p_branch_id":"(?!b2b2)[0-9a-f-]{36}"/);
 });

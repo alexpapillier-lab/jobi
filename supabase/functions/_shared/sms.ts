@@ -56,10 +56,11 @@ export function bezDiakritiky(text: string): string {
 
 /**
  * Text připravený k odeslání: bez diakritiky a bez typografických znaků,
- * které by zprávu přepnuly do dražšího kódování.
+ * které by zprávu přepnuly do dražšího kódování. S `diakritika` (SMS z vlastního
+ * čísla přes iPhone, platí se tarifem SIM karty) háčky a čárky zůstanou.
  */
-export function textProSms(text: string): string {
-  const bezHacku = bezDiakritiky(text);
+export function textProSms(text: string, diakritika = false): string {
+  const bezHacku = diakritika ? text.normalize("NFC") : bezDiakritiky(text);
   let out = "";
   for (const znak of bezHacku) out += znak in NAHRADY ? NAHRADY[znak] : znak;
   return out;
@@ -91,6 +92,7 @@ export function textProSms(text: string): string {
  */
 /** Odchází bez diakritiky (GSM-7, levnější segmenty) jako celý text SMS. */
 export const DOVETEK_STOP = "Pro odhlaseni odpovezte STOP.";
+export const DOVETEK_STOP_DIAKRITIKA = "Pro odhlášení odpovězte STOP.";
 
 function proPorovnani(t: string): string {
   return textProSms(t).toLowerCase().replace(/\s+/g, " ").trim();
@@ -198,8 +200,8 @@ export function doplnkyPovinne(ucel: UcelSms | undefined): boolean {
 }
 
 /** Text doplňku tak, jak odejde: GSM-7, jeden řádek, bez okrajových mezer. */
-export function normalizujDoplnek(text: string | null | undefined): string {
-  return textProSms(text ?? "").replace(/\s+/g, " ").trim();
+export function normalizujDoplnek(text: string | null | undefined, diakritika = false): string {
+  return textProSms(text ?? "", diakritika).replace(/\s+/g, " ").trim();
 }
 
 /** Nastavení doplňků z configu servisu; cokoli neplatného = výchozí hodnota. */
@@ -236,16 +238,16 @@ export function chybaVlastnihoDovetku(text: string): string | null {
 }
 
 /** Řádek podpisu, který se doplní (bez oddělovače před ním), nebo null, když není co doplnit. */
-function radekPodpisu(nazev: string, d: DoplnkySms): string | null {
-  const vlastni = normalizujDoplnek(d.podpisText).slice(0, MAX_DELKA_PODPISU);
+function radekPodpisu(nazev: string, d: DoplnkySms, diakritika: boolean): string | null {
+  const vlastni = normalizujDoplnek(d.podpisText, diakritika).slice(0, MAX_DELKA_PODPISU);
   if (vlastni) return vlastni;
   return nazev ? `- ${nazev}` : null;
 }
 
 /** Dovětek, který se doplní. Neplatný vlastní text → výchozí `DOVETEK_STOP`. */
-function textDovetku(d: DoplnkySms): string {
-  const vlastni = normalizujDoplnek(d.stopText);
-  return vlastni && chybaVlastnihoDovetku(vlastni) === null ? vlastni : DOVETEK_STOP;
+function textDovetku(d: DoplnkySms, diakritika: boolean): string {
+  const vlastni = normalizujDoplnek(d.stopText, diakritika);
+  return vlastni && chybaVlastnihoDovetku(vlastni) === null ? vlastni : diakritika ? DOVETEK_STOP_DIAKRITIKA : DOVETEK_STOP;
 }
 
 /** Končí text (bez koncového dovětku o odhlášení) tímto řádkem? */
@@ -260,9 +262,9 @@ function konciRadkem(text: string, radek: string, dovetek: string): boolean {
   return !!r && t.endsWith(r);
 }
 
-/** Název servisu tak, jak půjde do podpisu (bez diakritiky, max. 60 znaků). */
-export function nazevDoPodpisu(nazevServisu: string): string {
-  return textProSms(nazevServisu ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+/** Název servisu tak, jak půjde do podpisu (max. 60 znaků; bez diakritiky, pokud nejde z vlastního čísla). */
+export function nazevDoPodpisu(nazevServisu: string, diakritika = false): string {
+  return textProSms(nazevServisu ?? "", diakritika).replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
 export type VolbyRozboru = {
@@ -270,6 +272,8 @@ export type VolbyRozboru = {
   doplnky?: Partial<DoplnkySms> | null;
   /** Druh zprávy; u marketingu a recenze se doplňky vypnout nedají. Výchozí servisní. */
   ucel?: UcelSms;
+  /** Nechat háčky a čárky: SMS z vlastního čísla přes iPhone. */
+  diakritika?: boolean;
 };
 
 /**
@@ -279,15 +283,16 @@ export type VolbyRozboru = {
 export function rozborSms(text: string, nazevServisu: string, prvniZprava: boolean, volby: VolbyRozboru = {}): RozborSms {
   const d: DoplnkySms = { ...VYCHOZI_DOPLNKY_SMS, ...(volby.doplnky ?? {}) };
   const povinne = doplnkyPovinne(volby.ucel);
-  const nazev = nazevDoPodpisu(nazevServisu);
-  const t = textProSms(text).trim();
-  const dovetek = textDovetku(d);
+  const diakritika = volby.diakritika === true;
+  const nazev = nazevDoPodpisu(nazevServisu, diakritika);
+  const t = textProSms(text, diakritika).trim();
+  const dovetek = textDovetku(d, diakritika);
 
   // Text, který už dovětek má (i vlastní o víc větách), se posuzuje bez něj.
   const maDovetek = t.endsWith(dovetek);
   const bezDovetku = maDovetek ? t.slice(0, -dovetek.length).trim() : t;
 
-  const radek = (d.podpis || povinne) ? radekPodpisu(nazev, d) : null;
+  const radek = (d.podpis || povinne) ? radekPodpisu(nazev, d, diakritika) : null;
   const vlastniPodpis = !!normalizujDoplnek(d.podpisText);
   const doplnitPodpis = !!radek && (vlastniPodpis
     // Vlastní podpis: nedoplňuje se, když text už končí jím nebo je podepsaný názvem.
@@ -686,6 +691,8 @@ export async function rezervujSms(
   klic: string,
   zdroj: "chat" | "automatizace",
   ted: Date = new Date(),
+  /** Zpráva jde z vlastního čísla (iPhone) – do balíčku se nepočítá. Nevyplněné = podle hlavního čísla servisu. */
+  vlastni?: boolean,
 ): Promise<Rezervace> {
   const zaklad = await spoctiZakladSms(svc, serviceId, ted);
   if (zaklad.chyba) return { vysledek: "chyba", chyba: zaklad.chyba };
@@ -695,6 +702,7 @@ export async function rezervujSms(
     p_klic: klic,
     p_zaklad: zaklad.segmenty,
     p_zdroj: zdroj,
+    ...(vlastni === undefined ? {} : { p_vlastni: vlastni }),
   });
   if (error) return { vysledek: "chyba", chyba: String(error.message ?? error) };
   const r = (data ?? {}) as Record<string, unknown>;
@@ -792,6 +800,29 @@ export async function odesliPresTwilio(
 /** Hláška při kolizi – nesmí prozradit nic o jiném servisu ani zákazníkovi. */
 /** Kdo zprávu fyzicky posílá: Twilio (číslo Jobi), nebo spárovaný iPhone servisu. */
 export type DruhCisla = "twilio" | "iphone";
+
+export type CisloOdeslani = { cislo: string; druh: DruhCisla };
+
+/**
+ * Ze kterého čísla zpráva odejde: v chatu z toho, na které zákazník psal, jinak
+ * z telefonu pobočky zakázky, jinak z hlavního čísla. Rozhoduje databáze
+ * (sms_cislo_pro_odeslani). null = servis SMS nemá; „chyba“ = neposílat.
+ */
+export async function cisloProOdeslani(
+  svc: SmsRpc, serviceId: string, p: { telefon: string; ticketId?: string | null; odpoved?: boolean },
+): Promise<CisloOdeslani | null | "chyba"> {
+  try {
+    const { data, error } = await svc.rpc("sms_cislo_pro_odeslani", {
+      p_service: serviceId, p_telefon: p.telefon, p_ticket: p.ticketId ?? null, p_odpoved: p.odpoved === true,
+    });
+    if (error) { console.error("[sms] výběr čísla:", serviceId, error); return "chyba"; }
+    const d = data as { cislo?: string; druh?: string } | null;
+    return d?.cislo ? { cislo: d.cislo, druh: d.druh === "iphone" ? "iphone" : "twilio" } : null;
+  } catch (e) {
+    console.error("[sms] výběr čísla:", serviceId, e);
+    return "chyba";
+  }
+}
 
 export const HLASKA_IPHONE_NESPAROVANY = "Telefon pro SMS není spárovaný. Spárujte ho znovu v Nastavení → SMS.";
 

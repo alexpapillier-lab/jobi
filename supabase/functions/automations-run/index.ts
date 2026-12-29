@@ -32,7 +32,7 @@ import { nazevZarizeniZakazky } from "../_shared/zarizeniZakazky.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
-import { dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, textProSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, doplnkySmsZConfigu, type DoplnkySms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
+import { cisloProOdeslani, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, doplnkySmsZConfigu, type DoplnkySms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
 import { castkaBezMeny, cenaZakazky, formatujCastku, naHalere } from "../_shared/penize.ts";
 import {
@@ -199,8 +199,6 @@ type ServiceCtx = {
   /** null = ještě nezjišťováno */
   smsEntitled: boolean | null;
   twilioNumber: string | null | undefined; // undefined = ještě nezjišťováno
-  /** twilio = číslo Jobi, iphone = vlastní číslo servisu. */
-  druhCisla?: string;
 };
 
 type Counters = { ran: number; skipped: number; errors: number };
@@ -540,12 +538,11 @@ async function smsUnavailableReason(svc: SupabaseClient, ctx: ServiceCtx): Promi
   if (ctx.twilioNumber === undefined) {
     const { data } = await svc
       .from("service_phone_numbers")
-      .select("twilio_number, druh")
+      .select("twilio_number")
       .eq("service_id", ctx.serviceId)
       .eq("active", true)
       .maybeSingle();
     ctx.twilioNumber = (data as { twilio_number?: string } | null)?.twilio_number ?? null;
-    ctx.druhCisla = (data as { druh?: string } | null)?.druh;
   }
   if (!ctx.twilioNumber) return "Servis nemá aktivní telefonní číslo pro SMS";
   return null;
@@ -570,14 +567,13 @@ async function actionSms(
 
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-  if (ctx.druhCisla !== "iphone" && (!accountSid || !authToken)) return ["error", "SMS není nakonfigurována (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN)"];
 
   const vars = await buildVars(svc, ctx, ticket, days, template, extraVars);
-  /* Text se posílá stejně jako z chatu: bez diakritiky a bez typografických
-     znaků. Automatizace to dřív nedělala, takže česká zpráva letěla v UCS-2
+  /* Text upraví rozborSms stejně jako z chatu: bez typografických znaků a bez
+     diakritiky (tu nechá jen SMS z vlastního čísla přes iPhone). Automatizace to dřív nedělala, takže česká zpráva letěla v UCS-2
      po 70 znacích – dvakrát dražší, než co ukazoval chat u téhož textu. */
-  const text = textProSms(substituteTemplate(template, vars)).trim();
-  if (!text) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
+  const sablona = substituteTemplate(template, vars).trim();
+  if (!sablona) return ["skipped", "Prázdná zpráva po dosazení proměnných"];
 
   // Komunikační preference (sms_souhlasy): servisní SMS do odvolání,
   // recenze a marketing jen s výslovným souhlasem. Chyba ověření = neposílat.
@@ -596,9 +592,16 @@ async function actionSms(
       : "Zákazník SMS odvolal."];
   }
 
+  // Číslo podle pobočky zakázky (telefon pobočky, jinak hlavní číslo servisu).
+  const odesilatel = await cisloProOdeslani(svc as unknown as SmsRpc, ctx.serviceId, { telefon, ticketId: ticket.id });
+  if (odesilatel === "chyba") return ["error", "Nepodařilo se vybrat číslo pro odeslání SMS."];
+  if (!odesilatel) return ["skipped", "Servis nemá aktivní telefonní číslo pro SMS"];
+  const iphone = odesilatel.druh === "iphone";
+  if (!iphone && (!accountSid || !authToken)) return ["error", "SMS není nakonfigurována (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN)"];
+
   // Identifikace servisu a STOP v první zprávě; segmenty a balíček se
   // počítají z toho, co skutečně odejde. Text se nezkracuje.
-  const rozbor = rozborSms(text, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, telefon), { doplnky: ctx.smsDoplnky, ucel });
+  const rozbor = rozborSms(sablona, ctx.serviceName, await jePrvniZprava(svc, ctx.serviceId, telefon), { doplnky: ctx.smsDoplnky, ucel, diakritika: iphone });
   if (rozbor.prilisDlouha) return ["error", `${hlaskaPrilisDlouha(rozbor)} Upravte šablonu automatizace.`];
   const body = rozbor.text;
 
@@ -606,7 +609,7 @@ async function actionSms(
      v sms-send (souběžné odeslání z chatu a z automatizace strop
      nepřetáhne). Automatizace dřív posílaly úplně mimo strop. */
   const potreba = rozbor.segmentu;
-  const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, ctx.serviceId, potreba, klic, "automatizace");
+  const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, ctx.serviceId, potreba, klic, "automatizace", undefined, iphone);
   // Když se balíček nepodařilo ověřit, zpráva se neodesílá – běh skončí
   // jako chyba, ať je to v `automation_runs` vidět a dá se to zopakovat.
   if (rezervace.vysledek === "chyba") return ["error", `Balíček SMS se nepodařilo ověřit: ${rezervace.chyba}`];
@@ -625,7 +628,7 @@ async function actionSms(
   const to = normalizeE164(phoneRaw);
 
   // Sdílené číslo: telefon s vazbou na jiný servis se nepřebírá (sms-send totéž).
-  const vazba = await vazbaProOdeslani(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to);
+  const vazba = await vazbaProOdeslani(svc as unknown as SmsRpc, ctx.serviceId, odesilatel.cislo, to);
   const zamitnuti = odmitnutiVazbou(vazba);
   if (zamitnuti) {
     await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Vazba čísla: ${zamitnuti.code}`);
@@ -661,7 +664,7 @@ async function actionSms(
       .single();
     if (convErr || !newConv) {
       await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
-      await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to, vazba, null);
+      await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, odesilatel.cislo, to, vazba, null);
       return ["error", `Nepodařilo se založit konverzaci: ${convErr?.message ?? "?"}`];
     }
     conversationId = (newConv as { id: string }).id;
@@ -669,7 +672,7 @@ async function actionSms(
 
   // Doručenky: Twilio bude hlásit sent / delivered / undelivered do sms-status.
   const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl: Deno.env.get("SUPABASE_URL") });
-  const odeslani = await odesliSms(svc as unknown as SmsRpc, ctx.druhCisla, { serviceId: ctx.serviceId, rezervaceId, accountSid, authToken, from: ctx.twilioNumber, to, body, statusCallback });
+  const odeslani = await odesliSms(svc as unknown as SmsRpc, odesilatel.druh, { serviceId: ctx.serviceId, rezervaceId, accountSid, authToken, from: odesilatel.cislo, to, body, statusCallback });
   if (odeslani.vysledek === "nejiste") {
     /* Zpráva mohla odejít. Neopakuje se (zákazník by dostal dvě), proto
        se běh nehlásí jako chyba – ta by spustila další pokus. Kvóta
@@ -679,7 +682,7 @@ async function actionSms(
   }
   if (odeslani.vysledek === "odmitnuto") {
     await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Twilio ${odeslani.httpStatus}: ${odeslani.zprava}`);
-    await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, ctx.twilioNumber, to, vazba, odeslani.code);
+    await poOdmitnutiTwilia(svc as unknown as SmsRpc, ctx.serviceId, odesilatel.cislo, to, vazba, odeslani.code);
     if (jeOdhlaseniTwilio(odeslani.code)) return ["skipped", HLASKA_ODHLASENO];
     const code = odeslani.code != null ? ` (${odeslani.code})` : "";
     return ["error", `Twilio${code}: ${odeslani.zprava}`];

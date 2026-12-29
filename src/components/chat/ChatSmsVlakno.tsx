@@ -58,7 +58,7 @@ export function ChatSmsVlakno({ radek, serviceId, kompaktni }: ChatSmsVlaknoProp
           customerName={jmenoRadku(radek)}
           placeholder={tr("Napište SMS zákazníkovi…")}
           popisekOdeslani={tr("Odeslat SMS")}
-          upozorneniNadPsanim={
+          upozorneniNadPsanim={(zIphonu) => zIphonu ? null : (
             <div data-chat-sms-placena role="note" style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "7px 10px", margin: "0 0 8px", borderRadius: 10, background: "var(--warning-soft)", color: "var(--warning-text)", fontSize: "var(--text-xs)", lineHeight: 1.4 }}>
               <span aria-hidden="true"><Znak emoji="💬" ikona={<ChatIcon size={15} />} /></span>
               <span>
@@ -67,7 +67,7 @@ export function ChatSmsVlakno({ radek, serviceId, kompaktni }: ChatSmsVlaknoProp
                   : <Tr t="<b>Placená SMS zákazníkovi</b> na {telefon}. Započítá se do SMS v tarifu nebo dokoupených balíčků a odejde se jménem servisu." b={(o) => <b>{o}</b>} telefon={telefon} />}
               </span>
             </div>
-          }
+          )}
         />
       </div>
     </div>

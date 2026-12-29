@@ -122,4 +122,69 @@ select testy.rovno(1, public.sms_brana_uklid(), 'nevyzvednutá po 2 h propadne')
 select public.sms_brana_konec((select v from t where k = 'klic'));
 select testy.rovno('+420700000091twilio', (select twilio_number || druh from public.service_phone_numbers where service_id = 'a1000000-0000-0000-0000-000000000001'), 'po odpojení zpět na číslo Jobi');
 select testy.ma_selhat(format('select public.sms_brana_vyzvedni(%L, true)', (select v from t where k = 'klic')), 'není spárovaný', 'starý klíč neplatí');
+-- ── Telefony poboček (migrace 20270302100000) ──
+insert into public.service_entitlements (service_id, module, zdroj)
+select id, 'branches', 'rucne' from public.services where name in ('Servis Brána', 'Servis Cizí')
+  on conflict (service_id, module) do update set active = true, quota = null, valid_until = null;
+insert into public.branches (id, service_id, name) values
+  ('a1000000-0000-0000-0000-0000000000b1', 'a1000000-0000-0000-0000-000000000001', 'Praha test'),
+  ('a1000000-0000-0000-0000-0000000000b2', 'a1000000-0000-0000-0000-000000000001', 'Brno test'),
+  ('a1000000-0000-0000-0000-0000000000b3', 'a1000000-0000-0000-0000-000000000001', 'Bez telefonu'),
+  ('a2000000-0000-0000-0000-0000000000b1', 'a2000000-0000-0000-0000-000000000001', 'Cizí pobočka');
+insert into public.service_statuses (service_id, key, label, order_index, is_final)
+  values ('a1000000-0000-0000-0000-000000000001', 'received', 'Přijato', 1, false) on conflict do nothing;
+insert into public.tickets (id, service_id, branch_id, code, title, status, customer_name, customer_phone) values
+  ('a1000000-0000-0000-0000-0000000000e1', 'a1000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-0000000000b1', 'SMSP1', 'x', 'received', 'A', '+420601000055'),
+  ('a1000000-0000-0000-0000-0000000000e2', 'a1000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-0000000000b2', 'SMSP2', 'x', 'received', 'A', '+420601000055'),
+  ('a1000000-0000-0000-0000-0000000000e3', 'a1000000-0000-0000-0000-000000000001', 'a1000000-0000-0000-0000-0000000000b3', 'SMSP3', 'x', 'received', 'B', '+420601000056');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000001a1","role":"authenticated"}', true), set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a1', true), set_config('request.jwt.claim.role', 'authenticated', true);
+insert into t values ('kp', public.sms_brana_zaloz('a1000000-0000-0000-0000-000000000001', '601000081', 'a1000000-0000-0000-0000-0000000000b1'));
+insert into t values ('kb', public.sms_brana_zaloz('a1000000-0000-0000-0000-000000000001', '601000082', 'a1000000-0000-0000-0000-0000000000b2'));
+select testy.ma_selhat($$select public.sms_brana_zaloz('a1000000-0000-0000-0000-000000000001', '601000081', 'a1000000-0000-0000-0000-0000000000b2')$$, 'jiné pobočky', 'jedno číslo nemají dvě pobočky');
+select testy.ma_selhat($$select public.sms_brana_zaloz('a1000000-0000-0000-0000-000000000001', '601000083', 'a2000000-0000-0000-0000-0000000000b1')$$, 'Pobočka neexistuje', 'cizí pobočka');
+select testy.ma_selhat($$select public.sms_cislo_pro_odeslani('a1000000-0000-0000-0000-000000000001')$$, 'permission denied', 'výběr čísla je jen pro server');
+set local role anon;
+insert into t select 'kl' || right(k, 1), public.sms_brana_sparuj(v) ->> 'klic' from t where k in ('kp', 'kb');
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+select testy.rovno('+420700000091twilio', (select twilio_number || druh from public.service_phone_numbers where service_id = 'a1000000-0000-0000-0000-000000000001'), 'telefon pobočky hlavní číslo nepřevezme');
+create function pg_temp.cislo(p_tel text, p_ticket uuid, p_odp boolean default false) returns text language sql as
+$$ select public.sms_cislo_pro_odeslani('a1000000-0000-0000-0000-000000000001', p_tel, p_ticket, p_odp) ->> 'cislo' $$;
+select testy.rovno('+420601000081', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e1'), 'pražská zakázka z Prahy');
+select testy.rovno('+420601000082', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e2'), 'brněnská zakázka z Brna');
+select testy.rovno('+420700000091', pg_temp.cislo('+420601000056', 'a1000000-0000-0000-0000-0000000000e3'), 'pobočka bez telefonu z hlavního čísla');
+select testy.rovno('+420700000091', pg_temp.cislo('+420601000057', null), 'bez zakázky z hlavního čísla');
+select testy.rovno('+420700000091', pg_temp.cislo('+420601000057', 'a2000000-0000-0000-0000-0000000000e9'), 'neznámá zakázka z hlavního čísla');
+-- Fronta: každý telefon dostane jen svoje.
+insert into t select 'rp', public.sms_rezervuj('a1000000-0000-0000-0000-000000000001', 5, 'pob-1', 0, 'chat', true) ->> 'id';
+select testy.rovno(true, (select v is not null from t where k = 'rp'), 'telefon pobočky neomezuje balíček, i když je hlavní číslo z Twilia');
+select testy.rovno('vycerpano', public.sms_rezervuj('a1000000-0000-0000-0000-000000000001', 5, 'pob-2', 0, 'chat', false) ->> 'vysledek', 'z čísla Jobi balíček platí');
+select public.sms_brana_zarad('a1000000-0000-0000-0000-000000000001', '+420601000081', '+420601000055', 'Z Prahy', (select v::uuid from t where k = 'rp'));
+set local role anon;
+select testy.rovno(0, jsonb_array_length(public.sms_brana_vyzvedni((select v from t where k = 'klb'), true) -> 'zpravy'), 'Brno pražskou zprávu nedostane');
+create temp table zp on commit drop as select public.sms_brana_vyzvedni((select v from t where k = 'klp'), true) -> 'zpravy' -> 0 as x;
+select testy.rovno('Z Prahy', (select x ->> 'text' from zp), 'Praha ji dostane');
+select public.sms_brana_vysledek((select v from t where k = 'klb'), (select (x ->> 'id')::uuid from zp), false);
+reset role;
+select testy.rovno('vydano', (select stav from public.sms_brana_fronta where id = (select (x ->> 'id')::uuid from zp)), 'cizí telefon výsledek nezmění');
+-- Příjem na číslo Brna: správná zakázka i číslo pro odpověď.
+insert into public.sms_conversations (service_id, customer_phone, ticket_id) values ('a1000000-0000-0000-0000-000000000001', '+420601000055', 'a1000000-0000-0000-0000-0000000000e1');
+set local role anon;
+select testy.rovno('doruceno', public.sms_brana_prijmi((select v from t where k = 'klb'), 'a1000000-0000-0000-0000-0000000000f1', '+420601000055', 'Ahoj Brno'), 'zpráva na číslo pobočky dojde, i když není hlavní');
+reset role;
+select testy.rovno('a1000000-0000-0000-0000-0000000000e2'::uuid, (select ticket_id from public.sms_conversations where customer_phone = '+420601000055' and service_id = 'a1000000-0000-0000-0000-000000000001'), 'konverzace se připojí k brněnské zakázce');
+select testy.rovno('+420601000082', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e1', true), 'odpověď z čísla, na které zákazník psal');
+select testy.rovno('+420601000081', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e1', false), 'automatická zpráva z pobočky zakázky');
+update public.sms_conversations set nase_cislo_at = now() - interval '15 days' where customer_phone = '+420601000055';
+select testy.rovno('+420601000081', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e1', true), 'po 14 dnech zase podle zakázky');
+-- Odpojení jednoho telefonu druhý nechá být.
+set local role anon;
+select public.sms_brana_konec((select v from t where k = 'klp'));
+reset role;
+select testy.rovno('nejiste', (select stav from public.sms_brana_fronta where id = (select (x ->> 'id')::uuid from zp)), 'rozdělaná zpráva odpojeného telefonu je nejistá');
+select testy.rovno(1::bigint, (select count(*) from public.sms_brany where service_id = 'a1000000-0000-0000-0000-000000000001'), 'Brno zůstalo spárované');
+select testy.rovno('+420700000091', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e1'), 'Praha bez telefonu jede z hlavního čísla');
+delete from public.service_phone_numbers where service_id = 'a1000000-0000-0000-0000-000000000001';
+select testy.rovno(0::bigint, (select count(*) from public.sms_brany where service_id = 'a1000000-0000-0000-0000-000000000001'), 'Odpojit SMS odpojí i telefony poboček');
 rollback;

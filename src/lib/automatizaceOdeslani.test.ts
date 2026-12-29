@@ -33,7 +33,7 @@ describe("klíč proti dvojímu odeslání", () => {
   });
   it("SMS i e-mail ho opravdu dostanou", () => {
     const f = zdroj("supabase/functions/automations-run/index.ts");
-    expect(f).toMatch(/rezervujSms\([^;]*potreba, klic, "automatizace"\)/);
+    expect(f).toMatch(/rezervujSms\([^;]*potreba, klic, "automatizace", undefined, iphone\)/);
     expect(f.match(/idempotencyKey: klic/g)?.length).toBe(2);
   });
   it("požadavek pro stav, který už neplatí, pravidla nespustí", () => {
