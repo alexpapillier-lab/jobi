@@ -10,6 +10,7 @@ type ConfirmDialogProps = {
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => Promise<void> | void;
+  /** Bez něj se „Zrušit“ neukáže (okno jen s informací). */
   onCancel?: () => void;
   /**
    * Escape a klik vedle dialogu. Bez něj volají onCancel. Potřeba tam, kde
@@ -117,13 +118,14 @@ export function ConfirmDialog({
         <div style={{ fontWeight: 900, fontSize: 18, marginBottom: 12, color: "var(--text)" }}>
           {title}
         </div>
-        <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 20 }}>{message}</div>
+        <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 20, whiteSpace: "pre-line" }}>{message}</div>
         {error && (
           <div style={{ color: "rgba(239,68,68,0.9)", fontSize: 13, marginBottom: 16, padding: 12, background: "rgba(239,68,68,0.1)", borderRadius: 8 }}>
             {error}
           </div>
         )}
         <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          {onCancel && (
           <button
             onClick={handleCancel}
             disabled={pending}
@@ -141,6 +143,7 @@ export function ConfirmDialog({
           >
             {cancelLabel}
           </button>
+          )}
           <button
             onClick={handleConfirm}
             disabled={pending}

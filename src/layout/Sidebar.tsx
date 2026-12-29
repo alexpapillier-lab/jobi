@@ -11,6 +11,7 @@ import { useAppUpdate } from "../context/AppUpdateContext";
 import { devLog } from "../lib/devLog";
 import { assetUrl } from "../lib/assetUrl";
 import { JobiDocsStatus } from "../components/JobiDocsStatus";
+import { IphoneStatus } from "../components/IphoneStatus";
 import { isDesktop } from "../lib/platform";
 import { useBranches } from "../context/BranchContext";
 import { getShortcut, formatShortcutForDisplay, SHORTCUTS_CHANGED_EVENT, type ShortcutId } from "../lib/keyboardShortcuts";
@@ -865,6 +866,7 @@ export function Sidebar({
             </span>
           </button>
         )}
+        {smsEnabled && <div style={{ flexShrink: 0 }}><IphoneStatus serviceId={activeServiceId} compact /></div>}
         <ZvonekOznameni />
 
         {/* User avatar */}
@@ -1539,6 +1541,11 @@ export function Sidebar({
         {isDesktop() && (
           <div ref={jobiDocsRef} style={{ marginTop: 6, flexShrink: 0 }}>
             <JobiDocsStatus onFirstConnect={onJobiDocsFirstConnect} compact={!expanded} />
+          </div>
+        )}
+        {smsEnabled && (
+          <div style={{ marginTop: 6, flexShrink: 0 }}>
+            <IphoneStatus serviceId={activeServiceId} compact={!expanded} />
           </div>
         )}
       </div>

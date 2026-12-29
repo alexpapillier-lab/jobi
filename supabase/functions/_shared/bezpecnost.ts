@@ -141,3 +141,11 @@ export function podnetyBezpecnosti(d: PodkladyBezpecnosti, ted: Date = new Date(
 
   return podnety;
 }
+
+/** Porovnání tajemství v čase, který neprozradí, kolik znaků sedí. */
+export function tajemstviSedi(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}

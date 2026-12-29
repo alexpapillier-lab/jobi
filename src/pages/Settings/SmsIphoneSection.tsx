@@ -27,7 +27,10 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
       const b = await nactiBrany(serviceId);
       setBrany(b);
       const ted = b.filter((x) => x.sparovano).map((x) => x.cislo).sort().join();
-      if (predtim.current !== null && predtim.current !== ted) onZmenaCisla();
+      if (predtim.current !== null && predtim.current !== ted) {
+        onZmenaCisla();
+        window.dispatchEvent(new CustomEvent("jobi:sms-telefon"));
+      }
       predtim.current = ted;
     } catch {
       // Výpadek: nechá se poslední známý stav, zkusí se znovu.

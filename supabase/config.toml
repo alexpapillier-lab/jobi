@@ -442,6 +442,10 @@ verify_jwt = false
 [functions.sms-provision]
 verify_jwt = false
 
+# Budík iPhonu pro SMS: volá ho jen databáze s tajemstvím z Vaultu.
+[functions.sms-budik]
+verify_jwt = false
+
 [functions.sms-send]
 verify_jwt = false
 
