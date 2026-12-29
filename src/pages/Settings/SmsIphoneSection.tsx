@@ -7,6 +7,7 @@ import { duvodTelefonu, nactiBrany, nactiStavTelefonu, naposledySeOzval, odpojIp
 import { PruvodceIphonem, ZkusebniSms } from "./SmsIphonePruvodce";
 import { telefonCitelne } from "../../lib/smsPrehled";
 import { SmsVypadekMail } from "./SmsVypadekMail";
+import { SmsHovorySection } from "./SmsHovorySection";
 import { tr, trD } from "../../i18n/preklad";
 
 /**
@@ -55,6 +56,7 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
     : [{ id: null, nazev: null }, ...brany.filter((b) => b.branch_id && b.sparovano).map((b) => ({ id: b.branch_id, nazev: pobocky.find((p) => p.id === b.branch_id)?.name ?? tr("Pobočka") }))];
 
   return (
+    <>
     <Card data-testid="sms-iphone">
       <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>{tr("SMS z vlastního čísla přes iPhone")}</div>
       <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", margin: "2px 0 var(--space-3)", lineHeight: 1.5 }}>
@@ -71,6 +73,8 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
       </div>
       {brany.some((b) => b.sparovano) && <SmsVypadekMail serviceId={serviceId} />}
     </Card>
+    {brany.some((b) => b.sparovano) && <div style={{ marginTop: 24 }}><SmsHovorySection serviceId={serviceId} /></div>}
+    </>
   );
 }
 
