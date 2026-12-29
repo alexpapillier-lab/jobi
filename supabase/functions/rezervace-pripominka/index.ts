@@ -25,6 +25,7 @@ import { resendFetch } from "../_shared/resend.ts";
 import { zamceniServisu } from "../_shared/pristup.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
 import {
+  cisloProOdeslani,
   dokonciRezervaciSms,
   hlaskaPredvolby,
   jeOdhlaseniTwilio,
@@ -39,7 +40,6 @@ import {
   rozborSms,
   doplnkySmsZConfigu,
   type DoplnkySms,
-  textProSms,
   vazbaProOdeslani,
   type SmsKlient,
   type SmsRpc,
@@ -91,24 +91,18 @@ type Radek = {
   oznameni: ZaznamOznameni[] | null;
 };
 
-type Servis = { nastaveni: NastaveniRezervaci; kontakt: KontaktServisu; nazevSms: string; smsDoplnky: DoplnkySms; zamceno: boolean; sms: { cislo: string; druh?: string } | null | undefined };
+type Servis = { nastaveni: NastaveniRezervaci; kontakt: KontaktServisu; nazevSms: string; smsDoplnky: DoplnkySms; zamceno: boolean; sms: boolean | undefined };
 
 /** SMS připomínka – vrací stav kanálu a případnou hlášku pro obsluhu. */
 async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, r: Radek): Promise<[StavKanalu, string | null]> {
-  // Nárok na modul a aktivní číslo (jednou na servis za běh).
+  // Nárok na modul (jednou na servis za běh).
   if (servis.sms === undefined) {
     const { data: narok } = await svc.rpc("has_entitlement", { p_service_id: serviceId, p_module: "sms" });
-    if (narok !== true) servis.sms = null;
-    else {
-      const { data } = await svc.from("service_phone_numbers").select("twilio_number, druh").eq("service_id", serviceId).eq("active", true).maybeSingle();
-      const cislo = (data as { twilio_number?: string } | null)?.twilio_number;
-      servis.sms = cislo ? { cislo, druh: (data as { druh?: string }).druh } : null;
-    }
+    servis.sms = narok === true;
   }
   if (!servis.sms) return ["nedostupne", "SMS neodešla: servis nemá aktivní modul SMS s číslem."];
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
-  if (servis.sms.druh !== "iphone" && (!accountSid || !authToken)) return ["nedostupne", "SMS neodešla: odesílání SMS není nastavené."];
   if (!r.customer_phone) return ["bez_kontaktu", null];
 
   const to = normalizeE164(r.customer_phone);
@@ -118,11 +112,17 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
   if (smiErr || !smi) return ["chyba", "SMS neodešla: souhlas zákazníka se nepodařilo ověřit."];
   if ((smi as { smi?: boolean }).smi !== true) return ["bez_souhlasu", "SMS neodešla: zákazník nemá souhlas se servisními SMS."];
 
-  const rozbor = rozborSms(textProSms(smsPripominky(servis.kontakt, r.preferred_at, r.preferred_kdykoliv)), servis.nazevSms, await jePrvniZprava(svc, serviceId, to), { doplnky: servis.smsDoplnky, ucel: "servisni" });
+  const odesilatel = await cisloProOdeslani(svc as unknown as SmsRpc, serviceId, { telefon: to });
+  if (odesilatel === "chyba") return ["chyba", "SMS neodešla: nepodařilo se vybrat číslo pro odeslání."];
+  if (!odesilatel) return ["nedostupne", "SMS neodešla: servis nemá aktivní modul SMS s číslem."];
+  const iphone = odesilatel.druh === "iphone";
+  if (!iphone && (!accountSid || !authToken)) return ["nedostupne", "SMS neodešla: odesílání SMS není nastavené."];
+
+  const rozbor = rozborSms(smsPripominky(servis.kontakt, r.preferred_at, r.preferred_kdykoliv), servis.nazevSms, await jePrvniZprava(svc, serviceId, to), { doplnky: servis.smsDoplnky, ucel: "servisni", diakritika: iphone });
   if (rozbor.prilisDlouha) return ["chyba", "SMS neodešla: text je příliš dlouhý."];
   // Klíč podle rezervace a termínu – opakovaný běh stejnou připomínku nezaplatí
   // dvakrát, ale po přesunu na jiný den nová připomínka odejde.
-  const rez = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, rozbor.segmentu, `rez-pripominka-${r.id.replace(/-/g, "")}-${new Date(r.preferred_at).getTime()}`, "automatizace");
+  const rez = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, rozbor.segmentu, `rez-pripominka-${r.id.replace(/-/g, "")}-${new Date(r.preferred_at).getTime()}`, "automatizace", undefined, iphone);
   if (rez.vysledek === "chyba") return ["chyba", "SMS neodešla: balíček SMS se nepodařilo ověřit."];
   if (rez.vysledek === "vycerpano") return ["nedostupne", `SMS neodešla: ${rez.zprava}`];
   if (rez.vysledek === "pojistka") return ["nedostupne", `SMS neodešla: ${rez.zprava}`];
@@ -131,7 +131,7 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
   const rezervaceId = rez.id;
 
   // Sdílené číslo: telefon s vazbou na jiný servis se nepřebírá.
-  const vazba = await vazbaProOdeslani(svc as unknown as SmsRpc, serviceId, servis.sms.cislo, to);
+  const vazba = await vazbaProOdeslani(svc as unknown as SmsRpc, serviceId, odesilatel.cislo, to);
   const zamitnuti = odmitnutiVazbou(vazba);
   if (zamitnuti) {
     await dokonciRezervaciSms(svc as unknown as SmsRpc, rezervaceId, "uvolneno", null, `Vazba čísla: ${zamitnuti.code}`);
@@ -148,14 +148,14 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
       .select("id").single();
     if (error || !nova) {
       await dokonciRezervaciSms(svc as unknown as SmsRpc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
-      await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, servis.sms.cislo, to, vazba, null);
+      await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, odesilatel.cislo, to, vazba, null);
       return ["chyba", "SMS neodešla: konverzaci se nepodařilo založit."];
     }
     conversationId = (nova as { id: string }).id;
   }
 
   const statusCallback = urlDorucenek({ zUrl: Deno.env.get("TWILIO_STATUS_CALLBACK_URL"), supabaseUrl: Deno.env.get("SUPABASE_URL") });
-  const odeslani = await odesliSms(svc as unknown as SmsRpc, servis.sms.druh, { serviceId, rezervaceId, accountSid, authToken, from: servis.sms.cislo, to, body: rozbor.text, statusCallback });
+  const odeslani = await odesliSms(svc as unknown as SmsRpc, odesilatel.druh, { serviceId, rezervaceId, accountSid, authToken, from: odesilatel.cislo, to, body: rozbor.text, statusCallback });
   if (odeslani.vysledek === "nejiste") {
     // Mohla odejít – neopakuje se, kvóta zůstává započítaná.
     await dokonciRezervaciSms(svc as unknown as SmsRpc, rezervaceId, "nejiste", null, odeslani.chyba);
@@ -163,7 +163,7 @@ async function posliSms(svc: SupabaseClient, serviceId: string, servis: Servis, 
   }
   if (odeslani.vysledek === "odmitnuto") {
     await dokonciRezervaciSms(svc as unknown as SmsRpc, rezervaceId, "uvolneno", null, `Twilio ${odeslani.httpStatus}: ${odeslani.zprava}`);
-    await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, servis.sms.cislo, to, vazba, odeslani.code);
+    await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, odesilatel.cislo, to, vazba, odeslani.code);
     return [jeOdhlaseniTwilio(odeslani.code) ? "bez_souhlasu" : "chyba", "SMS neodešla: operátor ji odmítl."];
   }
   await dokonciRezervaciSms(svc as unknown as SmsRpc, rezervaceId, "odeslano", odeslani.sid);

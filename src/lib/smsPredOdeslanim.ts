@@ -62,7 +62,7 @@ export function upozorneniSouhlasu(m: MoznostOdeslani | null, ted: Date = new Da
     return { text: tr("Zákazník servisní SMS odvolal. Zpráva se neodešle – odpovědět jde jen do 24 h od jeho vlastní zprávy."), zavazne: true };
   }
   return {
-    text: tr("Zákazník nemá zaznamenaný souhlas se servisními SMS, zpráva se neodešle. Zaznamenejte souhlas v části Souhlasy zákazníka se SMS, nebo počkejte, až napíše sám."),
+    text: tr("Zákazník nemá zaznamenaný souhlas se servisními SMS, zpráva se neodešle. Zaznamenejte souhlas, nebo počkejte, až napíše sám."),
     zavazne: true,
   };
 }

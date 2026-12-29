@@ -1,3 +1,4 @@
+import { useCisloSms } from "../../lib/smsIphone";
 import { useMemo, useState } from "react";
 import { HlidejNeulozene } from "./hooks/useUnsavedGuard";
 import { Button, Card, Field, Input, SettingRow, SettingRows, Switch } from "../../components/ui";
@@ -30,6 +31,7 @@ const VZOROVA_ZPRAVA = "Dobrý den, zakázka Z-1042 je opravená a připravená 
  */
 export function SmsDoplnkySection({ serviceId }: { serviceId: string }) {
   const nastaveni = useSmsNastaveni(serviceId);
+  const iphone = useCisloSms(serviceId)?.iphone === true;
   // Rozpracované změny; null = zobrazuje se uložené nastavení.
   const [upraveno, setDraft] = useState<DoplnkySms | null>(null);
   const [ukladam, setUkladam] = useState(false);
@@ -39,10 +41,10 @@ export function SmsDoplnkySection({ serviceId }: { serviceId: string }) {
   const nahled = useMemo(() => {
     if (!draft) return null;
     return {
-      prvni: rozborSms(VZOROVA_ZPRAVA, nazev, true, { doplnky: draft, ucel: "servisni" }),
-      dalsi: rozborSms(VZOROVA_ZPRAVA, nazev, false, { doplnky: draft, ucel: "servisni" }),
+      prvni: rozborSms(VZOROVA_ZPRAVA, nazev, true, { doplnky: draft, ucel: "servisni", diakritika: iphone }),
+      dalsi: rozborSms(VZOROVA_ZPRAVA, nazev, false, { doplnky: draft, ucel: "servisni", diakritika: iphone }),
     };
-  }, [draft, nazev]);
+  }, [draft, nazev, iphone]);
 
   if (!nastaveni || !draft || !nahled) return null;
   // Událost změny nastavení je zároveň pokyn, aby si ho useSmsNastaveni načetl znovu.

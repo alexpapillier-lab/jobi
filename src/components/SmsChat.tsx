@@ -1,5 +1,8 @@
 import { klicKonceptuSms, nactiKonceptSms, ulozKonceptSms } from "../lib/konceptSms";
 import { rozborSms, hlaskaPrilisDlouha, useSmsNastaveni } from "../lib/smsNahled";
+import { useCisloSms } from "../lib/smsIphone";
+import { zneniSouhlasu } from "../../supabase/functions/_shared/smsSouhlas";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase, supabaseUrl, supabaseFetch } from "../lib/supabaseClient";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
@@ -25,7 +28,7 @@ const STRANKA_ZPRAV = 200;
 const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
-const rpcSms = (fn: string, args: Record<string, unknown>) => (getTypedSupabaseClient() as any)?.rpc(fn, args) as Promise<{ data: unknown; error: unknown }> | undefined;
+const rpcSms = (fn: string, args: Record<string, unknown>) => (getTypedSupabaseClient() as any)?.rpc(fn, args) as Promise<{ data: unknown; error: { message?: string } | null }> | undefined;
 
 function formatMessageTime(iso: string): string {
   const d = new Date(iso);
@@ -90,7 +93,7 @@ type SmsChatProps = {
   /** Popisek tlačítka odeslání pro čtečky (výchozí „Odeslat“). */
   popisekOdeslani?: string;
   /** Upozornění nad polem pro psaní – v chatu týmu „Placená SMS zákazníkovi“. */
-  upozorneniNadPsanim?: ReactNode;
+  upozorneniNadPsanim?: ReactNode | ((zIphonu: boolean) => ReactNode);
 };
 
 export function SmsChat({
@@ -147,6 +150,10 @@ export function SmsChat({
   // zprávě a skutečný počet segmentů. Příliš dlouhá zpráva se neodešle.
   const smsNastaveni = useSmsNastaveni(serviceId);
   const nazevServisu = smsNastaveni?.nazev ?? null;
+  // Z vlastního čísla (iPhone) odchází text s diakritikou a do balíčku se nepočítá.
+  const zIphonu = useCisloSms(active ? serviceId : null, phoneNorm, ticketId)?.druh === "iphone";
+  const [ptatSeNaSouhlas, setPtatSeNaSouhlas] = useState(false);
+  const [ukladamSouhlas, setUkladamSouhlas] = useState(false);
 
   const scrollToBottom = useCallback((smooth = true) => {
     messagesEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
@@ -467,9 +474,28 @@ export function SmsChat({
   }, [input]);
 
   const prvniZprava = !messages.some((m) => m.direction === "outbound" && !m.pending);
-  const souhlasHlaska = upozorneniSouhlasu(moznostOdeslani(souhlasy, messages));
+  const moznost = moznostOdeslani(souhlasy, messages);
+  const souhlasHlaska = upozorneniSouhlasu(moznost);
+  // Po odvolání nebo STOP se souhlas jedním klepnutím nevrací.
+  const lzeZapsatSouhlas = !!moznost && (moznost.smi ? !!moznost.odpovedDo && !souhlasy?.aktualni?.servisni : moznost.duvod === "bez_souhlasu");
   const posledniOdchoziId = [...messages].reverse().find((m) => m.direction === "outbound" && !m.pending)?.id ?? null;
-  const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava, { doplnky: smsNastaveni?.doplnky, ucel: "servisni" });
+  const rozbor = rozborSms(input, nazevServisu ?? "", prvniZprava, { doplnky: smsNastaveni?.doplnky, ucel: "servisni", diakritika: zIphonu });
+
+  /** Souhlas přímo z chatu: obsluha potvrdí, že ho zákazník dal. Doklad je zakázka, bez ní tenhle zápis. */
+  const zapisSouhlas = async () => {
+    setPtatSeNaSouhlas(false);
+    setUkladamSouhlas(true);
+    const r = await rpcSms("sms_souhlas_zapis", {
+      p_service: serviceId, p_telefon: phoneNorm, p_druh: "servisni", p_udelen: true,
+      p_zpusob: ticketId ? "prijem_zakazky" : "karta_zakaznika",
+      p_zneni: zneniSouhlasu("servisni", nazevServisu ?? ""),
+      p_doklad: ticketId ? { ticket_id: ticketId } : { poznamka: "Obsluha potvrdila souhlas zákazníka v SMS chatu" }, // bez-prekladu: záznam do evidence
+    });
+    setUkladamSouhlas(false);
+    if (!r || r.error) { showToast(r?.error?.message || tr("Nepodařilo se uložit."), "error"); return; }
+    showToast(tr("Souhlas zaznamenán"), "success");
+    window.dispatchEvent(new CustomEvent(UDALOST_SMS_SOUHLAS, { detail: { telefon: phoneNorm } }));
+  };
 
   const sendMessage = useCallback(async () => {
     const body = input.trim();
@@ -731,7 +757,7 @@ export function SmsChat({
       </div>
 
       <div style={{ padding: "8px 12px 12px", borderTop: "1px solid var(--border)", background: "var(--panel)" }}>
-        {upozorneniNadPsanim}
+        {typeof upozorneniNadPsanim === "function" ? upozorneniNadPsanim(zIphonu) : upozorneniNadPsanim}
         {souhlasHlaska && (
           <div
             data-testid="sms-souhlas-upozorneni"
@@ -746,8 +772,23 @@ export function SmsChat({
             }}
           >
             {souhlasHlaska.text}
+            {lzeZapsatSouhlas && (
+              <div style={{ marginTop: 6 }}>
+                <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" disabled={ukladamSouhlas} onClick={() => setPtatSeNaSouhlas(true)}>
+                  {tr("Zákazník souhlasí")}
+                </button>
+              </div>
+            )}
           </div>
         )}
+        <ConfirmDialog
+          open={ptatSeNaSouhlas}
+          title={tr("Zaznamenat souhlas zákazníka?")}
+          message={tr("Potvrďte jen tehdy, když zákazník opravdu souhlasil (třeba při příjmu nebo po telefonu). Do evidence se zapíše: „{zneni}“", { zneni: zneniSouhlasu("servisni", nazevServisu ?? "") })}
+          confirmLabel={tr("Zaznamenat souhlas")}
+          onCancel={() => setPtatSeNaSouhlas(false)}
+          onConfirm={() => void zapisSouhlas()}
+        />
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
           <SmsRychleOdpovedi
             serviceId={serviceId}
@@ -853,7 +894,7 @@ export function SmsChat({
               )}
             {!rozbor.prilisDlouha && rozbor.doplnenaIdentifikace && tr(" · na konec se doplní podpis „{podpis}“", { podpis: rozbor.radekPodpisu ?? "" })}
             {!rozbor.prilisDlouha && rozbor.doplnenoOdhlaseni && tr(" · první zpráva: na konec se doplní odhlášení STOP")}
-            {!rozbor.prilisDlouha && (() => {
+            {!rozbor.prilisDlouha && !zIphonu && (() => {
               const z = textZbyva(zbyva, rozbor.segmentu);
               return z ? <span data-testid="sms-zbyva" style={{ color: z.malo ? "var(--warning-text)" : undefined, fontWeight: z.malo ? 700 : undefined }}>{` · ${z.text}`}</span> : null;
             })()}

@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 
 /** SMS z vlastního čísla přes spárovaný iPhone (migrace 20270226100000). */
 export type StavBrany = {
+  /** Pobočka, za kterou telefon posílá; null = celý servis. */
+  branch_id: string | null;
   cislo: string;
   sparovano: boolean;
   zarizeni: string | null;
@@ -34,25 +37,45 @@ const rpc = (fn: string, args: Record<string, unknown>) => {
   return (supabase.rpc.bind(supabase) as unknown as Rpc)(fn, args);
 };
 
-/** null = telefon není spárovaný; chyba se vyhodí, ať se nezamění za „nemá telefon“. */
-export async function nactiStavBrany(serviceId: string): Promise<StavBrany | null> {
-  const { data, error } = await rpc("sms_brana_stav", { p_service_id: serviceId });
+/** Telefony servisu (i rozpracovaná párování); chyba se vyhodí, ať se nezamění za „nemá telefon“. */
+export async function nactiBrany(serviceId: string): Promise<StavBrany[]> {
+  const { data, error } = await rpc("sms_brany_prehled", { p_service_id: serviceId });
   if (error) throw new Error(error.message);
-  return (data as StavBrany | null) ?? null;
+  return (data as StavBrany[] | null) ?? [];
 }
 
-export async function zalozParovani(serviceId: string, cislo: string): Promise<string> {
-  const { data, error } = await rpc("sms_brana_zaloz", { p_service_id: serviceId, p_cislo: cislo });
+export async function zalozParovani(serviceId: string, cislo: string, branchId: string | null): Promise<string> {
+  const { data, error } = await rpc("sms_brana_zaloz", { p_service_id: serviceId, p_cislo: cislo, p_branch_id: branchId });
   if (error) throw new Error(error.message);
   return String(data);
 }
 
-export async function odpojIphone(serviceId: string): Promise<void> {
-  const { error } = await rpc("sms_brana_odpoj", { p_service_id: serviceId });
+export async function odpojIphone(serviceId: string, branchId: string | null): Promise<void> {
+  const { error } = await rpc("sms_brana_odpoj", { p_service_id: serviceId, p_branch_id: branchId });
   if (error) throw new Error(error.message);
 }
 
 /** Obsah párovacího QR. Stejný tvar čte aplikace Jobi SMS (Parovani.kodZOdkazu). */
 export function odkazParovani(kod: string): string {
   return `jobisms://parovani?kod=${encodeURIComponent(kod)}`;
+}
+
+/** Ze kterého čísla zpráva odejde. `iphone` = servis má aspoň jeden spárovaný telefon. */
+export type CisloNahled = { cislo?: string; druh?: string; iphone: boolean };
+
+/**
+ * Číslo pro náhled SMS (stejné pravidlo jako server). Při výpadku null: náhled
+ * pak ukáže text bez diakritiky, o skutečném textu rozhoduje server.
+ */
+export function useCisloSms(serviceId: string | null | undefined, telefon?: string | null, ticketId?: string | null): CisloNahled | null {
+  const klic = `${serviceId ?? ""}|${telefon ?? ""}|${ticketId ?? ""}`;
+  const [stav, setStav] = useState<{ klic: string; data: CisloNahled } | null>(null);
+  useEffect(() => {
+    if (!serviceId) return;
+    let zruseno = false;
+    void rpc("sms_cislo_nahled", { p_service_id: serviceId, p_telefon: telefon || null, p_ticket_id: ticketId || null })
+      .then(({ data, error }) => { if (!zruseno && !error && data) setStav({ klic, data: data as CisloNahled }); });
+    return () => { zruseno = true; };
+  }, [klic, serviceId, telefon, ticketId]);
+  return stav?.klic === klic ? stav.data : null;
 }

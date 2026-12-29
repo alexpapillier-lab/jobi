@@ -976,7 +976,10 @@ describe("pojistky ve zdrojácích edge funkcí", () => {
     // Bez tohohle letěla česká zpráva v UCS-2 po 70 znacích – dvakrát dražší
     // než tentýž text poslaný z chatu.
     const s = zdrojBezKomentaru(AUTOMATIZACE);
-    expect(s).toMatch(/textProSms\(substituteTemplate\(/);
+    // Text upravuje rozborSms; háčky a čárky smí nechat jen u vlastního čísla.
+    expect(s).toMatch(/const sablona = substituteTemplate\(/);
+    expect(s).toMatch(/rozborSms\(sablona, [^;]*diakritika: iphone \}\)/);
+    expect(s).toMatch(/const body = rozbor\.text;/);
   });
 
   it("obě cesty počítají segmenty jedním kódem z _shared", () => {
