@@ -44,6 +44,13 @@ test("připojený telefon je zelený, po odmlce řekne probudit a co udělat", a
   await expect(okno).toHaveCount(0);
 });
 
+test("v nízkém okně ikonka nezmizí pod okrajem menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1211, height: 620 });
+  await otevri(page, () => [telefon({ online: false })]);
+  await expect(page.getByTestId("iphone-stav")).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: process.env.SNIMEK ?? "test-results/ikona.png" });
+});
+
 test("na mobilu je ikonka pod Více", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await otevri(page, () => [telefon({ online: false })]);

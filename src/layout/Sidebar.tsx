@@ -1543,12 +1543,14 @@ export function Sidebar({
             <JobiDocsStatus onFirstConnect={onJobiDocsFirstConnect} compact={!expanded} />
           </div>
         )}
-        {smsEnabled && (
-          <div style={{ marginTop: 6, flexShrink: 0 }}>
-            <IphoneStatus serviceId={activeServiceId} compact={!expanded} />
-          </div>
-        )}
       </div>
+
+      {/* Mimo rolovací část: v nízkém okně by varování zmizelo pod okrajem. */}
+      {smsEnabled && (
+        <div style={{ flexShrink: 0, padding: expanded ? "0 10px" : 0 }}>
+          <IphoneStatus serviceId={activeServiceId} compact={!expanded} />
+        </div>
+      )}
 
       {/* Spodní blok: Nastavení, účet, přepínač servisu – jedna sekce s horní linkou. */}
       <div
