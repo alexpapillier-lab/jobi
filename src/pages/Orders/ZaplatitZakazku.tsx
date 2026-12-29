@@ -16,6 +16,7 @@ import {
 } from "../../lib/pokladna";
 import { PlatbaOkno, type VysledekPlatby } from "../Pokladna/Okna";
 import { eetPoPlatbe, eetVJobiZapnuta, useEetNastaveni } from "../../lib/eet";
+import { nactiNastaveni, type NastaveniAutoFaktury } from "../../lib/automatickaFaktura";
 import { useFirmy } from "../../lib/firmy";
 import { kc } from "../Pokladna/format";
 
@@ -65,6 +66,15 @@ export function ZaplatitZakazku({
   const { firmy } = useFirmy(serviceId);
 
   const [oteviram, setOteviram] = useState(false);
+  const [autoFaktura, setAutoFaktura] = useState<NastaveniAutoFaktury | null>(null);
+  const oknoOtevrene = vOkne !== null;
+  useEffect(() => {
+    if (!oknoOtevrene) return;
+    let zruseno = false;
+    // Jen kvůli radě u platby kartou; bez nastavení se rada neukáže.
+    nactiNastaveni(serviceId).then((n) => { if (!zruseno) setAutoFaktura(n); }, () => {});
+    return () => { zruseno = true; };
+  }, [oknoOtevrene, serviceId]);
 
   const nacti = useCallback(async (): Promise<KZaplaceni | null> => {
     try {
@@ -115,6 +125,14 @@ export function ZaplatitZakazku({
   }
   const zaplaceno = polozka.celkem > 0 && polozka.zbyva <= 0;
   const cilovyStav = stavPoZaplaceni(nastaveni, statuses);
+
+  /* Faktura vzniká až změnou stavu: kdo chce její symbol v terminálu, musí stav přepnout před platbou. */
+  const dnes = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Prague" });
+  const vystavujeSe = !!autoFaktura?.zapnuto && autoFaktura.rezim === "vystavit" && !!autoFaktura.stavKey && (!autoFaktura.platneOd || autoFaktura.platneOd <= dnes);
+  const bezFaktury = !vystavujeSe || !vOkne || vOkne.invoiceId || vOkne.zbyva <= 0 || (stav && stav !== autoFaktura.stavKey && getByKey(stav)?.isFinal) ? null
+    : stav === autoFaktura.stavKey
+      ? "Faktura se možná ještě připravuje. Pokud potřebujete její číslo do terminálu, okno zavřete a za chvíli ho otevřete znovu."
+      : `Faktura ještě není vystavená. Pokud potřebujete její číslo do terminálu, okno zavřete a zakázku nejdřív přepněte na „${getByKey(autoFaktura.stavKey!)?.label ?? autoFaktura.stavKey}“.`;
 
   const potvrdit = async (placena: KZaplaceni, v: VysledekPlatby) => {
     const platba = await zaplatit({
@@ -197,6 +215,7 @@ export function ZaplatitZakazku({
           pokladnaId={pokladna.id}
           viceFirem={firmy.length > 0}
           eetAktivni={eetAktivni}
+          bezFaktury={bezFaktury}
           onClose={() => setVOkne(null)}
           onPotvrdit={(v) => potvrdit(vOkne, v)}
         />

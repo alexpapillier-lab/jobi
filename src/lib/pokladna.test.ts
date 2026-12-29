@@ -121,6 +121,10 @@ describe("k zaplacení", () => {
   it("vlastní nezaplacená faktura určuje částku; zaplacená zakázku vyřadí", () => {
     expect(sestavKZaplaceni([zakazka({})], [faktura({ ticketIds: ["t1"] })], new Map())[0]).toMatchObject({ invoiceId: "f1", celkem: 1600 });
     expect(sestavKZaplaceni([zakazka({})], [faktura({ ticketIds: ["t1"], status: "paid" })], new Map())).toEqual([]);
+    // Symbol do terminálu jen z vystavené faktury, koncept se ještě může změnit.
+    const sFakturou = (status: string) => sestavKZaplaceni([zakazka({})], [faktura({ ticketIds: ["t1"], number: "FV2027-0001", vs: "120270001", status })], new Map())[0].faktura;
+    expect(sFakturou("issued")).toEqual({ cislo: "FV2027-0001", vs: "120270001" });
+    expect(sFakturou("draft")).toBeUndefined();
   });
 
   it("částečně zaplacená faktura bez zakázky nabídne jen doplatek", () => {
