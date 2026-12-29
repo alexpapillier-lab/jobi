@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { NavKey } from "./Sidebar";
+import { IphoneStatus } from "../components/IphoneStatus";
 import { useBranches } from "../context/BranchContext";
 import { useNovyVzhled } from "../theme/useNovyVzhled";
 import { useIsRootOwner } from "../hooks/useIsRootOwner";
@@ -273,6 +274,8 @@ export function BottomNav({
             </div>
 
             <div style={{ height: 1, background: "var(--border)", margin: "2px 0" }} />
+
+            {smsEnabled && <IphoneStatus serviceId={activeServiceId} />}
 
             {/* Účet */}
             <div style={{ ...rowStyle, cursor: "default" }}>

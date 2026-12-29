@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HLASKA_IPHONE_NESPAROVANY, cisloProOdeslani, odesliSms, rozborSms, type SmsRpc } from "../../supabase/functions/_shared/sms";
-import { odkazParovani } from "./smsIphone";
+import { druhStavu, odkazParovani, telefonyProPobocku, type TelefonStav } from "./smsIphone";
 import { popisStavuSms } from "../../supabase/functions/_shared/smsDorucenky";
 
 const zprava = { serviceId: "s", rezervaceId: "r", accountSid: "AC", authToken: "t", from: "+420601000091", to: "+420601000001", body: "Hotovo" };
@@ -71,5 +71,21 @@ describe("diakritika z vlastního čísla", () => {
   });
   it("z čísla Jobi beze změny bez diakritiky", () => {
     expect(rozborSms(text, "Servis Žižkov", false).text).toBe("Vase zakazka je hotova - muzete si ji vyzvednout.\n- Servis Zizkov");
+  });
+});
+
+describe("ikonka telefonu", () => {
+  const t = (branch_id: string | null): TelefonStav => ({ branch_id, pobocka: branch_id, naposledy_at: null, online: true, pripraveno: true, ceka: 0 });
+  it("rozliší připojený, spící a nepřipravený telefon", () => {
+    expect(druhStavu({ online: true, pripraveno: true })).toBe("pripojeno");
+    expect(druhStavu({ online: false, pripraveno: true })).toBe("probudit");
+    expect(druhStavu({ online: true, pripraveno: false })).toBe("nemuze");
+  });
+  it("pobočka hlídá svůj telefon, jinak telefon celého servisu", () => {
+    const vse = [t(null), t("praha"), t("brno")];
+    expect(telefonyProPobocku(vse, null)).toHaveLength(3);
+    expect(telefonyProPobocku(vse, "praha").map((x) => x.branch_id)).toEqual(["praha"]);
+    expect(telefonyProPobocku(vse, "plzen").map((x) => x.branch_id)).toEqual([null]);
+    expect(telefonyProPobocku([t("brno")], "praha")).toEqual([]);
   });
 });

@@ -178,6 +178,37 @@ select testy.rovno('+420601000082', pg_temp.cislo('+420601000055', 'a1000000-000
 select testy.rovno('+420601000081', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e1', false), 'automatická zpráva z pobočky zakázky');
 update public.sms_conversations set nase_cislo_at = now() - interval '15 days' where customer_phone = '+420601000055';
 select testy.rovno('+420601000081', pg_temp.cislo('+420601000055', 'a1000000-0000-0000-0000-0000000000e1', true), 'po 14 dnech zase podle zakázky');
+-- Ikonka v liště: stav vidí i běžný člen, cizí ne, a bez párovacích údajů.
+update public.sms_brany set naposledy_at = now(), pripraveno = true where branch_id = 'a1000000-0000-0000-0000-0000000000b1';
+update public.sms_brany set naposledy_at = now() - interval '4 minutes' where branch_id = 'a1000000-0000-0000-0000-0000000000b2';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000001a2","role":"authenticated"}', true), set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a2', true);
+select testy.rovno('Brno test false, Praha test true', (select string_agg((x ->> 'pobocka') || ' ' || (x ->> 'online'), ', ' order by x ->> 'pobocka') from jsonb_array_elements(public.sms_telefony_stav('a1000000-0000-0000-0000-000000000001')) x where x ->> 'pobocka' is not null), 'člen vidí stav telefonů');
+select testy.rovno(false, (select bool_or(x ? 'cislo' or x ? 'token_otisk' or x ? 'kod_otisk') from jsonb_array_elements(public.sms_telefony_stav('a1000000-0000-0000-0000-000000000001')) x), 'stav nenese číslo ani klíče');
+select testy.ma_selhat($$select public.sms_telefony_stav('a2000000-0000-0000-0000-000000000001')$$, 'nemáte přístup', 'cizí servis stav nevidí');
+reset role;
+-- Probouzení ze serveru: spící telefon je v pořádku, dokud si zprávu vyzvedává.
+set local role anon;
+select testy.ma_selhat(format('select public.sms_brana_rezim(%L, %L)', (select v from t where k = 'klp'), 'jiny'), 'Neznámý režim', 'režim se kontroluje');
+select testy.ma_selhat($$select public.sms_brana_rezim('nesmysl', 'server')$$, 'není spárovaný', 'režim jen s klíčem telefonu');
+select testy.ma_selhat($$select public.sms_brana_zahod_token(gen_random_uuid(), 'x')$$, 'permission denied', 'token zahazuje jen server');
+select public.sms_brana_rezim((select v from t where k = 'klp'), 'server', repeat('AB', 32), true);
+reset role;
+create function pg_temp.praha() returns public.sms_brany language sql as $$ select * from public.sms_brany where branch_id = 'a1000000-0000-0000-0000-0000000000b1' $$;
+select testy.rovno(repeat('ab', 32) || ' true', (select push_token || ' ' || push_vyvoj from pg_temp.praha()), 'token uložený');
+update public.sms_brany set naposledy_at = now() - interval '5 hours' where id = (select id from pg_temp.praha());
+select testy.rovno(true, public._sms_brana_online(pg_temp.praha()), 'spící telefon je v pořádku');
+select testy.rovno(0, public._sms_brana_budik(), 'není co budit');
+insert into public.sms_brana_fronta (service_id, brana_id, rezervace_id, sid, telefon, text, created_at)
+select service_id, id, gen_random_uuid(), 'iph_budik', '+420601000001', 'x', now() - interval '4 minutes' from pg_temp.praha();
+select testy.rovno(false, public._sms_brana_online(pg_temp.praha()), 'nevyzvednutá zpráva = probudit');
+select testy.rovno(1, public._sms_brana_budik(), 'upomínka');
+select testy.rovno(0, public._sms_brana_budik(), 'další až za 10 minut');
+delete from public.sms_brana_fronta where sid = 'iph_budik';
+update public.sms_brany set naposledy_at = now() - interval '7 hours', budik_at = null where id = (select id from pg_temp.praha());
+select testy.rovno(1, public._sms_brana_budik(), 'kontrola po 6 hodinách');
+select public.sms_brana_zahod_token((select id from pg_temp.praha()), repeat('ab', 32));
+select testy.rovno(false, public._sms_brana_online(pg_temp.praha()), 'bez tokenu není jak probudit');
 -- Odpojení jednoho telefonu druhý nechá být.
 set local role anon;
 select public.sms_brana_konec((select v from t where k = 'klp'));

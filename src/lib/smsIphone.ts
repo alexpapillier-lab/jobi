@@ -44,6 +44,28 @@ export async function nactiBrany(serviceId: string): Promise<StavBrany[]> {
   return (data as StavBrany[] | null) ?? [];
 }
 
+/** Stav telefonu pro ikonku v liště (vidí ho každý člen servisu). */
+export type TelefonStav = Pick<StavBrany, "branch_id" | "naposledy_at" | "pripraveno" | "online" | "ceka"> & { pobocka: string | null };
+
+export async function nactiStavTelefonu(serviceId: string): Promise<TelefonStav[]> {
+  const { data, error } = await rpc("sms_telefony_stav", { p_service_id: serviceId });
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? (data as TelefonStav[]) : [];
+}
+
+export type DruhStavu = "pripojeno" | "probudit" | "nemuze";
+/** probudit = neozývá se, stačí otevřít aplikaci; nemuze = ozývá se, ale chybí signál, SIM nebo výchozí aplikace. */
+export function druhStavu(t: Pick<TelefonStav, "online" | "pripraveno">): DruhStavu {
+  return !t.online ? "probudit" : t.pripraveno ? "pripojeno" : "nemuze";
+}
+
+/** Vybraná pobočka hlídá svůj telefon; bez vlastního posílá z telefonu celého servisu. */
+export function telefonyProPobocku(telefony: TelefonStav[], pobocka: string | null): TelefonStav[] {
+  if (!pobocka) return telefony;
+  const vlastni = telefony.filter((t) => t.branch_id === pobocka);
+  return vlastni.length ? vlastni : telefony.filter((t) => t.branch_id === null);
+}
+
 export async function zalozParovani(serviceId: string, cislo: string, branchId: string | null): Promise<string> {
   const { data, error } = await rpc("sms_brana_zaloz", { p_service_id: serviceId, p_cislo: cislo, p_branch_id: branchId });
   if (error) throw new Error(error.message);
