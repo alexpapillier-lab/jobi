@@ -6,6 +6,7 @@ import { showToast } from "../../components/Toast";
 import { nactiBrany, odkazParovani, odpojIphone, parovaniIphonuZapnute, zalozParovani, type StavBrany } from "../../lib/smsIphone";
 import { qrDataUrl } from "../../../jobidocs/src/qr";
 import { telefonCitelne } from "../../lib/smsPrehled";
+import { SmsHovorySection } from "./SmsHovorySection";
 import { datumCasText } from "../../i18n/format";
 import { tr, trD } from "../../i18n/preklad";
 
@@ -52,6 +53,7 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
     : [{ id: null, nazev: null }, ...brany.filter((b) => b.branch_id && b.sparovano).map((b) => ({ id: b.branch_id, nazev: pobocky.find((p) => p.id === b.branch_id)?.name ?? tr("Pobočka") }))];
 
   return (
+    <>
     <Card data-testid="sms-iphone">
       <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>{tr("SMS z vlastního čísla přes iPhone")}</div>
       <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)", margin: "2px 0 var(--space-3)", lineHeight: 1.5 }}>
@@ -67,6 +69,8 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
         ))}
       </div>
     </Card>
+    {brany.some((b) => b.sparovano) && <div style={{ marginTop: 24 }}><SmsHovorySection serviceId={serviceId} /></div>}
+    </>
   );
 }
 

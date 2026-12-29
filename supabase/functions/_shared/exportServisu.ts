@@ -155,6 +155,8 @@ export const NEEXPORTOVANE_TABULKY: Record<string, string> = {
   sms_predvolby_servis: "provozní záznam aplikace, ne data servisu",
   sms_brany: "spárovaný telefon a otisk jeho klíče – technický záznam, ne data servisu",
   sms_brana_fronta: "krátkodobá fronta pro telefon; zprávy samotné jsou v sms_messages",
+  sms_brana_hovory: "zmeškané hovory pro telefon, mažou se po 30 dnech; odeslané SMS jsou v sms_messages",
+  sms_hovory_nastaveni: "zapnutí a text SMS po zmeškaném hovoru – nastavení, ne data zákazníků",
   sms_rezervace: "provozní záznam aplikace, ne data servisu",
   sms_vazby: "provozní záznam aplikace, ne data servisu",
   statistiky_report_odeslani: "provozní záznam aplikace, ne data servisu",

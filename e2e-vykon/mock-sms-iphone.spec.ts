@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { pripojBackend, vytvorData } from "./mock/backend";
 
 /** Nastavení → SMS: spárování iPhonu, přes který servis posílá SMS z vlastního čísla. */
-async function otevri(page: Page, adresa: string, stav: () => unknown, uprav?: (d: Record<string, Record<string, unknown>[]>) => void) {
+async function otevri(page: Page, adresa: string, stav: () => unknown, uprav?: (d: Record<string, Record<string, unknown>[]>) => void, dalsi?: () => Promise<void>) {
   const data = vytvorData(5) as Record<string, Record<string, unknown>[]>;
   uprav?.(data);
   await pripojBackend(page, data as never, { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
@@ -15,6 +15,7 @@ async function otevri(page: Page, adresa: string, stav: () => unknown, uprav?: (
     const telo = fn === "sms_brany_prehled" ? [stav()].flat().filter(Boolean) : fn === "sms_brana_zaloz" ? "ABCDE-FGH23" : null;
     return r.fulfill({ status: 200, headers: cors, body: JSON.stringify(telo) });
   });
+  await dalsi?.();
   await page.goto(adresa);
   await page.locator('input[type="email"]').first().fill("vykon@jobi.test");
   await page.locator('input[type="password"]').first().fill("x");
@@ -68,4 +69,33 @@ test("servis s pobočkami páruje telefon u každé zvlášť", async ({ page })
   await praha.getByRole("button", { name: "Spárovat telefon" }).click();
   await expect(praha.getByText("ABCDE-FGH23")).toBeVisible();
   expect(volani[0]).toMatch(/^sms_brana_zaloz .*"p_branch_id":"(?!b2b2)[0-9a-f-]{36}"/);
+});
+
+test("SMS po zmeškaném hovoru: výchozí vypnuto, zapnutí uloží text a dobu", async ({ page }) => {
+  let n: Record<string, unknown> = { zapnuto: false, text: "Volali jste nám, ozveme se. Můžete nám napsat i sem.", od: "08:00", do: "18:00", vikend: false, telefon_vidi: false, poslano: 0, odejde: "Volali jste nám, ozveme se. Můžete nám napsat i sem.\n- Servis\nPro odhlášení odpovězte STOP." };
+  let ulozeno: Record<string, unknown> | null = null;
+  const hovory = () => page.route("**/rest/v1/rpc/sms_hovory_*", async (r) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
+    if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
+    if (r.request().url().endsWith("sms_hovory_uloz")) {
+      ulozeno = r.request().postDataJSON() as Record<string, unknown>;
+      n = { ...n, zapnuto: ulozeno.p_zapnuto, text: ulozeno.p_text, od: ulozeno.p_od };
+      return r.fulfill({ status: 200, headers: cors, body: "null" });
+    }
+    return r.fulfill({ status: 200, headers: cors, body: JSON.stringify(n) });
+  });
+  await otevri(page, "/", () => telefon(), undefined, hovory);
+  const karta = page.getByTestId("sms-hovory");
+  const prepinac = karta.getByRole("switch", { name: "Posílat SMS po zmeškaném hovoru" });
+  await expect(prepinac).not.toBeChecked();
+  await expect(karta.getByLabel("Text SMS")).toHaveCount(0);
+  await prepinac.click();
+  await karta.getByLabel("Text SMS").fill("krátké");
+  await expect(karta.getByRole("button", { name: "Uložit" })).toBeDisabled();
+  await karta.getByLabel("Text SMS").fill("Promiňte, nestihli jsme to zvednout. Ozveme se.");
+  await karta.getByLabel("Posílat od").fill("09:00");
+  await karta.getByRole("button", { name: "Uložit" }).click();
+  await expect(karta.getByText("Telefon zatím hovory nehlásí")).toBeVisible();
+  expect(ulozeno).toMatchObject({ p_zapnuto: true, p_text: "Promiňte, nestihli jsme to zvednout. Ozveme se.", p_od: "09:00", p_do: "18:00", p_vikend: false });
+  if (process.env.SNIMEK) await karta.screenshot({ path: process.env.SNIMEK });
 });
