@@ -17,6 +17,9 @@ import { odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { moznostOdeslani, textZbyva, upozorneniSouhlasu, UDALOST_SMS_SOUHLAS, type StavSouhlasu, type ZbyvaSms } from "../lib/smsPredOdeslanim";
 import { Znak } from "./Znak";
+import { SmsFotky } from "./SmsFotky";
+import { useSmsFotky } from "../hooks/useSmsFotky";
+import { JEN_FOTKA } from "../lib/smsFotky";
 import { SendIcon } from "./icons";
 import { Button } from "./ui";
 import { tr, trN } from "../i18n/preklad";
@@ -188,6 +191,9 @@ export function SmsChat({
     [conversationId, phoneNorm, jeVidet],
   );
 
+  /** Fotky z MMS (iPhone je nahraje až po textu zprávy). */
+  const { fotky, obnovFotky } = useSmsFotky(conversationId);
+
   const messagesRef = useRef(messages);
   useEffect(() => {
     messagesRef.current = messages;
@@ -286,6 +292,7 @@ export function SmsChat({
     let zruseno = false;
     /** Zprávy, které přišly, když spojení spalo – realtime je znovu nepošle. */
     const dotahni = async () => {
+      obnovFotky();
       const { data, error } = await client
         .from("sms_messages")
         .select(SLOUPCE_ZPRAV)
@@ -293,6 +300,9 @@ export function SmsChat({
         .order("sent_at", { ascending: false })
         .limit(50);
       if (zruseno || error || !data) return;
+      // Text se mění po nahrání fotky z iPhonu (zmizí věta o příloze v telefonu).
+      const texty = new Map(data.map((r) => [r.id, r.body]));
+      setMessages((prev) => prev.some((m) => (texty.get(m.id) ?? m.body) !== m.body) ? prev.map((m) => ({ ...m, body: texty.get(m.id) ?? m.body })) : prev);
       const zname = new Set(messagesRef.current.map((m) => m.id));
       const zmeskane = data.filter((r) => !zname.has(r.id));
       if (zmeskane.length === 0) return;
@@ -338,11 +348,13 @@ export function SmsChat({
         { event: "UPDATE", schema: "public", table: "sms_messages", filter: `conversation_id=eq.${conversationId}` },
         (payload) => {
           const row = payload.new as Record<string, unknown>;
-          setMessages((prev) => prev.map((m) => (m.id === row.id ? sloucitStav(m, row.status, row.chyba_kod) : m)));
+          setMessages((prev) => prev.map((m) => (m.id === row.id ? { ...sloucitStav(m, row.status, row.chyba_kod), body: typeof row.body === "string" ? row.body : m.body } : m)));
+          // iPhone nahrál fotku k příchozí zprávě (a text už nemluví o příloze v telefonu).
+          if (row.direction === "inbound") obnovFotky();
         }
       ), () => void dotahni());
     return () => { zruseno = true; odhlasit(); };
-  }, [conversationId, scrollToBottom, oznacPrectene, jeVidet]);
+  }, [conversationId, scrollToBottom, oznacPrectene, jeVidet, obnovFotky]);
 
   // Zpráva, která přišla, když bylo okno na pozadí, se označí po návratu.
   /** Načte znovu stav odchozích zpráv, u kterých ještě nepřišla konečná doručenka. */
@@ -415,6 +427,13 @@ export function SmsChat({
       if (cara && cara.offsetTop - 8 < box.scrollTop) box.scrollTop = Math.max(0, cara.offsetTop - 8);
     }
   }, [messages.length, loading]);
+
+  /** Fotka přibude až po textu: kdo je na konci vlákna, má na konci zůstat. */
+  const naKonciRef = useRef(true);
+  useEffect(() => {
+    const box = scrollContainerRef.current;
+    if (box && naKonciRef.current) box.scrollTop = box.scrollHeight;
+  }, [fotky]);
 
   const nactiStarsi = useCallback(async () => {
     const client = getTypedSupabaseClient();
@@ -648,6 +667,7 @@ export function SmsChat({
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 280 }}>
       <div
         ref={scrollContainerRef}
+        onScroll={(e) => { const b = e.currentTarget; naKonciRef.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }}
         style={{
           position: "relative",
           flex: 1,
@@ -678,6 +698,7 @@ export function SmsChat({
           const sameSender = !novyDen && prev && prev.direction === msg.direction;
           const showTime = !sameSender || (prev && formatMessageTime(prev.sent_at) !== formatMessageTime(msg.sent_at));
           const isOut = msg.direction === "outbound";
+          const fotkyZpravy = fotky.get(msg.id);
           return (
             <div key={msg.id} style={{ display: "flex", flexDirection: "column", alignItems: isOut ? "flex-end" : "flex-start", marginTop: sameSender ? 4 : 12 }}>
               {novyDen && (
@@ -700,7 +721,8 @@ export function SmsChat({
                   <span style={{ flex: 1, height: 1, background: "var(--danger)", opacity: 0.45 }} />
                 </div>
               )}
-              <div
+              {fotkyZpravy && <SmsFotky fotky={fotkyZpravy} />}
+              {!(fotkyZpravy && msg.body === JEN_FOTKA) && <div
                 style={{
                   maxWidth: "75%",
                   padding: "10px 14px",
@@ -714,7 +736,7 @@ export function SmsChat({
                 }}
               >
                 {msg.body}
-              </div>
+              </div>}
               {showTime && (
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginLeft: 2 }}>
                   {formatMessageTime(msg.sent_at)}
