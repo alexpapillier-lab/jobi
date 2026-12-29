@@ -7,12 +7,13 @@ async function otevri(page: Page, adresa: string, stav: () => unknown, uprav?: (
   uprav?.(data);
   await pripojBackend(page, data as never, { dotazu: 0, bajtu: 0, podleCesty: new Map(), osa: [] });
   const volani: string[] = [];
-  await page.route("**/rest/v1/rpc/sms_bran*", async (r) => {
+  await page.route(/\/rest\/v1\/rpc\/sms_(bran|telefony_stav)/, async (r) => {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
     if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
     const fn = new URL(r.request().url()).pathname.split("/").pop()!;
-    if (fn !== "sms_brany_prehled") volani.push(`${fn} ${JSON.stringify(r.request().postDataJSON())}`);
-    const telo = fn === "sms_brany_prehled" ? [stav()].flat().filter(Boolean) : fn === "sms_brana_zaloz" ? "ABCDE-FGH23" : null;
+    const cteni = fn === "sms_brany_prehled" || fn === "sms_telefony_stav";
+    if (!cteni) volani.push(`${fn} ${JSON.stringify(r.request().postDataJSON())}`);
+    const telo = cteni ? [stav()].flat().filter(Boolean) : fn === "sms_brana_zaloz" ? "ABCDE-FGH23" : null;
     return r.fulfill({ status: 200, headers: cors, body: JSON.stringify(telo) });
   });
   await page.goto(adresa);
@@ -68,4 +69,14 @@ test("servis s pobočkami páruje telefon u každé zvlášť", async ({ page })
   await praha.getByRole("button", { name: "Spárovat telefon" }).click();
   await expect(praha.getByText("ABCDE-FGH23")).toBeVisible();
   expect(volani[0]).toMatch(/^sms_brana_zaloz .*"p_branch_id":"(?!b2b2)[0-9a-f-]{36}"/);
+});
+
+test("kondice telefonu: varování a údaje v Nastavení", async ({ page }) => {
+  await otevri(page, "/", () => telefon({ zdravi: { rezim: "zvuk", baterie: 85, nabijeni: true, usporny: false, oznameni: true, zvuk_chyba: true, duvod: null, verze: "1.0 (4)" } }));
+  const stav = page.getByTestId("sms-iphone-stav");
+  await expect(stav).toContainText("Telefon posílá, ale brzy nemusí");
+  await expect(stav).toContainText("Zvuk na pozadí se nepodařilo spustit.");
+  await expect(stav).toContainText("Verze aplikace: 1.0 (4)");
+  await stav.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/pozor-nastaveni.png" });
 });

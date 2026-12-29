@@ -3,10 +3,9 @@ import { Button, Card, Field, Input } from "../../components/ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useBranches } from "../../context/BranchContext";
 import { showToast } from "../../components/Toast";
-import { nactiBrany, odkazParovani, odpojIphone, parovaniIphonuZapnute, zalozParovani, type StavBrany } from "../../lib/smsIphone";
+import { duvodTelefonu, nactiBrany, nactiStavTelefonu, naposledySeOzval, odkazParovani, odpojIphone, parovaniIphonuZapnute, udajeTelefonu, varovaniTelefonu, zalozParovani, type StavBrany, type TelefonStav } from "../../lib/smsIphone";
 import { qrDataUrl } from "../../../jobidocs/src/qr";
 import { telefonCitelne } from "../../lib/smsPrehled";
-import { datumCasText } from "../../i18n/format";
 import { tr, trD } from "../../i18n/preklad";
 
 /**
@@ -17,12 +16,15 @@ import { tr, trD } from "../../i18n/preklad";
 export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: string; onZmenaCisla: () => void }) {
   const { branches: pobocky } = useBranches();
   const [brany, setBrany] = useState<StavBrany[] | null>(null);
+  /** Kondice telefonů je jen navíc: její výpadek nesmí skrýt párování. */
+  const [telefony, setTelefony] = useState<TelefonStav[]>([]);
   const [paruje, setParuje] = useState(false);
   const [nabizet] = useState(parovaniIphonuZapnute);
   /** null = ještě nenačteno; první načtení není změna. */
   const predtim = useRef<string | null>(null);
 
   const nacti = useCallback(async () => {
+    void nactiStavTelefonu(serviceId).then(setTelefony, () => {});
     try {
       const b = await nactiBrany(serviceId);
       setBrany(b);
@@ -62,7 +64,7 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
         {mista.map((m) => (
           <section key={m.id ?? "servis"} aria-label={m.nazev ?? tr("Celý servis")} data-testid={`sms-iphone-${m.id ?? "servis"}`}>
             {m.nazev && <div style={{ fontWeight: 700, fontSize: "var(--text-sm)", color: "var(--text)", marginBottom: "var(--space-2)" }}>{m.nazev}</div>}
-            <TelefonPobocky serviceId={serviceId} branchId={m.id} stav={najdi(m.id)} obnov={nacti} onParuje={setParuje} />
+            <TelefonPobocky serviceId={serviceId} branchId={m.id} stav={najdi(m.id)} zdravi={telefony.find((t) => t.branch_id === m.id)?.zdravi} obnov={nacti} onParuje={setParuje} />
           </section>
         ))}
       </div>
@@ -70,7 +72,7 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
   );
 }
 
-function TelefonPobocky({ serviceId, branchId, stav, obnov, onParuje }: { serviceId: string; branchId: string | null; stav: StavBrany | null; obnov: () => Promise<void>; onParuje: (ano: boolean) => void }) {
+function TelefonPobocky({ serviceId, branchId, stav, zdravi, obnov, onParuje }: { serviceId: string; branchId: string | null; stav: StavBrany | null; zdravi: TelefonStav["zdravi"]; obnov: () => Promise<void>; onParuje: (ano: boolean) => void }) {
   const [cislo, setCislo] = useState("");
   const [kod, setKod] = useState<string | null>(null);
   const [pracuji, setPracuji] = useState(false);
@@ -107,21 +109,25 @@ function TelefonPobocky({ serviceId, branchId, stav, obnov, onParuje }: { servic
   };
 
   const vPoradku = sparovano && stav.online && stav.pripraveno;
+  const varovani = vPoradku ? varovaniTelefonu(zdravi) : [];
   return (
     <>
       {sparovano ? (
         <>
-          <div role="status" data-testid="sms-iphone-stav" style={{ padding: "var(--space-3)", borderRadius: "var(--radius-xs)", border: `1px solid ${vPoradku ? "var(--border)" : "var(--danger)"}`, background: "var(--panel-2)", fontSize: "var(--text-sm)", color: "var(--text)", lineHeight: 1.6 }}>
-            <strong style={{ color: vPoradku ? "var(--success)" : "var(--danger)" }}>
-              {vPoradku ? tr("Telefon je připravený") : stav.online ? tr("Telefon teď nemůže posílat SMS") : tr("Telefon se neozývá")}
+          <div role="status" data-testid="sms-iphone-stav" style={{ padding: "var(--space-3)", borderRadius: "var(--radius-xs)", border: `1px solid ${!vPoradku ? "var(--danger)" : varovani.length ? "var(--warning)" : "var(--border)"}`, background: "var(--panel-2)", fontSize: "var(--text-sm)", color: "var(--text)", lineHeight: 1.6 }}>
+            <strong style={{ color: !vPoradku ? "var(--danger)" : varovani.length ? "var(--warning-text)" : "var(--success)" }}>
+              {vPoradku ? varovani.length ? `⚠ ${tr("Telefon posílá, ale brzy nemusí")}` : tr("Telefon je připravený") : stav.online ? tr("Telefon teď nemůže posílat SMS") : tr("Telefon se neozývá")}
             </strong>
+            {varovani.map((v) => <div key={v}>{v}</div>)}
             <div>{telefonCitelne(stav.cislo)}{stav.zarizeni ? ` · ${stav.zarizeni}` : ""}</div>
             {!vPoradku && (
               <div>{stav.online
-                ? tr("Zkontrolujte signál, SIM kartu a že je Jobi SMS v iPhonu nastavená jako výchozí aplikace pro zprávy.")
+                ? duvodTelefonu(zdravi)
                 : tr("Otevřete v něm aplikaci Jobi SMS a nechte ji puštěnou na nabíječce.")}
-                {stav.naposledy_at ? ` ${tr("Naposledy se ozval {kdy}.", { kdy: datumCasText(new Date(stav.naposledy_at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) })}` : ""}</div>
+              </div>
             )}
+            {naposledySeOzval(stav.naposledy_at, vPoradku) && <div>{naposledySeOzval(stav.naposledy_at, vPoradku)}</div>}
+            {udajeTelefonu(zdravi).map((u) => <div key={u} style={{ color: "var(--muted)" }}>{u}</div>)}
             {stav.ceka > 0 && <div>{tr("Čeká na odeslání: {n}", { n: stav.ceka })}</div>}
           </div>
           <div style={{ marginTop: "var(--space-3)" }}>

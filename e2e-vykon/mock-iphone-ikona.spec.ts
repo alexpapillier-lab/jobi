@@ -57,3 +57,23 @@ test("na mobilu je ikonka pod Více", async ({ page }) => {
   await page.getByRole("button", { name: "Více" }).click();
   await expect(page.getByTestId("iphone-stav")).toContainText("Probudit iPhone");
 });
+
+test("slabá baterie: oranžové „pozor“ s vysvětlením a údaji", async ({ page }) => {
+  await otevri(page, () => [telefon({ zdravi: { rezim: "server", baterie: 15, nabijeni: false, usporny: true, oznameni: true, zvuk_chyba: false, duvod: null, verze: "1.0 (4)" } })]);
+  const ikona = page.getByTestId("iphone-stav");
+  await expect(ikona).toHaveAccessibleName("SMS přes iPhone: Zkontrolujte iPhone");
+  await expect(ikona).toHaveAttribute("data-stav", "pozor");
+  await ikona.click();
+  const okno = page.getByRole("dialog", { name: "SMS přes iPhone" });
+  await expect(okno).toContainText("Připojte ho k nabíječce.");
+  await expect(okno).toContainText("režim nízké spotřeby, jinak");
+  await expect(okno).toContainText("Baterie: asi 15 %");
+  await page.screenshot({ path: "test-results/pozor.png" });
+});
+
+test("telefon, který nemůže posílat, řekne nahlášený důvod", async ({ page }) => {
+  await otevri(page, () => [telefon({ pripraveno: false, zdravi: { rezim: "zvuk", baterie: 90, nabijeni: true, usporny: false, oznameni: true, zvuk_chyba: false, duvod: "sim", verze: "1.0 (4)" } })]);
+  await expect(page.getByTestId("iphone-stav")).toHaveAttribute("data-stav", "problem");
+  await page.getByTestId("iphone-stav").click();
+  await expect(page.getByRole("dialog", { name: "SMS přes iPhone" })).toContainText("V telefonu není aktivní SIM karta.");
+});
