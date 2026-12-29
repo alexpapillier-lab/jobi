@@ -28,6 +28,7 @@ Když nejste plátce DPH, mají položky sazbu 0 % a jinou zvolit nejde; do pati
 jobi může fakturu vytvořit samo, když zakázka přejde do zvoleného stavu (typicky Vydáno). Zapnete to v **{{nastaveni:service_billing}}** v části **Automatická faktura** – měnit ji může jen majitel nebo správce servisu. Ve výchozím stavu je vypnutá.
 
 - **Při změně stavu na** – stav, při kterém faktura vznikne.
+- **Platí od** – den, od kterého se faktury vytvářejí. Zakázky vydané dřív fakturu nedostanou, ani zpětně. Prázdné pole znamená hned.
 - **Připravit koncept** – připraví se koncept faktury. V detailu zakázky se pak ukáže **Zkontrolovat a vystavit fakturu** a na stránce Faktury lišta s koncepty, které čekají na kontrolu.
 - **Rovnou vystavit** – faktura se vystaví s číslem z řady. Když chybí jméno odběratele nebo údaje firmy, připraví se jen koncept.
 

@@ -25,6 +25,8 @@ Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat 
 
 **Za koho se tržba eviduje:** za firmu zakázky nebo faktury. U ručního příjmu můžete firmu vybrat v okně příjmu. Pobočka s vlastním IČO (zadaným v nastavení pobočky) eviduje sama za sebe, takže platby z její pokladny nejdou pod hlavní firmu.
 
+**Víc firem (IČO) v jednom servisu:** okno platby ukáže firmu, pod kterou platba půjde. U karty použijte terminál této firmy. Když firma nemá nastavenou EET, okno na to upozorní.
+
 ## Co musí servis zařídit před spuštěním
 
 ### 1. Registrace v DIS+

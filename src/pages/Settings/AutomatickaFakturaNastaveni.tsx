@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "../../lib/settingsUi";
-import { Button, Select, SettingRow, SettingRows, Switch } from "../../components/ui";
+import { Button, Input, Select, SettingRow, SettingRows, Switch } from "../../components/ui";
 import { showToast } from "../../components/Toast";
 import { useStatuses } from "../../state/StatusesStore";
 import { jeStornoStav } from "../../lib/stornoStav";
@@ -102,6 +102,14 @@ export function AutomatickaFakturaNastaveni({ activeServiceId, smiUpravit }: { a
                     {!draft.stavKey && <option value="">Vyberte stav…</option>}
                     {moznosti.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </Select>
+                }
+              />
+              <SettingRow
+                label="Platí od"
+                description="Dřív vydané zakázky fakturu nedostanou, ani zpětně. Prázdné pole znamená hned."
+                control={
+                  <Input type="date" aria-label="Automatická faktura platí od" defaultValue={draft.platneOd ?? ""} key={draft.platneOd ?? ""} disabled={zamceno}
+                    onBlur={(e) => { const den = e.target.value || null; if (den !== draft.platneOd) void uloz({ ...draft, platneOd: den }); }} />
                 }
               />
               <SettingRow
