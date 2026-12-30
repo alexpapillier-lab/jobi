@@ -19,6 +19,8 @@ import { jeHovor, klicDne, nazevDne, stavSmsText } from "../lib/smsPrehled";
 import { odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { moznostOdeslani, textZbyva, upozorneniSouhlasu, UDALOST_SMS_SOUHLAS, type StavSouhlasu, type ZbyvaSms } from "../lib/smsPredOdeslanim";
+import { popisAutoraSms, useJmenaAutoru } from "../lib/smsAutor";
+import { useAuth } from "../auth/AuthProvider";
 import { Znak } from "./Znak";
 import { SmsFotky } from "./SmsFotky";
 import { useSmsFotky } from "../hooks/useSmsFotky";
@@ -31,7 +33,7 @@ import { normalizeE164 } from "../../supabase/functions/_shared/sms";
 
 /** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
 const STRANKA_ZPRAV = 200;
-const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod, nahrazuje_id, druh";
+const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod, nahrazuje_id, druh, poslal, poslal_jak, poslal_telefon";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
 const rpcSms = (fn: string, args: Record<string, unknown>) => (getTypedSupabaseClient() as any)?.rpc(fn, args) as Promise<{ data: unknown; error: { message?: string } | null }> | undefined;
@@ -71,6 +73,10 @@ export type SmsMessage = {
   nahrazuje_id?: string | null;
   /** „hovor“ = zmeškaný hovor, jinak SMS. */
   druh?: string | null;
+  /** Kdo zprávu poslal (popisAutoraSms). */
+  poslal?: string | null;
+  poslal_jak?: string | null;
+  poslal_telefon?: string | null;
   pending?: boolean;
 };
 
@@ -118,6 +124,7 @@ export function SmsChat({
   popisekOdeslani = tr("Odeslat"),
   upozorneniNadPsanim,
 }: SmsChatProps) {
+  const mojeId = useAuth().session?.user?.id ?? null;
   const onInboundMarkedReadRef = useRef(onInboundMarkedRead);
   onInboundMarkedReadRef.current = onInboundMarkedRead;
   const onConversationCreatedRef = useRef(onConversationCreated);
@@ -340,6 +347,9 @@ export function SmsChat({
               chyba_kod: (row.chyba_kod as string | null) ?? null,
               nahrazuje_id: (row.nahrazuje_id as string | null) ?? null,
               druh: (row.druh as string | null) ?? null,
+              poslal: (row.poslal as string | null) ?? null,
+              poslal_jak: (row.poslal_jak as string | null) ?? null,
+              poslal_telefon: (row.poslal_telefon as string | null) ?? null,
               pending: false,
             };
             // Zmeškaný hovor telefon předá i později: patří podle času, ne na konec.
@@ -504,6 +514,11 @@ export function SmsChat({
     el.style.height = `${Math.min(el.scrollHeight + 2, 120)}px`;
   }, [input]);
 
+  // Kdo psal: jména se načtou jednou , do té doby je u zprávy jen čas.
+  const jmenaAutoru = useJmenaAutoru(serviceId, messages);
+  const autorZpravy = (m: SmsMessage) =>
+    m.direction !== "outbound" || (m.poslal && jmenaAutoru?.[m.poslal] === undefined) ? null : popisAutoraSms(m, jmenaAutoru ?? {}, mojeId);
+
   // Neodeslané SMS z iPhonu: náhrada je novější než původní, takže je vždy taky načtená.
   const nahrazene = new Set(messages.map((m) => m.nahrazuje_id).filter(Boolean));
   const cisloJobi = useCisloJobi(serviceId, active && messages.some((m) => m.direction === "outbound" && !nahrazene.has(m.id) && moznostNahrady(m.status, m.chyba_kod) !== null));
@@ -556,6 +571,8 @@ export function SmsChat({
       body: odejde,
       sent_at: new Date().toISOString(),
       read_at: null,
+      poslal: mojeId,
+      poslal_jak: "clovek",
       pending: true,
     };
     setMessages((prev) => [...prev, optimistic]);
@@ -635,7 +652,7 @@ export function SmsChat({
     } finally {
       setSending(false);
     }
-  }, [active, conversationId, input, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva, setInput, klicKonceptu]);
+  }, [active, conversationId, input, mojeId, phoneNorm, sending, serviceId, ticketId ?? null, scrollToBottom, rozbor.prilisDlouha, rozbor.text, nactiZbyva, setInput, klicKonceptu]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -722,6 +739,8 @@ export function SmsChat({
           const sameSender = !novyDen && prev && prev.direction === msg.direction;
           const showTime = !sameSender || (prev && formatMessageTime(prev.sent_at) !== formatMessageTime(msg.sent_at));
           const isOut = msg.direction === "outbound";
+          const autor = autorZpravy(msg);
+          const ukazatAutora = !!autor && (showTime || !prev || autorZpravy(prev) !== autor);
           const nahrazena = nahrazene.has(msg.id);
           const moznostNahradit = isOut && !msg.pending && !nahrazena ? moznostNahrady(msg.status, msg.chyba_kod) : null;
           const nahrada = moznostNahradit && (
@@ -784,8 +803,9 @@ export function SmsChat({
               >
                 {msg.body}
               </div>}
-              {(showTime || jeHovor(msg)) && (
+              {(showTime || ukazatAutora || jeHovor(msg)) && (
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginLeft: 2 }}>
+                  {ukazatAutora && <><span data-testid="sms-autor">{autor}</span>{" · "}</>}
                   {formatMessageTime(msg.sent_at)}
                 </span>
               )}

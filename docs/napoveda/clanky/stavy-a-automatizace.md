@@ -13,7 +13,7 @@ overeno: 2026-12-10
 
 Nový servis začíná se stavy Přijato, Diagnostika, Oprava, Testování, Připraveno, Dokončeno a Zrušeno. Přejmenujete je, přidáte nebo změníte pořadí v **{{nastaveni:orders_statuses}}**: název, barva, pořadí a jestli je stav konečný. Konečné stavy odečítají díly ze skladu a zakázka se přesune mezi dokončené.
 
-Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Když zakázka končí stornem (stav Zrušeno, Storno a podobně), jobi se zeptá na důvod a uloží ho do historie – hodí se pro statistiku i při sporu se zákazníkem.
+Historie každé změny zůstává v zakázce, včetně toho, kdo ji udělal. Najdete v ní i odeslané SMS s textem a s tím, kdo je poslal. Když zakázka končí stornem (stav Zrušeno, Storno a podobně), jobi se zeptá na důvod a uloží ho do historie – hodí se pro statistiku i při sporu se zákazníkem.
 
 ## Zakázky, které leží ve stavu moc dlouho
 
