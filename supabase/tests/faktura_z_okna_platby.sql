@@ -38,7 +38,7 @@ insert into public.customers (id, service_id, name, souhrnna_faktura_mesicne) va
 insert into public.tickets (id, service_id, title, status, code, customer_id, customer_name, firma_id, performed_repairs)
 select ('af700000-0000-0000-0000-0000000000d' || i)::uuid, 'af700000-0000-0000-0000-00000000000a', 'Telefon', 'received', 'O-' || i,
        case i when 3 then 'af700000-0000-0000-0000-0000000000c1'::uuid end, 'Zákazník', case i when 1 then 'af700000-0000-0000-0000-0000000000f1'::uuid end, '[{"name":"Displej","price":1000}]'
-  from generate_series(1, 5) i;
+  from generate_series(1, 6) i;
 insert into public.pokladny (id, service_id, nazev) values ('af700000-0000-0000-0000-0000000000a0', 'af700000-0000-0000-0000-00000000000a', 'Pult');
 
 create or replace function pg_temp.kdo(p text) returns void language sql as $$
@@ -135,4 +135,23 @@ select pg_temp.kdo('');
 update public.tickets set status = 'issued' where id = pg_temp.t(5);
 select testy.rovno('paid', pg_temp.vytvor(5) ->> 'status', '8 rovnou uhrazená');
 select testy.rovno(1::bigint, (select count(*) from public.invoices where ticket_id = pg_temp.t(5)), '8 jen jedna');
+
+-- 9. Storno a nové vyžádání: vznikne druhá faktura, změna stavu po stornu sama nic.
+select pg_temp.kdo('2');
+select public.faktura_auto_pred_platbou(pg_temp.t(6)) \g /dev/null
+select pg_temp.kdo('');
+select testy.rovno('issued', pg_temp.vytvor(6) ->> 'status', '9 první');
+select pg_temp.kdo('2');
+select testy.rovno('hotovo', public.faktura_auto_pred_platbou(pg_temp.t(6)) ->> 'stav', '9 platná faktura se nenahradí');
+select pg_temp.kdo('');
+update public.invoices set status = 'cancelled' where ticket_id = pg_temp.t(6);
+update public.tickets set status = 'issued' where id = pg_temp.t(6);
+select testy.rovno('hotovo', (select stav from public.faktury_auto_zakazky where ticket_id = pg_temp.t(6)), '9 automatika po stornu nic nezařadí');
+update public.tickets set status = 'received' where id = pg_temp.t(6);
+select pg_temp.kdo('2');
+select testy.rovno('ceka|', (select (x ->> 'stav') || '|' || coalesce(x ->> 'cislo', '') from public.faktura_auto_pred_platbou(pg_temp.t(6)) x), '9 zařazeno znovu, staré číslo se neukáže');
+select pg_temp.kdo('');
+select testy.rovno('issued', pg_temp.vytvor(6) ->> 'status', '9 druhá');
+select testy.rovno('cancelled,issued', (select string_agg(status, ',' order by status) from public.invoices where ticket_id = pg_temp.t(6)), '9 stornovaná a nová');
+select testy.rovno('hotovo', pg_temp.vytvor(6) ->> 'stav', '9 opakované zpracování vrátí tutéž');
 rollback;
