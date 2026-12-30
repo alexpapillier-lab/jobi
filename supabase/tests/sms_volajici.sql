@@ -35,8 +35,8 @@ insert into public.branches (id, service_id, name) values
   ('a6000000-0000-0000-0000-0000000000b1', 'a6000000-0000-0000-0000-000000000001', 'Pobočka A'), ('a6000000-0000-0000-0000-0000000000b2', 'a6000000-0000-0000-0000-000000000001', 'Pobočka B');
 insert into public.tickets (id, service_id, branch_id, title, device_label, status, customer_name, customer_phone, created_at) values
   ('a6000000-0000-0000-0000-0000000000f1', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b1', 'iPhone 13', 'iPhone 13', 'ready', 'Jan Zkušební', '+420601000601', now() - interval '1 day'),
-  ('a6000000-0000-0000-0000-0000000000f2', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b1', 'iPad', 'iPad', 'received', 'Jan Zkušební', '+420601000601', now() - interval '2 days'),
-  ('a6000000-0000-0000-0000-0000000000f3', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b2', 'Galaxy', 'Galaxy', 'received', 'Eva Zkušební', '+420601000600', now()),
+  ('a6000000-0000-0000-0000-0000000000f2', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b1', 'iPad', 'iPad', 'received', 'Jan Zkušební', '601 000 601', now() - interval '2 days'),
+  ('a6000000-0000-0000-0000-0000000000f3', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b2', 'Galaxy', 'Galaxy', 'received', 'Eva Zkušební', '601000600', now()),
   ('a6000000-0000-0000-0000-0000000000f4', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b1', 'Stará', 'Stará', 'issued', 'Dávno Vydaný', '+420601000604', now() - interval '90 days'),
   ('a6000000-0000-0000-0000-0000000000f5', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b1', 'Nedávná', 'Nedávná', 'issued', 'Nedávno Vydaný', '+420601000605', now() - interval '20 days'),
   ('a6000000-0000-0000-0000-0000000000f6', 'a6000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-0000000000b1', 'Bez čísla', 'Bez čísla', 'received', 'Bez Čísla', null, now()),
@@ -89,6 +89,7 @@ select public.sms_volajici_uloz('a6000000-0000-0000-0000-000000000001', true);
 -- Obsah: vzestupně, bez duplicit, jen vlastní servis a pobočka.
 set local role anon;
 select testy.rovno('600,601,605', pg_temp.cisla('servis'), 'telefon servisu: aktivní a nedávno vydané, vzestupně');
+select testy.rovno('+420601000600', pg_temp.volajici('servis') #>> '{zakaznici,0,telefon}', 'číslo bez předvolby dostane +420');
 select testy.rovno('601,605', pg_temp.cisla('pobocka'), 'telefon pobočky jen své zakázky');
 select testy.rovno('Jan Zkušební – iPhone 13, připraveno (+1)', pg_temp.volajici('pobocka') #>> '{zakaznici,0,popis}', 'popisek');
 select testy.rovno(2, jsonb_array_length(pg_temp.volajici('pobocka') #> '{zakaznici,0,zakazky}'), 'obě zakázky na výběr');

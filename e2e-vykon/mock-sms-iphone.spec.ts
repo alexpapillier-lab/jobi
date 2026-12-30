@@ -127,3 +127,30 @@ test("zmeškané hovory: dva samostatné přepínače, oba výchozí vypnuto", a
   expect(ulozeno).toMatchObject({ p_zapnuto: true, p_zobrazovat: true, p_text: "Promiňte, nestihli jsme to zvednout. Ozveme se.", p_od: "09:00", p_do: "18:00", p_vikend: false });
   if (process.env.SNIMEK) await karta.screenshot({ path: process.env.SNIMEK });
 });
+
+for (const vzhled of ["novy", "stary"] as const) test(`chaty a zakázky v iPhonu (${vzhled} vzhled): výchozí vypnuto, uloží se hned a chyba přepínač vrátí`, async ({ page }) => {
+  if (vzhled === "stary") await page.addInitScript(() => localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: "stary", novyVzhled: false } })));
+  const ulozeno: unknown[] = [];
+  let spadni = false;
+  await otevri(page, "/", () => telefon(), undefined, () => page.route("**/rest/v1/rpc/sms_app_*", async (r) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
+    if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
+    if (!r.request().url().endsWith("sms_app_nastav")) return r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ cteni: false }) });
+    if (spadni) return r.fulfill({ status: 500, headers: cors, body: "{}" });
+    ulozeno.push((r.request().postDataJSON() as { p_cteni: boolean }).p_cteni);
+    return r.fulfill({ status: 200, headers: cors, body: "null" });
+  }));
+  const karta = page.getByTestId("sms-aplikace");
+  const prepinac = karta.getByRole("switch", { name: "Zobrazit SMS chaty a aktivní zakázky v aplikaci Jobi SMS" });
+  await expect(prepinac).not.toBeChecked();
+  const ui = await page.evaluate(() => document.documentElement.getAttribute("data-ui"));
+  if (vzhled === "stary") expect(ui).toBeNull(); else expect(ui).not.toBeNull();
+  await prepinac.click();
+  await expect(prepinac).toBeChecked();
+  await expect.poll(() => ulozeno).toEqual([true]);
+  if (process.env.SNIMEK_APP) await karta.screenshot({ path: `${process.env.SNIMEK_APP}-${vzhled}.png` });
+  spadni = true;
+  await prepinac.click();
+  await expect(prepinac).toBeChecked();
+  await expect(page.getByText("Nastavení se nepodařilo uložit")).toBeVisible();
+});

@@ -111,7 +111,7 @@ begin
   if not public._sms_volajici_zapnuto(b.service_id) then return jsonb_build_object('zapnuto', false); end if;
 
   with zak as (
-    select t.id, t.code, regexp_replace(coalesce(t.customer_phone, ''), '\s', '', 'g') as telefon,
+    select t.id, t.code, public._sms_app_telefon(t.customer_phone) as telefon,
            nullif(btrim(t.customer_name), '') as jmeno,
            coalesce(nullif(btrim(t.device_label), ''), case when lower(btrim(t.title)) not in ('', 'nová zakázka', 'importovaná zakázka', 'zakázka') then btrim(t.title) end,
                     nullif(btrim(concat_ws(' ', t.device_brand, t.device_model)), '')) as zarizeni,
@@ -124,7 +124,8 @@ begin
     select z.*, row_number() over (partition by z.telefon order by z.hotova, z.created_at desc, z.id) as poradi,
            count(*) over (partition by z.telefon) as pocet
       from zak z
-     where z.telefon ~ '^\+[1-9][0-9]{8,14}$'
+     -- Číslo bez předvolby (třetina zakázek) doplní _sms_app_telefon; co číslo není, vrátí null.
+     where z.telefon is not null
        and not exists (select 1 from public.sms_cisla c where c.twilio_number = z.telefon)
        and not exists (select 1 from public.sms_brany x where x.cislo = z.telefon)
   ), vybrana as (

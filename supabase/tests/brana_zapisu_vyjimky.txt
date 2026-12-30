@@ -71,5 +71,6 @@ sms_brany                   # spárovaný iPhone – zapisují jen RPC sms_brana
 sms_brana_fronta            # fronta SMS pro iPhone – zapisuje jen sms_brana_zarad (service_role) a telefon svým klíčem
 sms_brana_vypadky           # výpadky iPhonu – zapisuje jen hlídání z cronu (sms_vypadky_hlidej), klienti bez práv
 sms_brana_hovory            # zmeškané hovory – zapisuje jen telefon svým klíčem (RPC sms_brana_hovor)
+sms_app_nastaveni           # chaty a zakázky v iPhonu – jen RPC sms_app_nastav (zámek servisu ověřuje sama)
 sms_hovory_nastaveni        # SMS po zmeškaném hovoru – jen RPC sms_hovory_uloz (zámek servisu ověřuje sama)
 sms_volajici_nastaveni      # jména volajících v iPhonu – jen RPC sms_volajici_uloz (zapnutí ověřuje zámek sama, vypnout jde vždy)
