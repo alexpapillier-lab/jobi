@@ -37,6 +37,16 @@ function Krok({ krok, nadpis, children }: { krok: number; nadpis: string; childr
   );
 }
 
+/** Stejné doporučení dává aplikace Jobi SMS a nápověda. */
+export function DoporucenyProvoz() {
+  return (
+    <div data-testid="sms-iphone-provoz" style={text}>
+      <strong>{tr("Doporučený provoz na pobočce:")}</strong>{" "}
+      {tr("nechte aplikaci Jobi SMS otevřenou a telefon na nabíječce. V aplikaci na kartě Stav zapněte Provoz na pobočce: displej nezhasne a ukáže velkým písmem, jestli je vše v pořádku. Zamčený telefon musí jobi budit a SMS se tím může zdržet.")}
+    </div>
+  );
+}
+
 /** Zapojení iPhonu od přípravy po spárování. Rozpracované počká, i když člověk Nastavení zavře. */
 export function PruvodceIphonem({ serviceId, branchId, stav, obnov, onParuje }: { serviceId: string; branchId: string | null; stav: StavBrany | null; obnov: () => Promise<void>; onParuje: (ano: boolean) => void }) {
   const [rozdelany] = useState(() => nactiKrok(serviceId, branchId, !!stav));
@@ -92,7 +102,7 @@ export function PruvodceIphonem({ serviceId, branchId, stav, obnov, onParuje }: 
           <li>{tr("Samostatný iPhone jen pro SMS, se systémem iOS 26.1 nebo novějším. Verzi najdete v Nastavení → Obecné → Informace. Aplikace Jobi SMS v něm nahradí Zprávy, proto nepoužívejte svůj osobní telefon.")}</li>
           <li>{tr("SIM kartu nebo eSIM s číslem, ze kterého chcete zákazníkům psát. SMS platíte podle jejího tarifu.")}</li>
           <li>{tr("Český účet Apple přihlášený v tom iPhonu a pobyt v Evropské unii. Bez toho iPhone Jobi SMS jako aplikaci pro zprávy nenabídne.")}</li>
-          <li>{tr("Nabíječku a Wi-Fi. Telefon zůstane v servisu trvale zapnutý.")}</li>
+          <li>{tr("Nabíječku a Wi-Fi. Telefon bude v servisu ležet na nabíječce s otevřenou aplikací Jobi SMS.")}</li>
         </ul>
         <div style={tlacitka}><Button variant="primary" onClick={() => jdi(2)}>{tr("Všechno mám")}</Button></div>
       </Krok>
@@ -108,7 +118,7 @@ export function PruvodceIphonem({ serviceId, branchId, stav, obnov, onParuje }: 
           <li>{tr("Otevřete pozvánku v iPhonu a v TestFlightu klepněte na Přijmout a Instalovat.")}</li>
           <li>{tr("Spusťte Jobi SMS a projděte v ní přípravu telefonu. Až se zeptá na QR kód, pokračujte tady.")}</li>
         </ol>
-        <div style={tlumeny}>{tr("Zkušební verze platí 90 dní. V TestFlightu nechte zapnuté automatické aktualizace, ať vám SMS nepřestanou chodit.")}</div>
+        <div style={tlumeny}>{tr("Zkušební verze platí 90 dní, potom nejde otevřít. V TestFlightu nechte zapnuté automatické aktualizace. Jobi vás na konec platnosti upozorní 14 dní předem.")}</div>
         <div style={tlacitka}>
           <Button variant="primary" onClick={() => jdi(3)}>{tr("Aplikace je nainstalovaná")}</Button>
           <Button variant="ghost" onClick={() => jdi(1)}>{tr("Zpět")}</Button>
