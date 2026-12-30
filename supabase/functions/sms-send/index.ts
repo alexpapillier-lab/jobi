@@ -57,10 +57,11 @@ serve(async (req) => {
 
     // Kdo píše: přihlášený uživatel, nebo spárovaný telefon (pak je uzivatel null).
     let uzivatel: { id: string; klient: SupabaseClient } | null = null;
+    let pobockaTelefonu: string | null = null;
     if (body?.klic_brany !== undefined) {
       const p = await prijemceTelefonu(createClient(supabaseUrl, serviceKey) as unknown as KlientPrijemce, body);
       if (!p.ok) return new Response(JSON.stringify(p.telo), { status: p.status, headers: jsonHeaders });
-      ({ serviceId, to, ticketId, customerName } = p);
+      ({ serviceId, to, ticketId, customerName, pobocka: pobockaTelefonu } = p);
     } else {
       const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization") ?? "";
       if (!authHeader.startsWith("Bearer ")) {
@@ -475,6 +476,9 @@ serve(async (req) => {
         twilio_sid: twilioSid,
         status: odeslani.status,
         sms_rezervace_id: rezervaceId,
+        // Kdo a ke které zakázce; u telefonu jen pobočka, člověka neznáme.
+        zakazka_id: ticketId,
+        ...(uzivatel ? { poslal: uzivatel.id, poslal_jak: "clovek" } : { poslal_jak: "telefon", poslal_telefon: pobockaTelefonu }),
         ...(nahrada ? { nahrazuje_id: nahrada.id } : {}),
       })
       // status: doručenka mohla přijít dřív než zápis (trigger ji převezme).

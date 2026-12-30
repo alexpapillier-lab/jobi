@@ -829,6 +829,10 @@ export type Database = {
           status_zmenen_at: string | null
           nahrazuje_id: string | null
           druh: string
+          poslal: string | null
+          poslal_jak: string | null
+          poslal_telefon: string | null
+          zakazka_id: string | null
         }
         Insert: {
           id?: string
@@ -843,6 +847,10 @@ export type Database = {
           status_zmenen_at?: string | null
           nahrazuje_id?: string | null
           druh?: string
+          poslal?: string | null
+          poslal_jak?: string | null
+          poslal_telefon?: string | null
+          zakazka_id?: string | null
         }
         Update: {
           id?: string
@@ -857,6 +865,10 @@ export type Database = {
           status_zmenen_at?: string | null
           nahrazuje_id?: string | null
           druh?: string
+          poslal?: string | null
+          poslal_jak?: string | null
+          poslal_telefon?: string | null
+          zakazka_id?: string | null
         }
         Relationships: []
       }
