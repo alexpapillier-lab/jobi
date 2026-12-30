@@ -199,6 +199,18 @@ function FirmaVPlatbe({ pokladnaId, ticketId, invoiceId, zpusob, viceFirem, naPr
   );
 }
 
+/** Co opsat do platebního terminálu, aby šla platba spárovat s fakturou. */
+function SymbolProTerminal({ faktura, bezFaktury }: { faktura: KZaplaceni["faktura"]; bezFaktury?: string | null }) {
+  if (!faktura) return bezFaktury ? <div data-vs-terminal="chybi" style={{ fontSize: 13, color: "var(--muted)" }}>{bezFaktury}</div> : null;
+  return (
+    <div data-vs-terminal style={{ display: "grid", gap: 4, padding: "12px 16px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
+      <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>Variabilní symbol do terminálu</span>
+      <span style={{ fontSize: 26, fontWeight: 900, fontVariantNumeric: "tabular-nums", letterSpacing: "0.04em", userSelect: "all" }}>{faktura.vs}</span>
+      <span style={{ fontSize: 12, color: "var(--muted)" }}>Faktura {faktura.cislo}</span>
+    </div>
+  );
+}
+
 /**
  * Platba zakázky nebo faktury. Hotově: na celé koruny (podle nastavení)
  * a výpočet, kolik vrátit. Záloha jen u zakázky – zaplatí se část a zakázka
@@ -213,6 +225,7 @@ export function PlatbaOkno({
   pokladnaId,
   viceFirem = false,
   eetAktivni = false,
+  bezFaktury,
   onClose,
   onPotvrdit,
 }: {
@@ -229,6 +242,8 @@ export function PlatbaOkno({
   viceFirem?: boolean;
   /** Servis eviduje tržby v EET přes Jobi – ukáže volbu „převod na provozovně“. */
   eetAktivni?: boolean;
+  /** Rada u platby kartou, když faktura s variabilním symbolem ještě není. */
+  bezFaktury?: string | null;
   onClose: () => void;
   onPotvrdit: (v: VysledekPlatby) => Promise<void>;
 }) {
@@ -299,6 +314,7 @@ export function PlatbaOkno({
       <VolbaZpusobu value={zpusob} onChange={setZpusob} moznosti={["cash", "card", "transfer"]} />
       <FirmaVPlatbe pokladnaId={pokladnaId} ticketId={polozka.ticketId} invoiceId={zaloha ? null : polozka.invoiceId} zpusob={zpusob} viceFirem={viceFirem}
         naProvozovne={eetAktivni && (zpusob !== "transfer" || naProvozovne)} />
+      {zpusob === "card" && !zaloha && <SymbolProTerminal faktura={polozka.faktura} bezFaktury={bezFaktury} />}
       {zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
 
       {zaloha || bezCeny ? (
