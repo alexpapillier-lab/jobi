@@ -10,6 +10,7 @@ import { useBranches } from "../context/BranchContext";
 import { useStatuses } from "../state/StatusesStore";
 import { useClenoveServisu } from "../hooks/useClenoveServisu";
 import { rozpoznejRoleStavu } from "../lib/dnes";
+import { vystavZnovuPoStornu } from "../lib/automatickaFaktura";
 import {
   DRUH_TEXT,
   chybiUzaverka,
@@ -378,6 +379,11 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     poslatEet(noveIds);
     await poZapisu();
     void nactiKZ();
+    // Před změnou stavu a tiskem, ať se vytiskne už nová faktura.
+    if (!v.zaloha && polozka.ticketId && !polozka.invoiceId && activeServiceId) {
+      const potiz = await vystavZnovuPoStornu(activeServiceId, polozka.ticketId);
+      if (potiz) showToast(`Platba je zapsaná, ale nová faktura po stornu se nevystavila: ${potiz}`, "error");
+    }
     // Vydání: jen celá platba zakázky, která ještě není v koncovém stavu.
     const meni = !v.zaloha && polozka.ticketId && cilovyStav && polozka.stav !== cilovyStav && !(polozka.stav && getByKey(polozka.stav)?.isFinal);
     if (!meni) {

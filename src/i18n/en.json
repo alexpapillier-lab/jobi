@@ -4772,6 +4772,7 @@
   "Telefon je připravený": "The phone is ready",
   "Telefon je spárovaný. Ještě ověřte, že opravdu posílá i přijímá: pošleme krátkou zprávu na váš mobil.": "The phone is paired. Now make sure it really sends and receives: we'll send a short message to your mobile.",
   "Telefon má slabou baterii. Připojte ho k nabíječce.": "The phone's battery is low. Connect it to a charger.",
+  "Telefon není na nabíječce. jobi ho pak nemusí probudit a SMS by čekaly.": "The phone isn't charging. The iPhone may then fail to wake for jobi and texts would wait.",
   "Telefon odeslání nepotvrdil, SMS už mohla odejít. Nejdřív se podívejte do aplikace Jobi SMS v telefonu. Když ji pošlete znovu, může ji zákazník dostat dvakrát.": "The phone didn't confirm sending, so the SMS may already have gone out. Check the Jobi SMS app on the phone first. If you send it again, the customer may get it twice.",
   "Telefon odpojuje majitel nebo správce servisu.": "Only the shop's owner or an admin can disconnect the phone.",
   "Telefon posílá, ale brzy nemusí": "The phone is sending, but it may stop soon",

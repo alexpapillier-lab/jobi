@@ -17,7 +17,7 @@ import {
 } from "../../lib/pokladna";
 import { PlatbaOkno, type VysledekPlatby } from "../Pokladna/Okna";
 import { eetPoPlatbe, eetVJobiZapnuta, useEetNastaveni } from "../../lib/eet";
-import { nactiNastaveni, vystavPredPlatbou, type NastaveniAutoFaktury } from "../../lib/automatickaFaktura";
+import { nactiNastaveni, vystavPredPlatbou, vystavZnovuPoStornu, type NastaveniAutoFaktury } from "../../lib/automatickaFaktura";
 import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useFirmy } from "../../lib/firmy";
 import { kc } from "../Pokladna/format";
@@ -217,6 +217,11 @@ export function ZaplatitZakazku({
       void eetPoPlatbe(noveIds).then((problemy) => {
         if (problemy.length) showToast(`EET: ${problemy[0].chyba ?? "tržbu se nepodařilo zaevidovat"} – detail v Pokladně.`, "error");
       });
+    }
+    // Před změnou stavu a tiskem, ať se vytiskne už nová faktura.
+    if (!v.zaloha && !placena.invoiceId) {
+      const potiz = await vystavZnovuPoStornu(serviceId, ticketId);
+      if (potiz) showToast(`Platba je zapsaná, ale nová faktura po stornu se nevystavila: ${potiz}`, "error");
     }
     const meni = !v.zaloha && cilovyStav && stav !== cilovyStav && !(stav && getByKey(stav)?.isFinal);
     if (!meni) {
