@@ -701,7 +701,7 @@ export function UzaverkaOkno({ pokladna, ocekavano, posledni, onClose, onPotvrdi
           </div>
         ))}
       </div>
-      <Input value={poznamka} onChange={(e) => setPoznamka(e.target.value)} placeholder={rozdil ? "Proč je rozdíl (povinné)" : "Poznámka (nepovinné)"} aria-label="Poznámka k uzávěrce" maxLength={500} />
+      <Input value={poznamka} onChange={(e) => setPoznamka(e.target.value)} placeholder={rozdil !== null && Math.abs(rozdil) >= 1 ? "Proč je rozdíl (povinné)" : "Poznámka (nepovinné)"} aria-label="Poznámka k uzávěrce" maxLength={500} />
       {rozdil !== null && rozdil !== 0 && <div style={{ fontSize: 12, color: "var(--muted)" }}>Rozdíl se zapíše do pokladny, stav pak bude odpovídat napočítané hotovosti.</div>}
       <Chyba text={chyba} />
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
