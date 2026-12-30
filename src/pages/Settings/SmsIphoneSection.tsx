@@ -8,6 +8,7 @@ import { PruvodceIphonem, ZkusebniSms } from "./SmsIphonePruvodce";
 import { telefonCitelne } from "../../lib/smsPrehled";
 import { SmsVypadekMail } from "./SmsVypadekMail";
 import { SmsHovorySection } from "./SmsHovorySection";
+import { SmsVolajiciSection } from "./SmsVolajiciSection";
 import { tr, trD } from "../../i18n/preklad";
 
 /**
@@ -74,6 +75,7 @@ export function SmsIphoneSection({ serviceId, onZmenaCisla }: { serviceId: strin
       {brany.some((b) => b.sparovano) && <SmsVypadekMail serviceId={serviceId} />}
     </Card>
     {brany.some((b) => b.sparovano) && <div style={{ marginTop: 24 }}><SmsHovorySection serviceId={serviceId} /></div>}
+    {brany.some((b) => b.sparovano) && <div style={{ marginTop: 24 }}><SmsVolajiciSection serviceId={serviceId} /></div>}
     </>
   );
 }
