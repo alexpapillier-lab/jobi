@@ -192,7 +192,7 @@ export async function ulozSmsHovory(serviceId: string, n: SmsHovory): Promise<vo
   if (error) throw new Error(error.message);
 }
 
-/** Smí spárovaný iPhone číst SMS chaty a aktivní zakázky? (migrace 20270307100000) */
+/** Smí spárovaný iPhone číst SMS chaty a aktivní zakázky? (migrace 20270311100000) */
 export async function nactiSmsAplikaci(serviceId: string): Promise<boolean> {
   const { data, error } = await rpcSms("sms_app_nastaveni", { p_service_id: serviceId });
   if (error || !data) throw new Error(error?.message ?? "");

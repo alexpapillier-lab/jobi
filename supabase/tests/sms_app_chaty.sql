@@ -1,4 +1,4 @@
--- Chaty a zakázky v aplikaci Jobi SMS (migrace 20270307100000_sms_app_chaty.sql).
+-- Chaty a zakázky v aplikaci Jobi SMS (migrace 20270311100000_sms_app_chaty.sql).
 -- Běží proti LOKÁLNÍ databázi, nikdy proti produkci. Vše končí ROLLBACK.
 \set ON_ERROR_STOP 1
 \set QUIET 1
