@@ -17,6 +17,9 @@ describe("moznostOdeslani (jako sms_smi_poslat pro ruční odpověď)", () => {
     const m = moznostOdeslani({ aktualni: {} }, [{ direction: "inbound", sent_at: hodinPred(2) }, { direction: "outbound", sent_at: hodinPred(1) }], ted);
     expect(m).toEqual({ smi: true, odpovedDo: new Date(ted.getTime() + 22 * 3_600_000) });
   });
+  it("zmeškaný hovor není zpráva zákazníka", () => {
+    expect(moznostOdeslani({ aktualni: {} }, [{ direction: "inbound", druh: "hovor", sent_at: hodinPred(1) }], ted)).toEqual({ smi: false, duvod: "bez_souhlasu" });
+  });
   it("odvolaný: zpráva zákazníka musí být až po odvolání", () => {
     expect(moznostOdeslani(souhlas(false, "karta_zakaznika", 1), [{ direction: "inbound", sent_at: hodinPred(2) }], ted)).toEqual({ smi: false, duvod: "odvolano" });
     expect(moznostOdeslani(souhlas(false, "karta_zakaznika", 5), [{ direction: "inbound", sent_at: hodinPred(2) }], ted)?.smi).toBe(true);

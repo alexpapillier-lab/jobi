@@ -59,6 +59,8 @@ describe("nahledZpravy", () => {
     expect(nahledZpravy({ posledni_text: "Hotovo\n\nmůžete  přijít", posledni_smer: "outbound" })).toBe("Vy: Hotovo můžete přijít");
     expect(nahledZpravy({ posledni_text: "x".repeat(200), posledni_smer: "inbound" }, 10)).toBe(`${"x".repeat(9)}…`);
     expect(nahledZpravy({ posledni_text: null, posledni_smer: null })).toBe("");
+    expect(nahledZpravy({ posledni_text: "Zmeškaný hovor", posledni_smer: "inbound", posledni_druh: "hovor" })).toBe("Zmeškaný hovor");
+    expect(nahledZpravy({ posledni_text: "Zmeškaný hovor", posledni_smer: "inbound", posledni_druh: "sms" }, 5)).toBe("Zmeš…");
   });
 });
 

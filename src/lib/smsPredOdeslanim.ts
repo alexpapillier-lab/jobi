@@ -11,6 +11,7 @@
  */
 import { tr } from "../i18n/preklad";
 import { casText } from "../i18n/format";
+import { jeHovor } from "./smsPrehled";
 
 export type ZaznamSouhlasu = { udelen: boolean; at: string; zpusob: string };
 export type StavSouhlasu = { aktualni?: Partial<Record<string, ZaznamSouhlasu>> };
@@ -23,7 +24,7 @@ const DEN_MS = 24 * 60 * 60 * 1000;
 
 export function moznostOdeslani(
   stav: StavSouhlasu | null | undefined,
-  zpravy: ReadonlyArray<{ direction: string; sent_at: string; pending?: boolean }>,
+  zpravy: ReadonlyArray<{ direction: string; sent_at: string; pending?: boolean; druh?: string | null }>,
   ted: Date = new Date(),
 ): MoznostOdeslani | null {
   if (!stav) return null;
@@ -33,7 +34,8 @@ export function moznostOdeslani(
   const od = Math.max(s ? new Date(s.at).getTime() : 0, ted.getTime() - DEN_MS);
   let posledni = 0;
   for (const m of zpravy) {
-    if (m.direction !== "inbound" || m.pending) continue;
+    // Zmeškaný hovor není zpráva: odpovědět na něj bez souhlasu server nedovolí.
+    if (m.direction !== "inbound" || m.pending || jeHovor(m)) continue;
     const t = new Date(m.sent_at).getTime();
     if (t > od && t > posledni) posledni = t;
   }

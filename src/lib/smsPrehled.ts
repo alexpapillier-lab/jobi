@@ -32,6 +32,8 @@ export type SmsPrehledRadek = {
   posledni_at: string | null;
   posledni_stav: string | null;
   posledni_chyba: string | null;
+  /** „hovor“ = zmeškaný hovor. Chybí u databáze bez migrace 20270306100000. */
+  posledni_druh?: string | null;
   neprectene: number;
 };
 
@@ -166,8 +168,14 @@ export function casVSeznamu(iso: string | null, ted: Date = new Date()): string 
   return `${denMesic(d)} ${d.getFullYear()}`;
 }
 
+/** Řádek konverzace je zmeškaný hovor, ne SMS. */
+export function jeHovor(z: { druh?: string | null }): boolean {
+  return z.druh === "hovor";
+}
+
 /** Náhled poslední zprávy na jeden řádek; odchozí s „Vy: “. */
-export function nahledZpravy(r: Pick<SmsPrehledRadek, "posledni_text" | "posledni_smer">, max = 120): string {
+export function nahledZpravy(r: Pick<SmsPrehledRadek, "posledni_text" | "posledni_smer" | "posledni_druh">, max = 120): string {
+  if (jeHovor({ druh: r.posledni_druh })) return tr("Zmeškaný hovor");
   const text = (r.posledni_text ?? "").replace(/\s+/g, " ").trim();
   if (!text) return r.posledni_smer ? tr("(prázdná zpráva)") : "";
   const kratce = text.length > max ? `${text.slice(0, max - 1)}…` : text;

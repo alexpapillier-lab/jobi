@@ -297,6 +297,8 @@ export type KZaplaceni = {
   zaplacenaFakturou?: boolean;
   /** Vystavená faktura, která se touhle platbou platí – číslo a variabilní symbol pro platební terminál. */
   faktura?: { cislo: string; vs: string };
+  /** Cena zakázky teď, když ji automatická faktura kryje – pozná se podle ní změna ceny po vystavení. */
+  cenaZakazky?: number;
 };
 
 export type ZakazkaProPokladnu = {
@@ -316,6 +318,8 @@ export type FakturaProPokladnu = {
   /** Už zaplaceno v pokladně přímo na fakturu (částečné platby faktury bez zakázky). */
   zaplaceno?: number;
   vs?: string | null;
+  /** Vznikla automaticky, tedy přesně z cen zakázky. */
+  automaticka?: boolean;
 };
 
 /** Vystavená faktura do okna platby; koncept se ještě může změnit, proto ne. */
@@ -717,7 +721,7 @@ async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplace
     if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
     for (const r of (data ?? []) as Array<{ invoice_id: string }>) fakturyIds.add(r.invoice_id);
   }
-  let q = db().from("invoices").select("id, number, variable_symbol, total, status, customer_name, branch_id, kind").eq("service_id", serviceId).is("deleted_at", null);
+  let q = db().from("invoices").select("id, number, variable_symbol, total, status, customer_name, branch_id, kind, zdroj").eq("service_id", serviceId).is("deleted_at", null);
   q = jenNezaplacene ? q.in("status", ["issued", "sent", "overdue"]).limit(300) : q.in("id", fakturyIds.size ? [...fakturyIds] : ["00000000-0000-0000-0000-000000000000"]);
   const { data: fak, error } = await q;
   if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
@@ -743,7 +747,7 @@ async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplace
     }
   }
   return radky.map((f) => ({
-    id: str(f.id), number: str(f.number), total: num(f.total), status: str(f.status), customerName: strN(f.customer_name), branchId: strN(f.branch_id), ticketIds: vazby.get(str(f.id)) ?? [], vs: strN(f.variable_symbol),
+    id: str(f.id), number: str(f.number), total: num(f.total), status: str(f.status), customerName: strN(f.customer_name), branchId: strN(f.branch_id), ticketIds: vazby.get(str(f.id)) ?? [], vs: strN(f.variable_symbol), automaticka: f.zdroj === "auto",
     ...(zaplaceno.has(str(f.id)) ? { zaplaceno: zaplaceno.get(str(f.id)) } : {}),
   }));
 }
@@ -793,7 +797,7 @@ async function zakazkyNaPolozky(serviceId: string, zakazky: ZakazkaProPokladnu[]
       kod: t.code ?? "", nazev: t.title?.trim() || "Zakázka", zakaznik: t.customerName ?? "", stav: t.status, branchId: t.branchId,
       celkem, zaplaceno: z, zbyva: Math.max(0, naHalere(celkem - z)),
       zaplacenaFakturou: f?.status === "paid" && f.ticketIds.length === 1,
-      ...(f && f.ticketIds.length === 1 ? fakturaDoPlatby(f) : {}),
+      ...(f && f.ticketIds.length === 1 ? { ...fakturaDoPlatby(f), ...(f.automaticka ? { cenaZakazky: cenaZakazky(t) } : {}) } : {}),
     };
   });
 }
@@ -805,6 +809,15 @@ export async function nactiPolozkuZakazky(serviceId: string, ticketId: string): 
   if (error) throw chyba(error, "Platbu zakázky se nepodařilo načíst.");
   if (!data) return null;
   return (await zakazkyNaPolozky(serviceId, [mapZakazka(data as Record<string, unknown>)]))[0] ?? null;
+}
+
+/** Jsou ceny zakázek zároveň cenami na faktuře (neplátce, nebo ceny včetně DPH)? Bez odpovědi false. */
+export async function cenyJsouKonecne(serviceId: string): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await db().from("services").select("vat_payer, prices_include_vat").eq("id", serviceId).maybeSingle();
+  if (error || !data) return false;
+  const d = data as { vat_payer?: boolean; prices_include_vat?: boolean };
+  return d.vat_payer === false || d.prices_include_vat === true;
 }
 
 /** Firma, pod kterou platba půjde (a jejíž platební terminál použít). */
