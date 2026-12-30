@@ -138,3 +138,4 @@
 /* Blok, který se tiskne jen s daty, je v osnově tlumený. Sdílené pravidlo (55 %)
    dělalo z popisku nečitelnou šeď; důvod dál říká bublina nad řádkem. */
 .jd-web .ol-item.hidden-print { opacity: 0.85; }
+.jd-web .ol-add { color: var(--accent-pismo, var(--accent)); }

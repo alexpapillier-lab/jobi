@@ -222,6 +222,8 @@
   background: color-mix(in srgb, var(--tag) 15%, transparent); color: color-mix(in srgb, var(--tag) 60%, var(--text));
   border: 1px solid color-mix(in srgb, var(--tag) 30%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* V barevných tmavých motivech prosvítá pod štítkem sytá plocha; barvu nese okraj. */
+:is([data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]) .zk-tag { color: var(--text); }
 .zk-tag--maly { font-size: 11px; padding: 1px 7px; }
 .zk-tag--pridat { --tag: var(--muted); background: transparent; border-style: dashed; color: var(--muted); cursor: pointer; }
 .zk-tag--pridat:hover { color: var(--accent-pismo, var(--accent)); border-color: var(--accent); }

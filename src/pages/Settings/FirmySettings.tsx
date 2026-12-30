@@ -102,7 +102,7 @@ export function FirmySettings({ activeServiceId, hlavniFirma }: { activeServiceI
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ fontWeight: 700, color: "var(--text)" }}>{hlavniFirma.nazev || tr("Hlavní firma")}</span>
-                <Pill color="var(--accent)">{tr("Hlavní")}</Pill>
+                <Pill color="var(--accent-citelny, var(--accent))">{tr("Hlavní")}</Pill>
               </div>
               <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", marginTop: 2 }}>
                 {[...(hlavniFirma.ico ? [tr("IČO {ico}", { ico: hlavniFirma.ico })] : []), tr("údaje se mění v Údaje firmy"), tr("faktury {cislo}", { cislo: `${prefixFaktury("FV", null)}${rok}-0001` })].join(" · ")}

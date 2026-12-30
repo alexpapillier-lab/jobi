@@ -204,7 +204,7 @@ export function ServiceSettings({ activeServiceId, onSave }: ServiceSettingsProp
           </div>
 
           {serviceSettingsError && (
-            <div style={{ padding: 12, borderRadius: 8, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "rgba(239,68,68,0.9)", fontSize: 13 }}>
+            <div style={{ padding: 12, borderRadius: 8, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--danger-text)", fontSize: 13 }}>
               Chyba při načítání: {serviceSettingsError}
             </div>
           )}

@@ -175,11 +175,11 @@
   --success-strong: #15803d;
   --info-strong: #075985;
 
-  --danger-text: #fb9a9a;   /* i na červeně podbarveném řádku přes 4,5:1 */
+  --danger-text: #fca5a5;   /* i na červeně podbarveném řádku přes 4,5:1 */
   --warning-text: #fdba74;
-  --success-text: #4ade80;
+  --success-text: #86efac;
   --info-text: #38bdf8;
-  --reklamace-text: #2dd4bf;
+  --reklamace-text: #5eead4;
   --reklamace-text-silny: var(--reklamace-text);
 
   --bg: linear-gradient(135deg, #0a0c10 0%, #141720 100%);
@@ -223,7 +223,7 @@
 
   --accent: #0ea5e9;
   --accent-fg: #111827;
-  --accent-soft: rgba(14, 165, 233, 0.25);
+  --accent-soft: rgba(14, 165, 233, 0.18);
   --accent-hover: #0284c7;
   --accent-glow: rgba(14, 165, 233, 0.6);
 
@@ -246,7 +246,7 @@
 
   --accent: #22c55e;
   --accent-fg: #111827;
-  --accent-soft: rgba(34, 197, 94, 0.25);
+  --accent-soft: rgba(34, 197, 94, 0.18);
   --accent-hover: #16a34a;
   --accent-glow: rgba(34, 197, 94, 0.6);
 
@@ -269,7 +269,7 @@
 
   --accent: #f97316;
   --accent-fg: #111827;
-  --accent-soft: rgba(249, 115, 22, 0.25);
+  --accent-soft: rgba(249, 115, 22, 0.18);
   --accent-hover: #ea580c;
   --accent-glow: rgba(249, 115, 22, 0.6);
 
@@ -292,7 +292,7 @@
 
   --accent: #8b5cf6;
   --accent-fg: #07030f;
-  --accent-soft: rgba(139, 92, 246, 0.25);
+  --accent-soft: rgba(139, 92, 246, 0.18);
   --accent-hover: #7c3aed;
   --accent-glow: rgba(139, 92, 246, 0.6);
 
@@ -315,7 +315,7 @@
 
   --accent: #ec4899;
   --accent-fg: #111827;
-  --accent-soft: rgba(236, 72, 153, 0.25);
+  --accent-soft: rgba(236, 72, 153, 0.18);
   --accent-hover: #db2777;
   --accent-glow: rgba(236, 72, 153, 0.6);
 
@@ -478,8 +478,8 @@ html:not([data-ui="kalibr"])[data-theme="light"] { --accent-citelny: #1d4ed8; }
 /* Výchozí šedá nápověda v polích se na tmavých a sytých motivech ztrácela. */
 html:is([data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 html:is([data-theme="dark"], [data-theme="synthwave"]):not([data-ui="kalibr"]) :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
-/* Ověření kódem má vždy bílou kartu i pole. */
-html[data-theme] [data-overeni-kodem] input[placeholder]::placeholder { color: #64748b; }
+/* Přihlášení a založení servisu mají vždy bílou kartu i pole. */
+html[data-theme] [data-svetla-karta] input[placeholder]::placeholder { color: #64748b; }
 
 /* Hlavní tlačítko nese bílý text; na těchto odstínech měl kontrast jen 2,6–3,2:1.
    Táž barva, o stupeň tmavší. (Nový vzhled má vlastní pravidlo.) */

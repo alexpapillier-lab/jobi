@@ -85,7 +85,7 @@ export function AktualizaceZXlsx({
 
       {chybaSouboru && (
         <div style={varovani}>
-          <div style={{ fontWeight: 700, color: "rgba(239, 68, 68, 0.9)" }}>
+          <div style={{ fontWeight: 700, color: "var(--danger-text)" }}>
             <WarningIcon size={13} /> {tr("Sešit se nepodařilo přečíst")}
           </div>
           <div style={{ fontSize: "var(--text-xs)", color: "var(--text)", marginTop: 6 }}>{chybaSouboru}</div>
@@ -101,7 +101,7 @@ export function AktualizaceZXlsx({
             <span><strong style={{ color: "var(--text)" }}>{plan.zmeny.length}</strong> {tr("ke změně")}</span>
             <span><strong style={{ color: "var(--text)" }}>{plan.bezeZmeny}</strong> {tr("beze změny")}</span>
             {plan.neznama.length > 0 && <span><strong style={{ color: "var(--warning-text)" }}>{plan.neznama.length}</strong> {tr("neznámých ID")}</span>}
-            {plan.chyby.length > 0 && <span><strong style={{ color: "rgba(239, 68, 68, 0.9)" }}>{plan.chyby.length}</strong> {tr("řádků s chybou")}</span>}
+            {plan.chyby.length > 0 && <span><strong style={{ color: "var(--danger-text)" }}>{plan.chyby.length}</strong> {tr("řádků s chybou")}</span>}
           </div>
 
           {plan.zmeny.length > 0 && (
@@ -128,7 +128,7 @@ export function AktualizaceZXlsx({
 
           {plan.chyby.length > 0 && (
             <div style={varovani}>
-              <div style={{ fontWeight: 700, color: "rgba(239, 68, 68, 0.9)", marginBottom: 6 }}>
+              <div style={{ fontWeight: 700, color: "var(--danger-text)", marginBottom: 6 }}>
                 <WarningIcon size={13} /> {tr("Tyhle řádky se přeskočí")}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 150, overflowY: "auto" }}>

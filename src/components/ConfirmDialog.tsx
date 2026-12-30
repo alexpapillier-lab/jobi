@@ -120,7 +120,7 @@ export function ConfirmDialog({
         </div>
         <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 20, whiteSpace: "pre-line" }}>{message}</div>
         {error && (
-          <div style={{ color: "rgba(239,68,68,0.9)", fontSize: 13, marginBottom: 16, padding: 12, background: "rgba(239,68,68,0.1)", borderRadius: 8 }}>
+          <div style={{ color: "var(--danger-text)", fontSize: 13, marginBottom: 16, padding: 12, background: "rgba(239,68,68,0.1)", borderRadius: 8 }}>
             {error}
           </div>
         )}

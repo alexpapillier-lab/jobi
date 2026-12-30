@@ -949,7 +949,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
         )}
 
         {loading && <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 16 }}>{tr("Načítám...")}</div>}
-        {error && <div style={{ color: "rgba(239,68,68,0.9)", fontSize: 13, marginBottom: 16 }}>{error}</div>}
+        {error && <div style={{ color: "var(--danger-text)", fontSize: 13, marginBottom: 16 }}>{error}</div>}
 
         {!loading && !error && teamMembers.length === 0 && (
           <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 16 }}>
@@ -1316,7 +1316,7 @@ export function TeamSettings({ activeServiceId, setActiveServiceId, services }: 
                               }}
                               style={{ marginTop: 2, flexShrink: 0 }}
                             />
-                            <div style={{ flex: 1, minWidth: 0, opacity: podporovano ? 1 : 0.85 }}>
+                            <div style={{ flex: 1, minWidth: 0, opacity: podporovano ? 1 : 0.92 }}>
                               <div style={{ fontWeight: 600, fontSize: 13, color: "var(--text)", marginBottom: 2 }}>
                                 {info ? trD(info.label) : key}
                               </div>

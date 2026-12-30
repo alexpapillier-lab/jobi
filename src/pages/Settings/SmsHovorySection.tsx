@@ -96,7 +96,7 @@ export function SmsHovorySection({ serviceId }: { serviceId: string }) {
             </>
           ) : (
             <>
-              <strong style={{ color: "var(--danger)" }}>{tr("Telefon zatím hovory nehlásí")}</strong>
+              <strong style={{ color: "var(--danger-text)" }}>{tr("Telefon zatím hovory nehlásí")}</strong>
               <div>{tr("V iPhonu otevřete Nastavení → Aplikace → Výchozí aplikace a pro telefonování vyberte Jobi SMS. Potom aplikaci otevřete a nechte v ní vybraný Neslyšitelný zvuk; projeví se to do několika minut.")}</div>
             </>
           )}

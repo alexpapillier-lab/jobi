@@ -427,7 +427,7 @@ export function PerformedRepairAdder({
               : "var(--panel-2)",
           color:
             (mode === "select" && selectedRepairId) || (mode === "manual" && manualRepairName.trim())
-              ? "white"
+              ? "var(--accent-fg)"
               : "var(--muted)",
           fontWeight: 700,
           fontSize: 13,

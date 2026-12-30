@@ -180,7 +180,7 @@ export function TicketKanban({ tickets, statuses, normalizeStatus, onClickDetail
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: status.bg,
+                  color: `color-mix(in srgb, ${status.bg} 50%, var(--text))`,
                   padding: "2px 6px",
                   borderRadius: 6,
                   background: `${status.bg}15`,

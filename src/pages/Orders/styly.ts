@@ -30,7 +30,7 @@ export const inputStyle: React.CSSProperties = {
 };
 
 export const fieldLabel: React.CSSProperties = { fontSize: 12, color: "var(--muted)", marginTop: 10 };
-export const fieldHint: React.CSSProperties = { fontSize: 12, marginTop: 6, color: "rgba(239,68,68,0.95)" };
+export const fieldHint: React.CSSProperties = { fontSize: 12, marginTop: 6, color: "var(--danger-text)" };
 /** Vysvětlivka pod polem (12 px, tlumená) – místo dlouhých popisků nad polem. */
 export const fieldMuted: React.CSSProperties = { fontSize: 12, marginTop: 6, color: "var(--muted)" };
 /** Drobný podnadpis skupiny polí v sekci „Další údaje“. */

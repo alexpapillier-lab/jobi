@@ -1216,7 +1216,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
             {importPreview.duplicates.length > 0 && (
               <div style={{ marginBottom: 16, padding: 12, background: "rgba(239, 68, 68, 0.1)", borderRadius: 8, border: "1px solid rgba(239, 68, 68, 0.3)" }}>
-                <div style={{ fontWeight: 700, color: "rgba(239, 68, 68, 0.9)", marginBottom: 8 }}>
+                <div style={{ fontWeight: 700, color: "var(--danger-text)", marginBottom: 8 }}>
                   <WarningIcon size={13} /> {tr("Nalezené duplicity ({pocet}):", { pocet: importPreview.duplicates.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 150, overflowY: "auto" }}>

@@ -240,7 +240,7 @@ export function SubscriptionSettings({ activeServiceId }: { activeServiceId: str
                     : predplatne?.rocne ? tr("Předplatné, ročně fakturou") : tr("Předplatné, měsíčně fakturou")}
                 </Pill>
               ) : cekaNaFakturu ? (
-                <Pill color="var(--accent)">{tr("Objednáno {tarif} · čeká na první fakturu", { tarif: nazevTarifu(predplatne?.tarif) })}</Pill>
+                <Pill color="var(--accent-citelny, var(--accent))">{tr("Objednáno {tarif} · čeká na první fakturu", { tarif: nazevTarifu(predplatne?.tarif) })}</Pill>
               ) : trialEndsAt ? (
                 <Pill color={dnyDoKonce > 0 ? "var(--warning-text)" : "var(--danger-text)"}>
                   {dnyDoKonce > 0 ? trN(dnyDoKonce, "Zkušební období, zbývá {n} den", "Zkušební období, zbývají {n} dny", "Zkušební období, zbývá {n} dní") : tr("Zkušební období skončilo")}

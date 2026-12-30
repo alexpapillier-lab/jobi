@@ -162,7 +162,7 @@ export function FirstServiceSetup({ email, onCreated, onSignOut }: {
 
   return (
     <div style={OBAL}>
-      <div style={{ ...KARTA, fontFamily: PISMO }}>
+      <div style={{ ...KARTA, fontFamily: PISMO }} data-svetla-karta>
         <div style={{ textAlign: "center", marginBottom: 28 }}>
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
             <ThemeLogo size={64} />

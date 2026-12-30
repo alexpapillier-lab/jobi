@@ -200,7 +200,7 @@ export function ClaimCard({ claim: c, displayMode, statusColor, statusLabel, isF
           <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", whiteSpace: "nowrap", flexShrink: 0 }}>{dateStr}</span>
           <ClaimBadge plna={plna} />
           {statusLabel && !plna && (
-            <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, padding: "2px 5px", borderRadius: 4, background: `${statusColor}15`, color: statusColor, border: `1px solid ${statusColor}25`, whiteSpace: "nowrap", flexShrink: 0 }}>
+            <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, padding: "2px 5px", borderRadius: 4, background: `${statusColor}15`, color: `color-mix(in srgb, ${statusColor} 50%, var(--text))`, border: `1px solid ${statusColor}25`, whiteSpace: "nowrap", flexShrink: 0 }}>
               {statusLabel}
             </span>
           )}

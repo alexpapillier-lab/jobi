@@ -128,7 +128,7 @@ export function NovaZakazkaZarizeni({
                     <span style={{ display: "inline-flex", color: "var(--muted)", transform: expanded ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }}><ChevronDownIcon size={14} /></span>
                     <span style={{ color: "var(--muted)", fontWeight: 600, fontSize: 12, flex: "0 0 auto" }}>{idx + 1}.</span>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{summary}</span>
-                    {!expanded && showDeviceError(idx) && <span style={{ color: "rgba(239,68,68,0.95)", fontSize: 12, fontWeight: 600, flex: "0 0 auto" }}>{tr("chybí zařízení")}</span>}
+                    {!expanded && showDeviceError(idx) && <span style={{ color: "var(--danger-text)", fontSize: 12, fontWeight: 600, flex: "0 0 auto" }}>{tr("chybí zařízení")}</span>}
                   </button>
                   <Button
                     variant="ghost"
@@ -518,7 +518,7 @@ export function NovaZakazkaZarizeni({
                     // Číslo rámu nebo výrobní číslo spotřebiče se nekontroluje jako IMEI.
                     const stav: ReturnType<typeof stavSerioveho> = typ?.skrytImei ? { druh: "prazdne", platne: true } : stavSerioveho(sn);
                     const odkaz = typ?.skrytImei ? null : odkazKontrolaImei(sn);
-                    const barva = !stav.platne ? "#dc2626" : stav.hlaska ? "#16a34a" : undefined;
+                    const barva = !stav.platne ? "var(--danger-text)" : stav.hlaska ? "var(--success-text)" : undefined;
                     const drive = najdiStejneZarizeni(cloudTickets, sn);
                     return (
                       <>
