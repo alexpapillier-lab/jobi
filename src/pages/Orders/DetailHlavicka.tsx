@@ -4,6 +4,7 @@
  * tisk, SMS, faktura, další akce) a zavření.
  * Vyneseno z Orders.tsx beze změny obsahu.
  */
+import { PoslatFakturuSms } from "../../components/orders/PoslatFakturuSms";
 import { ZamekFirmyStitek } from "./ZamekFirmyStitek";
 import type React from "react";
 import { VyberFirmy } from "../../components/orders/VyberFirmy";
@@ -579,6 +580,7 @@ export function DetailHlavicka({
               // Koncept z automatické faktury čeká na kontrolu – tlačítko to řekne.
               const autoKoncept = !!autoFaktura && autoFaktura.vysledek.invoice_id === existingInvoiceId && autoFaktura.stavFaktury === "draft";
               return existingInvoiceId && onOpenInvoice ? (
+                <>
                 <Button
                   key="open-invoice"
                   variant={autoKoncept ? "primary" : "soft"}
@@ -588,6 +590,8 @@ export function DetailHlavicka({
                 >
                   {autoKoncept ? tr("Zkontrolovat a vystavit fakturu") : tr("Přejít na fakturu")}
                 </Button>
+                {smsAvailable && !autoKoncept && <PoslatFakturuSms invoiceId={existingInvoiceId} popisek={tr("Faktura v SMS")} />}
+                </>
               ) : onCreateInvoice ? (
                 <span id="detail-vystavit-fakturu" style={{ display: "contents" }}>
                 <Button data-tour="detail-vystavit-fakturu" variant="soft"

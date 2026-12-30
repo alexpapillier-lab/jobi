@@ -416,7 +416,7 @@ select testy.rovno(
         'rust_oznameni_prijemci', 'rust_oznameni_seznam', 'rust_oznameni_stahnout', 'rust_oznameni_uloz', 'rust_oznameni_zverejnit']::text[],
   '6a funkce otevřené pozvaným = výslovný seznam');
 select testy.rovno(
-  (select array_agg(tablename::text || ':' || policyname::text order by 1) from pg_policies where schemaname = 'public' and coalesce(qual, '') || coalesce(with_check, '') ~ 'admin_smi'),
+  (select array_agg(tablename::text || ':' || policyname::text order by tablename::text, policyname::text) from pg_policies where schemaname = 'public' and coalesce(qual, '') || coalesce(with_check, '') ~ 'admin_smi'),
   array['crm_poznamky:crm_poznamky_root', 'crm_ukoly:crm_ukoly_root', 'oznameni_prijemci:oznameni_prijemci_root']::text[],
   '6a politiky otevřené pozvaným = výslovný seznam');
 select testy.rovno(

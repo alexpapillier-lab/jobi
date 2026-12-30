@@ -5,8 +5,8 @@ nazev: Faktury a účetnictví
 shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobropisy, denní uzávěrka a odeslání do iDokladu či Fakturoidu.
 obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
-klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-24
+klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, poslat fakturu v sms, odkaz na fakturu, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
+overeno: 2026-12-30
 ---
 
 ## Faktura ze zakázky
@@ -32,6 +32,10 @@ jobi může fakturu vytvořit samo, když zakázka přejde do zvoleného stavu (
 - **Připravit koncept** – připraví se koncept faktury. V detailu zakázky se pak ukáže **Zkontrolovat a vystavit fakturu** a na stránce Faktury lišta s koncepty, které čekají na kontrolu.
 - **Rovnou vystavit** – faktura se vystaví s číslem z řady. Když chybí jméno odběratele nebo údaje firmy, připraví se jen koncept.
 - **Po zaplacení fakturu vytisknout** – jen u volby Rovnou vystavit. Když zakázku zaplatíte v Pokladně nebo tlačítkem **Zaplatit** v zakázce, faktura se hned vytiskne s poznámkou „Uhrazeno“. Ve webové verzi se otevře tiskový dialog prohlížeče, v počítačové aplikaci jde tisk rovnou přes JobiDocs. Koncept se netiskne a po záloze faktura nevyjede.
+
+**Variabilní symbol do platebního terminálu.** Když párujete platby kartou podle faktury, klikněte v zakázce na **Zaplatit** a vyberte **Kartou**. Je-li faktura už vystavená, okno rovnou ukáže variabilní symbol a číslo faktury, které opíšete do terminálu. Když ještě není, klikněte na **Vystavit fakturu a ukázat variabilní symbol**. Faktura se vystaví hned a stav zakázky se nezmění. Na Vydáno ho přepne až **Zaplaceno**, které fakturu označí jako zaplacenou a vytiskne ji. Samotnou volbou Kartou se nic nevystaví. Tlačítko je v okně jen se zapnutou automatickou fakturou a volbou **Rovnou vystavit**.
+
+Když zákazník nakonec nezaplatí, faktura zůstane k úhradě a příště v okně najdete stejný symbol. Pokud se zakázka platit nebude, fakturu stornujte na stránce Faktury. Po stornu už zakázka automatickou fakturu nedostane, novou vystavíte tlačítkem **Vystavit fakturu**. Změní-li se cena zakázky po vystavení, okno na to upozorní: zaplatit se má podle faktury, proto nejdřív opravte ji. Chybí-li u zakázky jméno zákazníka, faktura se nevystaví a okno napíše proč.
 
 Položky, ceny a sleva jsou stejné jako u tlačítka **Vystavit fakturu** v zakázce. Faktura jde na firmu (IČO) zakázky a do její číselné řady.
 
@@ -72,6 +76,15 @@ Když v editoru faktury vypíšete odběrateli IČO, tlačítkem **Načíst z AR
 Vystavenou fakturu pošlete zákazníkovi tlačítkem **Odeslat e-mailem** v detailu faktury. PDF se přiloží samo. Předmět a text e-mailu jsou jednotné (druh a číslo dokladu, pozdrav s názvem vaší firmy) a v okně vidíte jejich náhled.
 
 E-mail se předvyplní adresou zákazníka z faktury. Když napíšete jinou adresu, třeba účetní zákazníka, jobi se zeptá, jestli ji opravdu chcete použít, a adresa se zapíše do historie faktury. Za den jde poslat omezený počet faktur e-mailem, ve zkušebním období menší. Při běžném provozu na limit nenarazíte. Když ano, jobi to napíše a další faktury půjdou odeslat druhý den. Před prvním odesláním musíte mít ověřený svůj e-mail.
+
+
+## Poslat fakturu odkazem v SMS
+
+Vystavenou nebo zaplacenou fakturu pošlete zákazníkovi i do telefonu: v detailu faktury klikněte na **Poslat odkaz v SMS**, v detailu zakázky na **Faktura v SMS** vedle tlačítka **Přejít na fakturu**. Jobi ukáže číslo a text zprávy a SMS odejde, až když ji potvrdíte. Sama se nikdy neposílá a tisk funguje dál jako dřív. Tlačítko uvidíte, když má servis zapnuté SMS.
+
+Zákazník otevře odkaz bez přihlášení, uvidí částku a stav faktury a stáhne si PDF. U nezaplacené faktury najde i QR platbu. Zprávu posílá jobi na telefon ze zakázky, a když tam není, na telefon z faktury. Platí pro ni stejná pravidla jako pro ostatní SMS, takže zákazníkovi, který se odhlásil, neodejde.
+
+Odkaz platí 90 dní. V detailu faktury vidíte, jestli ho zákazník otevřel, a tlačítkem **Zrušit odkaz** ho hned vypnete. Koncept poslat nejde. Když fakturu později stornujete, na stránce se ukáže jako stornovaná a PDF už nejde stáhnout.
 
 
 ## QR platba

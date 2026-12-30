@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Faktura</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../../rezervace/rezervace.css?v=20261230" />
+  <link rel="stylesheet" href="faktura.css?v=20261230" />
+  <!-- Token je v adrese za #, prohlížeč ho neposílá serveru webu. Hlavičky a CSP: web/_headers, /z/*. -->
+  <script defer src="../portal-config.js?v=20261210"></script>
+  <script defer src="../qrcode.min.js?v=20260906"></script>
+  <script defer src="faktura.js?v=20261230"></script>
+</head>
+<body>
+  <main class="karta">
+    <p id="nacitani" role="status">Načítám fakturu…</p>
+    <div id="chyba" role="alert" hidden>
+      <h1 id="chybaNadpis"></h1>
+      <p id="chybaText"></p>
+      <button type="button" id="znovu" hidden>Zkusit znovu</button>
+    </div>
+    <div id="obsah" hidden>
+      <p class="servis" id="servis"></p>
+      <h1 id="nadpis"></h1>
+      <p class="stav" id="stav"></p>
+      <p class="castka" id="castka"></p>
+      <p class="storno" id="storno" hidden>Tato faktura byla stornována. Neplaťte ji a nepoužívejte ji v účetnictví.</p>
+      <button type="button" id="stahnout">Stáhnout PDF</button>
+      <p class="hlaska" id="hlaska" role="status" aria-live="polite"></p>
+      <dl id="udaje"></dl>
+      <section id="platba" hidden>
+        <h2>Platba převodem</h2>
+        <div class="qr" id="qr" role="img" aria-label="QR kód pro platbu"></div>
+        <dl id="platbaUdaje"></dl>
+      </section>
+      <p class="kontakt" id="kontakt"></p>
+    </div>
+  </main>
+  <p class="pata"><a href="https://appjobi.com" rel="noopener">Běží na jobi</a></p>
+</body>
+</html>

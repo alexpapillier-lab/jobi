@@ -162,6 +162,46 @@ export async function nactiVysledekZakazky(ticketId: string): Promise<VysledekAu
   return data as VysledekAutoFaktury;
 }
 
+/**
+ * Výsledek, který už je konečný. Frontu mohl právě rozdělat plánovač na
+ * serveru nebo druhá pokladna, pak se na ni chvíli počká.
+ */
+export async function pockejNaVysledek(ticketId: string, prvni: VysledekAutoFaktury | null): Promise<VysledekAutoFaktury | null> {
+  let v = prvni;
+  for (let i = 0; i < 8 && v && (v.stav === "ceka" || v.stav === "zpracovava"); i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    v = await nactiVysledekZakazky(ticketId);
+  }
+  return v;
+}
+
+/** Zakázky s fakturou vystavenou v okně platby: po zaplacení se už nehlásí jako nová. */
+export const vystavenoVOkne = new Set<string>();
+
+/**
+ * Vystaví fakturu ještě před platbou (okno platby, karta). Zakázka nemění
+ * stav. Opakované volání vrátí tutéž fakturu. Null = server to ještě neumí.
+ */
+export async function vystavPredPlatbou(ticketId: string): Promise<VysledekAutoFaktury | null> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase není k dispozici");
+  const { data, error } = await (client as any).rpc("faktura_auto_pred_platbou", { p_ticket_id: ticketId });
+  if (error) {
+    if (error.code === "PGRST202") return null;
+    throw new Error(textChyby(error));
+  }
+  if (!data) return null;
+  let v = { ticket_id: ticketId, ...data } as VysledekAutoFaktury;
+  if (v.stav === "ceka" || v.stav === "zpracovava") {
+    const r = await zpracujAutoFakturu(ticketId);
+    // Bez odpovědi funkce frontu dodělá plánovač na serveru – počká se na něj.
+    if (r.ok && r.vysledek) v = r.vysledek;
+    v = (await pockejNaVysledek(ticketId, v)) ?? v;
+  }
+  if (v.stav === "hotovo") vystavenoVOkne.add(ticketId);
+  return v;
+}
+
 /** Nevyřešené chyby servisu – pro upozornění na stránce Faktury. */
 export async function nactiChyby(serviceId: string): Promise<{ zakazky: VysledekAutoFaktury[]; souhrny: ChybaSouhrnu[] }> {
   const prazdne = { zakazky: [], souhrny: [] };

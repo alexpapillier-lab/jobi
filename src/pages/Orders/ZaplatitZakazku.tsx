@@ -4,6 +4,7 @@ import { showToast } from "../../components/Toast";
 import { useBranches } from "../../context/BranchContext";
 import { useStatuses } from "../../state/StatusesStore";
 import {
+  cenyJsouKonecne,
   nactiPokladny,
   nactiPolozkuZakazky,
   stavPoZaplaceni,
@@ -16,6 +17,8 @@ import {
 } from "../../lib/pokladna";
 import { PlatbaOkno, type VysledekPlatby } from "../Pokladna/Okna";
 import { eetPoPlatbe, eetVJobiZapnuta, useEetNastaveni } from "../../lib/eet";
+import { nactiNastaveni, vystavPredPlatbou, type NastaveniAutoFaktury } from "../../lib/automatickaFaktura";
+import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useFirmy } from "../../lib/firmy";
 import { kc } from "../Pokladna/format";
 
@@ -65,6 +68,24 @@ export function ZaplatitZakazku({
   const { firmy } = useFirmy(serviceId);
 
   const [oteviram, setOteviram] = useState(false);
+  const [autoFaktura, setAutoFaktura] = useState<NastaveniAutoFaktury | null>(null);
+  const [chybaFaktury, setChybaFaktury] = useState<string | null>(null);
+  const [konecneCeny, setKonecneCeny] = useState(false);
+  /** Server bez migrace: tlačítko se schová a zůstane rada přepnout stav ručně. */
+  const [vystaveniNejde, setVystaveniNejde] = useState(false);
+  const oknoOtevrene = vOkne !== null;
+  useEffect(() => {
+    if (!oknoOtevrene) return;
+    let zruseno = false;
+    setChybaFaktury(null);
+    // Bez nastavení se vystavení faktury ani rada u platby kartou neukážou.
+    nactiNastaveni(serviceId).then((n) => { if (!zruseno) setAutoFaktura(n); }, () => {});
+    cenyJsouKonecne(serviceId).then((k) => { if (!zruseno) setKonecneCeny(k); }, () => {});
+    return () => { zruseno = true; };
+  }, [oknoOtevrene, serviceId]);
+  /** Okno platby je pořád otevřené (obsluha ho mohla během vystavování zavřít). */
+  const jeOtevrene = useRef(false);
+  useEffect(() => { jeOtevrene.current = oknoOtevrene; return () => { jeOtevrene.current = false; }; }, [oknoOtevrene]);
 
   const nacti = useCallback(async (): Promise<KZaplaceni | null> => {
     try {
@@ -115,6 +136,48 @@ export function ZaplatitZakazku({
   }
   const zaplaceno = polozka.celkem > 0 && polozka.zbyva <= 0;
   const cilovyStav = stavPoZaplaceni(nastaveni, statuses);
+
+  /* Faktura vzniká změnou stavu, nebo tady na klepnutí (lzeVystavit). Rada zbývá pro chvíli, kdy vystavit nejde. */
+  const dnes = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Prague" });
+  const vystavujeSe = !!autoFaktura?.zapnuto && autoFaktura.rezim === "vystavit" && !!autoFaktura.stavKey && (!autoFaktura.platneOd || autoFaktura.platneOd <= dnes);
+  const bezFaktury = !vystavujeSe || !vOkne || vOkne.invoiceId || vOkne.zbyva <= 0 || (stav && stav !== autoFaktura.stavKey && getByKey(stav)?.isFinal) ? null
+    : stav === autoFaktura.stavKey
+      ? "Faktura se možná ještě připravuje. Pokud potřebujete její číslo do terminálu, okno zavřete a za chvíli ho otevřete znovu."
+      : `Faktura ještě není vystavená. Pokud potřebujete její číslo do terminálu, okno zavřete a zakázku nejdřív přepněte na „${getByKey(autoFaktura.stavKey!)?.label ?? autoFaktura.stavKey}“.`;
+
+  /* Jen na výslovné klepnutí: faktura spotřebuje číslo z řady, samotná volba Kartou ji vystavit nesmí. */
+  const vystavit = async (otevrena: KZaplaceni) => {
+    setChybaFaktury(null);
+    try {
+      const v = await vystavPredPlatbou(ticketId);
+      if (!v) { setVystaveniNejde(true); return; }
+      window.dispatchEvent(new CustomEvent("jobsheet:faktura-pred-platbou", { detail: { ticketId } }));
+      if (v.stav === "ceka" || v.stav === "zpracovava") {
+        setChybaFaktury("Faktura se ještě připravuje. Za chvíli klepněte znovu, druhá nevznikne.");
+        return;
+      }
+      if (v.stav !== "hotovo") { setChybaFaktury(v.zprava ?? "Faktura se nevystavila."); return; }
+      const nezaplacena = `Faktura ${v.cislo ?? ""} je vystavená, zakázka zatím není zaplacená.`;
+      if (!jeOtevrene.current) { showToast(nezaplacena, "info"); void nacti(); return; }
+      const cerstva = await nacti();
+      if (!cerstva) { setVOkne(null); showToast(`${nezaplacena} Nepodařilo se ji načíst, otevřete platbu znovu.`, "error"); return; }
+      if (cerstva.zaplaceno !== otevrena.zaplaceno || cerstva.zaplacenaFakturou) {
+        setVOkne(null);
+        showToast("Zakázku mezitím zaplatil někdo jiný. Zkontrolujte částku.", "error");
+        return;
+      }
+      if (!cerstva.faktura) setChybaFaktury(`Zakázka už fakturu ${v.cislo ?? ""} měla, ale nejde podle ní zaplatit (je stornovaná, smazaná nebo jen koncept). Zkontrolujte ji na stránce Faktury.`);
+      // Mezitím zavřené okno se samo neotevře.
+      if (jeOtevrene.current) setVOkne(cerstva);
+      else showToast(nezaplacena, "info");
+    } catch (e) {
+      setChybaFaktury(`Fakturu se nepodařilo vystavit: ${e instanceof Error ? srozumitelnaChyba(e.message) : "zkuste to znovu."}`);
+    }
+  };
+  const lzeVystavit = !!bezFaktury && stav !== autoFaktura?.stavKey && !vystaveniNejde;
+  const zmenaCeny = konecneCeny && vOkne?.faktura && vOkne.cenaZakazky !== undefined && Math.abs(vOkne.cenaZakazky - vOkne.celkem) >= 1
+    ? `Cena zakázky je teď ${kc(vOkne.cenaZakazky)}, faktura ${vOkne.faktura.cislo} je ale na ${kc(vOkne.celkem)}. Než platbu přijmete, fakturu opravte na stránce Faktury.`
+    : null;
 
   const potvrdit = async (placena: KZaplaceni, v: VysledekPlatby) => {
     const platba = await zaplatit({
@@ -197,6 +260,9 @@ export function ZaplatitZakazku({
           pokladnaId={pokladna.id}
           viceFirem={firmy.length > 0}
           eetAktivni={eetAktivni}
+          bezFaktury={lzeVystavit ? chybaFaktury : chybaFaktury ?? bezFaktury}
+          onVystavitFakturu={lzeVystavit ? () => vystavit(vOkne) : undefined}
+          zmenaCeny={zmenaCeny}
           onClose={() => setVOkne(null)}
           onPotvrdit={(v) => potvrdit(vOkne, v)}
         />

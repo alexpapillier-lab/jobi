@@ -512,6 +512,10 @@ verify_jwt = false
 [functions.sms-incoming]
 verify_jwt = false
 
+# Faktura pro zákazníka přes odkaz z SMS (appjobi.com/z/f/). Oprávnění = token v těle.
+[functions.faktura-odkaz]
+verify_jwt = false
+
 [functions.sms-voice]
 verify_jwt = false
 

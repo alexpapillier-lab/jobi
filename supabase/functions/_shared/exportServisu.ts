@@ -139,6 +139,7 @@ export const NEEXPORTOVANE_TABULKY: Record<string, string> = {
   eet_pokusy: "provozní záznam aplikace, ne data servisu",
   email_odeslane: "provozní záznam aplikace, ne data servisu",
   faktury_odeslani: "provozní záznam aplikace, ne data servisu",
+  faktura_odkazy: "otisky odkazů na faktury pro zákazníky – technický záznam, faktury samotné v exportu jsou",
   feature_flagy_vybrane: "provozní záznam aplikace, ne data servisu",
   feature_skupiny_servisu: "provozní záznam aplikace, ne data servisu",
   gdpr_anonymizace_log: "provozní záznam aplikace, ne data servisu",
