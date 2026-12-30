@@ -180,6 +180,8 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
               if (changes && typeof changes === "object") {
                 for (const [field, v] of Object.entries(changes)) {
                   if (!v || typeof v !== "object") continue;
+                  // Čas změny stavu doplňuje databáze sama a je u záznamu vidět.
+                  if (field === "status_changed_at") continue;
                   const label = FIELD_LABELS[field] ?? field;
                   if (field === "discount") {
                     const oldD = v.old as { type?: string; value?: number } | undefined;
