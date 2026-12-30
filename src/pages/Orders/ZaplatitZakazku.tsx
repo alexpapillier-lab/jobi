@@ -176,7 +176,7 @@ export function ZaplatitZakazku({
   };
   const lzeVystavit = !!bezFaktury && stav !== autoFaktura?.stavKey && !vystaveniNejde;
   const zmenaCeny = konecneCeny && vOkne?.faktura && vOkne.cenaZakazky !== undefined && Math.abs(vOkne.cenaZakazky - vOkne.celkem) >= 1
-    ? `Cena zakázky je teď ${kc(vOkne.cenaZakazky)}, faktura ${vOkne.faktura.cislo} je ale na ${kc(vOkne.celkem)}. Než platbu přijmete, fakturu opravte na stránce Faktury.`
+    ? `Cena zakázky je teď ${kc(vOkne.cenaZakazky)}, faktura ${vOkne.faktura.cislo} je ale na ${kc(vOkne.celkem)}. Než platbu přijmete, fakturu na stránce Faktury stornujte a vystavte novou.`
     : null;
 
   const potvrdit = async (placena: KZaplaceni, v: VysledekPlatby) => {
