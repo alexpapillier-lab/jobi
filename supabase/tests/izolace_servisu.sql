@@ -88,6 +88,7 @@ insert into testy.izo_seed_rucne values
   ('gdpr_anonymizace_log', 'po_letech', '5'),
   ('naklady_pravidelne', 'castka', '1'),
   ('rezervace_potvrzeni', 'adresa_otisk', $$repeat('a', 64)$$),
+  ('faktura_odkazy', 'token_otisk', $$encode(sha256(gen_random_uuid()::text::bytea), 'hex')$$),
   ('sms_predvolby_servis', 'predvolby', $$'{+420}'::text[]$$),
   ('sms_brany', 'cislo', $$'+420601000099'$$),
   ('sms_souhlasy', 'kanal', $$'sms'$$),

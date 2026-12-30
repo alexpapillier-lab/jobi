@@ -157,6 +157,7 @@ jobs:
             supabase/functions/_shared/twilioPodpis.ts \
             supabase/functions/_shared/smsDorucenky.ts \
             supabase/functions/_shared/smsPristupZakazky.ts \
+            supabase/functions/_shared/smsTelefon.ts \
             supabase/functions/_shared/smsNahrada.ts \
             supabase/functions/sms-send/index.ts \
             supabase/functions/rezervace-oznameni/index.ts \
@@ -171,6 +172,8 @@ jobs:
             supabase/functions/invoice-send-email/index.ts \
             supabase/functions/_shared/smsSouhlas.ts \
             supabase/functions/portal-ticket/index.ts \
+            supabase/functions/faktura-odkaz/index.ts \
+            supabase/functions/_shared/fakturaPdf.ts \
             supabase/functions/public-order-form/index.ts \
             supabase/functions/_shared/objednavkaMail.ts \
             supabase/functions/public-site/index.ts \
