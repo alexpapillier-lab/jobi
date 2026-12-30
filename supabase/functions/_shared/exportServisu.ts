@@ -158,6 +158,7 @@ export const NEEXPORTOVANE_TABULKY: Record<string, string> = {
   sms_brana_vypadky: "provozní záznam aplikace, ne data servisu",
   sms_brana_hovory: "zmeškané hovory pro telefon, mažou se po 30 dnech; hovory z chatu a odeslané SMS jsou v sms_messages",
   sms_hovory_nastaveni: "zobrazování zmeškaných hovorů a SMS po nich – nastavení, ne data zákazníků",
+  sms_app_nastaveni: "přepínač chatů a zakázek v iPhonu – nastavení, ne data zákazníků",
   sms_rezervace: "provozní záznam aplikace, ne data servisu",
   sms_vazby: "provozní záznam aplikace, ne data servisu",
   statistiky_report_odeslani: "provozní záznam aplikace, ne data servisu",

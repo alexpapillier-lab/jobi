@@ -191,3 +191,15 @@ export async function ulozSmsHovory(serviceId: string, n: SmsHovory): Promise<vo
   const { error } = await rpcSms("sms_hovory_uloz", { p_service_id: serviceId, p_zapnuto: n.zapnuto, p_text: n.text, p_od: n.od, p_do: n.do, p_vikend: n.vikend, p_zobrazovat: n.zobrazovat });
   if (error) throw new Error(error.message);
 }
+
+/** Smí spárovaný iPhone číst SMS chaty a aktivní zakázky? (migrace 20270307100000) */
+export async function nactiSmsAplikaci(serviceId: string): Promise<boolean> {
+  const { data, error } = await rpcSms("sms_app_nastaveni", { p_service_id: serviceId });
+  if (error || !data) throw new Error(error?.message ?? "");
+  return (data as { cteni?: unknown }).cteni === true;
+}
+
+export async function ulozSmsAplikaci(serviceId: string, cteni: boolean): Promise<void> {
+  const { error } = await rpcSms("sms_app_nastav", { p_service_id: serviceId, p_cteni: cteni });
+  if (error) throw new Error(error.message);
+}
