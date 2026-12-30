@@ -107,6 +107,30 @@ test("okno platby ukáže firmu a její terminál", async ({ page }) => {
   await expect(stitek).toHaveCount(0);
 });
 
+test("platba kartou ukáže variabilní symbol vystavené faktury, jinak poradí", async ({ page }) => {
+  const data = await otevriZakazku(page);
+  data.faktury_auto_nastaveni = [{ service_id: data.services[0].id, zapnuto: true, stav_key: "issued", rezim: "vystavit", platne_od: null, tisk_po_zaplaceni: true }];
+  const okno = page.getByRole("dialog").filter({ hasText: "K zaplacení" });
+  const symbol = okno.locator("[data-vs-terminal]");
+  await page.getByRole("button", { name: /^Zaplatit/ }).click();
+  await expect(okno).toBeVisible();
+  await expect(symbol).toHaveCount(0);
+  await okno.getByRole("button", { name: "Kartou" }).click();
+  await expect(symbol).toContainText("Faktura ještě není vystavená");
+  await okno.getByRole("button", { name: "Zrušit" }).click();
+
+  const id = "aaaa1111-0000-4000-8000-0000000000ab";
+  data.invoices = [{ id, service_id: data.services[0].id, ticket_id: data.tickets[0].id, branch_id: null, kind: "invoice", status: "issued", number: "FV2027-0123", variable_symbol: "120270123", total: 900, customer_name: "Zkušební Zákazník", deleted_at: null }];
+  data.invoice_tickets = [{ invoice_id: id, ticket_id: data.tickets[0].id, service_id: data.services[0].id, aktivni: true }];
+  await page.getByRole("button", { name: /^Zaplatit/ }).click();
+  await okno.getByRole("button", { name: "Kartou" }).click();
+  await expect(symbol).toContainText("120270123");
+  await expect(symbol).toContainText("Faktura FV2027-0123");
+  if (process.env.SNIMEK_VS) await okno.screenshot({ path: process.env.SNIMEK_VS });
+  await okno.getByRole("button", { name: "Hotově" }).click();
+  await expect(symbol).toHaveCount(0);
+});
+
 /**
  * Po zaplacení se vystavená automatická faktura rovnou vytiskne; koncept,
  * vypnutá volba ani záloha netisknou. Tisk ve webu = print() skrytého rámu.
