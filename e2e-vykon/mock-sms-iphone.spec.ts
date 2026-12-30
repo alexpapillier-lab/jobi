@@ -128,7 +128,8 @@ test("zmeškané hovory: dva samostatné přepínače, oba výchozí vypnuto", a
   if (process.env.SNIMEK) await karta.screenshot({ path: process.env.SNIMEK });
 });
 
-test("chaty a zakázky v iPhonu: výchozí vypnuto, uloží se hned a chyba přepínač vrátí", async ({ page }) => {
+for (const vzhled of ["novy", "stary"] as const) test(`chaty a zakázky v iPhonu (${vzhled} vzhled): výchozí vypnuto, uloží se hned a chyba přepínač vrátí`, async ({ page }) => {
+  if (vzhled === "stary") await page.addInitScript(() => localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: "stary", novyVzhled: false } })));
   const ulozeno: unknown[] = [];
   let spadni = false;
   await otevri(page, "/", () => telefon(), undefined, () => page.route("**/rest/v1/rpc/sms_app_*", async (r) => {
@@ -142,10 +143,12 @@ test("chaty a zakázky v iPhonu: výchozí vypnuto, uloží se hned a chyba pře
   const karta = page.getByTestId("sms-aplikace");
   const prepinac = karta.getByRole("switch", { name: "Zobrazit SMS chaty a aktivní zakázky v aplikaci Jobi SMS" });
   await expect(prepinac).not.toBeChecked();
+  const ui = await page.evaluate(() => document.documentElement.getAttribute("data-ui"));
+  if (vzhled === "stary") expect(ui).toBeNull(); else expect(ui).not.toBeNull();
   await prepinac.click();
   await expect(prepinac).toBeChecked();
   await expect.poll(() => ulozeno).toEqual([true]);
-  if (process.env.SNIMEK_APP) await karta.screenshot({ path: process.env.SNIMEK_APP });
+  if (process.env.SNIMEK_APP) await karta.screenshot({ path: `${process.env.SNIMEK_APP}-${vzhled}.png` });
   spadni = true;
   await prepinac.click();
   await expect(prepinac).toBeChecked();
