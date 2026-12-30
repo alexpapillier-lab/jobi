@@ -4,9 +4,12 @@
  * Sdílí ji build (vite.config.web.ts → `_headers` pro Cloudflare Pages) a E2E
  * test (e2e/csp.spec.ts), aby test hlídal přesně tu politiku, která se nasadí.
  *
- * Zatím jde ven jako `Content-Security-Policy-Report-Only` – prohlížeč nic
- * neblokuje, jen v konzoli hlásí, co by zablokoval. Přepnutí na vynucení je
- * popsané v PR „Přihlášení a web: CSP, MFA, Apple“ (výměna názvu hlavičky).
+ * Na Cloudflare Pages jde jako vynucená `Content-Security-Policy`
+ * (CSP_HLAVICKA_PRODUKCE). Vývojový server (E2E) ji posílá jen jako
+ * Report-Only: Vite tam vkládá inline preambuli React Refresh, kterou by
+ * vynucená politika zablokovala – E2E proto porušení hlídá v konzoli
+ * (e2e/csp.spec.ts). Návrat k pouhému hlášení = vrátit konstantu na
+ * `Content-Security-Policy-Report-Only`.
  *
  * Co web načítá a proč je to povolené:
  *  - skripty: jen vlastní soubory + inline skripty podle hashe (záchranný
@@ -30,6 +33,9 @@
  */
 
 export const VEREJNE_API_ORIGIN = "https://api.appjobi.com";
+
+/** Název hlavičky v `_headers` pro Cloudflare Pages: politika se vynucuje. */
+export const CSP_HLAVICKA_PRODUKCE = "Content-Security-Policy";
 
 export type CspVolby = {
   /** VITE_SUPABASE_URL z buildu. Bez něj se povolí jakýkoli projekt *.supabase.co. */
