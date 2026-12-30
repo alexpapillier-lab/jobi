@@ -209,8 +209,9 @@ test("obnovení na novou verzi vrátí uživatele na Faktury", async ({ page }) 
 });
 
 /** Faktura přímo z okna platby: až na klepnutí, bez změny stavu, tisk po zaplacení právě jednou. */
-async function pripravVystaveni(page: Page, v: { rpc?: Record<string, unknown> | null; vysledek?: Record<string, unknown>; zpozdeni?: number; cenaFaktury?: number }) {
+async function pripravVystaveni(page: Page, v: { stary?: boolean; rpc?: Record<string, unknown> | null; vysledek?: Record<string, unknown>; zpozdeni?: number; cenaFaktury?: number }) {
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
+  if (v.stary) await page.addInitScript(() => localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: "stary", novyVzhled: false } })));
   await page.addInitScript(() => {
     const w = window as unknown as { __tisky: string[] };
     w.__tisky = [];
@@ -225,6 +226,7 @@ async function pripravVystaveni(page: Page, v: { rpc?: Record<string, unknown> |
     });
   });
   const data = await otevriZakazku(page);
+  expect(await page.evaluate(() => document.documentElement.getAttribute("data-ui"))).toBe(v.stary ? null : "kalibr");
   const servis = data.services[0].id as string;
   const zakazka = data.tickets[0];
   const id = "aaaa1111-0000-4000-8000-0000000000ac";
@@ -271,62 +273,65 @@ async function pripravVystaveni(page: Page, v: { rpc?: Record<string, unknown> |
   return { okno, symbol: okno.locator("[data-vs-terminal]"), tlacitko: okno.getByRole("button", { name: /Vystavit fakturu a ukázat/ }), pocty, platby, stavy, tisky };
 }
 
-test("faktura z okna platby: dvojklik vystaví jednu, po zaplacení se vytiskne jednou", async ({ page }) => {
-  const t = await pripravVystaveni(page, { zpozdeni: 700 });
-  await expect(t.tlacitko).toBeVisible();
-  await page.waitForTimeout(400);
-  expect(t.pocty.rpc, "samotná volba Kartou nic nevystaví").toBe(0);
-  if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/1-nabidka.png` });
-  await t.tlacitko.dblclick();
-  await expect(t.okno.getByRole("button", { name: "Vystavuji fakturu…" })).toBeDisabled();
-  await expect(t.okno.getByRole("button", { name: /^Zaplaceno/ })).toBeDisabled();
-  await expect(t.symbol).toContainText("120270123");
-  if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/2-symbol.png` });
-  expect(t.pocty).toEqual({ rpc: 1, fce: 1 });
-  expect(t.stavy, "stav zakázky se vystavením nemění").toHaveLength(0);
-  expect(await t.tisky(), "před zaplacením se netiskne").toHaveLength(0);
-  await t.okno.getByRole("button", { name: /^Zaplaceno/ }).click();
-  await expect.poll(async () => (await t.tisky()).length, { timeout: 10_000 }).toBe(1);
-  expect((await t.tisky())[0]).toContain("FV2027-0123");
-  expect(t.platby).toHaveLength(1);
-  expect(t.platby[0]).toMatchObject({ p_druh: "faktura", p_invoice_id: "aaaa1111-0000-4000-8000-0000000000ac", p_zpusob: "card", p_castka: 900, p_zaplaceno_dosud: 0 });
-  expect(t.stavy).toHaveLength(1);
-  await page.waitForTimeout(1500);
-  expect(await t.tisky()).toHaveLength(1);
-  await expect(page.getByText(/Automaticky vytvořena faktura/)).toHaveCount(0);
-});
+// Oba vzhledy: starý používá část servisů dál.
+for (const [vzhled, stary] of [["nový vzhled", false], ["starý vzhled", true]] as const) {
+  test(`${vzhled}: faktura z okna platby: dvojklik vystaví jednu, po zaplacení se vytiskne jednou`, async ({ page }) => {
+    const t = await pripravVystaveni(page, { stary, zpozdeni: 700 });
+    await expect(t.tlacitko).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(t.pocty.rpc, "samotná volba Kartou nic nevystaví").toBe(0);
+    if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/${stary ? "stary" : "novy"}-1-nabidka.png` });
+    await t.tlacitko.dblclick();
+    await expect(t.okno.getByRole("button", { name: "Vystavuji fakturu…" })).toBeDisabled();
+    await expect(t.okno.getByRole("button", { name: /^Zaplaceno/ })).toBeDisabled();
+    await expect(t.symbol).toContainText("120270123");
+    if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/${stary ? "stary" : "novy"}-2-symbol.png` });
+    expect(t.pocty).toEqual({ rpc: 1, fce: 1 });
+    expect(t.stavy, "stav zakázky se vystavením nemění").toHaveLength(0);
+    expect(await t.tisky(), "před zaplacením se netiskne").toHaveLength(0);
+    await t.okno.getByRole("button", { name: /^Zaplaceno/ }).click();
+    await expect.poll(async () => (await t.tisky()).length, { timeout: 10_000 }).toBe(1);
+    expect((await t.tisky())[0]).toContain("FV2027-0123");
+    expect(t.platby).toHaveLength(1);
+    expect(t.platby[0]).toMatchObject({ p_druh: "faktura", p_invoice_id: "aaaa1111-0000-4000-8000-0000000000ac", p_zpusob: "card", p_castka: 900, p_zaplaceno_dosud: 0 });
+    expect(t.stavy).toHaveLength(1);
+    await page.waitForTimeout(1500);
+    expect(await t.tisky()).toHaveLength(1);
+    await expect(page.getByText(/Automaticky vytvořena faktura/)).toHaveCount(0);
+  });
 
-test("faktura z okna platby: důvod nevystavení je vidět a platit jde dál", async ({ page }) => {
-  const t = await pripravVystaveni(page, { vysledek: { stav: "preskoceno", duvod: "neuplne", zprava: "Faktura se nevystavila: u zakázky chybí jméno zákazníka.", invoice_id: null, cislo: null } });
-  await t.tlacitko.click();
-  await expect(t.okno.getByRole("alert").filter({ hasText: "chybí jméno zákazníka" })).toBeVisible();
-  if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/3-duvod.png` });
-  await expect(t.okno.getByRole("button", { name: /^Zaplaceno/ })).toBeEnabled();
-});
+  test(`${vzhled}: faktura z okna platby: důvod nevystavení je vidět a platit jde dál`, async ({ page }) => {
+    const t = await pripravVystaveni(page, { stary, vysledek: { stav: "preskoceno", duvod: "neuplne", zprava: "Faktura se nevystavila: u zakázky chybí jméno zákazníka.", invoice_id: null, cislo: null } });
+    await t.tlacitko.click();
+    await expect(t.okno.getByRole("alert").filter({ hasText: "chybí jméno zákazníka" })).toBeVisible();
+    if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/${stary ? "stary" : "novy"}-3-duvod.png` });
+    await expect(t.okno.getByRole("button", { name: /^Zaplaceno/ })).toBeEnabled();
+  });
 
-test("faktura z okna platby: server bez migrace poradí přepnout stav", async ({ page }) => {
-  const t = await pripravVystaveni(page, { rpc: null });
-  await t.tlacitko.click();
-  await expect(t.symbol).toContainText("zakázku nejdřív přepněte na");
-  await expect(t.tlacitko).toHaveCount(0);
-  expect(t.pocty.fce).toBe(0);
-});
+  test(`${vzhled}: faktura z okna platby: server bez migrace poradí přepnout stav`, async ({ page }) => {
+    const t = await pripravVystaveni(page, { stary, rpc: null });
+    await t.tlacitko.click();
+    await expect(t.symbol).toContainText("zakázku nejdřív přepněte na");
+    await expect(t.tlacitko).toHaveCount(0);
+    expect(t.pocty.fce).toBe(0);
+  });
 
-test("faktura z okna platby: zavřené okno se samo neotevře a faktura se ohlásí", async ({ page }) => {
-  const t = await pripravVystaveni(page, { zpozdeni: 900 });
-  await t.tlacitko.click();
-  await t.okno.getByRole("button", { name: "Zrušit" }).click();
-  await expect(page.getByText(/Faktura FV2027-0123 je vystavená, zakázka zatím není zaplacená/).first()).toBeVisible();
-  await expect(t.okno).toHaveCount(0);
-  await page.getByRole("button", { name: /^Zaplatit/ }).click();
-  await t.okno.getByRole("button", { name: "Kartou" }).click();
-  await expect(t.symbol).toContainText("120270123");
-  expect(t.pocty.rpc).toBe(1);
-});
+  test(`${vzhled}: faktura z okna platby: zavřené okno se samo neotevře a faktura se ohlásí`, async ({ page }) => {
+    const t = await pripravVystaveni(page, { stary, zpozdeni: 900 });
+    await t.tlacitko.click();
+    await t.okno.getByRole("button", { name: "Zrušit" }).click();
+    await expect(page.getByText(/Faktura FV2027-0123 je vystavená, zakázka zatím není zaplacená/).first()).toBeVisible();
+    await expect(t.okno).toHaveCount(0);
+    await page.getByRole("button", { name: /^Zaplatit/ }).click();
+    await t.okno.getByRole("button", { name: "Kartou" }).click();
+    await expect(t.symbol).toContainText("120270123");
+    expect(t.pocty.rpc).toBe(1);
+  });
 
-test("okno platby upozorní, že se cena od vystavení faktury změnila", async ({ page }) => {
-  const t = await pripravVystaveni(page, { cenaFaktury: 700 });
-  await t.tlacitko.click();
-  await expect(t.okno.locator("[data-zmena-ceny]")).toContainText("faktura FV2027-0123");
-  if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/4-zmena-ceny.png` });
-});
+  test(`${vzhled}: okno platby upozorní, že se cena od vystavení faktury změnila`, async ({ page }) => {
+    const t = await pripravVystaveni(page, { stary, cenaFaktury: 700 });
+    await t.tlacitko.click();
+    await expect(t.okno.locator("[data-zmena-ceny]")).toContainText("faktura FV2027-0123");
+    if (process.env.SNIMKY) await t.okno.screenshot({ path: `${process.env.SNIMKY}/${stary ? "stary" : "novy"}-4-zmena-ceny.png` });
+  });
+}
