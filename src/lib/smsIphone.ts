@@ -81,6 +81,8 @@ export function varovaniTelefonu(z: ZdraviTelefonu | null | undefined): string[]
   if (!z) return [];
   return [
     z.baterie !== null && z.baterie < 20 && z.nabijeni === false && tr("Telefon má slabou baterii. Připojte ho k nabíječce."),
+    // Mimo nabíječku iOS aplikaci po vyčerpání energetického limitu nespustí, i když výzvu dostane (ověřeno 30. 12. 2026).
+    z.rezim === "server" && z.nabijeni === false && (z.baterie === null || z.baterie >= 20) && tr("Telefon není na nabíječce. jobi ho pak nemusí probudit a SMS by čekaly."),
     z.rezim === "server" && z.usporny && tr("Vypněte v iPhonu režim nízké spotřeby, jinak ho jobi nemusí probudit."),
     z.rezim === "server" && z.oznameni === false && tr("Povolte v iPhonu oznámení pro Jobi SMS, jinak telefon neupozorní na čekající zprávu."),
     z.rezim === "zvuk" && z.zvuk_chyba && tr("Zvuk na pozadí se nepodařilo spustit. Nechte aplikaci Jobi SMS otevřenou a telefon nezamykejte."),

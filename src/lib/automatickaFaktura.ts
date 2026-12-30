@@ -202,6 +202,28 @@ export async function vystavPredPlatbou(ticketId: string): Promise<VysledekAutoF
   return v;
 }
 
+/**
+ * Zakázka se právě zaplatila, ale její automatickou fakturu předtím někdo
+ * stornoval: vystaví se nová. Bez stornované faktury neudělá nic, běžnou
+ * fakturu dál zakládá změna stavu. Vrací text chyby; platba už je zapsaná.
+ */
+export async function vystavZnovuPoStornu(serviceId: string, ticketId: string): Promise<string | null> {
+  try {
+    const v = await nactiVysledekZakazky(ticketId);
+    if (v?.stav !== "hotovo" || !v.invoice_id || !supabase) return null;
+    const { data } = await (supabase.from("invoices") as any).select("status").eq("id", v.invoice_id).maybeSingle();
+    if ((data as { status?: string } | null)?.status !== "cancelled") return null;
+    const n = await nactiNastaveni(serviceId);
+    if (!n?.zapnuto || n.rezim !== "vystavit") return null;
+    const nova = await vystavPredPlatbou(ticketId);
+    // „Už má fakturu“ znamená, že ji mezitím vystavil někdo ručně.
+    if (!nova || nova.stav === "hotovo" || nova.duvod === "vyfakturovano") return null;
+    return nova.stav === "ceka" || nova.stav === "zpracovava" ? "ještě se připravuje, za chvíli bude na stránce Faktury" : nova.zprava ?? "vystavte ji ručně";
+  } catch (e) {
+    return textChyby(e);
+  }
+}
+
 /** Nevyřešené chyby servisu – pro upozornění na stránce Faktury. */
 export async function nactiChyby(serviceId: string): Promise<{ zakazky: VysledekAutoFaktury[]; souhrny: ChybaSouhrnu[] }> {
   const prazdne = { zakazky: [], souhrny: [] };
