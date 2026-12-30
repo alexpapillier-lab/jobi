@@ -89,15 +89,15 @@ test("kondice telefonu: varování a údaje v Nastavení", async ({ page }) => {
   await page.screenshot({ path: "test-results/pozor-nastaveni.png" });
 });
 
-test("SMS po zmeškaném hovoru: výchozí vypnuto, zapnutí uloží text a dobu", async ({ page }) => {
-  let n: Record<string, unknown> = { zapnuto: false, text: "Volali jste nám, ozveme se. Můžete nám napsat i sem.", od: "08:00", do: "18:00", vikend: false, telefon_vidi: false, poslano: 0, odejde: "Volali jste nám, ozveme se. Můžete nám napsat i sem.\n- Servis\nPro odhlášení odpovězte STOP." };
+test("zmeškané hovory: dva samostatné přepínače, oba výchozí vypnuto", async ({ page }) => {
+  let n: Record<string, unknown> = { zobrazovat: false, zapnuto: false, text: "Volali jste nám, ozveme se. Můžete nám napsat i sem.", od: "08:00", do: "18:00", vikend: false, telefon_vidi: false, poslano: 0, odejde: "Volali jste nám, ozveme se. Můžete nám napsat i sem.\n- Servis\nPro odhlášení odpovězte STOP." };
   let ulozeno: Record<string, unknown> | null = null;
   const hovory = () => page.route("**/rest/v1/rpc/sms_hovory_*", async (r) => {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
     if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
     if (r.request().url().endsWith("sms_hovory_uloz")) {
       ulozeno = r.request().postDataJSON() as Record<string, unknown>;
-      n = { ...n, zapnuto: ulozeno.p_zapnuto, text: ulozeno.p_text, od: ulozeno.p_od };
+      n = { ...n, zapnuto: ulozeno.p_zapnuto, zobrazovat: ulozeno.p_zobrazovat, text: ulozeno.p_text, od: ulozeno.p_od };
       return r.fulfill({ status: 200, headers: cors, body: "null" });
     }
     return r.fulfill({ status: 200, headers: cors, body: JSON.stringify(n) });
@@ -105,7 +105,17 @@ test("SMS po zmeškaném hovoru: výchozí vypnuto, zapnutí uloží text a dobu
   await otevri(page, "/", () => telefon(), undefined, hovory);
   const karta = page.getByTestId("sms-hovory");
   const prepinac = karta.getByRole("switch", { name: "Posílat SMS po zmeškaném hovoru" });
+  const chaty = karta.getByRole("switch", { name: "Zobrazovat zmeškané hovory v SMS chatech" });
   await expect(prepinac).not.toBeChecked();
+  await expect(chaty).not.toBeChecked();
+  // Jen zobrazování: žádný text SMS ani její náhled.
+  await chaty.click();
+  await expect(karta.getByLabel("Zjišťovat od")).toBeVisible();
+  await expect(karta.getByLabel("Text SMS")).toHaveCount(0);
+  await karta.getByRole("button", { name: "Uložit" }).click();
+  await expect(karta.getByText("Telefon zatím hovory nehlásí")).toBeVisible();
+  await expect(karta.getByText("Zákazníkovi přijde:")).toHaveCount(0);
+  expect(ulozeno).toMatchObject({ p_zapnuto: false, p_zobrazovat: true });
   await expect(karta.getByLabel("Text SMS")).toHaveCount(0);
   await prepinac.click();
   await karta.getByLabel("Text SMS").fill("krátké");
@@ -113,7 +123,34 @@ test("SMS po zmeškaném hovoru: výchozí vypnuto, zapnutí uloží text a dobu
   await karta.getByLabel("Text SMS").fill("Promiňte, nestihli jsme to zvednout. Ozveme se.");
   await karta.getByLabel("Posílat od").fill("09:00");
   await karta.getByRole("button", { name: "Uložit" }).click();
-  await expect(karta.getByText("Telefon zatím hovory nehlásí")).toBeVisible();
-  expect(ulozeno).toMatchObject({ p_zapnuto: true, p_text: "Promiňte, nestihli jsme to zvednout. Ozveme se.", p_od: "09:00", p_do: "18:00", p_vikend: false });
+  await expect(karta.getByText("Zákazníkovi přijde:")).toBeVisible();
+  expect(ulozeno).toMatchObject({ p_zapnuto: true, p_zobrazovat: true, p_text: "Promiňte, nestihli jsme to zvednout. Ozveme se.", p_od: "09:00", p_do: "18:00", p_vikend: false });
   if (process.env.SNIMEK) await karta.screenshot({ path: process.env.SNIMEK });
+});
+
+for (const vzhled of ["novy", "stary"] as const) test(`chaty a zakázky v iPhonu (${vzhled} vzhled): výchozí vypnuto, uloží se hned a chyba přepínač vrátí`, async ({ page }) => {
+  if (vzhled === "stary") await page.addInitScript(() => localStorage.setItem("jobsheet_ui_settings_v1", JSON.stringify({ app: { vzhled: "stary", novyVzhled: false } })));
+  const ulozeno: unknown[] = [];
+  let spadni = false;
+  await otevri(page, "/", () => telefon(), undefined, () => page.route("**/rest/v1/rpc/sms_app_*", async (r) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" };
+    if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
+    if (!r.request().url().endsWith("sms_app_nastav")) return r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ cteni: false }) });
+    if (spadni) return r.fulfill({ status: 500, headers: cors, body: "{}" });
+    ulozeno.push((r.request().postDataJSON() as { p_cteni: boolean }).p_cteni);
+    return r.fulfill({ status: 200, headers: cors, body: "null" });
+  }));
+  const karta = page.getByTestId("sms-aplikace");
+  const prepinac = karta.getByRole("switch", { name: "Zobrazit SMS chaty a aktivní zakázky v aplikaci Jobi SMS" });
+  await expect(prepinac).not.toBeChecked();
+  const ui = await page.evaluate(() => document.documentElement.getAttribute("data-ui"));
+  if (vzhled === "stary") expect(ui).toBeNull(); else expect(ui).not.toBeNull();
+  await prepinac.click();
+  await expect(prepinac).toBeChecked();
+  await expect.poll(() => ulozeno).toEqual([true]);
+  if (process.env.SNIMEK_APP) await karta.screenshot({ path: `${process.env.SNIMEK_APP}-${vzhled}.png` });
+  spadni = true;
+  await prepinac.click();
+  await expect(prepinac).toBeChecked();
+  await expect(page.getByText("Nastavení se nepodařilo uložit")).toBeVisible();
 });

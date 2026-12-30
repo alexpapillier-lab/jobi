@@ -3,9 +3,10 @@ import { showIncomingSmsToast } from "../components/Toast";
 import { getTypedSupabaseClient } from "../lib/typedSupabase";
 import { normalizePhone } from "../lib/phone";
 import { jeKonverzaceVidet, naSmsPrecteno } from "../lib/smsPrecteni";
-import { nactiNeprecteneCelkem, type KlientPrehledu } from "../lib/smsPrehled";
+import { jeHovor, nactiNeprecteneCelkem, type KlientPrehledu } from "../lib/smsPrehled";
 import { odebirejZmeny } from "../lib/zivyOdber";
 import { tr } from "../i18n/preklad";
+import { casText, denMesic } from "../i18n/format";
 
 export type InboundSmsNavigatePayload = {
   phone: string;
@@ -20,7 +21,7 @@ function formatPhoneShort(phone: string): string {
 }
 
 /**
- * Returns total count of unread inbound SMS for the current service.
+ * Returns total count of unread inbound SMS and missed calls for the current service.
  * Subscribes to Realtime INSERT/UPDATE on sms_messages.
  * Toast u příchozí SMS je ve stejném kanálu (stejná událost jako refresh badge).
  */
@@ -70,6 +71,8 @@ export function useGlobalSmsUnreadCount(
           direction?: string;
           conversation_id?: string;
           body?: string | null;
+          druh?: string | null;
+          sent_at?: string | null;
         };
         if (row.direction !== "inbound") return;
         const convId = row.conversation_id;
@@ -85,14 +88,16 @@ export function useGlobalSmsUnreadCount(
         const phoneNorm = normalizePhone(conv.customer_phone);
         if (jeKonverzaceVidet(convId, phoneNorm ?? null)) return;
 
-        let preview = String(row.body ?? "").trim().replace(/\s+/g, " ");
+        const hovor = jeHovor(row);
+        const kdy = new Date(row.sent_at ?? Date.now());
+        // Telefon může hovor předat i později, proto kdy volal.
+        let preview = hovor ? `${denMesic(kdy)} ${casText(kdy)}` : String(row.body ?? "").trim().replace(/\s+/g, " ");
         if (preview.length > 120) preview = preview.slice(0, 117) + "…";
         if (!preview) preview = tr("(prázdná zpráva)");
 
         const name = conv.customer_name?.trim();
-        const title = name
-          ? tr("Nová SMS · {kdo}", { kdo: name })
-          : tr("Nová SMS · {kdo}", { kdo: formatPhoneShort(conv.customer_phone) });
+        const kdo = name || formatPhoneShort(conv.customer_phone);
+        const title = hovor ? tr("Zmeškaný hovor · {kdo}", { kdo }) : tr("Nová SMS · {kdo}", { kdo });
 
         showIncomingSmsToast(title, preview, () => {
           navigateRef.current?.({

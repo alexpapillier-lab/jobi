@@ -828,6 +828,7 @@ export type Database = {
           chyba_kod: string | null
           status_zmenen_at: string | null
           nahrazuje_id: string | null
+          druh: string
         }
         Insert: {
           id?: string
@@ -841,6 +842,7 @@ export type Database = {
           chyba_kod?: string | null
           status_zmenen_at?: string | null
           nahrazuje_id?: string | null
+          druh?: string
         }
         Update: {
           id?: string
@@ -854,6 +856,7 @@ export type Database = {
           chyba_kod?: string | null
           status_zmenen_at?: string | null
           nahrazuje_id?: string | null
+          druh?: string
         }
         Relationships: []
       }

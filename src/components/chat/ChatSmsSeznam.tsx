@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { popisZakazkySms, rozdelSmsProChat } from "../../lib/chatSms";
-import { barvaKolecka, casVSeznamu, inicialy, jmenoRadku, nahledZpravy, posledniNedorucena, type SmsPrehledRadek } from "../../lib/smsPrehled";
+import { barvaKolecka, casVSeznamu, inicialy, jeHovor, jmenoRadku, nahledZpravy, posledniNedorucena, type SmsPrehledRadek } from "../../lib/smsPrehled";
+import { PhoneIcon } from "../icons";
 import { tr } from "../../i18n/preklad";
 
 /**
@@ -82,6 +83,7 @@ export function ChatSmsSeznam({ radky, nacitam, chyba, vybranyId, zvyraznitVybra
                     <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{popisZakazkySms(r)}</span>
                     <span style={{ display: "block", fontSize: 12.5, color: nedorucena ? "var(--danger-text)" : nep ? "var(--text)" : "var(--muted)", fontWeight: nep ? 700 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {nedorucena ? tr("⚠ Nedoručeno · ") : ""}
+                      {jeHovor({ druh: r.posledni_druh }) && <span aria-hidden="true" style={{ color: "var(--danger)", marginRight: 4, display: "inline-block", verticalAlign: "-1px" }}><PhoneIcon size={12} /></span>}
                       {nahledZpravy(r, 90)}
                     </span>
                   </span>

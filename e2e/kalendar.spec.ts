@@ -9,7 +9,7 @@ import { prihlasSe, testovaciJmeno, nahodnyTelefon, vidZakazku } from "./pomocni
 test.describe.configure({ mode: "serial" });
 
 const zakaznik = testovaciJmeno("Termín");
-/** Termín na pozítří – v dohledu agendy a nikdy nespadne na dnešek. */
+/** Termín na pozítří – v dohledu agendy a nikdy nespadne na dnešek. Poslední dva dny v měsíci padne do dalšího. */
 const termin = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
 let kod = "";
 
@@ -37,7 +37,7 @@ test("zakázka založená s termínem je v kalendáři pod tím dnem", async ({ 
   await page.getByRole("button", { name: "Vyberte datum" }).click();
   const kalendar = page.locator("[data-dt-cal]").first();
   await expect(kalendar).toBeVisible({ timeout: 10_000 });
-  if (termin.getMonth() !== new Date().getMonth()) await kalendar.getByRole("button", { name: "›" }).click();
+  if (termin.getMonth() !== new Date().getMonth()) await kalendar.getByRole("button", { name: "Další měsíc" }).click();
   await kalendar.getByRole("button", { name: String(termin.getDate()), exact: true }).click();
 
   await page.getByRole("button", { name: "Vytvořit zakázku" }).click();

@@ -164,8 +164,11 @@ export function useCisloSms(serviceId: string | null | undefined, telefon?: stri
   return stav?.klic === klic ? stav.data : null;
 }
 
-/** SMS po zmeškaném hovoru (migrace 20270305100000). */
+/** Zmeškané hovory: v SMS chatech a automatická SMS (migrace 20270305100000 a 20270306100000). */
 export type SmsHovory = {
+  /** Zmeškané hovory jsou v SMS chatu volajícího. */
+  zobrazovat: boolean;
+  /** Po zmeškaném hovoru odejde SMS. */
   zapnuto: boolean;
   text: string;
   od: string;
@@ -185,6 +188,18 @@ export async function nactiSmsHovory(serviceId: string): Promise<SmsHovory> {
 }
 
 export async function ulozSmsHovory(serviceId: string, n: SmsHovory): Promise<void> {
-  const { error } = await rpcSms("sms_hovory_uloz", { p_service_id: serviceId, p_zapnuto: n.zapnuto, p_text: n.text, p_od: n.od, p_do: n.do, p_vikend: n.vikend });
+  const { error } = await rpcSms("sms_hovory_uloz", { p_service_id: serviceId, p_zapnuto: n.zapnuto, p_text: n.text, p_od: n.od, p_do: n.do, p_vikend: n.vikend, p_zobrazovat: n.zobrazovat });
+  if (error) throw new Error(error.message);
+}
+
+/** Smí spárovaný iPhone číst SMS chaty a aktivní zakázky? (migrace 20270311100000) */
+export async function nactiSmsAplikaci(serviceId: string): Promise<boolean> {
+  const { data, error } = await rpcSms("sms_app_nastaveni", { p_service_id: serviceId });
+  if (error || !data) throw new Error(error?.message ?? "");
+  return (data as { cteni?: unknown }).cteni === true;
+}
+
+export async function ulozSmsAplikaci(serviceId: string, cteni: boolean): Promise<void> {
+  const { error } = await rpcSms("sms_app_nastav", { p_service_id: serviceId, p_cteni: cteni });
   if (error) throw new Error(error.message);
 }

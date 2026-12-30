@@ -11,6 +11,7 @@ import { useStatuses } from "../state/StatusesStore";
 import { useClenoveServisu } from "../hooks/useClenoveServisu";
 import { rozpoznejRoleStavu } from "../lib/dnes";
 import {
+  DRUH_TEXT,
   chybiUzaverka,
   csvPohybu,
   hledejZakazky,
@@ -655,7 +656,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       )}
       {okno?.typ === "storno" && (
         <StornoOkno
-          popis={`${okno.pohyb.smer === "prijem" ? "+" : "−"}${kc(okno.pohyb.castka)} · ${okno.pohyb.kategorie ?? okno.pohyb.popis ?? ""}`}
+          popis={`${okno.pohyb.smer === "prijem" ? "+" : "−"}${kc(okno.pohyb.castka)} · ${okno.pohyb.kategorie ?? okno.pohyb.popis ?? (okno.pohyb.ticketId ? kody.get(okno.pohyb.ticketId) : null) ?? DRUH_TEXT[okno.pohyb.druh]}`}
           onClose={() => setOkno(null)}
           onPotvrdit={async (duvod) => {
             await stornovat(okno.pohyb.id, duvod);

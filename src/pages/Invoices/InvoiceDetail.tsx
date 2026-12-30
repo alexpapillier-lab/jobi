@@ -8,6 +8,8 @@ import { formatCurrency } from "../../lib/invoiceMath";
 import { zobrazCislo } from "../../lib/invoiceNumbering";
 import { zkopirovat } from "../../lib/schranka";
 import { pluralZakazky, pocetZakazek } from "../../lib/souhrnnaFaktura";
+import { PoslatFakturuSms } from "../../components/orders/PoslatFakturuSms";
+import type { StavOdkazuFaktury } from "../../lib/fakturaOdkaz";
 import { InvoicePrintMenu } from "./InvoicePrintMenu";
 import { KindPill, StatusPill } from "./InvoiceList";
 import {
@@ -36,6 +38,10 @@ import {
 export function InvoiceDetail({
   invoice: inv,
   jenCteni = false,
+  smsEnabled = false,
+  odkaz = null,
+  onOdkazOdeslan,
+  onZrusitOdkaz,
   items,
   stavNacteni = "hotovo",
   events,
@@ -78,6 +84,12 @@ export function InvoiceDetail({
   onSend: () => void;
   /** Člen bez práva fakturovat: jen čtení, tisk a export. */
   jenCteni?: boolean;
+  /** Servis má SMS: u vystaveného dokladu se nabídne odkaz v SMS. */
+  smsEnabled?: boolean;
+  /** Platné odkazy, které už zákazník dostal. */
+  odkaz?: StavOdkazuFaktury | null;
+  onOdkazOdeslan?: () => void;
+  onZrusitOdkaz?: () => void;
   onIssue: () => void;
   onMarkPaid: () => void;
   onDuplicate: () => void;
@@ -225,6 +237,7 @@ export function InvoiceDetail({
             <Button variant="soft" icon={<MailIcon size={16} />} onClick={onSend} title={isDraft ? "Koncept lze odeslat až po vystavení" : undefined} disabled={isDraft}>
               {inv.sent_at || posledniOdeslani(events) ? "Odeslat znovu" : "Odeslat e-mailem"}
             </Button>
+            {smsEnabled && !isDraft && status !== "cancelled" && <PoslatFakturuSms invoiceId={inv.id} popisek="Poslat odkaz v SMS" onOdeslano={onOdkazOdeslan} />}
             {inv.external_provider ? (
               <a
                 href={inv.external_url ?? undefined}
@@ -269,6 +282,18 @@ export function InvoiceDetail({
                   </div>
                 )}
                 <DetailRow label="Splatnost" value={formatDate(inv.due_date)} />
+              </div>
+            </DetailSection>
+          )}
+
+          {!!odkaz?.platnych && (
+            <DetailSection title="Odkaz pro zákazníka">
+              <div data-testid="faktura-odkaz" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)", fontSize: "var(--text-sm)", color: "var(--text)" }}>
+                <span>
+                  {odkaz.otevrenoAt ? `Naposledy otevřený ${formatDateTime(odkaz.otevrenoAt)}` : "Zákazník ho zatím neotevřel"}
+                  <span style={{ display: "block", color: "var(--muted)" }}>Platí do {formatDate(odkaz.platiDo)}</span>
+                </span>
+                {onZrusitOdkaz && <Button variant="ghost" onClick={onZrusitOdkaz}>Zrušit odkaz</Button>}
               </div>
             </DetailSection>
           )}
@@ -440,7 +465,7 @@ function posledniOdeslani(events: InvoiceEvent[]): string | null {
  */
 function Prubeh({ invoice: inv, events }: { invoice: Invoice; events: InvoiceEvent[] }) {
   const status = asStatus(inv.status);
-  const odeslano = inv.sent_at ?? events.find((e) => e.type === "sent")?.created_at ?? null;
+  const odeslano = inv.sent_at ?? events.find((e) => e.type === "sent" || e.type === "link_sent")?.created_at ?? null;
   const zaplaceno = status === "paid";
   const poSplatnosti = status === "overdue";
   const kroky: { label: string; hotovo: boolean; chyba?: boolean }[] = [
@@ -519,6 +544,10 @@ function describeEvent(ev: InvoiceEvent): string {
     }
     case "sent":
       return typeof p.recipient === "string" ? `Odesláno na ${p.recipient}` : "Odesláno e-mailem";
+    case "link_sent":
+      return typeof p.konec_cisla === "string" ? `Odkaz odeslán v SMS na číslo končící ${p.konec_cisla}` : "Odkaz odeslán v SMS";
+    case "link_revoked":
+      return "Odkaz pro zákazníka zrušen";
     case "payment_reverted": {
       const kdy = typeof p.paid_at === "string" ? ` (zapsaná na ${formatDate(p.paid_at)})` : "";
       return `Úhrada vrácena${kdy}${typeof p.kdo === "string" && p.kdo ? ` · ${p.kdo}` : ""}`;

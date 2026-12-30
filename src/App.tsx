@@ -1850,6 +1850,7 @@ window.removeEventListener("jobsheet:navigate" as any, onNav);
               <Invoices
                 activeServiceId={activeServiceId}
                 jenCteni={!smiFakturovat}
+                smsEnabled={smsEnabled}
                 prefillFromTicket={invoicePrefill}
                 onPrefillConsumed={() => setInvoicePrefill(null)}
                 openInvoiceId={openInvoiceId}
