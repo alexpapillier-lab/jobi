@@ -14,6 +14,9 @@ export type StavBrany = {
   pripraveno: boolean;
   online: boolean;
   ceka: number;
+  /** Sestavení aplikace a do kdy jde otevřít (TestFlight); chybí, dokud je telefon nenahlásí. */
+  sestaveni?: string | null;
+  testflight_do?: string | null;
 };
 
 const KLIC = "jobi_iphone_sms";
@@ -54,6 +57,7 @@ export type TelefonStav = Pick<StavBrany, "branch_id" | "naposledy_at" | "pripra
  * a celé `zdravi` chybí u starší verze aplikace. Platí k času `naposledy_at`.
  */
 export type ZdraviTelefonu = {
+  /** zvuk = neslyšitelný zvuk na pozadí; nová aplikace ho nemá, starší ho ještě hlásí. */
   rezim: "zvuk" | "server" | "otevrena";
   baterie: number | null;
   nabijeni: boolean | null;

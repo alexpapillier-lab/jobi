@@ -18,12 +18,22 @@ describe("budík iPhonu (APNs)", () => {
     expect(zpravaApns("kontrola")).toMatchObject({ hlavicky: { "apns-push-type": "background", "apns-priority": "5" }, telo: { aps: { "content-available": 1 } } });
     expect(zpravaApns("kontrola").telo.aps).not.toHaveProperty("alert");
   });
+  it("nese id měření; bez něj zůstane tělo jako dřív", () => {
+    for (const druh of ["sms", "upominka", "kontrola"] as const) {
+      const bez = zpravaApns(druh);
+      const s = zpravaApns(druh, "11111111-2222-3333-4444-555555555555");
+      expect(bez.telo).not.toHaveProperty("budik");
+      expect(s.telo).toEqual({ ...bez.telo, budik: "11111111-2222-3333-4444-555555555555" });
+      expect(s.hlavicky["apns-priority"]).toBe(druh === "kontrola" ? "5" : "10");
+    }
+  });
   it.each([
-    [200, null, { stav: "ok" }], [410, { reason: "Unregistered" }, { stav: "neplatny_token" }], [400, { reason: "BadDeviceToken" }, { stav: "neplatny_token" }],
-    [403, { reason: "InvalidProviderToken" }, { stav: "chyba", http: 403, duvod: "InvalidProviderToken" }],
+    [200, null, { stav: "ok" }], [410, { reason: "Unregistered" }, { stav: "neplatny_token", duvod: "Unregistered" }], [400, { reason: "BadDeviceToken" }, { stav: "neplatny_token", duvod: "BadDeviceToken" }],
+    [403, { reason: "InvalidProviderToken" }, { stav: "chyba", duvod: "InvalidProviderToken" }],
   ])("odpověď Applu %s", async (status, telo, ceka) => {
-    const f = vi.fn(async () => new Response(telo ? JSON.stringify(telo) : null, { status })) as unknown as typeof fetch;
-    expect(await posliApns({ token: "ab", vyvoj: true, prukaz: "p", druh: "sms" }, f)).toEqual(ceka);
+    const f = vi.fn(async () => new Response(telo ? JSON.stringify(telo) : null, { status, headers: { "apns-id": "A-1" } })) as unknown as typeof fetch;
+    expect(await posliApns({ token: "ab", vyvoj: true, prukaz: "p", druh: "sms", budik: "b-1" }, f)).toEqual({ ...ceka, http: status, apnsId: "A-1" });
     expect(vi.mocked(f).mock.calls[0][0]).toBe("https://api.sandbox.push.apple.com/3/device/ab");
+    expect(JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body))).toMatchObject({ druh: "sms", budik: "b-1" });
   });
 });

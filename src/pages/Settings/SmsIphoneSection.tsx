@@ -4,7 +4,8 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useBranches } from "../../context/BranchContext";
 import { showToast } from "../../components/Toast";
 import { duvodTelefonu, nactiBrany, nactiStavTelefonu, naposledySeOzval, odpojIphone, parovaniIphonuZapnute, udajeTelefonu, varovaniTelefonu, type StavBrany, type TelefonStav } from "../../lib/smsIphone";
-import { PruvodceIphonem, ZkusebniSms } from "./SmsIphonePruvodce";
+import { coDelatTestFlight, datumSlovy, platnostTestFlightu, varovaniTestFlightu } from "../../lib/smsTestFlight";
+import { DoporucenyProvoz, PruvodceIphonem, ZkusebniSms } from "./SmsIphonePruvodce";
 import { telefonCitelne } from "../../lib/smsPrehled";
 import { SmsVypadekMail } from "./SmsVypadekMail";
 import { SmsHovorySection } from "./SmsHovorySection";
@@ -102,27 +103,34 @@ function TelefonPobocky({ serviceId, branchId, stav, zdravi, obnov, onParuje }: 
   };
 
   const vPoradku = sparovano && stav.online && stav.pripraveno;
-  const varovani = vPoradku ? varovaniTelefonu(zdravi) : [];
+  const platnost = platnostTestFlightu(stav?.testflight_do);
+  const konci = varovaniTestFlightu(stav?.testflight_do);
+  const varovani = vPoradku ? [...varovaniTelefonu(zdravi), ...(konci ? [konci, coDelatTestFlight()] : [])] : [];
+  // Telefon mlčí a zkušební verze vypršela: „otevřete aplikaci“ by nepomohlo.
+  const nejdeOtevrit = !!stav && !stav.online && platnost?.stav === "vyprselo";
   return (
     <>
       {sparovano ? (
         <>
           <div role="status" data-testid="sms-iphone-stav" style={{ padding: "var(--space-3)", borderRadius: "var(--radius-xs)", border: `1px solid ${!vPoradku ? "var(--danger)" : varovani.length ? "var(--warning)" : "var(--border)"}`, background: "var(--panel-2)", fontSize: "var(--text-sm)", color: "var(--text)", lineHeight: 1.6 }}>
             <strong style={{ color: !vPoradku ? "var(--danger-text)" : varovani.length ? "var(--warning-text)" : "var(--success-text)" }}>
-              {vPoradku ? varovani.length ? `⚠ ${tr("Telefon posílá, ale brzy nemusí")}` : tr("Telefon je připravený") : stav.online ? tr("Telefon teď nemůže posílat SMS") : tr("Telefon se neozývá")}
+              {vPoradku ? varovani.length ? `⚠ ${tr("Telefon posílá, ale brzy nemusí")}` : tr("Telefon je připravený") : stav.online ? tr("Telefon teď nemůže posílat SMS") : nejdeOtevrit ? tr("Aplikace Jobi SMS vypršela") : tr("Telefon se neozývá")}
             </strong>
             {varovani.map((v) => <div key={v}>{v}</div>)}
             <div>{telefonCitelne(stav.cislo)}{stav.zarizeni ? ` · ${stav.zarizeni}` : ""}</div>
-            {!vPoradku && (
+            {nejdeOtevrit ? <div data-testid="sms-iphone-vyprselo">{tr("Zkušební verze platila do {datum}. V telefonu už nejde otevřít a SMS neposílá.", { datum: datumSlovy(platnost.datum) })} {coDelatTestFlight()}</div> : !vPoradku && (
               <div>{stav.online
                 ? duvodTelefonu(zdravi)
                 : tr("Otevřete v něm aplikaci Jobi SMS a nechte ji puštěnou na nabíječce.")}
               </div>
             )}
+            {!vPoradku && !nejdeOtevrit && konci && <div>{konci} {coDelatTestFlight()}</div>}
             {naposledySeOzval(stav.naposledy_at, vPoradku) && <div>{naposledySeOzval(stav.naposledy_at, vPoradku)}</div>}
             {udajeTelefonu(zdravi).map((u) => <div key={u} style={{ color: "var(--muted)" }}>{u}</div>)}
+            {platnost?.stav === "ok" && <div style={{ color: "var(--muted)" }}>{tr("Zkušební verze aplikace platí přibližně do: {datum}", { datum: datumSlovy(platnost.datum) })}</div>}
             {stav.ceka > 0 && <div>{tr("Čeká na odeslání: {n}", { n: stav.ceka })}</div>}
           </div>
+          <div style={{ marginTop: "var(--space-3)" }}><DoporucenyProvoz /></div>
           <div style={{ marginTop: "var(--space-3)" }}>
             <ZkusebniSms serviceId={serviceId} branchId={branchId} stav={stav} onParuje={onParuje} />
           </div>
