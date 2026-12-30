@@ -107,6 +107,32 @@ test("okno platby ukáže firmu a její terminál", async ({ page }) => {
   await expect(stitek).toHaveCount(0);
 });
 
+test("hotovost: menší částka neprojde, po zaplacení zůstane vidět, kolik vrátit", async ({ page }) => {
+  await otevriZakazku(page);
+  const zapisy: Record<string, unknown>[] = [];
+  await page.route("**/rest/v1/rpc/pokladna_zaplatit", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    zapisy.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ id: "88888888-0000-4000-8000-000000000001" }) });
+  });
+  await page.getByRole("button", { name: /^Zaplatit/ }).click();
+  const okno = page.getByRole("dialog").filter({ hasText: "K zaplacení" });
+  await okno.getByPlaceholder("nepovinné").fill("500");
+  await okno.getByRole("button", { name: /^Zaplaceno/ }).click();
+  await expect(okno).toContainText("Doplaťte rozdíl");
+  expect(zapisy).toHaveLength(0);
+  await okno.getByPlaceholder("nepovinné").fill("1000");
+  await okno.getByRole("button", { name: /^Zaplaceno/ }).click();
+  await expect(okno).toBeHidden();
+  expect(zapisy).toHaveLength(1);
+  const vratit = page.getByText(/Vrátit zákazníkovi 100/);
+  await expect(vratit).toBeVisible();
+  await page.waitForTimeout(3500);
+  await expect(vratit).toBeVisible();
+  await page.getByRole("button", { name: "Vráceno", exact: true }).click();
+  await expect(vratit).toHaveCount(0);
+});
+
 test("platba kartou ukáže variabilní symbol vystavené faktury, jinak poradí", async ({ page }) => {
   const data = await otevriZakazku(page);
   data.faktury_auto_nastaveni = [{ service_id: data.services[0].id, zapnuto: true, stav_key: "issued", rezim: "vystavit", platne_od: null, tisk_po_zaplaceni: true }];

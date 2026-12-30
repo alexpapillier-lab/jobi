@@ -2,6 +2,7 @@ import { srozumitelnaChyba } from "../../lib/srozumitelnaChyba";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Input, Segmented } from "../../components/ui";
+import { removeToast, showPersistentToast } from "../../components/Toast";
 import {
   CAS_PLATBY_MAX_HODIN,
   PLATIDLA,
@@ -199,6 +200,13 @@ function FirmaVPlatbe({ pokladnaId, ticketId, invoiceId, zpusob, viceFirem, naPr
   );
 }
 
+let hlaskaVraceni: string | null = null;
+/** Okno platby se po zapsání zavře; kolik vrátit musí obsluha vidět, než peníze odpočítá. */
+function pripomenVraceni(vratit: number | null, zaCo: string) {
+  if (hlaskaVraceni) removeToast(hlaskaVraceni);
+  hlaskaVraceni = vratit ? showPersistentToast(`Vrátit zákazníkovi ${kc(vratit)}`, "info", { actionLabel: "Vráceno", onAction: () => {}, subtitle: zaCo, silent: true }) : null;
+}
+
 /** Co opsat do platebního terminálu, aby šla platba spárovat s fakturou. */
 function SymbolProTerminal({ faktura, bezFaktury, vystavuji, onVystavit }: {
   faktura: KZaplaceni["faktura"]; bezFaktury?: string | null; vystavuji: boolean; onVystavit?: () => void;
@@ -283,6 +291,7 @@ export function PlatbaOkno({
   const [naProvozovne, setNaProvozovne] = useState(false);
   const [zaloha, setZaloha] = useState(false);
   const [castkaText, setCastkaText] = useState("");
+  const zapisujeSe = useRef(false);
   const [dalText, setDalText] = useState("");
   const [dyskoText, setDyskoText] = useState("");
   const [pracuji, setPracuji] = useState(false);
@@ -316,20 +325,26 @@ export function PlatbaOkno({
   }
 
   const potvrdit = async () => {
-    if (pracuji || vystavujiRef.current) return;
+    if (pracuji || zapisujeSe.current || vystavujiRef.current) return;
     if (!zaokr || zaokr.castka <= 0) { setChyba(zaloha ? "Zadejte výši zálohy." : "Zadejte částku."); return; }
     if (dyskoText.trim() && ctiCastku(dyskoText) === null) { setChyba("Dýško není platná částka."); return; }
+    if (zpusob === "cash" && dalText.trim() && dal === null) { setChyba("Částka, kterou zákazník dal, není platná."); return; }
+    if (zpusob === "cash" && dal !== null && zbytek === null) { setChyba("Zákazník dal méně, než je k zaplacení. Doplaťte rozdíl, nebo platbu zapište jako zálohu."); return; }
     if (zpusob === "cash" && dal !== null && vratit === null && zbytek !== null) { setChyba("Dýško je víc než to, co zákazník dal navíc."); return; }
     if (zaloha && zaokr.castka >= zbyva && zbyva > 0) { setChyba("Záloha je stejná nebo vyšší než cena – zaplaťte celou částku."); return; }
     const cas = jindy ? ctiCasPlatby(casText) : { cas: null, chyba: null };
     if (cas.chyba) { setChyba(cas.chyba); return; }
     if (jindy && !cas.cas) { setChyba("Zadejte skutečný čas platby, nebo zvolte „Platil teď“."); return; }
+    // Ref platí hned; stav až po překreslení, a rychlý dvojklik by zatím hlásil „zaplatil někdo jiný“.
+    zapisujeSe.current = true;
     setPracuji(true);
     setChyba(null);
     try {
       await onPotvrdit({ castka: zaokr.castka, zaokrouhleni: zaokr.zaokrouhleni, zpusob, zaloha, dysko, klic, klicDysko, eetEvidovat: zpusob === "transfer" && eetAktivni && naProvozovne ? true : null, casPlatby: cas.cas });
+      if (zpusob === "cash") pripomenVraceni(vratit, polozka.kod || polozka.nazev);
     } catch (e) {
       setChyba(e instanceof Error ? srozumitelnaChyba(e.message) : "Platbu se nepodařilo zapsat.");
+      zapisujeSe.current = false;
       setPracuji(false);
     }
   };
