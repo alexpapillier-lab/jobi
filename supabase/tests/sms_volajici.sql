@@ -1,4 +1,4 @@
--- Jména volajících a poznámka po hovoru (migrace 20270312100000_sms_volajici.sql).
+-- Jména volajících a poznámka po hovoru (migrace 20270314100000_sms_volajici.sql).
 -- Běží proti LOKÁLNÍ databázi, nikdy proti produkci. Vše končí ROLLBACK.
 \set ON_ERROR_STOP 1
 \set QUIET 1

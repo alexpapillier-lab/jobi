@@ -1,6 +1,6 @@
 import { rpcSms } from "./smsIphone";
 
-/** Jména volajících v iPhonu servisu (migrace 20270312100000). Čísla samotná web nedostává. */
+/** Jména volajících v iPhonu servisu (migrace 20270314100000). Čísla samotná web nedostává. */
 export type SmsVolajici = {
   zapnuto: boolean;
   telefony: { pobocka: string | null; povoleno: boolean | null; pocet: number; ozval_at: string | null }[];
