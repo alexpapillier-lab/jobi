@@ -18,7 +18,9 @@ import { textChyby } from "../../../utils/errorNormalizer";
 import {
   nactiNastaveni,
   nactiVysledekZakazky,
+  pockejNaVysledek,
   popisVysledku,
+  vystavenoVOkne,
   zpracujAutoFakturu,
   type NastaveniAutoFaktury,
   type VysledekAutoFaktury,
@@ -34,19 +36,6 @@ export type AutoFakturaDetailu = {
 
 /** Přeskočení, o kterém není třeba hned dávat vědět (zakázka už fakturu má). */
 const TICHE_DUVODY = new Set(["vyfakturovano", "vypnuto", "stav_zmenen"]);
-
-/**
- * Výsledek, který už je konečný. Frontu mohl právě rozdělat plánovač na
- * serveru (běží každou minutu), pak se na něj chvíli počká.
- */
-async function pockejNaVysledek(ticketId: string, prvni: VysledekAutoFaktury | null): Promise<VysledekAutoFaktury | null> {
-  let v = prvni;
-  for (let i = 0; i < 8 && v && (v.stav === "ceka" || v.stav === "zpracovava"); i++) {
-    await new Promise((r) => setTimeout(r, 1500));
-    v = await nactiVysledekZakazky(ticketId);
-  }
-  return v;
-}
 
 export function useAutomatickaFaktura(activeServiceId: string | null, zapnuto: boolean, detailId: string | null) {
   const [nastaveni, setNastaveni] = useState<NastaveniAutoFaktury | null>(null);
@@ -70,6 +59,13 @@ export function useAutomatickaFaktura(activeServiceId: string | null, zapnuto: b
     document.addEventListener("visibilitychange", priNavratu);
     return () => { zruseno = true; document.removeEventListener("visibilitychange", priNavratu); };
   }, [activeServiceId, zapnuto]);
+
+  // Faktura vystavená v okně platby: obnovit štítek a „Přejít na fakturu“.
+  useEffect(() => {
+    const onVystavena = () => setObnova((x) => x + 1);
+    window.addEventListener("jobsheet:faktura-pred-platbou", onVystavena);
+    return () => window.removeEventListener("jobsheet:faktura-pred-platbou", onVystavena);
+  }, []);
 
   const nactiDetail = useCallback(async (ticketId: string) => {
     const v = await nactiVysledekZakazky(ticketId);
@@ -116,7 +112,8 @@ export function useAutomatickaFaktura(activeServiceId: string | null, zapnuto: b
     }
     const v = res.vysledek;
     const popis = popisVysledku(v);
-    if (v && popis && !(v.stav === "preskoceno" && TICHE_DUVODY.has(v.duvod ?? "") && !znovu)) {
+    const uzOhlaseno = v?.stav === "hotovo" && vystavenoVOkne.has(ticketId);
+    if (v && popis && !uzOhlaseno && !(v.stav === "preskoceno" && TICHE_DUVODY.has(v.duvod ?? "") && !znovu)) {
       showToast(popis.text, popis.ton === "chyba" ? "error" : popis.ton === "ok" ? "success" : "info");
     }
     setObnova((x) => x + 1);

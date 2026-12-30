@@ -73,3 +73,4 @@ sms_brana_vypadky           # výpadky iPhonu – zapisuje jen hlídání z cron
 sms_brana_hovory            # zmeškané hovory – zapisuje jen telefon svým klíčem (RPC sms_brana_hovor)
 sms_app_nastaveni           # chaty a zakázky v iPhonu – jen RPC sms_app_nastav (zámek servisu ověřuje sama)
 sms_hovory_nastaveni        # SMS po zmeškaném hovoru – jen RPC sms_hovory_uloz (zámek servisu ověřuje sama)
+faktura_odkazy              # odkazy na faktury – zapisují jen RPC faktura_odkaz_* (zámek servisu ověřují samy), klienti bez práv

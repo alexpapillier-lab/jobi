@@ -85,6 +85,8 @@ export function DeviceAutocomplete({ value, onChange, models, error, "aria-label
           setFocusedIndex(0);
         }}
         onFocus={() => setOpen(true)}
+        // I odchod klávesou Tab; nabídka jinak zůstala viset přes právě vytvořenou zakázku.
+        onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
@@ -123,6 +125,8 @@ export function DeviceAutocomplete({ value, onChange, models, error, "aria-label
           <div
             ref={menuRef}
             role="listbox"
+            // Klepnutí do nabídky nesmí vzít poli fokus, jinak by se zavřela dřív, než se model vybere.
+            onMouseDown={(e) => e.preventDefault()}
             style={{
               position: "fixed",
               left: pos.left,
