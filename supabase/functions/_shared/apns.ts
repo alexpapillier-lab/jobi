@@ -23,31 +23,35 @@ export async function prukazApns(k: KlicApns, ted = Date.now()): Promise<string>
  * aplikace ho po odeslání sama uklidí. Upomínka zazvoní, ať telefon někdo otevře.
  * Kontrola je úplně neviditelná.
  */
-export function zpravaApns(druh: DruhBudiku): { hlavicky: Record<string, string>; telo: Record<string, unknown> } {
+export function zpravaApns(druh: DruhBudiku, budik?: string | null): { hlavicky: Record<string, string>; telo: Record<string, unknown> } {
+  // Id měření: aplikace jím ohlásí, kdy se opravdu probudila (sms_brana_probuzeno).
+  const data = { druh, ...(budik ? { budik } : {}) };
   const platnost = (s: number) => String(Math.floor(Date.now() / 1000) + s);
   if (druh === "kontrola") {
-    return { hlavicky: { "apns-push-type": "background", "apns-priority": "5", "apns-expiration": platnost(3600), "apns-collapse-id": "kontrola" }, telo: { aps: { "content-available": 1 }, druh } };
+    return { hlavicky: { "apns-push-type": "background", "apns-priority": "5", "apns-expiration": platnost(3600), "apns-collapse-id": "kontrola" }, telo: { aps: { "content-available": 1 }, ...data } };
   }
   const alert = druh === "sms"
     ? { title: "Jobi SMS", body: "Odesílá se SMS." }
     : { title: "SMS čeká na odeslání", body: "Otevřete aplikaci Jobi SMS, zpráva se odešle hned." };
   return {
     hlavicky: { "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": platnost(7200), "apns-collapse-id": "sms" },
-    telo: { aps: { alert, "content-available": 1, "interruption-level": druh === "sms" ? "passive" : "active", ...(druh === "upominka" ? { sound: "default" } : {}) }, druh },
+    telo: { aps: { alert, "content-available": 1, "interruption-level": druh === "sms" ? "passive" : "active", ...(druh === "upominka" ? { sound: "default" } : {}) }, ...data },
   };
 }
 
-export type VysledekApns = { stav: "ok" } | { stav: "neplatny_token" } | { stav: "chyba"; http: number; duvod: string };
+/** http a apnsId jen pro měření; o tom, co dál, rozhoduje stav. */
+export type VysledekApns = { http: number; apnsId: string | null } & ({ stav: "ok" } | { stav: "neplatny_token" | "chyba"; duvod: string });
 
-export async function posliApns(p: { token: string; vyvoj: boolean; prukaz: string; druh: DruhBudiku }, f: typeof fetch = fetch): Promise<VysledekApns> {
-  const { hlavicky, telo } = zpravaApns(p.druh);
+export async function posliApns(p: { token: string; vyvoj: boolean; prukaz: string; druh: DruhBudiku; budik?: string | null }, f: typeof fetch = fetch): Promise<VysledekApns> {
+  const { hlavicky, telo } = zpravaApns(p.druh, p.budik);
   const r = await f(`https://${p.vyvoj ? "api.sandbox" : "api"}.push.apple.com/3/device/${p.token}`, {
     method: "POST",
     headers: { authorization: `bearer ${p.prukaz}`, "apns-topic": APNS_TEMA, ...hlavicky },
     body: JSON.stringify(telo),
     signal: AbortSignal.timeout(10_000),
   });
-  if (r.ok) { await r.body?.cancel(); return { stav: "ok" }; }
+  const odpoved = { http: r.status, apnsId: r.headers.get("apns-id") };
+  if (r.ok) { await r.body?.cancel(); return { ...odpoved, stav: "ok" }; }
   const duvod = ((await r.json().catch(() => null)) as { reason?: string } | null)?.reason ?? "";
-  return r.status === 410 || duvod === "BadDeviceToken" ? { stav: "neplatny_token" } : { stav: "chyba", http: r.status, duvod };
+  return { ...odpoved, stav: r.status === 410 || duvod === "BadDeviceToken" ? "neplatny_token" : "chyba", duvod };
 }

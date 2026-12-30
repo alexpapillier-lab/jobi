@@ -12,6 +12,7 @@ import { formatCurrency } from "../../lib/invoiceMath";
 import { getCachedBranch } from "../../lib/branches";
 import type { StatusMeta } from "../../state/StatusesStore";
 import { formatDatumZaruky } from "../../lib/zarukaOpravy";
+import { popisAutoraSms, type AutorSms } from "../../lib/smsAutor";
 import { tr, trD, trN } from "../../i18n/preklad";
 
 /** Jeden řádek historie (zakázky i reklamace) s doplněnou přezdívkou autora. */
@@ -219,10 +220,10 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
                   const detail = (e.details ?? {}) as Record<string, unknown>;
                   const preprava = e.action === "preprava";
                   // Přeprava a automatická faktura nesou vlastní titulek a popis.
-                  const vlastni = preprava || e.action === "automaticka_faktura";
+                  const vlastni = preprava || e.action === "automaticka_faktura" || e.action === "sms";
                   const actionLabel = vlastni ? String(detail.titulek ?? tr("Přeprava")) : e.action === "created" ? tr("Vytvořena") : e.action === "updated" ? tr("Upravena") : e.action === "deleted" ? tr("Smazána") : e.action === "restored" ? tr("Obnovena") : e.action === "cancel_reason" ? tr("Důvod storna") : e.action === "warranty_claim_created" ? tr("Založena reklamace") : e.action === "created_from_warranty_claim" ? tr("Vzniklo z reklamace") : e.action;
                   // Doručení a stav ze sledování nemají autora – zapsalo je DPD.
-                  const who = e.nickname || (e.changed_by ? tr("Kolega bez přezdívky") : preprava ? (String(detail.titulek ?? "").startsWith("DPD") ? tr("DPD") : "—") : tr("Systém"));
+                  const who = e.nickname || (e.action === "sms" && (detail.autor as AutorSms).poslal_jak !== "clovek" && popisAutoraSms(detail.autor as AutorSms, {}, null)) || (e.changed_by ? tr("Kolega bez přezdívky") : preprava ? (String(detail.titulek ?? "").startsWith("DPD") ? tr("DPD") : "—") : tr("Systém"));
                   const changes = e.action === "updated" && e.details ? getHistoryChanges(e.details) : [];
                   const statusChange = changes.find((c) => c.label === tr("Stav"));
                   // Co se upravilo, je vidět hned – bez rozbalování „Detail změn“.

@@ -13,6 +13,7 @@ import { nactiZasilkyPplZasilek } from "../../../lib/prepravaPpl";
 import { getCachedBranch } from "../../../lib/branches";
 import { nactiPrezdivkyClenu } from "../../../lib/profilyClenu";
 import { nactiVysledekZakazky, zaznamHistorie } from "../../../lib/automatickaFaktura";
+import { nactiSmsHistorie } from "../../../lib/smsAutor";
 import { tr } from "../../../i18n/preklad";
 
 /**
@@ -87,7 +88,7 @@ export function useHistorieZakazky(ticketHistoryModalOpen: boolean, detailId: st
           .eq("ticket_id", ticketId)
           .order("created_at", { ascending: false });
         if (error) throw error;
-        const [preprava, autoFaktura] = await Promise.all([nactiPrepravu(ticketId, activeServiceId), nactiAutoFakturu(ticketId)]);
+        const [preprava, autoFaktura, sms] = await Promise.all([nactiPrepravu(ticketId, activeServiceId), nactiAutoFakturu(ticketId), nactiSmsHistorie(ticketId)]);
         type Radek = { id: string; action: string; changed_by: string | null; created_at: string; details: Record<string, unknown> };
         // „Upravena · Kde zakázka je, Zásilka“ je jen technická stopa odeslání
         // a převzetí – řádky přepravy totéž říkají srozumitelně, tak se skryje.
@@ -99,7 +100,7 @@ export function useHistorieZakazky(ticketHistoryModalOpen: boolean, detailId: st
         };
         const historie = ((rows || []) as Radek[]).filter((r) => preprava.length === 0 || !jenStopaPrepravy(r));
         // Změna od majitele aplikace se ostatním ukáže jako „Systém“ (bez autora).
-        const entries = [...historie, ...preprava, ...autoFaktura]
+        const entries = [...historie, ...preprava, ...autoFaktura, ...sms]
           .map((e) => ({ ...e, changed_by: autorProOstatni(e.changed_by, mojeId) }))
           .sort((a, b) => b.created_at.localeCompare(a.created_at));
         const userIds = [...new Set(entries.map((e) => e.changed_by).filter(Boolean))] as string[];
