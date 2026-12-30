@@ -142,7 +142,7 @@ export function Vyplaceni({ stav, tentoMesic, clenove, akce, nacti, otevriZakazk
                 <span style={{ fontWeight: 800, fontSize: 15 }}>{r.jmeno}</span>
                 <span style={popisek}>{r.pocet} {odmen(r.pocet)}</span>
               </button>
-              <span style={{ fontWeight: 900, fontSize: 17, whiteSpace: "nowrap", opacity: r.vyplata ? 0.6 : 1 }}>{kc(r.vyplata ? r.vyplata.castka : r.userId ? r.kVyplaceni : r.zaMesic)}</span>
+              <span style={{ fontWeight: 900, fontSize: 17, whiteSpace: "nowrap", opacity: r.vyplata ? 0.85 : 1 }}>{kc(r.vyplata ? r.vyplata.castka : r.userId ? r.kVyplaceni : r.zaMesic)}</span>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, minWidth: 190, marginLeft: "auto" }}>
                 {r.vyplata ? (
                   <>

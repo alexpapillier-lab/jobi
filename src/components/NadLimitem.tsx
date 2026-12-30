@@ -165,13 +165,13 @@ export function NadLimitem({
               type="button"
               onClick={() => void ulozit()}
               disabled={busy || problem !== null}
-              style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy || problem ? "var(--muted)" : "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : problem ? "not-allowed" : "pointer" }}
+              style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: "none", background: busy || problem ? "var(--muted)" : "var(--accent)", color: busy || problem ? "var(--panel)" : "var(--accent-fg)", fontWeight: 800, fontSize: 15, cursor: busy ? "wait" : problem ? "not-allowed" : "pointer" }}
             >
               {busy ? tr("Ukládám…") : tr("Uložit a pokračovat")}
             </button>
             {problem && <div style={{ marginTop: 8, fontSize: 12, color: "var(--muted)", textAlign: "center" }}>{problem}</div>}
             <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)", textAlign: "center" }}>
-              <Tr t="Potřebujete víc míst? <a>Napište nám</a> a převedeme vás na vyšší tarif." a={(o) => <a href={`mailto:${PODPORA_EMAIL}?subject=${encodeURIComponent(tr("Jobi – vyšší tarif"))}`} style={{ color: "var(--accent)" }}>{o}</a>} />
+              <Tr t="Potřebujete víc míst? <a>Napište nám</a> a převedeme vás na vyšší tarif." a={(o) => <a href={`mailto:${PODPORA_EMAIL}?subject=${encodeURIComponent(tr("Jobi – vyšší tarif"))}`} style={{ color: "var(--accent-pismo, var(--accent))" }}>{o}</a>} />
             </div>
           </>
         )}
@@ -251,7 +251,7 @@ export function NadLimitemPruh({
         <button
           type="button"
           onClick={onVybrat}
-          style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer" }}
+          style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 800, fontSize: 13, cursor: "pointer" }}
         >
           {tr("Vybrat aktivní")}
         </button>

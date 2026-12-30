@@ -23,6 +23,7 @@ export function StatusBadge({ label, bg, fg, isFinal, size = "sm" }: StatusBadge
   return (
     <span
       className="ui-stav-stitek"
+      data-prusvitny={b.prusvitny || undefined}
       style={{
         display: "inline-flex",
         alignItems: "center",

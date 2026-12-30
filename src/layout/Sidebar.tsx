@@ -162,7 +162,7 @@ function ZvonekOznameni({ vpravo }: { vpravo?: number }) {
       onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("jobi:oznameni")); }}
       aria-label={neprectene > 0 ? tr("Oznámení, {pocet} nepřečtených", { pocet: neprectene }) : tr("Oznámení")}
       title={tr("Oznámení – chyby, novinky a rozdělaný průvodce")}
-      style={{ ...(vpravo === undefined ? { flexShrink: 0, width: 32, height: 32 } : { position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26 }), display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent)" : "var(--muted)", cursor: "pointer", padding: 0 }}
+      style={{ ...(vpravo === undefined ? { flexShrink: 0, width: 32, height: 32 } : { position: "absolute", right: vpravo, top: "50%", transform: "translateY(-50%)", width: 26, height: 26 }), display: "grid", placeItems: "center", border: "none", borderRadius: 8, background: "transparent", color: neprectene > 0 ? "var(--accent-pismo, var(--accent))" : "var(--muted)", cursor: "pointer", padding: 0 }}
       onMouseEnter={(e) => { e.currentTarget.style.background = "var(--panel-2)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
     >
@@ -718,8 +718,8 @@ export function Sidebar({
           width: size,
           height: size,
           borderRadius: size * 0.4,
-          background: "linear-gradient(135deg, var(--accent), var(--accent-hover))",
-          color: "white",
+          background: "var(--accent)",
+          color: "var(--accent-fg)",
           display: avatarUrl ? "none" : "grid",
           placeItems: "center",
           fontWeight: 700,
@@ -821,7 +821,7 @@ export function Sidebar({
                 style={{
                   border: "none",
                   background: isActive ? "var(--accent-soft)" : "transparent",
-                  color: isActive ? "var(--accent)" : "var(--text)",
+                  color: isActive ? "var(--accent-citelny, var(--accent))" : "var(--text)",
                   padding: 6,
                   borderRadius: 10,
                   display: "flex",
@@ -1004,7 +1004,7 @@ export function Sidebar({
           width: "100%",
           border: "none",
           background: isActive ? "var(--accent-soft)" : "transparent",
-          color: isActive ? "var(--accent)" : "var(--text)",
+          color: isActive ? "var(--accent-citelny, var(--accent))" : "var(--text)",
           padding: expanded ? `${(hustota.radek - hustota.ikona) / 2}px 12px` : `${Math.min(12, Math.max(3, (hustota.radek - 28) / 2))}px 4px`,
           borderRadius: 16,
           display: "flex",
@@ -1244,7 +1244,7 @@ export function Sidebar({
               style={{
                 background: branchCtx.activeBranch ? "var(--accent-soft)" : "var(--panel-2)",
                 border: "1px solid var(--border)",
-                color: branchCtx.activeBranch ? "var(--accent)" : "var(--text)",
+                color: branchCtx.activeBranch ? "var(--accent-citelny, var(--accent))" : "var(--text)",
                 fontSize: "var(--text-xs)",
                 fontWeight: 600,
                 whiteSpace: "nowrap",
@@ -1474,7 +1474,7 @@ export function Sidebar({
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-xs)",
               background: pinned ? "var(--accent-soft)" : "var(--panel-2)",
-              color: pinned ? "var(--accent)" : "var(--muted)",
+              color: pinned ? "var(--accent-citelny, var(--accent))" : "var(--muted)",
               display: "grid",
               placeItems: "center",
               cursor: "pointer",
@@ -1602,7 +1602,7 @@ export function Sidebar({
             <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
               <HelpIcon size={expanded ? 20 : 16} />
               {helpBadge > 0 && (
-                <span aria-hidden style={{ position: "absolute", top: -4, right: -6, minWidth: 14, height: 14, padding: "0 3px", borderRadius: 999, background: "var(--accent)", color: "#fff", fontSize: 9, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1 }}>
+                <span aria-hidden style={{ position: "absolute", top: -4, right: -6, minWidth: 14, height: 14, padding: "0 3px", borderRadius: 999, background: "var(--accent)", color: "var(--accent-fg)", fontSize: 9, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1 }}>
                   {helpBadge > 9 ? "9+" : helpBadge}
                 </span>
               )}

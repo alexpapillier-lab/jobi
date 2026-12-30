@@ -106,7 +106,7 @@ export function KdeJeZakazka({
   const vKonceptu = historie.find((z) => z.status === "draft");
   const datum = (iso: string | null) => (iso ? datumCasText(new Date(iso), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
   const muted: React.CSSProperties = { fontSize: 12, color: "var(--muted)" };
-  const odkaz: React.CSSProperties = { background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--accent)", fontWeight: 700, fontFamily: "inherit", fontSize: "inherit" };
+  const odkaz: React.CSSProperties = { background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--accent-pismo, var(--accent))", fontWeight: 700, fontFamily: "inherit", fontSize: "inherit" };
 
   return (
     <div style={{ display: "grid", gap: 10 }}>

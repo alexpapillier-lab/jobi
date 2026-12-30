@@ -1,3 +1,4 @@
+import { pismoNaBarve } from "../lib/barvyStavu";
 import { zeptejSe } from "../lib/potvrzeni";
 import { UpozorneniNaUcet } from "../components/UpozorneniNaUcet";
 import { srozumitelnaChyba } from "../lib/srozumitelnaChyba";
@@ -1414,7 +1415,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                   <span style={{ fontSize: "var(--text-base)", color: "var(--text)" }}>
                     {tr("Přidělené číslo:")} <strong>{smsPhoneRow.twilio_number.replace(/(\+420)(\d{3})(\d{3})(\d{3})/, "$1 $2 $3 $4")}</strong>
                   </span>
-                  <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--success)", background: "var(--success-muted)", padding: "4px 8px", borderRadius: 8 }}>{tr("Aktivní")}</span>
+                  <span style={{ fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--success-text)", background: "var(--success-muted)", padding: "4px 8px", borderRadius: 8 }}>{tr("Aktivní")}</span>
                 </div>
                 {/* Přesměrování hovorů tu bylo, ale sdílené číslo má v Twiliu jen SMS
                     (hlas ne), takže se hovor nikdy nespojí a nastavení nemělo účinek.
@@ -1439,7 +1440,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         borderRadius: 10,
                         border: "1px solid var(--danger, #c62828)",
                         background: "transparent",
-                        color: "var(--danger, #c62828)",
+                        color: "var(--danger-text, #c62828)",
                         fontWeight: 700,
                         fontSize: "var(--text-sm)",
                         cursor: smsDisconnectLoading ? "not-allowed" : "pointer",
@@ -1812,7 +1813,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         <div style={{ padding: "var(--space-2) var(--space-3)" }}>
                           <div style={{ fontWeight: 800, fontSize: "var(--text-sm)", color: "var(--text)", display: "flex", alignItems: "center", gap: "var(--space-1)" }}>
                             {trD(t.title)}
-                            {selected ? <span style={{ color: "var(--accent)", display: "flex" }}><CheckIcon size={12} /></span> : null}
+                            {selected ? <span style={{ color: "var(--accent-pismo, var(--accent))", display: "flex" }}><CheckIcon size={12} /></span> : null}
                           </div>
                           <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{trD(t.desc)}</div>
                         </div>
@@ -1833,7 +1834,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
           <Card>
             <div ref={statusEditorRef} style={{ scrollMarginTop: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: "var(--space-2)" }}>
               <div style={{ fontWeight: 900, fontSize: "var(--text-base)", color: "var(--text)" }}>
-                {keyExists ? <Tr t="Upravit status <span>{nazev}</span>" span={(o) => <span style={{ color: "var(--accent)" }}>{o}</span>} nazev={statuses.find((x) => x.key === draft.key)?.label ?? draft.label} /> : tr("Přidat status")}
+                {keyExists ? <Tr t="Upravit status <span>{nazev}</span>" span={(o) => <span style={{ color: "var(--accent-pismo, var(--accent))" }}>{o}</span>} nazev={statuses.find((x) => x.key === draft.key)?.label ?? draft.label} /> : tr("Přidat status")}
               </div>
               {keyExists && <Button size="sm" variant="ghost" onClick={zrusitUpravuStatusu}>{tr("Zrušit úpravu")}</Button>}
             </div>
@@ -1950,7 +1951,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         background: showCustomColor ? "var(--accent-soft)" : "var(--panel)",
                         backdropFilter: "var(--blur)",
                         WebkitBackdropFilter: "var(--blur)",
-                        color: showCustomColor ? "var(--accent)" : "var(--text)",
+                        color: showCustomColor ? "var(--accent-citelny, var(--accent))" : "var(--text)",
                         fontWeight: 700,
                         fontSize: "var(--text-sm)",
                         cursor: "pointer",
@@ -2025,7 +2026,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     borderRadius: 999,
                     border: `1px solid ${draft.bg ? `${draft.bg}40` : "var(--border)"}`,
                     background: draft.bg || "var(--panel-2)",
-                    color: draft.fg || "var(--text)",
+                    color: pismoNaBarve(draft.bg, draft.fg),
                     fontWeight: 900,
                     fontSize: "var(--text-sm)",
                     boxShadow: draft.bg ? `0 2px 8px ${draft.bg}30` : "var(--shadow-soft)",
@@ -2086,7 +2087,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         borderRadius: 999,
                         border,
                         background: s.bg || "var(--panel)",
-                        color: s.fg || "var(--text)",
+                        color: pismoNaBarve(s.bg, s.fg),
                         fontWeight: 900,
                         fontSize: "var(--text-sm)",
                       }}
@@ -2095,7 +2096,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                     </div>
                     {s.isFinal && <div style={{ fontSize: "var(--text-xs)", fontWeight: 900, color: "var(--muted)" }}>{tr("FINAL")}</div>}
                     {s.key === fallbackKey && (
-                      <div style={{ fontSize: "var(--text-xs)", fontWeight: 900, color: "var(--accent)" }}>{tr("FALLBACK")}</div>
+                      <div style={{ fontSize: "var(--text-xs)", fontWeight: 900, color: "var(--accent-pismo, var(--accent))" }}>{tr("FALLBACK")}</div>
                     )}
                   </div>
 
@@ -2209,7 +2210,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                           style={{
                             flex: "0 0 auto", width: 108, padding: "var(--space-2)", cursor: "pointer", textAlign: "center",
                             border: isSelected ? "1px solid var(--accent)" : border, borderRadius: "var(--radius-xs)",
-                            background: isSelected ? "var(--accent-soft)" : "var(--panel)", color: isSelected ? "var(--accent)" : "var(--text)",
+                            background: isSelected ? "var(--accent-soft)" : "var(--panel)", color: isSelected ? "var(--accent-citelny, var(--accent))" : "var(--text)",
                             boxShadow: isSelected ? "inset 0 0 0 1px var(--accent)" : "none",
                             transition: "background 0.15s ease, border-color 0.15s ease",
                           }}
@@ -2236,7 +2237,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
             <CardHeader title={tr("Velikost rozhraní")} description={tr("Doporučeno 100–125 %.")} right={hintMeritko.node} />
             <SettingRows>
               <SettingRow
-                label={<>{tr("Měřítko")} <span style={{ color: "var(--accent)", marginLeft: "var(--space-2)" }}>{Math.round(uiCfg.app.uiScale * 100)}%</span></>}
+                label={<>{tr("Měřítko")} <span style={{ color: "var(--accent-pismo, var(--accent))", marginLeft: "var(--space-2)" }}>{Math.round(uiCfg.app.uiScale * 100)}%</span></>}
                 control={
                   <Segmented<number>
                     ariaLabel={tr("Měřítko rozhraní")}
@@ -2458,7 +2459,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                               }}>
                                 <div style={{ width: 6, height: 6, borderRadius: 3, background: s.bg || "var(--muted)", opacity: 0.5 }} />
                                 {s.label}
-                                <span style={{ fontSize: "var(--text-xs)", color: "var(--accent)" }}>+</span>
+                                <span style={{ fontSize: "var(--text-xs)", color: "var(--accent-pismo, var(--accent))" }}>+</span>
                               </button>
                             );
                           })}
@@ -2635,7 +2636,7 @@ export default function Settings({ activeServiceId, setActiveServiceId, services
                         <span
                           style={{
                             padding: "3px 10px", borderRadius: "var(--radius-pill)", border,
-                            background: s.bg || "var(--panel-2)", color: s.fg || "var(--text)",
+                            background: s.bg || "var(--panel-2)", color: pismoNaBarve(s.bg, s.fg),
                             fontWeight: 800, fontSize: "var(--text-sm)",
                           }}
                         >

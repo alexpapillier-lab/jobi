@@ -521,7 +521,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
 
   const border = "1px solid var(--border)";
   const tlacitko: React.CSSProperties = { padding: "8px 14px", borderRadius: 10, border, background: "var(--panel)", color: "var(--text)", fontWeight: 700, fontSize: 13, cursor: "pointer" };
-  const primarni: React.CSSProperties = { ...tlacitko, background: "var(--accent)", color: "white", border: "none" };
+  const primarni: React.CSSProperties = { ...tlacitko, background: "var(--accent)", color: "var(--accent-fg)", border: "none" };
   const pole: React.CSSProperties = { padding: "8px 10px", borderRadius: 10, border, background: "var(--bg)", color: "var(--text)", fontSize: 13 };
   const dlazdice: React.CSSProperties = { flex: "1 1 160px", padding: 12, borderRadius: 12, border, background: "var(--panel-2)" };
   const n = data?.nastaveni ?? null;
@@ -545,7 +545,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
                   role="tab"
                   aria-selected={vybrany}
                   onClick={() => setServiceId(s.service_id)}
-                  style={{ padding: "7px 14px", borderRadius: 9, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 700, background: vybrany ? "var(--accent)" : "transparent", color: vybrany ? "white" : "var(--text)" }}
+                  style={{ padding: "7px 14px", borderRadius: 9, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 700, background: vybrany ? "var(--accent)" : "transparent", color: vybrany ? "var(--accent-fg)" : "var(--text)" }}
                 >
                   {s.service_name}
                 </button>
@@ -788,7 +788,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
                   <input value={rucniCastka} onChange={(e) => setRucniCastka(e.target.value)} placeholder="Částka v Kč" inputMode="decimal" aria-label="Částka ruční položky" style={{ ...pole, width: 130 }} onKeyDown={(e) => { if (e.key === "Enter") void pridatRucni(1); }} />
                   <input value={rucniPopis} onChange={(e) => setRucniPopis(e.target.value)} placeholder="Za co (např. iPhone 13 od servisu)" aria-label="Poznámka ruční položky" maxLength={200} style={{ ...pole, flex: "1 1 220px", minWidth: 0 }} onKeyDown={(e) => { if (e.key === "Enter") void pridatRucni(1); }} />
                   <button type="button" style={primarni} disabled={rucniUklada} onClick={() => void pridatRucni(1)}>+ Připsat</button>
-                  <button type="button" style={{ ...tlacitko, color: "var(--danger, #dc2626)" }} disabled={rucniUklada} onClick={() => void pridatRucni(-1)}>− Odečíst</button>
+                  <button type="button" style={{ ...tlacitko, color: "var(--danger-text, #dc2626)" }} disabled={rucniUklada} onClick={() => void pridatRucni(-1)}>− Odečíst</button>
                 </div>
               </details>
 
@@ -832,7 +832,7 @@ export function ProvizePanel({ services }: { services: Service[] }) {
                 </select>
                 <input value={hledat} onChange={(e) => setHledat(e.target.value)} placeholder="Hledat číslo zakázky…" style={{ ...pole, width: 200 }} />
                 {typeof filtr === "number" && (
-                  <button type="button" style={{ ...tlacitko, color: "var(--danger, #dc2626)" }} onClick={() => setZrusit(data.vyuctovani.find((v) => v.id === filtr) ?? null)}>
+                  <button type="button" style={{ ...tlacitko, color: "var(--danger-text, #dc2626)" }} onClick={() => setZrusit(data.vyuctovani.find((v) => v.id === filtr) ?? null)}>
                     Zrušit toto vyúčtování
                   </button>
                 )}
@@ -856,10 +856,10 @@ export function ProvizePanel({ services }: { services: Service[] }) {
                       const rozbaleno = nejasna && (stav === "ceka" || otevrene.has(p.id));
                       return (
                       <Fragment key={p.id}>
-                      <tr style={{ opacity: p.vyrazeno && !p.ke_kontrole ? 0.5 : 1, background: p.ke_kontrole ? "var(--warning-soft, rgba(245,158,11,0.08))" : undefined }}>
+                      <tr style={{ opacity: p.vyrazeno && !p.ke_kontrole ? 0.85 : 1, background: p.ke_kontrole ? "var(--warning-soft, rgba(245,158,11,0.08))" : undefined }}>
                         <td style={{ padding: "7px 10px", borderBottom: rozbaleno ? "none" : border, fontWeight: 700, whiteSpace: "nowrap" }}>
                           {jeRucniPolozka(p.kod) ? "Ruční položka" : p.kod}
-                          {p.poradi > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: "var(--accent)" }}>doplatek</span>}
+                          {p.poradi > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: "var(--accent-pismo, var(--accent))" }}>doplatek</span>}
                           {p.ke_kontrole && p.vyuctovani_id === null && (
                             <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: "var(--warning-text, #b45309)" }}>ke kontrole</span>
                           )}

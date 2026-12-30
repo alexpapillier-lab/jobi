@@ -149,7 +149,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
         {loading ? (
           <div style={{ color: "var(--muted)", fontSize: 13 }}>{tr("Načítání...")}</div>
         ) : error ? (
-          <div style={{ color: "rgba(239,68,68,0.9)", fontSize: 13 }}>{error}</div>
+          <div style={{ color: "var(--danger-text)", fontSize: 13 }}>{error}</div>
         ) : deletedTickets.length === 0 ? (
           <div style={{ color: "var(--muted)", fontSize: 13 }}>{tr("Žádné smazané zakázky")}</div>
         ) : (
@@ -199,7 +199,7 @@ export function DeletedTicketsSettings({ activeServiceId }: DeletedTicketsSettin
                     borderRadius: 10,
                     border,
                     background: "var(--accent)",
-                    color: "white",
+                    color: "var(--accent-fg)",
                     fontSize: 13,
                     fontWeight: 700,
                             cursor: "pointer",

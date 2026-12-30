@@ -555,7 +555,7 @@ export function PortalCard({
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
                 fontSize: "var(--text-sm)",
-                color: url ? "var(--accent)" : "var(--muted)",
+                color: url ? "var(--accent-pismo, var(--accent))" : "var(--muted)",
                 textDecoration: "none",
               }}
             >

@@ -43,7 +43,7 @@ export function CekaNaVydani({ data, polozky, akce, otevriZakazku }: {
                 {serazene.map((c) => {
                   const klic = `${c.ticketId}:${c.polozkaId}`;
                   return (
-                  <tr key={`${c.ticketId}-${c.polozkaId}`} data-testid="ceka-radek" data-zamitnuto={c.vyrazeno ? "ano" : undefined} style={{ opacity: c.vyrazeno ? 0.6 : 1 }}>
+                  <tr key={`${c.ticketId}-${c.polozkaId}`} data-testid="ceka-radek" data-zamitnuto={c.vyrazeno ? "ano" : undefined} style={{ opacity: c.vyrazeno ? 0.85 : 1 }}>
                     <td style={{ ...td, fontWeight: 700 }}>
                       <button type="button" onClick={() => otevriZakazku(c.ticketId)} style={{ ...odkaz, fontSize: 13 }}>{c.kod ?? tr("Zakázka")}</button>
                       <div style={{ ...popisek, fontWeight: 500, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{[c.zakaznik, c.zarizeni].filter(Boolean).join(" · ")}</div>
@@ -57,7 +57,7 @@ export function CekaNaVydani({ data, polozky, akce, otevriZakazku }: {
                       <td style={{ ...td, whiteSpace: "nowrap" }}>
                         {c.vyrazeno ? (
                           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                            <span style={{ fontWeight: 600, color: "rgba(239,68,68,0.9)" }} title={c.poznamka ?? undefined}>
+                            <span style={{ fontWeight: 600, color: "var(--danger-text)" }} title={c.poznamka ?? undefined}>
                               {tr("Zamítnuto", undefined, "odměna")}{c.poznamka ? ` · ${c.poznamka}` : ""}
                             </span>
                             <Button size="sm" variant="ghost" onClick={() => zamitni(c, false)}>{tr("Vrátit", undefined, "odměnu")}</Button>

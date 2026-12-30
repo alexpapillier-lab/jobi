@@ -187,7 +187,7 @@ export function PokladnaSettingsSection({ activeServiceId }: { activeServiceId: 
           </div>
           {pokladny.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Zatím žádná pokladna.</div>}
           {pokladny.map((p) => (
-            <div key={p.id} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", opacity: p.archivovana ? 0.55 : 1 }}>
+            <div key={p.id} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", opacity: p.archivovana ? 0.85 : 1 }}>
               <span style={{ flex: "2 1 160px", minWidth: 0 }}><Input key={`${p.id}-n-${p.nazev}`} defaultValue={p.nazev} aria-label="Název pokladny" maxLength={60} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.nazev) void ulozRadek(p, { nazev: v }); }} /></span>
               {isMulti && (
                 <select className="ui-input" style={{ flex: "1 1 140px", minWidth: 0, width: "auto" }} aria-label="Pobočka pokladny" value={p.branchId ?? ""} onChange={(e) => void ulozRadek(p, { branchId: e.target.value || null })}>

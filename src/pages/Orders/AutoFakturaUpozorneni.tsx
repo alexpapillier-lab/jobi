@@ -27,7 +27,7 @@ export function AutoFakturaUpozorneni({
 
   if (v.stav === "chyba") {
     return (
-      <div role="alert" data-auto-faktura="chyba" style={{ ...styl, color: "var(--danger, #b91c1c)" }}>
+      <div role="alert" data-auto-faktura="chyba" style={{ ...styl, color: "var(--danger-text, #b91c1c)" }}>
         <span><b>Automatická faktura se nevytvořila.</b> {v.zprava ?? ""}</span>
         {onZkusitZnovu && (
           <Button size="sm" variant="soft" disabled={zkousi}

@@ -75,7 +75,7 @@
   padding: 1px var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-citelny, var(--accent));
   font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0;
@@ -168,7 +168,7 @@
   background: var(--panel);
   cursor: help;
 }
-.settings-rozsah--osobni { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.settings-rozsah--osobni { color: var(--accent-citelny, var(--accent)); background: var(--accent-soft); border-color: transparent; }
 .settings-rozsah--smisene { color: var(--info-text); background: var(--info-soft); border-color: transparent; }
 
 /* ---------- Začínáme ---------- */
@@ -283,7 +283,7 @@
   align-items: center;
   justify-content: center;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-citelny, var(--accent));
 }
 .zaciname-dlazdice__text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .zaciname-dlazdice__nazev { display: flex; align-items: center; gap: var(--space-2); font-weight: 800; font-size: var(--text-base); }

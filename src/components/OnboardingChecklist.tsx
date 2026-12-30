@@ -280,7 +280,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {viditelne.map((k) => (
-          <div key={k.id} style={{ display: "flex", alignItems: "center", gap: 10, /* Na telefonu se akce zalomí pod text; dřív text kroku zbyl na pár písmen na řádek. */ flexWrap: "wrap", opacity: k.hotovo ? 0.6 : 1 }}>
+          <div key={k.id} style={{ display: "flex", alignItems: "center", gap: 10, /* Na telefonu se akce zalomí pod text; dřív text kroku zbyl na pár písmen na řádek. */ flexWrap: "wrap", opacity: k.hotovo ? 0.85 : 1 }}>
             <span
               aria-hidden
               style={{
@@ -328,7 +328,7 @@ export function OnboardingChecklist({ activeServiceId, ticketIds }: { activeServ
                   <button
                     type="button"
                     onClick={() => (k.odkaz ? window.open(k.odkaz, "_blank", "noopener") : jdi(k.cil))}
-                    className="ui-dotyk" style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid var(--accent)", background: "var(--panel)", color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+                    className="ui-dotyk" style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid var(--accent)", background: "var(--panel)", color: "var(--accent-pismo, var(--accent))", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
                   >
                     {k.akce ?? tr("Otevřít")}
                   </button>

@@ -306,7 +306,7 @@ export function DetailPrehled({
                 return (
                   <div style={{ marginTop: 4, fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>
                     {tr("Předpokládané dokončení:")}{" "}
-                    <span style={{ color: poTerminu ? "#b91c1c" : "var(--text)", fontWeight: 800 }}>
+                    <span style={{ color: poTerminu ? "var(--danger-text)" : "var(--text)", fontWeight: 800 }}>
                       {formatCZ(termin)}{popis ? ` · ${popis}` : ""}
                     </span>
                   </div>
@@ -365,7 +365,7 @@ export function DetailPrehled({
         return claimsForTicket.length > 0 ? (
           <div style={{ marginTop: 16, ...card, border: "2px solid rgba(13,148,136,0.3)", background: "linear-gradient(180deg, rgba(20,184,166,0.05) 0%, rgba(15,118,110,0.03) 100%)" }}>
             <div style={{ fontWeight: 950, fontSize: 14, color: "var(--text)", marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ padding: "3px 8px", borderRadius: 6, background: "rgba(13,148,136,0.18)", color: "#134e4a", fontWeight: 800, fontSize: 12 }}>{tr("Reklamace k této zakázce")}</span>
+              <span style={{ padding: "3px 8px", borderRadius: 6, background: "rgba(13,148,136,0.18)", color: "var(--reklamace-text-silny)", fontWeight: 800, fontSize: 12 }}>{tr("Reklamace k této zakázce")}</span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {claimsForTicket.map((c) => (
@@ -376,7 +376,7 @@ export function DetailPrehled({
                   style={{ textAlign: "left", padding: "12px 14px", borderRadius: 10, border: "2px solid rgba(13,148,136,0.45)", background: "linear-gradient(135deg, rgba(20,184,166,0.1) 0%, rgba(15,118,110,0.05) 100%)", color: "var(--text)", fontSize: 13, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, boxShadow: "0 1px 4px rgba(13,148,136,0.12)" }}
                 >
                   <span style={{ fontWeight: 800 }}>{c.code}</span>
-                  <span style={{ color: "#134e4a", fontSize: 12, fontWeight: 600 }}>{getByKey(c.status)?.label ?? c.status}</span>
+                  <span style={{ color: "var(--reklamace-text-silny)", fontSize: 12, fontWeight: 600 }}>{getByKey(c.status)?.label ?? c.status}</span>
                 </button>
               ))}
             </div>

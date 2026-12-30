@@ -109,7 +109,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
   if (nacitam) return <div style={{ color: "var(--muted)" }}>{tr("Načítám…")}</div>;
   if (chybaNacteni) {
     return (
-      <div style={{ color: "var(--danger, #dc2626)" }}>
+      <div style={{ color: "var(--danger-text, #dc2626)" }}>
         {tr("Nastavení rezervací se nepodařilo načíst. Zkuste to za chvíli – měnit ho teď nejde, uložila by se výchozí otevírací doba.")}
       </div>
     );
@@ -157,7 +157,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
                       type="button"
                       aria-pressed={aktivni}
                       onClick={() => void uloz({ ...nastaveni, dny: aktivni ? nastaveni.dny.filter((x) => x !== den) : [...nastaveni.dny, den].sort() })}
-                      style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${aktivni ? "var(--accent)" : "var(--border)"}`, background: aktivni ? "var(--accent-soft)" : "transparent", color: aktivni ? "var(--accent)" : "var(--muted)", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                      style={{ padding: "4px 10px", borderRadius: 999, border: `1px solid ${aktivni ? "var(--accent)" : "var(--border)"}`, background: aktivni ? "var(--accent-soft)" : "transparent", color: aktivni ? "var(--accent-citelny, var(--accent))" : "var(--muted)", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
                     >
                       {denZkratka(den - 1)}
                     </button>
@@ -184,7 +184,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
               </div>
 
               {chybaCasu && (
-                <div role="alert" style={{ fontSize: 13, color: "#dc2626" }}>
+                <div role="alert" style={{ fontSize: 13, color: "var(--danger-text)" }}>
                   {nastaveni.dny.length === 0
                     ? tr("Není vybraný žádný otevřený den – zákazník ve formuláři nebude mít z čeho vybrat.")
                     : tr("Čas „Od“ musí být dřív než „Do“, jinak formulář nenabídne žádný čas.")}
@@ -306,7 +306,7 @@ export function RezervaceSettingsSection({ activeServiceId }: { activeServiceId:
                 {slugUlozeny ? tr("Změnit v Jobi Web a API") : tr("Nastavit v Jobi Web a API")}
               </Button>
             </div>
-            {!slugUlozeny && <div role="alert" style={{ fontSize: 13, color: "#dc2626", marginBottom: 10 }}>{tr("Bez adresy servisu formulář nebude fungovat – nastavte ji v Jobi Web a API.")}</div>}
+            {!slugUlozeny && <div role="alert" style={{ fontSize: 13, color: "var(--danger-text)", marginBottom: 10 }}>{tr("Bez adresy servisu formulář nebude fungovat – nastavte ji v Jobi Web a API.")}</div>}
 
             <div data-tour="settings-rezervace-kod">
               <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 6 }}>{tr("Vložte na web tam, kde má formulář být:")}</div>

@@ -550,7 +550,7 @@ export function SeznamZakazek({
         </div>
       )}
       {statusesError && (
-        <div style={{ padding: 24, textAlign: "center", color: "rgba(239,68,68,0.9)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--danger-text)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
           {tr("Chyba při načítání statusů: {statusesError}", { statusesError })}
         </div>
       )}
@@ -568,7 +568,7 @@ export function SeznamZakazek({
         </div>
       )}
       {ticketsError && activeGroup !== "reklamace" && (
-        <div style={{ padding: 24, textAlign: "center", color: "rgba(239,68,68,0.9)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--danger-text)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
           {ticketsError}
         </div>
       )}
@@ -576,7 +576,7 @@ export function SeznamZakazek({
         <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>{tr("Načítání reklamací…")}</div>
       )}
       {claimsError && (
-        <div style={{ padding: 24, textAlign: "center", color: "rgba(239,68,68,0.9)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
+        <div style={{ padding: 24, textAlign: "center", color: "var(--danger-text)", background: "rgba(239,68,68,0.1)", borderRadius: 12, border: "1px solid rgba(239,68,68,0.3)" }}>
           {claimsError}
         </div>
       )}
@@ -766,7 +766,7 @@ export function SeznamZakazek({
                         style={{
                           ...btnBase,
                           background: isCurrent ? "var(--accent)" : "var(--panel)",
-                          color: isCurrent ? "white" : "var(--text)",
+                          color: isCurrent ? "var(--accent-fg)" : "var(--text)",
                           borderColor: isCurrent ? "var(--accent)" : "var(--border)",
                           ...(isCurrent ? { boxShadow: "0 2px 8px var(--accent-glow)" } : {}),
                         }}

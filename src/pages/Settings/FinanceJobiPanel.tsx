@@ -275,8 +275,8 @@ export function FinanceJobiPanel() {
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12 }}>
               {p.udajeOvereny
-                ? <><span style={{ color: "#15803d", fontWeight: 700 }}>Údaje dodavatele a daňový režim potvrzeny {datum(p.udajeOvereny)}</span><button type="button" style={tl} disabled={prace !== null} onClick={() => void overit(false)}>Zrušit potvrzení</button></>
-                : <><span style={{ color: "#b45309", fontWeight: 700 }}>Před ostrým režimem ověřte údaje dodavatele (v panelu Faktury za Jobi) a daňový režim neplátce DPH.</span><button type="button" style={tl} disabled={prace !== null} onClick={() => void overit(true)}>Údaje jsou ověřené</button></>}
+                ? <><span style={{ color: "var(--success-text)", fontWeight: 700 }}>Údaje dodavatele a daňový režim potvrzeny {datum(p.udajeOvereny)}</span><button type="button" style={tl} disabled={prace !== null} onClick={() => void overit(false)}>Zrušit potvrzení</button></>
+                : <><span style={{ color: "var(--warning-text)", fontWeight: 700 }}>Před ostrým režimem ověřte údaje dodavatele (v panelu Faktury za Jobi) a daňový režim neplátce DPH.</span><button type="button" style={tl} disabled={prace !== null} onClick={() => void overit(true)}>Údaje jsou ověřené</button></>}
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <button type="button" style={tl} disabled={prace !== null} onClick={() => void ukazVarku()}>{prace === "varka" ? "Počítám…" : "Náhled dávky na 14 dní"}</button>
@@ -289,7 +289,7 @@ export function FinanceJobiPanel() {
                   <tbody>
                     {varka.navrhy.length === 0 && <tr><td colSpan={6} style={{ padding: 6, color: "var(--muted)" }}>Do {datum(varka.do)} se nic nevystaví.</td></tr>}
                     {varka.navrhy.map((n) => (
-                      <tr key={n.serviceId} style={{ opacity: n.ok ? 1 : 0.6 }}>
+                      <tr key={n.serviceId} style={{ opacity: n.ok ? 1 : 0.85 }}>
                         <td style={{ padding: "4px 6px" }}>{n.nazev}</td>
                         {n.ok ? (
                           <>
@@ -315,7 +315,7 @@ export function FinanceJobiPanel() {
             <div style={dlazdice}><div style={male}>Přijato tento měsíc</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.prijatoTentoMesic)}</div></div>
             <div style={dlazdice}><div style={male}>Vystaveno tento měsíc</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.vystavenoTentoMesic.castka)}</div><div style={male}>{tvar(p.vystavenoTentoMesic.pocet, "doklad", "doklady", "dokladů")}</div></div>
             <div style={dlazdice}><div style={male}>Nezaplacené</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.nezaplacene.castka)}</div><div style={male}>{tvar(p.nezaplacene.pocet, "faktura", "faktury", "faktur")}</div></div>
-            <div style={{ ...dlazdice, borderColor: p.poSplatnosti.pocet > 0 ? "#b91c1c" : undefined }}><div style={male}>Po splatnosti</div><div style={{ fontSize: 20, fontWeight: 900, color: p.poSplatnosti.pocet > 0 ? "#b91c1c" : "var(--text)" }}>{kc(p.poSplatnosti.castka)}</div><div style={male}>{tvar(p.poSplatnosti.pocet, "faktura", "faktury", "faktur")}</div></div>
+            <div style={{ ...dlazdice, borderColor: p.poSplatnosti.pocet > 0 ? "#b91c1c" : undefined }}><div style={male}>Po splatnosti</div><div style={{ fontSize: 20, fontWeight: 900, color: p.poSplatnosti.pocet > 0 ? "var(--danger-text)" : "var(--text)" }}>{kc(p.poSplatnosti.castka)}</div><div style={male}>{tvar(p.poSplatnosti.pocet, "faktura", "faktury", "faktur")}</div></div>
             <div style={dlazdice}><div style={male}>Očekávané příjmy 30 dní</div><div style={{ fontSize: 20, fontWeight: 900 }}>{kc(p.ocekavane30)}</div></div>
           </div>
 
@@ -432,7 +432,7 @@ export function FinanceJobiPanel() {
                   {jZpusob === "samostatne" ? "Vystavit fakturu" : "Přidat k předplatnému"}
                 </button>
                 {jNahled && jNahled.klic === jKlic && <span style={male}>Náhled v pořádku: {kc(jNahled.castka)}{jNahled.splatnost ? `, splatnost ${datum(jNahled.splatnost)}` : ""}.</span>}
-                {jNahled && jNahled.klic !== jKlic && <span style={{ ...male, color: "#b45309" }}>Po úpravě znovu klikněte na Náhled.</span>}
+                {jNahled && jNahled.klic !== jKlic && <span style={{ ...male, color: "var(--warning-text)" }}>Po úpravě znovu klikněte na Náhled.</span>}
               </div>
             </div>
             {p.jednorazoveCekaji.length > 0 && (
@@ -452,7 +452,7 @@ export function FinanceJobiPanel() {
           {/* Chyby e-mailů */}
           {p.emailyChyby.length > 0 && (
             <div style={sekce}>
-              <div style={{ ...nadpis, color: "#b91c1c" }}>E-maily, které se nepodařilo odeslat</div>
+              <div style={{ ...nadpis, color: "var(--danger-text)" }}>E-maily, které se nepodařilo odeslat</div>
               {p.emailyChyby.map((e) => (
                 <div key={`${e.fakturaId}:${e.druh}`} style={{ fontSize: 12 }}>
                   {e.cislo} · {e.druh} · {e.pokusy}× · <span style={male}>{e.chyba}</span>

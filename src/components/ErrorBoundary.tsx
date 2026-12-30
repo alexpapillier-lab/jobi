@@ -123,7 +123,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   borderRadius: 8,
                   border: "none",
                   background: "var(--accent, #007AFF)",
-                  color: "#ffffff",
+                  color: "var(--accent-fg, #ffffff)",
                   cursor: "pointer",
                   transition: "opacity 0.2s",
                 }}

@@ -54,7 +54,7 @@ export function stylTlacitka(aktivni: boolean): React.CSSProperties {
     borderRadius: 999,
     border: aktivni ? "1px solid var(--accent)" : "1px solid var(--border)",
     background: aktivni ? "var(--accent)" : "var(--panel)",
-    color: aktivni ? "#fff" : "var(--text)",
+    color: aktivni ? "var(--accent-fg)" : "var(--text)",
     fontSize: 12,
     fontWeight: 700,
     cursor: "pointer",

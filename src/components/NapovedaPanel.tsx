@@ -304,7 +304,7 @@ export function NapovedaPanel({
             <span>
               <Tr
                 t="Pořád nevíte? Napište nám přes <a>Nahlásit chybu / dotaz</a>."
-                a={(o) => <button type="button" onClick={() => { onClose(); onOtevritNastaveni("about_help"); }} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", font: "inherit", cursor: "pointer", textDecoration: "underline" }}>{o}</button>}
+                a={(o) => <button type="button" onClick={() => { onClose(); onOtevritNastaveni("about_help"); }} style={{ background: "none", border: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", font: "inherit", cursor: "pointer", textDecoration: "underline" }}>{o}</button>}
               />
             </span>
           </div>
@@ -325,7 +325,7 @@ export function NapovedaPanel({
                   <span style={{ color: "var(--muted)", fontWeight: 500 }}>{tr("Průvodce ›")} </span>{krok.title}
                 </span>
               </span>
-              <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>{tr("Spustit ›")}</span>
+              <span style={{ color: "var(--accent-pismo, var(--accent))", flex: "0 0 auto" }}>{tr("Spustit ›")}</span>
             </button>
           );
         })}
@@ -348,7 +348,7 @@ export function NapovedaPanel({
               </span>
               {v.sekce && <span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.sekce.nadpis}</span>}
             </span>
-            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>{tr("Otevřít ↗")}</span>
+            <span style={{ color: "var(--accent-pismo, var(--accent))", flex: "0 0 auto" }}>{tr("Otevřít ↗")}</span>
           </button>
         ))}
         {!hleda && pruvodciMista.map((p, i) => (
@@ -357,7 +357,7 @@ export function NapovedaPanel({
               {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{pruvodciMista.length > 1 ? tr("Průvodci k této stránce") : tr("Průvodce touto stránkou")}</span>}
               {p.nazev}
             </span>
-            <span style={{ color: "var(--accent)" }}>{tr("Spustit ›")}</span>
+            <span style={{ color: "var(--accent-pismo, var(--accent))" }}>{tr("Spustit ›")}</span>
           </button>
         ))}
         {!hleda && clankyMista.map((c, i) => (
@@ -366,18 +366,18 @@ export function NapovedaPanel({
               {i === 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>{online ? tr("Návody k této obrazovce") : tr("Návody k této obrazovce – po připojení")}</span>}
               <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nazev}</span>
             </span>
-            <span style={{ color: "var(--accent)", flex: "0 0 auto" }}>{tr("Otevřít ↗")}</span>
+            <span style={{ color: "var(--accent-citelny, var(--accent))", flex: "0 0 auto" }}>{tr("Otevřít ↗")}</span>
           </button>
         ))}
         {!hleda && novinky.slice(0, 3).map((p) => (
           <div key={p.id} style={{ display: "flex", alignItems: "stretch", gap: 4 }}>
             <button type="button" style={{ ...tlacitko, flex: 1, background: "var(--accent-soft)", borderColor: "var(--accent)" }} onClick={() => { onClose(); onSpustitPruvodce(p.id); }}>
               <span>
-                <span style={{ display: "block", fontSize: 11, color: "var(--accent)", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" }}>{tr("Novinka")}</span>
+                <span style={{ display: "block", fontSize: 11, color: "var(--accent-citelny, var(--accent))", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" }}>{tr("Novinka")}</span>
                 {p.nazev}
                 <span style={{ display: "block", fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>{p.popis}</span>
               </span>
-              <span style={{ color: "var(--accent)" }}>{tr("Projít ›")}</span>
+              <span style={{ color: "var(--accent-pismo, var(--accent))" }}>{tr("Projít ›")}</span>
             </button>
             {onZavritNovinky && (
               <button
@@ -411,12 +411,12 @@ export function NapovedaPanel({
         {zpravy.length > 0 && <div style={{ borderTop: border, marginTop: 4 }} />}
         {zpravy.map((z, i) => (
           <div key={i} style={{ display: "flex", justifyContent: z.role === "user" ? "flex-end" : "flex-start" }}>
-            <div style={{ maxWidth: "88%", padding: "8px 12px", borderRadius: 12, fontSize: 13, lineHeight: 1.45, whiteSpace: "pre-wrap", background: z.role === "user" ? "var(--accent)" : "var(--panel-2)", color: z.role === "user" ? "#fff" : "var(--text)" }}>
+            <div style={{ maxWidth: "88%", padding: "8px 12px", borderRadius: 12, fontSize: 13, lineHeight: 1.45, whiteSpace: "pre-wrap", background: z.role === "user" ? "var(--accent)" : "var(--panel-2)", color: z.role === "user" ? "var(--accent-fg)" : "var(--text)" }}>
               {z.content}
               {z.zdroje && z.zdroje.length > 0 && (
                 <div style={{ marginTop: 6, display: "grid", gap: 2, fontSize: 12 }}>
                   {z.zdroje.filter((x) => x.url.startsWith(`${NAPOVEDA_WEB}/napoveda/`)).map((x) => (
-                    <button key={x.cislo} type="button" onClick={() => void otevriVProhlizeci(x.url)} style={{ background: "none", border: "none", padding: 0, textAlign: "left", color: "var(--accent)", cursor: "pointer", font: "inherit" }}>
+                    <button key={x.cislo} type="button" onClick={() => void otevriVProhlizeci(x.url)} style={{ background: "none", border: "none", padding: 0, textAlign: "left", color: "var(--accent-pismo, var(--accent))", cursor: "pointer", font: "inherit" }}>
                       [{x.cislo}] {x.nazev} ↗
                     </button>
                   ))}
@@ -425,7 +425,7 @@ export function NapovedaPanel({
               {z.akce && z.akce.length > 0 && (
                 <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {z.akce.map((a, j) => (
-                    <button key={j} type="button" onClick={() => provedAkce([a])} style={{ padding: "4px 10px", borderRadius: 999, border: "1px solid var(--accent)", background: "transparent", color: "var(--accent)", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                    <button key={j} type="button" onClick={() => provedAkce([a])} style={{ padding: "4px 10px", borderRadius: 999, border: "1px solid var(--accent)", background: "transparent", color: "var(--accent-pismo, var(--accent))", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
                       {a.typ === "spustit_pruvodce" ? tr("Spustit průvodce znovu") : a.typ === "otevrit_nastaveni" ? tr("Otevřít nastavení") : tr("Otevřít stránku")}
                     </button>
                   ))}

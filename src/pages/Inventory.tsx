@@ -1192,7 +1192,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
   const arrowBtn = (disabled: boolean): React.CSSProperties => ({
     background: "none",
     border: "none",
-    color: disabled ? "var(--muted)" : "var(--accent)",
+    color: disabled ? "var(--muted)" : "var(--accent-pismo, var(--accent))",
     cursor: disabled ? "not-allowed" : "pointer",
     fontSize: 16,
     fontWeight: 900,
@@ -2157,19 +2157,19 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
             {/* Summary */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 100px), 1fr))", gap: 12, marginBottom: 20 }}>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: 24, fontWeight: 950, color: "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.products.length}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Produktů")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.duplicates.length > 0 ? "rgba(239, 68, 68, 0.9)" : "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.duplicates.length > 0 ? "var(--danger-text)" : "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.duplicates.length}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Duplicit")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.needsReview.length > 0 ? "rgba(255, 193, 7, 0.9)" : "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: 24, fontWeight: 950, color: importPreview.needsReview.length > 0 ? "var(--warning-text)" : "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.needsReview.length}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>{tr("Vyžaduje kontrolu")}</div>
@@ -2192,8 +2192,8 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
                   }}>
                     <div style={{ fontWeight: 700, fontSize: 14, color: "var(--text)", marginBottom: 8 }}>
                       <BoxIcon size={14} /> {product.name}
-                      {isDuplicate && <span style={{ marginLeft: 8, fontSize: 11, color: "rgba(239, 68, 68, 0.9)" }}><WarningIcon size={12} /> {tr("Duplicitní")}</span>}
-                      {needsReview && <span style={{ marginLeft: 8, fontSize: 11, color: "rgba(255, 193, 7, 0.9)" }}><WarningIcon size={12} /> {tr("Vyžaduje kontrolu")}</span>}
+                      {isDuplicate && <span style={{ marginLeft: 8, fontSize: 11, color: "var(--danger-text)" }}><WarningIcon size={12} /> {tr("Duplicitní")}</span>}
+                      {needsReview && <span style={{ marginLeft: 8, fontSize: 11, color: "var(--warning-text)" }}><WarningIcon size={12} /> {tr("Vyžaduje kontrolu")}</span>}
                     </div>
                     <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>
                       <div>{tr("SKU: {sku}", { sku: product.sku || "—" })}</div>
@@ -2228,7 +2228,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
                         </div>
                       </div>
                     ) : (
-                      <div style={{ fontSize: 11, color: "rgba(255, 140, 0, 0.9)", marginTop: 8, padding: "8px", background: "rgba(255, 140, 0, 0.1)", borderRadius: 4 }}>
+                      <div style={{ fontSize: 11, color: "var(--warning-text)", marginTop: 8, padding: "8px", background: "rgba(255, 140, 0, 0.1)", borderRadius: 4 }}>
                         <WarningIcon size={13} /> {tr("Nenalezen žádný odpovídající model - produkt bude importován bez přiřazení k modelu")}
                       </div>
                     )}
@@ -2239,7 +2239,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
 
             {importPreview.needsReview.length > 0 && (
               <div style={{ marginBottom: 16, padding: 12, background: "rgba(255, 193, 7, 0.1)", borderRadius: 8, border: "1px solid rgba(255, 193, 7, 0.3)" }}>
-                <div style={{ fontWeight: 700, color: "rgba(255, 193, 7, 0.9)", marginBottom: 8 }}>
+                <div style={{ fontWeight: 700, color: "var(--warning-text)", marginBottom: 8 }}>
                   <WarningIcon size={13} /> {tr("Produkty vyžadující kontrolu ({pocet}):", { pocet: importPreview.needsReview.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -2268,7 +2268,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
 
             {importPreview.duplicates.length > 0 && (
               <div style={{ marginBottom: 16, padding: 12, background: "rgba(239, 68, 68, 0.1)", borderRadius: 8, border: "1px solid rgba(239, 68, 68, 0.3)" }}>
-                <div style={{ fontWeight: 700, color: "rgba(239, 68, 68, 0.9)", marginBottom: 8 }}>
+                <div style={{ fontWeight: 700, color: "var(--danger-text)", marginBottom: 8 }}>
                   <WarningIcon size={13} /> {tr("Nalezené duplicity ({pocet}):", { pocet: importPreview.duplicates.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -3003,7 +3003,7 @@ export default function Inventory({ activeServiceId }: InventoryProps) {
                         borderRadius: 10,
                       border,
                       background: selectedProductCategoryId === c.id ? "var(--accent-soft)" : "var(--panel)",
-                      color: selectedProductCategoryId === c.id ? "var(--accent)" : "var(--text)",
+                      color: selectedProductCategoryId === c.id ? "var(--accent-citelny, var(--accent))" : "var(--text)",
                         fontWeight: 600,
                         fontSize: 13,
                       }}

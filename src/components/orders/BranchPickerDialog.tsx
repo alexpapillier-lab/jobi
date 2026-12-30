@@ -37,7 +37,7 @@ export function BranchPickerDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ color: "var(--accent)", display: "inline-flex" }}><PinIcon size={16} /></span>
+          <span style={{ color: "var(--accent-pismo, var(--accent))", display: "inline-flex" }}><PinIcon size={16} /></span>
           <div style={{ fontWeight: 800, flex: 1 }}>{title}</div>
           <Button variant="soft" size="sm" onClick={onClose} aria-label={tr("Zavřít")}>×</Button>
         </div>

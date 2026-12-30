@@ -11,7 +11,7 @@
 
 .kl .osa-hl { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--text); background: var(--panel-2); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; z-index: 2; }
 .kl .osa-hl span { font-weight: 500; font-size: 12px; color: var(--muted); }
-.kl .osa-hl--dnes { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); background: var(--accent-soft); }
+.kl .osa-hl--dnes { color: var(--accent-citelny, var(--accent)); box-shadow: inset 0 -2px 0 var(--accent); background: var(--accent-soft); }
 .kl .osa-hl--po { color: var(--danger-text, var(--danger)); background: color-mix(in srgb, var(--danger, #b42318) 10%, var(--panel)); }
 
 .kl .osa-sl { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; border-right: 1px solid var(--border); }
@@ -43,7 +43,7 @@
 .kl .osa-karta--po { border-color: color-mix(in srgb, var(--danger, #b42318) 45%, var(--border)); border-left-color: var(--danger, #b42318); background: color-mix(in srgb, var(--danger, #b42318) 5%, var(--panel)); }
 .kl .osa-karta--po .osa-karta__cas { color: var(--danger-text, var(--danger)); }
 .kl .osa-karta--rez { border-style: dashed; border-left-style: solid; background: color-mix(in srgb, var(--osa-barva) 6%, var(--panel)); }
-.kl .osa-karta--hotovo { opacity: 0.6; }
+.kl .osa-karta--hotovo { opacity: 0.85; }
 .kl .osa-karta--mala { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-left-width: 3px; font-size: 12.5px; }
 .kl .osa-karta--mala .osa-karta__nazev { font-size: 12.5px; font-weight: 500; }
 
@@ -61,14 +61,14 @@
 /* Měsíc */
 .kl .osa--mesic { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .kl .osa-bunka { display: flex; flex-direction: column; gap: 4px; min-height: 118px; padding: 6px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
-.kl .osa-bunka--mimo { opacity: 0.45; }
+.kl .osa-bunka--mimo { opacity: 0.75; }
 .kl .osa-bunka__den { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0 2px; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; box-shadow: none; transform: none; }
-.kl .osa-bunka__den:hover { background: none; box-shadow: none; transform: none; color: var(--accent); }
+.kl .osa-bunka__den:hover { background: none; box-shadow: none; transform: none; color: var(--accent-pismo, var(--accent)); }
 .kl .osa-bunka__den b { font-size: 13px; font-weight: 600; min-width: 24px; line-height: 22px; text-align: center; border-radius: 999px; }
 .kl .osa-bunka__den span { font-size: 11px; color: var(--muted); }
 .kl .osa-bunka--dnes .osa-bunka__den b { background: var(--accent); color: var(--accent-fg); padding: 0 6px; }
 .kl .osa-dalsi { align-self: flex-start; border: 0; background: none; padding: 0 4px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; box-shadow: none; transform: none; }
-.kl .osa-dalsi:hover { color: var(--accent); background: none; box-shadow: none; transform: none; }
+.kl .osa-dalsi:hover { color: var(--accent-pismo, var(--accent)); background: none; box-shadow: none; transform: none; }
 
 /* Telefon */
 .kl .osa--telefon { border: 0; background: none; overflow: visible; display: grid; gap: 14px; }
@@ -76,9 +76,9 @@
 .kl .osa-pas__den { display: grid; justify-items: center; gap: 0; padding: 6px 0 4px; min-height: 60px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text); font: inherit; font-size: 12px; box-shadow: none; transform: none; }
 .kl .osa-pas__den b { font-size: 16px; font-weight: 600; }
 .kl .osa-pas__den--zavreno { color: var(--muted); background: var(--panel-2); }
-.kl .osa-pas__den--dnes b { color: var(--accent); }
+.kl .osa-pas__den--dnes b { color: var(--accent-citelny, var(--accent)); }
 .kl .osa-pas__den[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.kl .osa-pas__tecky { height: 10px; line-height: 10px; font-size: 14px; color: var(--accent); letter-spacing: 1px; }
+.kl .osa-pas__tecky { height: 10px; line-height: 10px; font-size: 14px; color: var(--accent-citelny, var(--accent)); letter-spacing: 1px; }
 .kl .osa-nadpis { display: flex; justify-content: space-between; margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .kl .osa-nadpis--po { color: var(--danger-text, var(--danger)); }
 .kl .osa--telefon .osa-seznam { padding: 8px 0 0; }

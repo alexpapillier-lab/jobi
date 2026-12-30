@@ -205,7 +205,7 @@ export function DetailHlavicka({
               než se dotáhne zbytek sloupců. */}
           {detailedClaim ? detailedClaim.code : (otevrenaZeSeznamu?.code ?? "—")}
           <CopyButton value={detailedClaim ? detailedClaim.code : otevrenaZeSeznamu?.code} label={detailedClaim ? tr("číslo reklamace") : tr("číslo zakázky")} size={14} />
-          {detailedClaim && <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, background: "linear-gradient(180deg, rgba(20,184,166,0.4) 0%, rgba(15,118,110,0.3) 100%)", color: "#134e4a", fontWeight: 800, border: "1px solid rgba(13,148,136,0.5)", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>{tr("Reklamace")}</span>}
+          {detailedClaim && <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 8, background: "linear-gradient(180deg, rgba(20,184,166,0.4) 0%, rgba(15,118,110,0.3) 100%)", color: "var(--reklamace-text-silny)", fontWeight: 800, border: "1px solid rgba(13,148,136,0.5)", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>{tr("Reklamace")}</span>}
           {ukazka && (
             <span
               title={tr("Ukázková zakázka na vyzkoušení. Nic se z ní neodešle (SMS, e-mail), nezapočítá do statistik ani nevyfakturuje. Smažete ji v Prvních krocích.")}
@@ -233,7 +233,7 @@ export function DetailHlavicka({
             return (
               <span data-tour="detail-stav" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <StatusPicker value={detailStatus} statuses={statuses as any} getByKey={getByKey as any} onChange={(next) => setTicketStatus(detailedTicket.id, next)} size="sm" actionsByStatus={statusActionsMap} />
-                {isFinal(detailStatus) && <span title={tr("Dokončená zakázka")} style={{ display: "inline-flex", color: "var(--accent)" }}><CheckIcon size={14} /></span>}
+                {isFinal(detailStatus) && <span title={tr("Dokončená zakázka")} style={{ display: "inline-flex", color: "var(--accent-pismo, var(--accent))" }}><CheckIcon size={14} /></span>}
                 {nastaveniDniVeStavu && <TicketDniVeStavu dni={dniVeStavu({ status: detailStatus, statusChangedAt: detailedTicket.statusChangedAt }, nastaveniDniVeStavu)} />}
               </span>
             );

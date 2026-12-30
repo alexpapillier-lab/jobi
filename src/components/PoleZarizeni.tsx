@@ -64,7 +64,7 @@ export function VyberTypuZarizeni({ typy, hodnota, onZmena }: {
               borderRadius: 999,
               border: `1px solid ${on ? "var(--accent)" : "var(--border)"}`,
               background: on ? "var(--accent-soft)" : "var(--panel)",
-              color: on ? "var(--accent)" : "var(--text)",
+              color: on ? "var(--accent-citelny, var(--accent))" : "var(--text)",
               fontSize: 12,
               fontWeight: 600,
               cursor: "pointer",
@@ -185,7 +185,7 @@ export function FormularPoliZarizeni({ typ, hodnoty, onZmena, ukazChyby = false,
                 {tr("Zákazník neví")}
               </label>
             )}
-            {chyba && <div role="alert" style={{ marginTop: 4, fontSize: 12, color: "#dc2626" }}>{trD(chyba)}</div>}
+            {chyba && <div role="alert" style={{ marginTop: 4, fontSize: 12, color: "var(--danger-text)" }}>{trD(chyba)}</div>}
           </div>
         );
       })}

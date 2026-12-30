@@ -159,7 +159,7 @@ function Klice({ activeServiceId, maCenik, maSklad, maFakturyApi, tokeny, onToke
               style={{
                 display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
                 padding: "8px 12px", borderRadius: 10, border: "1px solid var(--border)",
-                background: "var(--panel)", opacity: t.revoked_at ? 0.55 : 1,
+                background: "var(--panel)", opacity: t.revoked_at ? 0.85 : 1,
               }}
             >
               <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{t.name}</span>

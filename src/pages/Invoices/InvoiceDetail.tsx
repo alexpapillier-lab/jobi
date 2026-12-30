@@ -244,7 +244,7 @@ export function InvoiceDetail({
                 target="_blank"
                 rel="noopener"
                 title={inv.exported_at ? `Odesláno ${formatDate(inv.exported_at)}` : undefined}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, background: "var(--accent-soft)", color: "var(--accent)", fontSize: "var(--text-sm)", fontWeight: 600, textDecoration: "none", pointerEvents: inv.external_url ? "auto" : "none" }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, background: "var(--accent-soft)", color: "var(--accent-citelny, var(--accent))", fontSize: "var(--text-sm)", fontWeight: 600, textDecoration: "none", pointerEvents: inv.external_url ? "auto" : "none" }}
               >
                 <CheckIcon size={14} />
                 {PROVIDER_LABELS[inv.external_provider as IntegrationProvider] ?? inv.external_provider}

@@ -144,7 +144,7 @@ export function ErrorLogsPanel() {
       </div>
 
       {error && (
-        <div style={{ padding: 12, borderRadius: 10, background: "rgba(239,68,68,0.12)", color: "#ef4444", fontSize: 13, marginBottom: 14 }}>
+        <div style={{ padding: 12, borderRadius: 10, background: "rgba(239,68,68,0.12)", color: "var(--danger-text)", fontSize: 13, marginBottom: 14 }}>
           {error}
         </div>
       )}
@@ -154,7 +154,7 @@ export function ErrorLogsPanel() {
           {topCodes.map(([code, n]) => (
             <span key={code} style={{
               fontSize: 12, padding: "5px 10px", borderRadius: 999,
-              background: "var(--accent-soft)", color: "var(--accent)", fontWeight: 600,
+              background: "var(--accent-soft)", color: "var(--accent-citelny, var(--accent))", fontWeight: 600,
             }}>
               {code} · {n}×
             </span>

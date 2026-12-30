@@ -173,13 +173,13 @@ export function ProvizeSdilene({ activeServiceId, onOpenTicket, aktivni = true }
                   <tr key={p.id}>
                     <td style={{ ...td, fontWeight: 700 }}>
                       {onOpenTicket && p.ticket_id ? (
-                        <button type="button" onClick={() => onOpenTicket(p.ticket_id!)} style={{ background: "transparent", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>
+                        <button type="button" onClick={() => onOpenTicket(p.ticket_id!)} style={{ background: "transparent", border: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>
                           {p.kod}
                         </button>
                       ) : (
                         p.kod
                       )}
-                      {p.poradi > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: "var(--accent)" }}>doplatek</span>}
+                      {p.poradi > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: "var(--accent-pismo, var(--accent))" }}>doplatek</span>}
                     </td>
                     <td style={{ ...td, color: "var(--muted)", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }} title={p.zarizeni ?? undefined}>{p.zarizeni ?? "—"}</td>
                     <td style={{ ...td, color: "var(--muted)", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }}>{p.zakaznik ?? "—"}</td>

@@ -57,7 +57,7 @@ function Prepinac({ zapnuto, onClick, children, title }: { zapnuto: boolean; onC
         padding: "3px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
         border: `1px solid ${zapnuto ? "var(--accent)" : "var(--border)"}`,
         background: zapnuto ? "var(--accent-soft)" : "var(--panel)",
-        color: zapnuto ? "var(--accent)" : "var(--muted)",
+        color: zapnuto ? "var(--accent-citelny, var(--accent))" : "var(--muted)",
       }}
     >
       {children}
@@ -294,7 +294,7 @@ export function PravidlaFiremSettings({ activeServiceId, firmy, nazevHlavni }: {
             const o = odhadPravidla(p.id);
             const zakryva = bezPodminek(p) && p.aktivni && i < pravidla.length - 1;
             return (
-              <div key={p.id} data-testid="pravidlo-firmy" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", opacity: p.aktivni ? 1 : 0.6 }}>
+              <div key={p.id} data-testid="pravidlo-firmy" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel-2)", opacity: p.aktivni ? 1 : 0.85 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{ fontWeight: 700, color: "var(--muted)", minWidth: 22 }}>{i + 1}.</span>
                   <TextInput value={p.nazev} onChange={(e) => uprav(p.id, { nazev: e.target.value })} placeholder={tr("Název (nepovinné), např. Apple a B2B")} aria-label={tr("Název pravidla")} style={{ ...pole, flex: "1 1 200px" }} maxLength={120} />

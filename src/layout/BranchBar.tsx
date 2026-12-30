@@ -47,7 +47,7 @@ export function BranchBar({ narrow = false }: { narrow?: boolean }) {
     >
       {/* Na telefonu aktivní pobočku ukazuje zvýrazněné tlačítko – popisek by zabral druhý řádek. */}
       {!narrow && (
-      <div className="app-pobocky__popis" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0, color: activeBranch ? "var(--accent)" : "var(--muted)" }}>
+      <div className="app-pobocky__popis" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0, color: activeBranch ? "var(--accent-pismo, var(--accent))" : "var(--muted)" }}>
         <span aria-hidden style={{ display: "flex", flexShrink: 0 }}>
           <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" />

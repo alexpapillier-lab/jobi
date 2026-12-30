@@ -64,7 +64,7 @@ html[data-ui="kalibr"] .app-lista__polozka:hover .app-lista__ikona {
   color: var(--text) !important;
 }
 html[data-ui="kalibr"] .app-lista__polozka[aria-current="page"] .app-lista__ikona {
-  color: var(--accent) !important;
+  color: var(--accent-pismo, var(--accent)) !important;
 }
 
 html[data-ui="kalibr"] .app-lista__popis {

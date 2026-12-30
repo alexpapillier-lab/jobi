@@ -180,7 +180,7 @@ export function TicketKanban({ tickets, statuses, normalizeStatus, onClickDetail
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
-                  color: status.bg,
+                  color: `color-mix(in srgb, ${status.bg} 50%, var(--text))`,
                   padding: "2px 6px",
                   borderRadius: 6,
                   background: `${status.bg}15`,
@@ -193,7 +193,7 @@ export function TicketKanban({ tickets, statuses, normalizeStatus, onClickDetail
             {/* Cards */}
             <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minHeight: 40 }}>
               {colTickets.length === 0 && (
-                <div style={{ padding: "20px 12px", textAlign: "center", fontSize: 11, color: "var(--muted)", opacity: 0.5 }}>
+                <div style={{ padding: "20px 12px", textAlign: "center", fontSize: 11, color: "var(--muted)" }}>
                   {tr("Přetáhněte sem zakázku")}
                 </div>
               )}

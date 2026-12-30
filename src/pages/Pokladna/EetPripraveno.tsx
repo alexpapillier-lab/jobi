@@ -34,7 +34,7 @@ export function EetPripraveno({ serviceId, nastaveni }: { serviceId: string | nu
     <div role="status" data-testid="eet-pripraveno" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 14px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel-2)", fontSize: 13, color: "var(--muted)" }}>
       <span style={{ minWidth: 0 }}>
         <strong style={{ color: "var(--text)" }}>EET:</strong>{" "}
-        {bezCertifikatu ? <strong data-testid="eet-chybi-certifikat" style={{ color: "var(--danger, #dc2626)" }}>{TEXT_OSTRA_BEZ_CERTIFIKATU} </strong> : null}{text ? `${text} ` : ""}{ceka ? `${TEXT_ODESILANI_NEPOVOLENO} ` : ""}Platby zapisujte jako obvykle.
+        {bezCertifikatu ? <strong data-testid="eet-chybi-certifikat" style={{ color: "var(--danger-text, #dc2626)" }}>{TEXT_OSTRA_BEZ_CERTIFIKATU} </strong> : null}{text ? `${text} ` : ""}{ceka ? `${TEXT_ODESILANI_NEPOVOLENO} ` : ""}Platby zapisujte jako obvykle.
       </span>
     </div>
   );

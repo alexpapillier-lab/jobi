@@ -74,7 +74,7 @@ export function TicketCardGrid({ ticket: t, meta, onClick, statusPicker, printBu
       <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8, flex: 1, minWidth: 0 }}>
         {/* Device + customer */}
         <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: 6, background: "var(--accent-soft)", color: "var(--accent)", flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: 6, background: "var(--accent-soft)", color: "var(--accent-citelny, var(--accent))", flexShrink: 0 }}>
             <DeviceIcon size={12} color="currentColor" />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>

@@ -496,7 +496,7 @@ function RadekZakazky({ k, zaskrtnuto, onPrepnout }: { k: Kandidat; zaskrtnuto: 
   const z = k.zakazka;
   const zamceno = !onPrepnout;
   return (
-    <tr style={{ borderBottom: "1px solid var(--border)", opacity: zamceno ? 0.6 : 1, cursor: zamceno ? "default" : "pointer" }} onClick={onPrepnout}>
+    <tr style={{ borderBottom: "1px solid var(--border)", opacity: zamceno ? 0.85 : 1, cursor: zamceno ? "default" : "pointer" }} onClick={onPrepnout}>
       <td style={td}>
         <input
           type="checkbox"

@@ -148,7 +148,7 @@ export function PruvodceIphonem({ serviceId, branchId, stav, obnov, onParuje }: 
       ) : (
         <div role="status" style={text}>{tr("QR kód pro číslo {cislo} už neplatí. Vytvořte nový, ostatní zůstává.", { cislo: telefonCitelne(cislo) })}</div>
       )}
-      {chyba && <div role="alert" style={{ ...text, color: "var(--danger)" }}>{chyba}</div>}
+      {chyba && <div role="alert" style={{ ...text, color: "var(--danger-text)" }}>{chyba}</div>}
       <div style={tlacitka}>
         {!kod && <Button variant="primary" disabled={pracuji} onClick={() => void vytvorKod()}>{tr("Vytvořit nový QR kód")}</Button>}
         <Button variant="ghost" onClick={() => { ulozKod(serviceId, branchId, null); setKod(null); jdi(3); }}>{tr("Změnit číslo")}</Button>
@@ -178,7 +178,7 @@ function Prubeh({ z }: { z: Zkouska }) {
         const chyba = f === "chyba" && i === 0;
         const ted = i === hotovo && !chyba;
         return (
-          <li key={i} style={{ display: "flex", gap: 8, color: chyba ? "var(--danger)" : i < hotovo || ted ? "var(--text)" : "var(--muted)", fontWeight: ted || chyba ? 700 : 400 }}>
+          <li key={i} style={{ display: "flex", gap: 8, color: chyba ? "var(--danger-text)" : i < hotovo || ted ? "var(--text)" : "var(--muted)", fontWeight: ted || chyba ? 700 : 400 }}>
             <span aria-hidden style={{ width: 18, textAlign: "center", color: i < hotovo ? "var(--success)" : undefined }}>{chyba ? "✕" : i < hotovo ? "✓" : ted ? "●" : "○"}</span>
             {r}
           </li>
@@ -238,7 +238,7 @@ export function ZkusebniSms({ serviceId, branchId, stav, onParuje }: { serviceId
     return (
       <div data-testid="sms-iphone-hotovo" style={{ display: "grid", gap: "var(--space-2)" }}>
         <div role="status" style={text}>
-          <strong style={{ color: "var(--success)" }}>✓ {tr("Vyzkoušeno: telefon SMS posílá i přijímá.")}</strong>{" "}
+          <strong style={{ color: "var(--success-text)" }}>✓ {tr("Vyzkoušeno: telefon SMS posílá i přijímá.")}</strong>{" "}
           {tr("Naposledy {kdy}. Zkušební zprávu i odpověď najdete v SMS chatech.", { kdy: datumCasText(new Date(zkouska.kdy), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) })}
         </div>
         <div><Button variant="ghost" onClick={() => setZnovu(true)}>{tr("Poslat další zkušební SMS")}</Button></div>
@@ -275,7 +275,7 @@ export function ZkusebniSms({ serviceId, branchId, stav, onParuje }: { serviceId
           <input type="checkbox" checked={souhlas} onChange={(e) => setSouhlas(e.target.checked)} style={{ marginTop: 4 }} />
           {tr("Je to můj mobil a souhlasím, aby na něj servis posílal SMS.")}
         </label>
-        {!pripraven && <div role="status" style={{ ...text, color: "var(--danger)" }}>{tr("Nejdřív musí být telefon připravený, viz jeho stav výše.")}</div>}
+        {!pripraven && <div role="status" style={{ ...text, color: "var(--danger-text)" }}>{tr("Nejdřív musí být telefon připravený, viz jeho stav výše.")}</div>}
         <div style={tlacitka}>
           <Button type="submit" variant="primary" disabled={pracuji || !souhlas || !pripraven || mobil.replace(/\D/g, "").length < 9}>{tr("Poslat zkušební SMS")}</Button>
           {zkouska && <Button variant="ghost" onClick={() => { setZnovu(false); setChyba(null); }}>{tr("Zpět")}</Button>}

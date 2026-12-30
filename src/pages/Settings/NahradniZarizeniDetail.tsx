@@ -121,7 +121,7 @@ export function NahradniZarizeniDetail({
         onClose();
         otevriZakazku(z.ticketId);
       }}
-      style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", font: "inherit", textDecoration: "underline" }}
+      style={{ background: "none", border: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", font: "inherit", textDecoration: "underline" }}
     >
       {z.code ?? tr("zakázka")}
     </button>
@@ -156,7 +156,7 @@ export function NahradniZarizeniDetail({
           <div style={nadpis}>{tr("Aktuální stav")}</div>
           <div data-testid="nahradni-stav">
             {chyba ? (
-              <span style={{ color: "var(--danger, #dc2626)" }}>{chyba}</span>
+              <span style={{ color: "var(--danger-text, #dc2626)" }}>{chyba}</span>
             ) : zapujcky === null ? (
               <span style={{ color: "var(--muted)" }}>{tr("Načítám…")}</span>
             ) : aktualni ? (
@@ -226,7 +226,7 @@ export function NahradniZarizeniDetail({
                       <td style={bunka}>{z.zakaznik ?? "—"}</td>
                       <td style={bunka}>{datum(z.zapujcka.pujceno)}</td>
                       <td style={bunka}>{kdo(z.zapujcka.pujcil, z.zapujcka.pujcilJmeno)}</td>
-                      <td style={bunka}>{z.zapujcka.vraceno ? datum(z.zapujcka.vraceno) : <span style={{ color: "var(--accent)", fontWeight: 700 }}>{tr("u zákazníka")}</span>}</td>
+                      <td style={bunka}>{z.zapujcka.vraceno ? datum(z.zapujcka.vraceno) : <span style={{ color: "var(--accent-pismo, var(--accent))", fontWeight: 700 }}>{tr("u zákazníka")}</span>}</td>
                       <td style={bunka}>{z.zapujcka.vraceno ? kdo(z.zapujcka.prevzal, z.zapujcka.prevzalJmeno) : "—"}</td>
                       <td style={bunka}>{z.zapujcka.kauce ? formatCurrency(z.zapujcka.kauce) : "—"}</td>
                     </tr>

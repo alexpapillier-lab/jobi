@@ -551,7 +551,7 @@ function EmptyState({ onNew }: { onNew?: () => void }) {
   return (
     <div style={{ display: "flex", justifyContent: "center", paddingTop: "var(--space-8)" }}>
       <Card style={{ maxWidth: 440, width: "100%", textAlign: "center", padding: "var(--space-8) var(--space-6)" }}>
-        <div style={{ display: "inline-flex", padding: "var(--space-3)", borderRadius: "var(--radius-pill)", background: "var(--accent-soft)", color: "var(--accent)", marginBottom: "var(--space-3)" }}>
+        <div style={{ display: "inline-flex", padding: "var(--space-3)", borderRadius: "var(--radius-pill)", background: "var(--accent-soft)", color: "var(--accent-citelny, var(--accent))", marginBottom: "var(--space-3)" }}>
           <DocumentIcon size={28} />
         </div>
         <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)", marginBottom: "var(--space-2)" }}>Zatím žádné faktury</div>

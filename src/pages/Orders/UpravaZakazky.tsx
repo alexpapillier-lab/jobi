@@ -205,7 +205,7 @@ export function UpravaZakazky({
                         borderRadius: 6,
                         border: "none",
                         background: "var(--accent)",
-                        color: "white",
+                        color: "var(--accent-fg)",
                         fontWeight: 600,
                         fontSize: 12,
                         cursor: "pointer",

@@ -340,7 +340,7 @@ export default function SmsChatsPage({ activeServiceId, viditelna = true, onOpen
                   <span className="sms-kolecko" style={{ background: "var(--accent)" }}>{inicialy(synthetic.displayName)}</span>
                   <span className="sms-radek__tx">
                     <span className="sms-radek__nahore"><span className="sms-radek__jmeno">{synthetic.displayName || telefonKratce(synthetic.phone)}</span></span>
-                    <span className="sms-radek__text"><span className="sms-radek__nahled" style={{ color: "var(--accent)" }}>{tr("Nový chat – napište první zprávu")}</span></span>
+                    <span className="sms-radek__text"><span className="sms-radek__nahled" style={{ color: "var(--accent-pismo, var(--accent))" }}>{tr("Nový chat – napište první zprávu")}</span></span>
                   </span>
                 </button>
               )}

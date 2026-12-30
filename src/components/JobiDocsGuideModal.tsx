@@ -114,7 +114,7 @@ export function JobiDocsGuideModal({ open, onClose }: JobiDocsGuideModalProps) {
               borderRadius: 10,
               border: "none",
               background: "var(--accent)",
-              color: "white",
+              color: "var(--accent-fg)",
               fontSize: 14,
               fontWeight: 700,
               cursor: "pointer",

@@ -137,7 +137,7 @@ export function PerformedRepairItem({
               onClick={() => onUpdateFields(repair.id, { nabidnuto: !repair.nabidnuto })}
               title={repair.nabidnuto ? tr("Oprava nabídnutá zákazníkovi navíc – počítá se do odměn. Kliknutím zrušíte.") : tr("Zatím se do odměn nepočítá. Kliknutím označíte jako nabídnutou zákazníkovi navíc – odměna se připíše podle nastavení odměn (výchozí po vydání zakázky).")}
               aria-pressed={!!repair.nabidnuto}
-              style={{ marginTop: 4, display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 8px", borderRadius: 999, border: `1px solid ${repair.nabidnuto ? "var(--accent)" : "var(--border)"}`, background: repair.nabidnuto ? "var(--accent-soft)" : "transparent", color: repair.nabidnuto ? "var(--accent)" : "var(--muted)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
+              style={{ marginTop: 4, display: "inline-flex", alignItems: "center", gap: 5, padding: "2px 8px", borderRadius: 999, border: `1px solid ${repair.nabidnuto ? "var(--accent)" : "var(--border)"}`, background: repair.nabidnuto ? "var(--accent-soft)" : "transparent", color: repair.nabidnuto ? "var(--accent-citelny, var(--accent))" : "var(--muted)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
             >
               {repair.nabidnuto ? tr("✓ Nabídnuto navíc") : tr("Nabídnuto navíc?")}
             </button>
@@ -341,7 +341,7 @@ export function PerformedRepairItem({
                         style={{
                           background: "none",
                           border: "none",
-                          color: "var(--accent)",
+                          color: "var(--accent-pismo, var(--accent))",
                           cursor: "pointer",
                           fontSize: 14,
                           padding: 0,
@@ -398,7 +398,7 @@ export function PerformedRepairItem({
                     borderRadius: 6,
                     border: "1px solid var(--accent)",
                     background: "var(--accent-soft)",
-                    color: "var(--accent)",
+                    color: "var(--accent-citelny, var(--accent))",
                     fontWeight: 700,
                     cursor: "pointer",
                     fontSize: 12,
@@ -421,7 +421,7 @@ export function PerformedRepairItem({
                   borderRadius: 6,
                   border: "none",
                   background: "var(--accent)",
-                  color: "white",
+                  color: "var(--accent-fg)",
                   fontWeight: 700,
                   cursor: "pointer",
                   fontSize: 12,
@@ -551,7 +551,7 @@ function HodinovaPraceUprava({
               estimatedTime: Math.round(h * 60),
             })}
             disabled={!(h > 0 && sz > 0)}
-            style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+            style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
           >
             {tr("Uložit")}
           </button>

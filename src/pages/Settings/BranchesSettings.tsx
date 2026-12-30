@@ -212,7 +212,7 @@ export function BranchesSettings({ activeServiceId, abbreviation }: { activeServ
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 700, color: "var(--text)" }}>{b.name}</span>
-                    {b.isDefault && <Pill color="var(--accent)">{tr("Výchozí")}</Pill>}
+                    {b.isDefault && <Pill color="var(--accent-citelny, var(--accent))">{tr("Výchozí")}</Pill>}
                     {b.pozastavena && <Pill title={tr("Servis je nad limitem tarifu. Data zůstávají, nové zakázky do pobočky nejdou.")}>{tr("Pozastavená")}</Pill>}
                     {b.code && <Pill>{b.code}</Pill>}
                     {ukazatSvozPpl && b.pplSvoz && <Pill title={tr("Zásilky z této pobočky jedou v Zásilkách výchozím dopravcem PPL")}>{tr("svoz PPL")}</Pill>}

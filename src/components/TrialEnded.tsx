@@ -106,9 +106,9 @@ export function TrialEnded({
               ? <Tr t="<b>Žádost o tarif {tarif} s roční platbou je odeslaná.</b><br/>Fakturu s QR platbou pošleme na <b2>{email}</b2>. Jakmile ji vystavíme, jobi se samo odemkne – stačí stránku obnovit." b={(o) => <b>{o}</b>} br={<br />} b2={(o) => <b>{o}</b>} tarif={nazevTarifu(odeslano.tarif)} email={odeslano.email || tr("e-mail z údajů firmy")} />
               : <Tr t="<b>Žádost o tarif {tarif} je odeslaná.</b><br/>Fakturu s QR platbou pošleme na <b2>{email}</b2>. Jakmile ji vystavíme, jobi se samo odemkne – stačí stránku obnovit." b={(o) => <b>{o}</b>} br={<br />} b2={(o) => <b>{o}</b>} tarif={nazevTarifu(odeslano.tarif)} email={odeslano.email || tr("e-mail z údajů firmy")} />}
             <div style={{ marginTop: 8 }}>
-              <button type="button" onClick={() => setOdeslano(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>{tr("Změnit tarif nebo e-mail")}</button>
+              <button type="button" onClick={() => setOdeslano(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--accent-citelny, var(--accent))", fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>{tr("Změnit tarif nebo e-mail")}</button>
               {" · "}
-              <a href={`mailto:${PODPORA_EMAIL}?subject=${encodeURIComponent(tr("Jobi – předplatné"))}`} style={{ color: "var(--accent)", fontSize: 13 }}>{tr("Napsat nám")}</a>
+              <a href={`mailto:${PODPORA_EMAIL}?subject=${encodeURIComponent(tr("Jobi – předplatné"))}`} style={{ color: "var(--accent-pismo, var(--accent))", fontSize: 13 }}>{tr("Napsat nám")}</a>
             </div>
           </div>
         ) : (
@@ -125,7 +125,7 @@ export function TrialEnded({
                     onClick={() => setTarif(t.kod)}
                     style={{ display: "grid", gap: 2, padding: "10px 12px", borderRadius: 12, border: `1px solid ${zvoleny ? "var(--accent)" : "var(--border)"}`, background: zvoleny ? "var(--accent-soft)" : "var(--panel)", cursor: "pointer", textAlign: "left" }}
                   >
-                    <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, fontSize: 14, color: zvoleny ? "var(--accent)" : "var(--text)" }}>
+                    <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 800, fontSize: 14, color: zvoleny ? "var(--accent-citelny, var(--accent))" : "var(--text)" }}>
                       {t.nazev}
                       <span style={{ color: "var(--text)" }}>{cenaText(t.kod === "enterprise", rocne, formatCurrency(rocne ? cenaRocni(t.cena, sleva) : t.cena, "CZK"))}</span>
                     </span>

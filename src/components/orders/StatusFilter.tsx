@@ -62,7 +62,7 @@ export function StatusFilter({
         {key === null ? <span style={{ width: 10, flexShrink: 0 }} /> : tecka(bg)}
         <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
         <span style={{ color: "var(--muted)", fontWeight: 500, fontSize: 12 }}>{count}</span>
-        <span style={{ width: 14, display: "inline-flex", color: "var(--accent)" }}>{vybrano && <CheckIcon size={14} />}</span>
+        <span style={{ width: 14, display: "inline-flex", color: "var(--accent-citelny, var(--accent))" }}>{vybrano && <CheckIcon size={14} />}</span>
       </button>
     );
   };

@@ -218,7 +218,7 @@ export function PerformedRepairAdder({
               type="button"
               onClick={handleAdd}
               disabled={!(hodinyCislo > 0 && sazbaCislo > 0)}
-              style={{ padding: "10px 16px", borderRadius: 10, border: "none", background: "var(--accent)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: hodinyCislo > 0 && sazbaCislo > 0 ? "pointer" : "not-allowed", opacity: hodinyCislo > 0 && sazbaCislo > 0 ? 1 : 0.6 }}
+              style={{ padding: "10px 16px", borderRadius: 10, border: "none", background: "var(--accent)", color: "var(--accent-fg)", fontWeight: 700, fontSize: 13, cursor: hodinyCislo > 0 && sazbaCislo > 0 ? "pointer" : "not-allowed", opacity: hodinyCislo > 0 && sazbaCislo > 0 ? 1 : 0.6 }}
             >
               {tr("Přidat práci")}
             </button>
@@ -387,7 +387,7 @@ export function PerformedRepairAdder({
                               style={{
                                 background: "none",
                                 border: "none",
-                                color: "var(--accent)",
+                                color: "var(--accent-pismo, var(--accent))",
                                 cursor: "pointer",
                                 fontSize: 14,
                                 padding: 0,
@@ -427,7 +427,7 @@ export function PerformedRepairAdder({
               : "var(--panel-2)",
           color:
             (mode === "select" && selectedRepairId) || (mode === "manual" && manualRepairName.trim())
-              ? "white"
+              ? "var(--accent-fg)"
               : "var(--muted)",
           fontWeight: 700,
           fontSize: 13,
@@ -467,7 +467,7 @@ export function PerformedRepairAdder({
             borderRadius: 8,
             border: "1px solid var(--border)",
             background: "transparent",
-            color: manualRepairName.trim() ? "var(--accent)" : "var(--muted)",
+            color: manualRepairName.trim() ? "var(--accent-pismo, var(--accent))" : "var(--muted)",
             fontWeight: 600,
             fontSize: 12,
             cursor: manualRepairName.trim() ? "pointer" : "not-allowed",

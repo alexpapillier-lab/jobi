@@ -497,7 +497,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
               style={{
                 display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderRadius: 16, cursor: "pointer", fontFamily: "inherit",
                 border: `1px solid ${a.hlavni ? "var(--accent)" : "var(--border)"}`, background: a.hlavni ? "var(--accent)" : "var(--panel)",
-                color: a.hlavni ? "#fff" : "var(--text)", fontWeight: 800, fontSize: 15, textAlign: "left",
+                color: a.hlavni ? "var(--accent-fg)" : "var(--text)", fontWeight: 800, fontSize: 15, textAlign: "left",
               }}
             >
               <span aria-hidden style={{ width: 30, height: 30, borderRadius: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", background: a.hlavni ? "rgba(255,255,255,0.18)" : "var(--panel-2)", fontSize: 17 }}>{a.ikona}</span>

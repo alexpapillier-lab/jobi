@@ -267,7 +267,7 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
               const rightPx = Math.min(timelineWidth, ((bar.end.getTime() - rangeStartMs) / totalMs) * timelineWidth);
               const widthPx = Math.max(4, rightPx - leftPx);
               const { background: color, color: textColor } = item.isBooking
-                ? { background: "var(--info)", color: "#fff" }
+                ? { background: "var(--info-strong)", color: "#fff" }
                 : barvyPruhu(item.statusBg || "var(--accent)", item.statusFg);
               const nowInBarPx = nowPositionPx !== null ? nowPositionPx - leftPx : null;
               const barBg =
@@ -377,7 +377,8 @@ export function Timeline({ items, view, baseDate, now, isNarrow, hasStatusFilter
                         transition: "box-shadow 0.15s ease, transform 0.1s ease",
                       }}
                     >
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{barText}</span>
+                      {/* Pruh bez termínu se vpravo rozplývá; písmo má proto vlastní podklad v téže barvě. */}
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(barBg === color ? {} : { background: color, borderRadius: 4, padding: "0 6px 0 0" }) }}>{barText}</span>
                     </button>
                   </div>
                 </div>

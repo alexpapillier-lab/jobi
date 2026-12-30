@@ -186,7 +186,7 @@ export function ZapujckaKarta({
           </div>
           {zapujcka.poznamka && <div style={{ color: "var(--muted)" }}>{zapujcka.poznamka}</div>}
           <div style={{ marginTop: 4 }}>
-            <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: vraceno ? "var(--panel-2)" : "var(--accent-soft)", color: vraceno ? "var(--muted)" : "var(--accent)" }}>
+            <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: vraceno ? "var(--panel-2)" : "var(--accent-soft)", color: vraceno ? "var(--muted)" : "var(--accent-pismo, var(--accent))" }}>
               {vraceno ? tr("Vráceno") : tr("U zákazníka")}
             </span>
           </div>

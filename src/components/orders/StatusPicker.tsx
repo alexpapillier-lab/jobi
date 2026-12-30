@@ -219,7 +219,9 @@ export function StatusPicker({ value, statuses, getByKey, onChange, size = "md",
           padding: `${padY}px ${padX}px`,
           borderRadius: 12,
           border: "1px solid var(--border)",
-          background: "var(--panel)",
+          // Pod panelem je podklad stránky: v barevných motivech je panel průsvitný
+          // a barva řádku by prosvítala pod písmem.
+          background: "linear-gradient(var(--panel), var(--panel)), var(--bg)",
           color: "var(--text)",
           fontWeight: 900,
           fontSize,

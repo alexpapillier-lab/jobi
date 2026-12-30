@@ -56,7 +56,7 @@ export function OvereniKodem({ email }: { email: string | null }) {
 
   return (
     <div style={{ ...OBAL, zIndex: 99999 }}>
-      <div style={KARTA} data-overeni-kodem>
+      <div style={KARTA} data-overeni-kodem data-svetla-karta>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <div style={{ margin: "0 auto 16px", display: "flex", justifyContent: "center" }}>
             <ThemeLogo size={56} />
@@ -85,7 +85,7 @@ export function OvereniKodem({ email }: { email: string | null }) {
             style={pole}
           />
           {chyba && (
-            <div role="alert" style={{ padding: "12px 16px", borderRadius: 12, background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#dc2626", fontSize: 13, fontWeight: 500 }}>
+            <div role="alert" style={{ padding: "12px 16px", borderRadius: 12, background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", color: "#b91c1c", fontSize: 13, fontWeight: 500 }}>
               {chyba}
             </div>
           )}

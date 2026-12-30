@@ -331,7 +331,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
 
   return (
     <div style={{ ...OBAL, zIndex: 99999 }}>
-      <div style={KARTA}>
+      <div style={KARTA} data-svetla-karta>
         <div style={{ textAlign: "center", marginBottom: 32 }}>
           <div style={{ margin: "0 auto 20px", display: "flex", justifyContent: "center" }}>
             {/*
@@ -507,7 +507,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       borderRadius: 12,
                       background: "rgba(239, 68, 68, 0.1)",
                       border: "1px solid rgba(239, 68, 68, 0.3)",
-                      color: "#dc2626",
+                      color: "#b91c1c",
                       fontSize: 13,
                       fontWeight: 500,
                     }}
@@ -564,7 +564,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       borderRadius: 12,
                       background: "rgba(239, 68, 68, 0.1)",
                       border: "1px solid rgba(239, 68, 68, 0.3)",
-                      color: "#dc2626",
+                      color: "#b91c1c",
                       fontSize: 13,
                       fontWeight: 500,
                     }}
@@ -613,7 +613,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                       borderRadius: 12,
                       background: "rgba(239, 68, 68, 0.1)",
                       border: "1px solid rgba(239, 68, 68, 0.3)",
-                      color: "#dc2626",
+                      color: "#b91c1c",
                       fontSize: 13,
                       fontWeight: 500,
                     }}
@@ -699,7 +699,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 borderRadius: 12,
                 background: "rgba(239, 68, 68, 0.1)",
                 border: "1px solid rgba(239, 68, 68, 0.3)",
-                color: "#dc2626",
+                color: "#b91c1c",
                 fontSize: 13,
                 fontWeight: 500,
               }}
@@ -1142,7 +1142,7 @@ export function Login({ onLogin: _onLogin }: { onLogin: () => void }) {
                 borderRadius: 12,
                 background: "rgba(239, 68, 68, 0.1)",
                 border: "1px solid rgba(239, 68, 68, 0.3)",
-                color: "#dc2626",
+                color: "#b91c1c",
                 fontSize: 13,
                 display: "flex",
                 alignItems: "center",

@@ -53,7 +53,7 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
               </thead>
               <tbody>
                 {zobrazene.map((r) => (
-                  <tr key={`${r.ticketId}-${r.polozkaId}`} style={{ opacity: r.vyrazeno || !r.nabidnuto ? 0.5 : 1 }}>
+                  <tr key={`${r.ticketId}-${r.polozkaId}`} style={{ opacity: r.vyrazeno || !r.nabidnuto ? 0.85 : 1 }}>
                     <td style={{ ...td, fontWeight: 700 }}>
                       <button type="button" onClick={() => otevriZakazku(r.ticketId)} style={{ ...odkaz, fontSize: 13 }}>{r.kod ?? "—"}</button>
                       <div style={{ ...popisek, fontWeight: 500, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{[r.zakaznik, r.zarizeni].filter(Boolean).join(" · ")}</div>
@@ -113,7 +113,7 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
                   </thead>
                   <tbody>
                     {rucniVMesici.map((r) => (
-                      <tr key={r.id} style={{ opacity: r.stav === "schvaleno" ? 1 : 0.65 }}>
+                      <tr key={r.id} style={{ opacity: r.stav === "schvaleno" ? 1 : 0.85 }}>
                         <td style={{ ...td, fontWeight: 700 }}>{r.jmeno}</td>
                         <td style={{ ...td, color: "var(--muted)" }}>{r.pravidlo}</td>
                         <td style={{ ...td, fontWeight: 700, textDecoration: r.stav === "zamitnuto" ? "line-through" : undefined }}>
@@ -129,7 +129,7 @@ export function Rozpis({ data, filtr, ukazatNenabidnute = false, clenove, akce, 
                           {(r.zakaznik || r.zarizeni) && <div style={{ ...popisek, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis" }}>{[r.zakaznik, r.zarizeni].filter(Boolean).join(" · ")}</div>}
                         </td>
                         <td style={td}>
-                          <span style={{ fontWeight: 600, color: r.stav === "zamitnuto" ? "rgba(239,68,68,0.9)" : "var(--text)" }}>
+                          <span style={{ fontWeight: 600, color: r.stav === "zamitnuto" ? "var(--danger-text)" : "var(--text)" }}>
                             {r.stav === "schvaleno" && r.automaticky ? tr("schváleno automaticky") : trD(POPIS_STAVU_RUCNI[r.stav])}
                           </span>
                           {!r.automaticky && r.schvalilJmeno && <div style={popisek}>{r.schvalilJmeno}{r.schvalenoAt ? ` · ${datum(r.schvalenoAt)}` : ""}</div>}

@@ -81,7 +81,7 @@ export function PlatbaServisuOkno({ serviceId, skryt }: { serviceId: string | nu
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
         <div>
           <div style={{ fontWeight: 900, fontSize: 16, color: "var(--text)" }}>{tr("Platba za jobi – {obdobi}", { obdobi: nazevObdobi(platba.obdobi) })}</div>
-          <div style={{ fontSize: 12, color: platba.dniPoSplatnosti > 3 ? "var(--danger, #c0392b)" : "var(--muted)", marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: platba.dniPoSplatnosti > 3 ? "var(--danger-text, #c0392b)" : "var(--muted)", marginTop: 2 }}>
             {platba.dniPoSplatnosti === 0 ? tr("Splatné dnes") : trN(platba.dniPoSplatnosti, "Splatné {datum} ({n} den po splatnosti)", "Splatné {datum} ({n} dny po splatnosti)", "Splatné {datum} ({n} dní po splatnosti)", { datum: datumText(new Date(`${platba.splatnost}T12:00:00`), { day: "numeric", month: "numeric", year: "numeric" }) })}
           </div>
         </div>

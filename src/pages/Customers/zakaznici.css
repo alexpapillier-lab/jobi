@@ -100,7 +100,7 @@
 .zk-karta-jmeno { font-size: 20px; font-weight: 800; letter-spacing: -.01em; margin: 0; overflow-wrap: anywhere; }
 .zk-karta-pod { color: var(--muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .zk-kontakty { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; }
-.zk-kontakty a { color: var(--accent); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
+.zk-kontakty a { color: var(--accent-pismo, var(--accent)); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
 .zk-kontakty a:hover { text-decoration: underline; }
 
 .zk-rychle { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--border); }
@@ -116,14 +116,14 @@
 .zk-cislo__k { font-size: 12px; color: var(--muted); font-weight: 600; }
 .zk-cislo__v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zk-cislo__v small { font-size: 12px; color: var(--muted); font-weight: 600; }
-.zk-cislo--zvyraznene .zk-cislo__v { color: var(--accent); }
+.zk-cislo--zvyraznene .zk-cislo__v { color: var(--accent-pismo, var(--accent)); }
 @container (max-width: 500px) {
   .zk-cisla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .zk-sekce { padding: 6px 18px 14px; }
 .zk-sekce__nadpis { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 10px 0 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
-.zk-odkaz { font: inherit; font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; }
+.zk-odkaz { font: inherit; font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--accent-pismo, var(--accent)); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; }
 
 .zk-zakazka {
   display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 12px; align-items: center;
@@ -160,7 +160,7 @@
 .zk-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 
 .zk-zpet { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.zk-zpet__tlacitko { font: inherit; font-size: 15px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 8px 4px; min-height: var(--touch-min); cursor: pointer; }
+.zk-zpet__tlacitko { font: inherit; font-size: 15px; font-weight: 600; color: var(--accent-pismo, var(--accent)); background: none; border: 0; padding: 8px 4px; min-height: var(--touch-min); cursor: pointer; }
 
 /* Lepivý pruh akcí na telefonu – přes portál do body, nad spodní navigací. */
 .zk-lepive {
@@ -219,12 +219,14 @@
 .zk-tag {
   display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
   font: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; padding: 3px 9px; border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--tag) 15%, transparent); color: color-mix(in srgb, var(--tag) 75%, var(--text));
+  background: color-mix(in srgb, var(--tag) 15%, transparent); color: color-mix(in srgb, var(--tag) 60%, var(--text));
   border: 1px solid color-mix(in srgb, var(--tag) 30%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* V barevných tmavých motivech prosvítá pod štítkem sytá plocha; barvu nese okraj. */
+:is([data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]) .zk-tag { color: var(--text); }
 .zk-tag--maly { font-size: 11px; padding: 1px 7px; }
 .zk-tag--pridat { --tag: var(--muted); background: transparent; border-style: dashed; color: var(--muted); cursor: pointer; }
-.zk-tag--pridat:hover { color: var(--accent); border-color: var(--accent); }
+.zk-tag--pridat:hover { color: var(--accent-pismo, var(--accent)); border-color: var(--accent); }
 .zk-tag__x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 2px; font-size: 14px; line-height: 1; opacity: .7; }
 .zk-tag__x:hover { opacity: 1; }
 .zk-tagy { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
@@ -255,7 +257,7 @@
 .zk-slouceni-karta small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
 .zk-slouceni-karta b { color: var(--text); font-size: 14px; }
 .zk-slouceni-karta--cil { border-color: var(--accent); background: var(--accent-soft); }
-.zk-slouceni-karta--cil small { color: var(--accent); }
+.zk-slouceni-karta--cil small { color: var(--accent-citelny, var(--accent)); }
 .zk-slouceni-pole { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .zk-slouceni-radek { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 13px; align-items: start; }
 .zk-slouceni-radek:last-child { border-bottom: 0; }

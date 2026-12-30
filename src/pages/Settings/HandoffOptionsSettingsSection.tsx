@@ -72,7 +72,7 @@ export function HandoffOptionsSettingsSection({ activeServiceId }: { activeServi
   return (
     <Card>
       {chybaNacteni && (
-        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
+        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger-text, #dc2626)", fontSize: 13 }}>
           {tr("Způsoby předání se nepodařilo načíst. Dokud se nenačtou, nejde je měnit – jinak by se uložily výchozí.")}
         </div>
       )}

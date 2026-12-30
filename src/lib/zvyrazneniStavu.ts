@@ -56,12 +56,15 @@ export function jas(barva: string): number | null {
 
 /**
  * Černá, nebo bílá – podle toho, co je na dané barvě čitelnější.
- * Práh 0.179 odpovídá bodu, kde se kontrast obou variant vyrovná.
+ * Práh 0.179 odpovídá bodu, kde se vyrovná bílá s úplně černou. Těsně nad
+ * ním (indigo, fialová) by firemní téměř černá měla jen kolem 4 : 1, proto
+ * tam je černá úplná.
  */
 export function barvaTextu(pozadi: string): string {
   const l = jas(pozadi);
   if (l === null) return "var(--text)";
-  return l > 0.179 ? "#10171A" : "#FFFFFF";
+  if (l <= 0.179) return "#FFFFFF";
+  return (l + 0.05) / (jas("#10171A")! + 0.05) >= 4.5 ? "#10171A" : "#000000";
 }
 
 export type StylStavu = {
@@ -74,20 +77,21 @@ export type StylStavu = {
 };
 
 /**
- * Tlumené písmo na plné výplni: průhledné jen tolik, aby zůstalo čitelné
- * (4,5 : 1). Na středně světlých barvách skoro žádná rezerva není a datum
- * se štítkem pobočky by se s pevnou průhledností ztrácely.
+ * Tlumené písmo na plné výplni: průhledné jen tolik, aby drželo kontrast
+ * 6 : 1. Závada a datum jsou malé písmo na syté ploše; se spodní hranicí
+ * 4,5 : 1 se na oranžových řádcích špatně četly, hlavně v tmavém režimu.
+ * Kde rezerva není, zůstane písmo plné a odliší se jen velikostí.
  */
 function tlumenePismo(pozadi: string, pismo: string): string {
-  const [r, g, b] = pismo === "#FFFFFF" ? [255, 255, 255] : [16, 23, 26];
+  const [r, g, b] = pismo === "#FFFFFF" ? [255, 255, 255] : pismo === "#000000" ? [0, 0, 0] : [16, 23, 26];
   const p = rozlozBarvu(pozadi);
   const l = jas(pozadi);
   const vysledek = (a: number) => (a === 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a})`);
   if (!p || l === null) return vysledek(0.92);
-  for (const a of [0.75, 0.82, 0.88, 0.94]) {
+  for (const a of [0.82, 0.88, 0.94]) {
     const smes = [[r, p.r], [g, p.g], [b, p.b]].map(([x, y]) => Math.round(x * a + y * (1 - a)).toString(16).padStart(2, "0")).join("");
     const t = jas(`#${smes}`) ?? 0;
-    if ((Math.max(t, l) + 0.05) / (Math.min(t, l) + 0.05) >= 4.5) return vysledek(a);
+    if ((Math.max(t, l) + 0.05) / (Math.min(t, l) + 0.05) >= 6) return vysledek(a);
   }
   return vysledek(1);
 }
@@ -119,13 +123,18 @@ export function promenneOvladani(stav: StylStavu): Record<string, string> {
     "--muted": "var(--muted-puvodni)",
     "--border": "var(--border-puvodni)",
     "--accent": "var(--accent-puvodni)",
+    "--accent-citelny": "var(--accent-citelny-puvodni)",
+    "--accent-pismo": "var(--accent-pismo-puvodni)",
     "--accent-soft": "var(--accent-soft-puvodni)",
     color: "var(--text-puvodni)",
   };
 }
 
 export function promenneRadku(stav: StylStavu): Record<string, string> {
-  if (!stav.plnaVyplne) return {};
+  if (!stav.plnaVyplne) {
+    // Jemně podbarvený řádek: podružné texty o kus blíž k barvě textu, na závoji by zanikaly.
+    return stav.pozadi === "var(--panel)" ? {} : { "--muted": "color-mix(in srgb, var(--text) 50%, var(--muted-puvodni))" };
+  }
   const pismo = stav.barvaPisma;
   const tlumene = tlumenePismo(stav.pozadi, pismo);
   const jemne = pismo === "#FFFFFF" ? "rgba(255,255,255,0.35)" : "rgba(16,23,26,0.25)";
@@ -134,6 +143,8 @@ export function promenneRadku(stav: StylStavu): Record<string, string> {
     "--muted": tlumene,
     "--border": jemne,
     "--accent": pismo,
+    "--accent-citelny": pismo,
+    "--accent-pismo": pismo,
     "--accent-soft": pismo === "#FFFFFF" ? "rgba(255,255,255,0.18)" : "rgba(16,23,26,0.10)",
     // Štítek faktury a náhradního zařízení: tmavě zelená na zelené výplni není vidět.
     "--pismo-stitku": pismo,

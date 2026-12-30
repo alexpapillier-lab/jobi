@@ -1146,25 +1146,25 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
             {/* Summary */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 100px), 1fr))", gap: 12, marginBottom: 20 }}>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.brands.length}
                 </div>
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Značky")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.categories.length}
                 </div>
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Kategorie")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.models.length}
                 </div>
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Modely")}</div>
               </div>
               <div style={{ padding: 12, background: "var(--panel-2)", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent)", marginBottom: 4 }}>
+                <div style={{ fontSize: "var(--text-2xl)", fontWeight: 950, color: "var(--accent-pismo, var(--accent))", marginBottom: 4 }}>
                   {importPreview.repairs.length}
                 </div>
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--muted)" }}>{tr("Opravy")}</div>
@@ -1216,7 +1216,7 @@ export default function Devices({ activeServiceId }: { activeServiceId: string |
 
             {importPreview.duplicates.length > 0 && (
               <div style={{ marginBottom: 16, padding: 12, background: "rgba(239, 68, 68, 0.1)", borderRadius: 8, border: "1px solid rgba(239, 68, 68, 0.3)" }}>
-                <div style={{ fontWeight: 700, color: "rgba(239, 68, 68, 0.9)", marginBottom: 8 }}>
+                <div style={{ fontWeight: 700, color: "var(--danger-text)", marginBottom: 8 }}>
                   <WarningIcon size={13} /> {tr("Nalezené duplicity ({pocet}):", { pocet: importPreview.duplicates.length })}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 150, overflowY: "auto" }}>

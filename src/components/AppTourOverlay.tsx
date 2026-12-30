@@ -350,7 +350,7 @@ export function AppTourOverlay({
             minHeight: 52,
             borderRadius: 14,
             background: "var(--accent-soft)",
-            color: "var(--accent)",
+            color: "var(--accent-citelny, var(--accent))",
             fontSize: 26,
             display: "flex",
             alignItems: "center",
@@ -499,7 +499,7 @@ export function AppTourOverlay({
               style={{
                 padding: "10px 22px",
                 background: "var(--accent)",
-                color: "white",
+                color: "var(--accent-fg)",
                 border: "none",
                 borderRadius: 12,
                 cursor: "pointer",
@@ -517,7 +517,7 @@ export function AppTourOverlay({
               style={{
                 padding: "10px 22px",
                 background: "var(--accent)",
-                color: "white",
+                color: "var(--accent-fg)",
                 border: "none",
                 borderRadius: 12,
                 cursor: "pointer",

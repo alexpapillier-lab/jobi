@@ -11,7 +11,7 @@
 .zs-ukol:disabled:hover { border-color: var(--border); }
 .zs-ukol[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .zs-ukol__ikona { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: var(--panel-2); color: var(--muted); }
-.zs-ukol--hot .zs-ukol__ikona { background: var(--accent-soft); color: var(--accent); }
+.zs-ukol--hot .zs-ukol__ikona { background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
 .zs-ukol--warn .zs-ukol__ikona { background: var(--danger-soft); color: var(--danger-text); }
 .zs-ukol__cislo { font-size: 22px; font-weight: 850; line-height: 1.1; }
 .zs-ukol__text { font-size: 12px; color: var(--muted); }
@@ -45,20 +45,20 @@
 .zs-stitek--cesta { background: var(--warning-soft); color: var(--warning-text); }
 .zs-stitek--prevzato { background: var(--success-soft); color: var(--success-text); }
 .zs-stitek--storno { background: var(--panel-2); color: var(--muted); text-decoration: line-through; }
-.zs-stitek--knam { background: var(--accent); color: #fff; }
+.zs-stitek--knam { background: var(--accent); color: var(--accent-fg); }
 .zs-stitek--chybi { background: var(--danger-soft); color: var(--danger-text); }
 .zs-stitek--domu { background: var(--success-soft); color: var(--success-text); border-color: var(--success); }
 
 .zs-detail__hlava { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
 .zs-detail__nazev { font-size: 19px; font-weight: 850; letter-spacing: -.01em; }
-.zs-zpet { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 0 0 6px; color: var(--accent); font-weight: 700; font-family: inherit; cursor: pointer; }
+.zs-zpet { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 0 0 6px; color: var(--accent-pismo, var(--accent)); font-weight: 700; font-family: inherit; cursor: pointer; }
 
 .zs-kroky { display: flex; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--panel-2); overflow-x: auto; }
 .zs-krok { display: flex; gap: 9px; align-items: center; flex-shrink: 0; }
 .zs-krok__bod { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; border: 2px solid var(--border); background: var(--panel); color: var(--muted); }
-.zs-krok--hotovo .zs-krok__bod { background: var(--success); border-color: var(--success); color: #fff; }
-.zs-krok--ted .zs-krok__bod { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--accent-soft); }
-.zs-krok--storno .zs-krok__bod { background: var(--danger-text); border-color: var(--danger-text); color: #fff; }
+.zs-krok--hotovo .zs-krok__bod { background: var(--success-strong); border-color: var(--success-strong); color: #fff; }
+.zs-krok--ted .zs-krok__bod { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 4px var(--accent-soft); }
+.zs-krok--storno .zs-krok__bod { background: var(--danger-strong); border-color: var(--danger-strong); color: #fff; }
 .zs-krok__nazev { font-weight: 700; font-size: 13px; }
 .zs-krok__kdy { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .zs-kroky__cara { flex: 1; height: 2px; min-width: 18px; background: var(--border); margin: 0 10px; }
@@ -70,14 +70,14 @@
 .zs-popisek { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .zs-dopravci { display: flex; gap: 4px; flex-wrap: wrap; }
 .zs-dopravce { border: 1px solid var(--border); border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 650; background: var(--panel); color: var(--text); font-family: inherit; cursor: pointer; }
-.zs-dopravce[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.zs-dopravce[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-citelny, var(--accent)); }
 
 .zs-sekce { padding: 14px 18px; display: grid; gap: 10px; }
 .zs-sekce + .zs-sekce { border-top: 1px solid var(--border); }
 .zs-sekce__nadpis { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 
 .zs-sken { display: flex; gap: 10px; align-items: center; border: 2px dashed var(--accent-soft); background: var(--panel-2); border-radius: 12px; padding: 8px 10px; }
-.zs-sken__ikona { color: var(--accent); flex-shrink: 0; display: grid; }
+.zs-sken__ikona { color: var(--accent-citelny, var(--accent)); flex-shrink: 0; display: grid; }
 .zs-sken input { flex: 1; min-width: 0; }
 
 .zs-polozky { display: grid; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
@@ -86,7 +86,7 @@
 .zs-polozka--domu { background: var(--success-soft); }
 .zs-polozka--vybrana { background: var(--accent-soft); }
 .zs-polozka input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; cursor: pointer; accent-color: var(--accent); }
-.zs-polozka__kod { background: none; border: none; padding: 0; cursor: pointer; color: var(--accent); font-weight: 800; font-family: inherit; font-size: 13px; white-space: nowrap; }
+.zs-polozka__kod { background: none; border: none; padding: 0; cursor: pointer; color: var(--accent-citelny, var(--accent)); font-weight: 800; font-family: inherit; font-size: 13px; white-space: nowrap; }
 .zs-polozka__text { flex: 1; min-width: 0; display: grid; }
 .zs-polozka__zarizeni { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zs-polozka__sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -142,7 +142,7 @@
 
 /* Pobídka pod pruhem „můžou jet domů“, dokud servis nevybral stavy. */
 .zs-navrh__pozn { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.5; }
-.zs-odkaz { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.zs-odkaz { border: 0; background: none; padding: 0; color: var(--accent-pismo, var(--accent)); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
 
 /* Nová zásilka na telefonu: pobočky pod sebou, vedle sebe se jejich názvy usekly. */
 @media (max-width: 600px) {

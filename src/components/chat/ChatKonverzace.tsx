@@ -37,8 +37,8 @@ function Pocet({ p }: { p: PrehledKanalu | undefined }) {
         height: 18,
         padding: "0 5px",
         borderRadius: 999,
-        background: zminka ? "var(--accent)" : "var(--danger)",
-        color: "#fff",
+        background: zminka ? "var(--accent)" : "var(--danger-strong)",
+        color: zminka ? "var(--accent-fg)" : "#fff",
         fontSize: 10.5,
         fontWeight: 800,
         display: "inline-flex",
@@ -92,6 +92,8 @@ export function ChatKonverzace({ kanaly, prehled, aktivniKanal, userId, jmeno, z
               const p = prehled[k.kanal];
               const nep = (p?.neprectene ?? 0) > 0;
               const aktivni = zvyraznitAktivni && k.kanal === aktivniKanal;
+              // Na podbarveném řádku je tlumená šedá málo vidět, proto o kus blíž k barvě textu.
+              const tlumena = aktivni ? "color-mix(in srgb, var(--text) 60%, var(--muted))" : "var(--muted)";
               const ztlumeny = ztlumene.includes(k.kanal);
               return (
                 <button
@@ -125,13 +127,13 @@ export function ChatKonverzace({ kanaly, prehled, aktivniKanal, userId, jmeno, z
                         {k.nazev}
                         {ztlumeny && <span title={tr("Ztlumeno")} style={{ marginLeft: 4, opacity: 0.6, fontSize: 12 }}><Znak emoji="🔕" ikona={<BellOffIcon size={12} />} /></span>}
                       </span>
-                      {p?.posledni && <span style={{ fontSize: 11, color: "var(--muted)", flex: "0 0 auto" }}>{casVPrehledu(p.posledni.createdAt)}</span>}
+                      {p?.posledni && <span style={{ fontSize: 11, color: tlumena, flex: "0 0 auto" }}>{casVPrehledu(p.posledni.createdAt)}</span>}
                     </span>
                     <span
                       style={{
                         display: "block",
                         fontSize: 12.5,
-                        color: nep ? "var(--text)" : "var(--muted)",
+                        color: nep ? "var(--text)" : tlumena,
                         fontWeight: nep ? 700 : 400,
                         overflow: "hidden",
                         textOverflow: "ellipsis",

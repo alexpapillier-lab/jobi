@@ -85,11 +85,11 @@ export function PrepravaPpl({
             {ziva.status === "in_transit" ? `PPL: ${ziva.statusText}` : textPrepravy(ziva.statusText)}
           </div>
         )}
-        {ziva.lastError && <div style={{ fontSize: 12, color: "var(--danger, #c0392b)" }}>{ziva.lastError}</div>}
+        {ziva.lastError && <div style={{ fontSize: 12, color: "var(--danger-text, #c0392b)" }}>{ziva.lastError}</div>}
         {ziva.shipmentNumbers.length > 0 && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
             {ziva.shipmentNumbers.map((n) => (
-              <a key={n} href={odkazSledovaniPpl(n)} target="_blank" rel="noreferrer" style={{ color: "var(--accent)", fontWeight: 700 }}>{n}</a>
+              <a key={n} href={odkazSledovaniPpl(n)} target="_blank" rel="noreferrer" style={{ color: "var(--accent-pismo, var(--accent))", fontWeight: 700 }}>{n}</a>
             ))}
           </div>
         )}
@@ -121,7 +121,7 @@ export function PrepravaPpl({
     <div data-tour="zasilky-ppl" style={ram}>
       {titulek}
       {zasilka?.status === "error" && zasilka.lastError && (
-        <div style={{ fontSize: 12, color: "var(--danger, #c0392b)" }}>{tr("Minulý pokus PPL odmítlo: {duvod}", { duvod: zasilka.lastError })}</div>
+        <div style={{ fontSize: 12, color: "var(--danger-text, #c0392b)" }}>{tr("Minulý pokus PPL odmítlo: {duvod}", { duvod: zasilka.lastError })}</div>
       )}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)" }}>

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { addDays, isActive, startOfWeek, pluralTerminy, type CalendarItem } from "./model";
 import { NEPRIDELENE, type FiltrTechnika, type TechnikVolba } from "./FiltrPanel";
 import { tr } from "../../i18n/preklad";
+import { barvaTextu } from "../../lib/zvyrazneniStavu";
 
 /**
  * Vytížení techniků tento týden: kolik aktivních zakázek s termínem v tomto
@@ -25,7 +26,7 @@ export function inicialy(jmeno: string): string {
 
 export function TechnikAvatar({ userId, jmeno }: { userId: string; jmeno: string }) {
   return (
-    <span className="kl-technik-avatar" style={{ background: barvaTechnika(userId) }} title={jmeno} aria-label={tr("Technik {jmeno}", { jmeno })}>
+    <span className="kl-technik-avatar" style={{ background: barvaTechnika(userId), color: barvaTextu(barvaTechnika(userId)) }} title={jmeno} aria-label={tr("Technik {jmeno}", { jmeno })}>
       {inicialy(jmeno)}
     </span>
   );
@@ -72,7 +73,7 @@ export function VytizeniTechniku({ items, now, technici, technik, onTechnik }: {
               onClick={() => onTechnik(technik === r.id ? null : r.id)}
               title={technik === r.id ? tr("Zrušit filtr technika") : tr("Jen zakázky: {jmeno}", { jmeno: r.jmeno })}
             >
-              <span className="kl-technik-avatar" style={{ background: barva }}>{r.id === NEPRIDELENE ? "?" : inicialy(r.jmeno)}</span>
+              <span className="kl-technik-avatar" style={{ background: barva, color: barvaTextu(barva) }}>{r.id === NEPRIDELENE ? "?" : inicialy(r.jmeno)}</span>
               <span style={{ display: "grid", gap: 3, minWidth: 0 }}>
                 <span className="kl-technik__jmeno">{r.jmeno}</span>
                 <span className="kl-technik__pruh"><i style={{ width: `${Math.round((r.n / max) * 100)}%`, background: barva }} /></span>

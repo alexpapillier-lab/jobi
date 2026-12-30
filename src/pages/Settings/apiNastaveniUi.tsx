@@ -15,7 +15,7 @@ export const stylKod: CSSProperties = {
   overflowX: "auto", whiteSpace: "pre-wrap", wordBreak: "break-all", margin: 0,
 };
 export const stylPopis: CSSProperties = { fontSize: 13, color: "var(--muted)", lineHeight: 1.6, margin: "0 0 10px" };
-export const stylChyba = "rgba(239,68,68,0.95)";
+export const stylChyba = "var(--danger-text)";
 
 export async function zkopiruj(text: string): Promise<void> {
   try {
@@ -50,8 +50,9 @@ export type DruhStavu = "ok" | "pozor" | "vypnuto";
 /** Štítek stavu: zelený (zapnuto), oranžový (chybí nastavení), šedý (vypnuto / mimo tarif). */
 export function Stav({ druh, children }: { druh: DruhStavu; children: ReactNode }) {
   const barva = druh === "ok" ? "var(--accent)" : druh === "pozor" ? "#d97706" : "var(--muted)";
+  const pismo = druh === "ok" ? "var(--accent-pismo, var(--accent))" : druh === "pozor" ? "var(--warning-text)" : "var(--muted)";
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: barva, padding: "3px 10px", borderRadius: 999, border: `1px solid ${druh === "vypnuto" ? "var(--border)" : barva}`, whiteSpace: "nowrap" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: pismo, padding: "3px 10px", borderRadius: 999, border: `1px solid ${druh === "vypnuto" ? "var(--border)" : barva}`, whiteSpace: "nowrap" }}>
       <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: druh === "vypnuto" ? "transparent" : barva, border: `1.5px solid ${barva}` }} />
       {children}
     </span>
@@ -81,7 +82,7 @@ export function Tlacitko({ children, onClick, disabled, hlavni, dataTour }: { ch
       style={{
         padding: "8px 14px", borderRadius: 10,
         border: `1px solid ${hlavni ? "var(--accent)" : "var(--border)"}`,
-        background: hlavni ? "var(--accent)" : "var(--panel)", color: hlavni ? "#fff" : "var(--text)", fontWeight: 600,
+        background: hlavni ? "var(--accent)" : "var(--panel)", color: hlavni ? "var(--accent-fg)" : "var(--text)", fontWeight: 600,
         fontFamily: "inherit", fontSize: 13,
         cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1,
       }}

@@ -72,7 +72,7 @@ export function HistorieZakazkyModal({ entries, loading, error, expandedId, setE
         </div>
         <div style={{ padding: 16, overflowY: "auto", flex: 1 }}>
           {loading && <div style={{ color: "var(--muted)", padding: 12 }}>{tr("Načítám…")}</div>}
-          {error && <div style={{ color: "rgba(239,68,68,0.9)", padding: 12 }}>{error}</div>}
+          {error && <div style={{ color: "var(--danger-text)", padding: 12 }}>{error}</div>}
           {!loading && !error && entries.length === 0 && (
             <div style={{ color: "var(--muted)", padding: 12 }}>{tr("Žádné záznamy v historii. Historie se vytváří po uložení zakázky na server.")}</div>
           )}

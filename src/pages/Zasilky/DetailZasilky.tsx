@@ -293,7 +293,7 @@ export function DetailZasilky({
           ) : (
             <span style={{ fontWeight: 650 }}>{z.trackingNumber || "—"}</span>
           )}
-          {odkaz && <a href={odkaz} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>{tr("Sledovat u dopravce ↗")}</a>}
+          {odkaz && <a href={odkaz} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-pismo, var(--accent))" }}>{tr("Sledovat u dopravce ↗")}</a>}
         </div>
         <div>
           <span className="zs-popisek">{tr("Poznámka")}</span>

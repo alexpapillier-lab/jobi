@@ -52,14 +52,14 @@ export function AutoFakturyLista({
       )}
       {(chyby.zakazky.length > 0 || chyby.souhrny.length > 0) && (
         <div role="alert" style={{ padding: "10px 14px", borderRadius: 10, border: "1px solid var(--danger, #b91c1c)", color: "var(--text)", fontSize: 13 }}>
-          <b style={{ color: "var(--danger, #b91c1c)" }}>Automatickou fakturu se nepodařilo vytvořit</b>
+          <b style={{ color: "var(--danger-text, #b91c1c)" }}>Automatickou fakturu se nepodařilo vytvořit</b>
           <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
             {chyby.zakazky.slice(0, 8).map((c) => (
               <li key={c.ticket_id}>
                 {c.zprava ?? "Neznámá chyba"}{" "}
                 {onOpenTicket && (
                   <button type="button" onClick={() => onOpenTicket(c.ticket_id)}
-                    style={{ background: "none", border: 0, padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
+                    style={{ background: "none", border: 0, padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
                     Otevřít zakázku
                   </button>
                 )}

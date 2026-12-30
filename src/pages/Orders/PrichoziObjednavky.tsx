@@ -194,7 +194,7 @@ const casFmt = (iso: string) => datumCasText(new Date(iso), { day: "numeric", mo
 /** Štítek stavu objednávky. */
 export function StitekObjednavky({ stav }: { stav: StavObjednavky }) {
   const barvy: Record<StavObjednavky, { bg: string; fg: string }> = {
-    nova: { bg: "var(--accent-soft)", fg: "var(--accent)" },
+    nova: { bg: "var(--accent-soft)", fg: "var(--accent-citelny, var(--accent))" },
     na_ceste: { bg: "rgba(234,179,8,0.14)", fg: "var(--warning-text, #a16207)" },
     dorazilo: { bg: "rgba(22,163,74,0.12)", fg: "var(--success-text, #16a34a)" },
     prevedeno: { bg: "var(--panel-2)", fg: "var(--muted)" },
@@ -468,7 +468,7 @@ const STYL = `
 .po-hlavicka{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .po-titulek{display:inline-flex;align-items:center;gap:8px;border:none;background:none;padding:0;font:inherit;font-weight:900;font-size:14px;color:var(--text);cursor:pointer}
 .po-sipka{display:inline-block;font-size:12px;color:var(--muted);transition:transform .15s}
-.po-pocet{min-width:20px;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-contrast,#fff);font-size:11px;font-weight:800;text-align:center}
+.po-pocet{min-width:20px;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-fg);font-size:11px;font-weight:800;text-align:center}
 .po-zdroj{font-weight:500;font-size:12px}
 .po-souhrn{font-size:12px}
 .po-ovladani{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -486,7 +486,7 @@ const STYL = `
 .po-cislo,.po-doprava{justify-items:start}
 .po-doprava{font-size:12px}
 .po-akce{display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap}
-.po-vice{margin-top:8px;border:none;background:none;padding:2px;font:inherit;font-size:12px;font-weight:700;color:var(--accent);cursor:pointer}
+.po-vice{margin-top:8px;border:none;background:none;padding:2px;font:inherit;font-size:12px;font-weight:700;color:var(--accent-pismo, var(--accent));cursor:pointer}
 @media (max-width:1100px){
   .po-radek{grid-template-columns:118px minmax(0,1fr) minmax(0,1.6fr) auto;}
   .po-doprava{display:none}

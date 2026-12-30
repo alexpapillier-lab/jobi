@@ -6,3 +6,8 @@
 @supports (color: light-dark(#000, #fff)) {
   .ui-stav-stitek { color: light-dark(var(--sb-fg), var(--sb-fg-dark)); }
 }
+/* Sytě barevné tmavé motivy (starý vzhled): pod závojem štítku prosvítá zelená,
+   oranžová… a barva stavu na ní zaniká. Barvu dál nese závoj a okraj. */
+:is([data-theme="blue"], [data-theme="green"], [data-theme="orange"], [data-theme="purple"], [data-theme="pink"]) .ui-stav-stitek[data-prusvitny] {
+  color: color-mix(in srgb, var(--sb-fg-dark) 25%, #fff);
+}

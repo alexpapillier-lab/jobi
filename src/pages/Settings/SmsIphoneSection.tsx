@@ -108,7 +108,7 @@ function TelefonPobocky({ serviceId, branchId, stav, zdravi, obnov, onParuje }: 
       {sparovano ? (
         <>
           <div role="status" data-testid="sms-iphone-stav" style={{ padding: "var(--space-3)", borderRadius: "var(--radius-xs)", border: `1px solid ${!vPoradku ? "var(--danger)" : varovani.length ? "var(--warning)" : "var(--border)"}`, background: "var(--panel-2)", fontSize: "var(--text-sm)", color: "var(--text)", lineHeight: 1.6 }}>
-            <strong style={{ color: !vPoradku ? "var(--danger)" : varovani.length ? "var(--warning-text)" : "var(--success)" }}>
+            <strong style={{ color: !vPoradku ? "var(--danger-text)" : varovani.length ? "var(--warning-text)" : "var(--success-text)" }}>
               {vPoradku ? varovani.length ? `⚠ ${tr("Telefon posílá, ale brzy nemusí")}` : tr("Telefon je připravený") : stav.online ? tr("Telefon teď nemůže posílat SMS") : tr("Telefon se neozývá")}
             </strong>
             {varovani.map((v) => <div key={v}>{v}</div>)}

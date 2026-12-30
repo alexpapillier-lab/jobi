@@ -88,7 +88,7 @@ export function DetailZakazkySettingsSection({ activeServiceId }: { activeServic
         right={hint.node}
       />
       {chybaNacteni && (
-        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger, #dc2626)", fontSize: 13 }}>
+        <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: "1px solid var(--danger, #dc2626)", color: "var(--danger-text, #dc2626)", fontSize: 13 }}>
           {tr("Nastavení se nepodařilo načíst. Dokud se nenačte, nejde ho měnit.")}
         </div>
       )}

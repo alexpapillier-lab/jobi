@@ -141,7 +141,7 @@ export function HelpSupportSettings({ activeServiceId, onSpustitPruvodce, muzeSp
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: "var(--text-sm)", color: "var(--text)" }}>
                     {p.nazev}
-                    {novinka && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: "var(--accent)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{tr("Novinka")}</span>}
+                    {novinka && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: "var(--accent-citelny, var(--accent))", textTransform: "uppercase", letterSpacing: "0.04em" }}>{tr("Novinka")}</span>}
                   </div>
                   <div style={{ fontSize: 12, color: "var(--muted)" }}>{p.popis}{proslo ? ` · ${tr("prošli jste {kdy}", { kdy: datumText(new Date(proslo), { day: "numeric", month: "numeric", year: "numeric" }) })}` : ""}</div>
                 </div>

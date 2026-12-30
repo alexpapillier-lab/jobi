@@ -103,7 +103,7 @@ export function TicketComments({
                         height: 28,
                         borderRadius: 10,
                         background: "var(--accent-soft)",
-                        color: "var(--accent)",
+                        color: "var(--accent-citelny, var(--accent))",
                         display: "grid",
                         placeItems: "center",
                         fontSize: 12,

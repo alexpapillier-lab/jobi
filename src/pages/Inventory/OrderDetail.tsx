@@ -387,7 +387,7 @@ export function OrderDetail({
                             type="button"
                             onClick={() => otevritZakazku(it.ticketId as string)}
                             title={tr("Otevřít zakázku")}
-                            style={{ background: "none", border: "none", padding: 0, color: "var(--accent)", fontWeight: 700, cursor: "pointer", fontSize: "inherit", fontFamily: "inherit" }}
+                            style={{ background: "none", border: "none", padding: 0, color: "var(--accent-pismo, var(--accent))", fontWeight: 700, cursor: "pointer", fontSize: "inherit", fontFamily: "inherit" }}
                           >
                             {kodyZakazek.get(it.ticketId) ?? "…"}
                           </button>

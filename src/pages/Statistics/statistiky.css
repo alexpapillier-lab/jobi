@@ -121,7 +121,7 @@
   padding: 4px 4px 4px 12px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-citelny, var(--accent));
   font-size: var(--text-sm);
   font-weight: 600;
   max-width: 100%;
@@ -209,7 +209,7 @@
   color: var(--muted);
   line-height: 1.5;
 }
-.st-poznamka summary { display: inline; cursor: pointer; color: var(--accent); font-weight: 600; list-style: none; }
+.st-poznamka summary { display: inline; cursor: pointer; color: var(--accent-pismo, var(--accent)); font-weight: 600; list-style: none; }
 .st-poznamka summary::-webkit-details-marker { display: none; }
 .st-poznamka[open] summary { margin-bottom: var(--space-1); }
 
@@ -252,7 +252,7 @@
 .st-postreh--down .st-postreh__ikona { background: var(--danger-soft); color: var(--danger-text); }
 .st-postreh--warn .st-postreh__ikona { background: var(--warning-soft); color: var(--warning-text); }
 .st-odkaz {
-  font: inherit; padding: 0; border: 0; background: transparent; color: var(--accent);
+  font: inherit; padding: 0; border: 0; background: transparent; color: var(--accent-pismo, var(--accent));
   font-weight: 600; cursor: pointer; text-align: left;
 }
 
@@ -279,7 +279,7 @@
   padding: 6px 0 6px 17px; border: 0; background: transparent; color: var(--text);
   font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer;
 }
-.st-zakazka:hover { color: var(--accent); }
+.st-zakazka:hover { color: var(--accent-pismo, var(--accent)); }
 .st-zakazka code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-xs); color: var(--muted); }
 .st-zakazka span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-zakazka small { color: var(--muted); white-space: nowrap; }
@@ -322,7 +322,7 @@
 .st-tabulka tr.st-vybrany td { background: var(--accent-soft); }
 .st-poradi {
   display: inline-flex; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--accent-soft); color: var(--accent);
+  background: var(--accent-soft); color: var(--accent-citelny, var(--accent));
   font-size: 11px; font-weight: 800; align-items: center; justify-content: center; flex: 0 0 20px;
   margin-right: 8px; vertical-align: middle;
 }

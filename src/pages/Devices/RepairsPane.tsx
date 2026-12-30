@@ -141,7 +141,7 @@ export function RepairsPane(p: RepairsPaneProps) {
               </nav>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", minWidth: 0 }}>
-              <span style={{ display: "flex", color: "var(--accent)", flexShrink: 0 }}>
+              <span style={{ display: "flex", color: "var(--accent-pismo, var(--accent))", flexShrink: 0 }}>
                 <WrenchIcon size={16} />
               </span>
               <span style={{ fontSize: "var(--text-lg)", fontWeight: 800, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -205,7 +205,7 @@ export function RepairsPane(p: RepairsPaneProps) {
               disabled={p.adding}
               // Na telefonu bublina po najetí není: tlačítko zůstane klepnutelné a důvod řekne.
               aria-disabled={!p.canAdd || undefined}
-              style={p.canAdd ? undefined : { opacity: 0.55 }}
+              style={p.canAdd ? undefined : { opacity: 0.85 }}
               onClick={() => (p.canAdd ? p.onOpenAdd() : showToast(p.procNejdePridat, "info"))}
             >
               {tr("Přidat opravu")}
