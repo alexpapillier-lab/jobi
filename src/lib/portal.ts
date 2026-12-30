@@ -330,7 +330,7 @@ export function mapPortalEventRow(row: Record<string, unknown>): PortalEvent {
 }
 
 /** Odešle SMS přes edge funkci `sms-send` (stejně jako automatizace stavů v Orders). Vyhodí chybu se zprávou pro uživatele. */
-export async function sendPortalSms(params: { serviceId: string; to: string; body: string; ticketId: string }): Promise<void> {
+export async function sendPortalSms(params: { serviceId: string; to: string; body: string; ticketId: string | null }): Promise<void> {
   if (!supabase) throw new Error(tr("Supabase není k dispozici"));
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData?.session?.access_token;
@@ -339,7 +339,7 @@ export async function sendPortalSms(params: { serviceId: string; to: string; bod
   const res = await supabaseFetch(`${supabaseUrl}/functions/v1/sms-send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ service_id: params.serviceId, to: params.to, body: params.body, ticket_id: params.ticketId, idempotency_key: klicOdeslani(otisk) }),
+    body: JSON.stringify({ service_id: params.serviceId, to: params.to, body: params.body, ticket_id: params.ticketId ?? undefined, idempotency_key: klicOdeslani(otisk) }),
   });
   const raw = await res.text();
   let data: { error?: string; odeslano?: boolean } = {};

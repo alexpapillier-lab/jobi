@@ -38,6 +38,7 @@ import { InvoiceList } from "./Invoices/InvoiceList";
 import { useBranches } from "../context/BranchContext";
 import { exportInvoice, loadActiveProviders, type IntegrationProvider } from "../lib/integrations";
 import { InvoiceEditor, type InvoiceCustomerMatch } from "./Invoices/InvoiceEditor";
+import { stavOdkazuFaktury, zrusOdkazyFaktury, type StavOdkazuFaktury } from "../lib/fakturaOdkaz";
 import { InvoiceDetail } from "./Invoices/InvoiceDetail";
 import { sousedniZaznam } from "../lib/sousedniZaznam";
 import { SouhrnnaFakturaDialog, type SouhrnnaFakturaPrefill } from "./Invoices/SouhrnnaFakturaDialog";
@@ -110,6 +111,8 @@ type Props = {
   onOpenTicket?: (ticketId: string) => void;
   /** Člen bez práva fakturovat: faktury jen čte, tiskne a vyváží. */
   jenCteni?: boolean;
+  /** Servis má SMS (číslo i modul) – nabídne se odkaz na fakturu v SMS. */
+  smsEnabled?: boolean;
 };
 
 /**
@@ -268,7 +271,7 @@ function snapshot(inv: Partial<Invoice>, items: EditorLineItem[]): string {
  * (InvoiceDetail). Modální okna pro e-mail a náhled PDF zůstávají tady,
  * protože pracují se stejnými akcemi jako detail.
  */
-export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false, dobropisKFakture, onDobropisKFaktureConsumed }: Props) {
+export default function Invoices({ activeServiceId, prefillFromTicket, onPrefillConsumed, openInvoiceId, onOpenInvoiceIdConsumed, onOpenTicket, jenCteni = false, smsEnabled = false, dobropisKFakture, onDobropisKFaktureConsumed }: Props) {
   /* Další firmy servisu: výběr firmy faktury a cache pro doklady a číselné řady. */
   const { firmy } = useFirmy(activeServiceId);
   const dph = useServiceVat(activeServiceId);
@@ -336,6 +339,7 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
   // Související doklady: původní faktura dobropisu / záloha, nebo naopak doklady odvozené z tohoto.
   const [detailRelated, setDetailRelated] = useState<Invoice[]>([]);
   // Zakázky souhrnné faktury v detailu; ref hlídá, aby pozdní odpověď nepatřila jinému dokladu.
+  const [odkazFaktury, setOdkazFaktury] = useState<StavOdkazuFaktury | null>(null);
   const [detailSouhrn, setDetailSouhrn] = useState<ZakazkaFaktury[]>([]);
   const detailIdRef = useRef<string | null>(null);
   /* Nový vzhled: doklady v pořadí ze seznamu, aby šlo v detailu listovat šipkami. */
@@ -590,6 +594,15 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     [sazbaNoveVPolozky],
   );
 
+  /** Platný odkaz pro zákazníka u otevřeného dokladu; výpadek čtení ho jen neukáže. */
+  const nactiOdkaz = useCallback(async (invoiceId: string) => {
+    try {
+      const o = await stavOdkazuFaktury(invoiceId);
+      if (detailIdRef.current === invoiceId) setOdkazFaktury(o);
+    } catch (e) {
+      reportSilent({ code: "invoices.link_state_failed", error: e, source: "Invoices.nactiOdkaz" });
+    }
+  }, []);
   const openDetail = useCallback(async (inv: Invoice) => {
     setDetailInvoice(inv);
     setShowDetail(true);
@@ -601,9 +614,11 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       setDetailEvents([]);
       setDetailRelated([]);
       setDetailStav("nacita");
+      setOdkazFaktury(null);
     }
     detailIdRef.current = inv.id;
     setDetailSouhrn([]);
+    if (inv.status !== "draft") void nactiOdkaz(inv.id);
     if (!inv.ticket_id) {
       void nactiZakazkyFaktury(inv.id).then((z) => {
         if (detailIdRef.current === inv.id) setDetailSouhrn(z);
@@ -635,7 +650,17 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
     setDetailEvents(eventsRes.data || []);
     setDetailRelated(relatedRes.data || []);
     setDetailStav("hotovo");
-  }, []);
+  }, [nactiOdkaz]);
+
+  const zrusitOdkaz = async (inv: Invoice) => {
+    try {
+      await zrusOdkazyFaktury(inv.id);
+      showToast("Odkaz pro zákazníka je zrušený", "success");
+      if (detailIdRef.current === inv.id) await openDetail(inv);
+    } catch (e) {
+      reportError({ code: "invoices.link_revoke_failed", error: e, userMessage: "Odkaz se nepodařilo zrušit. Zkuste to znovu.", source: "Invoices.zrusitOdkaz" });
+    }
+  };
 
   // Předvyplnění ze zakázky. Stejný prefill se zpracuje jen jednou – ve vývoji
   // React efekt spouští dvakrát a druhé otevření by smazalo rozepsané položky.
@@ -1895,6 +1920,18 @@ export default function Invoices({ activeServiceId, prefillFromTicket, onPrefill
       {showDetail && detailInvoice && (
         <InvoiceDetail
           jenCteni={jenCteni}
+          smsEnabled={smsEnabled}
+          odkaz={odkazFaktury}
+          onOdkazOdeslan={() => void openDetail(detailInvoice)}
+          onZrusitOdkaz={() =>
+            setConfirm({
+              title: "Zrušit odkaz pro zákazníka",
+              message: `Odkaz na doklad ${detailInvoice.number} z dřívějších SMS přestane fungovat. Zákazníkovi pak můžete poslat nový.`,
+              confirmLabel: "Zrušit odkaz",
+              variant: "danger",
+              onConfirm: () => void zrusitOdkaz(detailInvoice),
+            })
+          }
           invoice={detailInvoice}
           items={detailItems}
           stavNacteni={detailStav}

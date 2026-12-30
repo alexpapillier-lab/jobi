@@ -138,6 +138,13 @@
       "smi_2xx": "odpovídá vždy 200 bez ohledu na to, jestli účet existuje (aby nešlo zjišťovat e-maily)"
     },
     "platby-pripominka": {},
+    "faktura-odkaz": {
+      "telo": {
+        "t": "00000000000000000000000000000000",
+        "pdf": true
+      },
+      "poznamka": "vymyšlený token odkazu na fakturu"
+    },
     "portal-ticket": {
       "telo": {
         "action": "approve"
