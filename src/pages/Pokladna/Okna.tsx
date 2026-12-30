@@ -200,7 +200,22 @@ function FirmaVPlatbe({ pokladnaId, ticketId, invoiceId, zpusob, viceFirem, naPr
 }
 
 /** Co opsat do platebního terminálu, aby šla platba spárovat s fakturou. */
-function SymbolProTerminal({ faktura, bezFaktury }: { faktura: KZaplaceni["faktura"]; bezFaktury?: string | null }) {
+function SymbolProTerminal({ faktura, bezFaktury, vystavuji, onVystavit }: {
+  faktura: KZaplaceni["faktura"]; bezFaktury?: string | null; vystavuji: boolean; onVystavit?: () => void;
+}) {
+  if (!faktura && onVystavit) {
+    return (
+      <div data-vs-terminal="vystavit" style={{ display: "grid", gap: 10, padding: "12px 16px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
+        <span style={{ fontSize: 13, color: "var(--text)" }}>
+          Do terminálu potřebujete variabilní symbol z faktury. Faktura dostane číslo hned, stav zakázky se nezmění. Když zákazník teď nezaplatí, zůstane faktura k úhradě a symbol tu najdete i příště.
+        </span>
+        <Button variant="soft" onClick={onVystavit} disabled={vystavuji} aria-busy={vystavuji}>
+          {vystavuji ? "Vystavuji fakturu…" : "Vystavit fakturu a ukázat variabilní symbol"}
+        </Button>
+        {bezFaktury && <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: "var(--danger-text, var(--danger))" }}>{bezFaktury}</span>}
+      </div>
+    );
+  }
   if (!faktura) return bezFaktury ? <div data-vs-terminal="chybi" style={{ fontSize: 13, color: "var(--muted)" }}>{bezFaktury}</div> : null;
   return (
     <div data-vs-terminal style={{ display: "grid", gap: 4, padding: "12px 16px", borderRadius: 14, border: "1px solid var(--border)", background: "var(--panel-2)" }}>
@@ -226,6 +241,8 @@ export function PlatbaOkno({
   viceFirem = false,
   eetAktivni = false,
   bezFaktury,
+  zmenaCeny,
+  onVystavitFakturu,
   onClose,
   onPotvrdit,
 }: {
@@ -244,12 +261,25 @@ export function PlatbaOkno({
   eetAktivni?: boolean;
   /** Rada u platby kartou, když faktura s variabilním symbolem ještě není. */
   bezFaktury?: string | null;
+  /** Cena zakázky se od vystavení faktury změnila – upozornění pro obsluhu. */
+  zmenaCeny?: string | null;
+  /** Vystaví fakturu ještě před platbou kartou; bez ní se tlačítko neukáže. Chybu hlásí přes bezFaktury. */
+  onVystavitFakturu?: () => Promise<void>;
   onClose: () => void;
   onPotvrdit: (v: VysledekPlatby) => Promise<void>;
 }) {
   const [zpusob, setZpusob] = useState<ZpusobPlatby>(vychoziZpusob);
   const [klic] = useState(novyKlic);
   const [klicDysko] = useState(novyKlic);
+  // Ref: dvojklik přijde dřív, než se tlačítko překreslí jako vypnuté.
+  const vystavujiRef = useRef(false);
+  const [vystavuji, setVystavuji] = useState(false);
+  const vystavit = async () => {
+    if (vystavujiRef.current || !onVystavitFakturu) return;
+    vystavujiRef.current = true;
+    setVystavuji(true);
+    try { await onVystavitFakturu(); } finally { vystavujiRef.current = false; setVystavuji(false); }
+  };
   const [naProvozovne, setNaProvozovne] = useState(false);
   const [zaloha, setZaloha] = useState(false);
   const [castkaText, setCastkaText] = useState("");
@@ -286,7 +316,7 @@ export function PlatbaOkno({
   }
 
   const potvrdit = async () => {
-    if (pracuji) return;
+    if (pracuji || vystavujiRef.current) return;
     if (!zaokr || zaokr.castka <= 0) { setChyba(zaloha ? "Zadejte výši zálohy." : "Zadejte částku."); return; }
     if (dyskoText.trim() && ctiCastku(dyskoText) === null) { setChyba("Dýško není platná částka."); return; }
     if (zpusob === "cash" && dal !== null && vratit === null && zbytek !== null) { setChyba("Dýško je víc než to, co zákazník dal navíc."); return; }
@@ -314,7 +344,8 @@ export function PlatbaOkno({
       <VolbaZpusobu value={zpusob} onChange={setZpusob} moznosti={["cash", "card", "transfer"]} />
       <FirmaVPlatbe pokladnaId={pokladnaId} ticketId={polozka.ticketId} invoiceId={zaloha ? null : polozka.invoiceId} zpusob={zpusob} viceFirem={viceFirem}
         naProvozovne={eetAktivni && (zpusob !== "transfer" || naProvozovne)} />
-      {zpusob === "card" && !zaloha && <SymbolProTerminal faktura={polozka.faktura} bezFaktury={bezFaktury} />}
+      {zpusob === "card" && !zaloha && <SymbolProTerminal faktura={polozka.faktura} bezFaktury={bezFaktury} vystavuji={vystavuji} onVystavit={onVystavitFakturu ? () => void vystavit() : undefined} />}
+      {zmenaCeny && !zaloha && <div role="alert" data-zmena-ceny style={{ fontSize: 13, fontWeight: 700, color: "var(--danger-text, var(--danger))" }}>{zmenaCeny}</div>}
       {zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
 
       {zaloha || bezCeny ? (
@@ -393,7 +424,7 @@ export function PlatbaOkno({
 
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
         <Button variant="ghost" onClick={onClose}>Zrušit</Button>
-        <Button variant="primary" size="lg" onClick={() => void potvrdit()} disabled={pracuji}>
+        <Button variant="primary" size="lg" onClick={() => void potvrdit()} disabled={pracuji || vystavuji}>
           {pracuji ? "Zapisuji…" : zaloha ? `Přijmout zálohu${zaokr ? ` ${kc(zaokr.castka)}` : ""}` : `Zaplaceno${zaokr ? ` ${kc(zaokr.castka)}` : ""}`}{dysko > 0 ? ` + dýško ${kc(dysko)}` : ""}
         </Button>
       </div>

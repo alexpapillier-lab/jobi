@@ -33,7 +33,9 @@ jobi může fakturu vytvořit samo, když zakázka přejde do zvoleného stavu (
 - **Rovnou vystavit** – faktura se vystaví s číslem z řady. Když chybí jméno odběratele nebo údaje firmy, připraví se jen koncept.
 - **Po zaplacení fakturu vytisknout** – jen u volby Rovnou vystavit. Když zakázku zaplatíte v Pokladně nebo tlačítkem **Zaplatit** v zakázce, faktura se hned vytiskne s poznámkou „Uhrazeno“. Ve webové verzi se otevře tiskový dialog prohlížeče, v počítačové aplikaci jde tisk rovnou přes JobiDocs. Koncept se netiskne a po záloze faktura nevyjede.
 
-**Variabilní symbol do platebního terminálu.** Když párujete platby kartou podle faktury, přepněte zakázku nejdřív do stavu, při kterém faktura vzniká (typicky Vydáno), a teprve potom klikněte na **Zaplatit**. Po volbě **Kartou** okno ukáže variabilní symbol a číslo faktury, které opíšete do terminálu. Po potvrzení platby se faktura označí jako zaplacená a vytiskne se. Fakturu z konceptu okno neukazuje.
+**Variabilní symbol do platebního terminálu.** Když párujete platby kartou podle faktury, klikněte v zakázce na **Zaplatit** a vyberte **Kartou**. Je-li faktura už vystavená, okno rovnou ukáže variabilní symbol a číslo faktury, které opíšete do terminálu. Když ještě není, klikněte na **Vystavit fakturu a ukázat variabilní symbol**. Faktura se vystaví hned a stav zakázky se nezmění. Na Vydáno ho přepne až **Zaplaceno**, které fakturu označí jako zaplacenou a vytiskne ji. Samotnou volbou Kartou se nic nevystaví. Tlačítko je v okně jen se zapnutou automatickou fakturou a volbou **Rovnou vystavit**.
+
+Když zákazník nakonec nezaplatí, faktura zůstane k úhradě a příště v okně najdete stejný symbol. Pokud se zakázka platit nebude, fakturu stornujte na stránce Faktury. Po stornu už zakázka automatickou fakturu nedostane, novou vystavíte tlačítkem **Vystavit fakturu**. Změní-li se cena zakázky po vystavení, okno na to upozorní: zaplatit se má podle faktury, proto nejdřív opravte ji. Chybí-li u zakázky jméno zákazníka, faktura se nevystaví a okno napíše proč.
 
 Položky, ceny a sleva jsou stejné jako u tlačítka **Vystavit fakturu** v zakázce. Faktura jde na firmu (IČO) zakázky a do její číselné řady.
 
