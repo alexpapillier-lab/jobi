@@ -15,7 +15,7 @@ import { SmsNahrada } from "./SmsNahrada";
 import { useCisloJobi } from "../lib/smsNahrada";
 import { moznostNahrady } from "../../supabase/functions/_shared/smsNahrada";
 import { vlozitText } from "../lib/rychleOdpovedi";
-import { klicDne, nazevDne, stavSmsText } from "../lib/smsPrehled";
+import { jeHovor, klicDne, nazevDne, stavSmsText } from "../lib/smsPrehled";
 import { odebirejZmeny } from "../lib/zivyOdber";
 import { useObnovaPoVypadku } from "../hooks/useObnovaPoVypadku";
 import { moznostOdeslani, textZbyva, upozorneniSouhlasu, UDALOST_SMS_SOUHLAS, type StavSouhlasu, type ZbyvaSms } from "../lib/smsPredOdeslanim";
@@ -23,7 +23,7 @@ import { Znak } from "./Znak";
 import { SmsFotky } from "./SmsFotky";
 import { useSmsFotky } from "../hooks/useSmsFotky";
 import { JEN_FOTKA } from "../lib/smsFotky";
-import { SendIcon } from "./icons";
+import { PhoneIcon, SendIcon } from "./icons";
 import { Button } from "./ui";
 import { tr, trN } from "../i18n/preklad";
 import { casText, denMesic, denZkratka } from "../i18n/format";
@@ -31,7 +31,7 @@ import { normalizeE164 } from "../../supabase/functions/_shared/sms";
 
 /** Kolik zpráv se načte najednou; starší po kliknutí na „Načíst starší zprávy“. */
 const STRANKA_ZPRAV = 200;
-const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod, nahrazuje_id";
+const SLOUPCE_ZPRAV = "id, direction, body, sent_at, read_at, status, chyba_kod, nahrazuje_id, druh";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC nejsou v generovaných typech
 const rpcSms = (fn: string, args: Record<string, unknown>) => (getTypedSupabaseClient() as any)?.rpc(fn, args) as Promise<{ data: unknown; error: { message?: string } | null }> | undefined;
@@ -69,6 +69,8 @@ export type SmsMessage = {
   chyba_kod?: string | null;
   /** Neodeslaná zpráva, místo které obsluha poslala tuhle. */
   nahrazuje_id?: string | null;
+  /** „hovor“ = zmeškaný hovor, jinak SMS. */
+  druh?: string | null;
   pending?: boolean;
 };
 
@@ -328,7 +330,7 @@ export function SmsChat({
           setMessages((prev) => {
             const exists = prev.some((m) => m.id === row.id);
             if (exists) return prev;
-            return [...prev, {
+            const nova: SmsMessage = {
               id: row.id as string,
               direction: row.direction as "inbound" | "outbound",
               body: row.body as string,
@@ -337,8 +339,12 @@ export function SmsChat({
               status: row.status as string | null,
               chyba_kod: (row.chyba_kod as string | null) ?? null,
               nahrazuje_id: (row.nahrazuje_id as string | null) ?? null,
+              druh: (row.druh as string | null) ?? null,
               pending: false,
-            }];
+            };
+            // Zmeškaný hovor telefon předá i později: patří podle času, ne na konec.
+            const kam = jeHovor(nova) ? prev.findIndex((m) => Date.parse(m.sent_at) > Date.parse(nova.sent_at)) : -1;
+            return kam < 0 ? [...prev, nova] : [...prev.slice(0, kam), nova, ...prev.slice(kam)];
           });
           scrollToBottom();
           // Zpráva přišla do otevřeného chatu: obsluha ji má před očima, takže
@@ -755,7 +761,15 @@ export function SmsChat({
                 </div>
               )}
               {fotkyZpravy && <SmsFotky fotky={fotkyZpravy} />}
-              {!(fotkyZpravy && msg.body === JEN_FOTKA) && <div
+              {jeHovor(msg) ? (
+                <div
+                  data-testid="sms-hovor"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 8, maxWidth: "75%", padding: "8px 14px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontSize: 14, fontWeight: 700 }}
+                >
+                  <span aria-hidden="true" style={{ display: "inline-flex", color: "var(--danger)" }}><PhoneIcon size={15} /></span>
+                  {tr("Zmeškaný hovor")}
+                </div>
+              ) : !(fotkyZpravy && msg.body === JEN_FOTKA) && <div
                 style={{
                   maxWidth: "75%",
                   padding: "10px 14px",
@@ -770,7 +784,7 @@ export function SmsChat({
               >
                 {msg.body}
               </div>}
-              {showTime && (
+              {(showTime || jeHovor(msg)) && (
                 <span style={{ fontSize: "var(--text-xs)", color: "var(--muted)", marginTop: 2, marginLeft: 2 }}>
                   {formatMessageTime(msg.sent_at)}
                 </span>
