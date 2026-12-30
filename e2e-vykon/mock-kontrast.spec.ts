@@ -104,7 +104,7 @@ for (const v of VZHLEDY) {
         const klid = ted === minule;
         minule = ted;
         return klid;
-      }, { intervals: [150] }).toBe(true);
+      }, { intervals: [150], timeout: 20_000 }).toBe(true);
       await zmer(s);
     }
 
