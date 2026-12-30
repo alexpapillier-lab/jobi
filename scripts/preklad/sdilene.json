@@ -26,5 +26,6 @@
   "supabase/functions/_shared/statistikyPostrehy.ts#sestavPostrehy",
   "supabase/functions/_shared/webServisu/nastaveni.ts#NAZVY_SABLON",
   "supabase/functions/_shared/webServisu/nastaveni.ts#NAZVY_SEKCI",
-  "supabase/functions/_shared/zpusobPredani.ts#DRUH_PREDANI_LABELS"
+  "supabase/functions/_shared/zpusobPredani.ts#DRUH_PREDANI_LABELS",
+  "src/lib/smsVolajici.ts#stavTelefonuVolajici"
 ]
