@@ -9,9 +9,9 @@ const klient = (data: unknown, error: { code?: string } | null = null) => ({ rpc
 
 describe("odeslání SMS z aplikace Jobi SMS", () => {
   it("servis, příjemce a zakázka jsou z databáze, ne z požadavku", async () => {
-    const svc = klient({ stav: "ok", service_id: "servis", telefon: "+420601000701", ticket_id: "zakazka", jmeno: "Jana" });
+    const svc = klient({ stav: "ok", service_id: "servis", telefon: "+420601000701", ticket_id: "zakazka", jmeno: "Jana", pobocka: "Brno" });
     const p = await prijemceTelefonu(svc, { ...telo, service_id: "cizi", to: "+420601000999", ticket_id: "cizi" });
-    expect(p).toEqual({ ok: true, serviceId: "servis", to: "+420601000701", ticketId: "zakazka", customerName: "Jana" });
+    expect(p).toEqual({ ok: true, serviceId: "servis", to: "+420601000701", ticketId: "zakazka", customerName: "Jana", pobocka: "Brno" });
     expect(svc.rpc).toHaveBeenCalledWith("sms_app_prijemce", { p_klic: "klic", p_konverzace: ID, p_zakazka: null });
   });
 

@@ -697,6 +697,8 @@ async function actionSms(
     twilio_sid: twilioSid,
     status: odeslani.status,
     sms_rezervace_id: rezervaceId,
+    zakazka_id: ticket.id,
+    poslal_jak: "automaticky",
   });
   if (msgErr) return ["ok", `SMS odeslána (${twilioSid ?? "bez SID"}), ale nezapsala se do chatu: ${msgErr.message}`];
   return ["ok", `SMS na ${to}${twilioSid ? ` (${twilioSid})` : ""}`];
