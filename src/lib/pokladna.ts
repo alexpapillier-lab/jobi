@@ -295,6 +295,8 @@ export type KZaplaceni = {
   zbyva: number;
   /** Zakázka je zaplacená fakturou (ne přes pokladnu) – další platba nedává smysl. */
   zaplacenaFakturou?: boolean;
+  /** Vystavená faktura, která se touhle platbou platí – číslo a variabilní symbol pro platební terminál. */
+  faktura?: { cislo: string; vs: string };
 };
 
 export type ZakazkaProPokladnu = {
@@ -313,7 +315,13 @@ export type FakturaProPokladnu = {
   id: string; number: string; total: number; status: string; customerName: string | null; branchId: string | null; ticketIds: string[];
   /** Už zaplaceno v pokladně přímo na fakturu (částečné platby faktury bez zakázky). */
   zaplaceno?: number;
+  vs?: string | null;
 };
+
+/** Vystavená faktura do okna platby; koncept se ještě může změnit, proto ne. */
+function fakturaDoPlatby(f: FakturaProPokladnu | null | undefined): Pick<KZaplaceni, "faktura"> {
+  return f?.vs && f.status !== "draft" && f.status !== "paid" ? { faktura: { cislo: f.number, vs: f.vs } } : {};
+}
 
 /** Cena zakázky po slevě – stejný vzorec jako karta zakázky a provize. */
 export function cenaZakazky(t: Pick<ZakazkaProPokladnu, "performedRepairs" | "discountType" | "discountValue">): number {
@@ -369,6 +377,7 @@ export function sestavKZaplaceni(
       celkem,
       zaplaceno: z,
       zbyva: Math.max(0, zbyva),
+      ...fakturaDoPlatby(f),
     });
   }
   for (const f of faktury) {
@@ -387,6 +396,7 @@ export function sestavKZaplaceni(
       // Částečná platba fakturu nezaplatí (pokladna_zaplatit) – nabídne se jen doplatek.
       zaplaceno: naHalere(f.zaplaceno ?? 0),
       zbyva: Math.max(0, naHalere((Number(f.total) || 0) - (f.zaplaceno ?? 0))),
+      ...fakturaDoPlatby(f),
     });
   }
   return out;
@@ -707,7 +717,7 @@ async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplace
     if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
     for (const r of (data ?? []) as Array<{ invoice_id: string }>) fakturyIds.add(r.invoice_id);
   }
-  let q = db().from("invoices").select("id, number, total, status, customer_name, branch_id, kind").eq("service_id", serviceId).is("deleted_at", null);
+  let q = db().from("invoices").select("id, number, variable_symbol, total, status, customer_name, branch_id, kind").eq("service_id", serviceId).is("deleted_at", null);
   q = jenNezaplacene ? q.in("status", ["issued", "sent", "overdue"]).limit(300) : q.in("id", fakturyIds.size ? [...fakturyIds] : ["00000000-0000-0000-0000-000000000000"]);
   const { data: fak, error } = await q;
   if (error) throw chyba(error, "Platby a faktury se nepodařilo načíst.");
@@ -733,7 +743,7 @@ async function nactiFaktury(serviceId: string, ticketIds: string[], jenNezaplace
     }
   }
   return radky.map((f) => ({
-    id: str(f.id), number: str(f.number), total: num(f.total), status: str(f.status), customerName: strN(f.customer_name), branchId: strN(f.branch_id), ticketIds: vazby.get(str(f.id)) ?? [],
+    id: str(f.id), number: str(f.number), total: num(f.total), status: str(f.status), customerName: strN(f.customer_name), branchId: strN(f.branch_id), ticketIds: vazby.get(str(f.id)) ?? [], vs: strN(f.variable_symbol),
     ...(zaplaceno.has(str(f.id)) ? { zaplaceno: zaplaceno.get(str(f.id)) } : {}),
   }));
 }
@@ -783,6 +793,7 @@ async function zakazkyNaPolozky(serviceId: string, zakazky: ZakazkaProPokladnu[]
       kod: t.code ?? "", nazev: t.title?.trim() || "Zakázka", zakaznik: t.customerName ?? "", stav: t.status, branchId: t.branchId,
       celkem, zaplaceno: z, zbyva: Math.max(0, naHalere(celkem - z)),
       zaplacenaFakturou: f?.status === "paid" && f.ticketIds.length === 1,
+      ...(f && f.ticketIds.length === 1 ? fakturaDoPlatby(f) : {}),
     };
   });
 }
