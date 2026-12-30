@@ -5,15 +5,21 @@
  * idempotency_key: stejný při opakování téhož odeslání → zpráva neodejde dvakrát.
  * nahrada { id, cesta: "iphone" | "jobi", potvrzeno? }: místo `to` a `body` pošle znovu
  * neodeslanou zprávu z iPhonu (smsNahrada.ts). Platí všechny kontroly běžné zprávy.
+ *
+ * Píše-li se z aplikace Jobi SMS, je volajícím spárovaný iPhone, ne uživatel:
+ * { klic_brany, konverzace | zakazka, body, idempotency_key }. Servis, příjemce
+ * i zakázku vrátí databáze (sms_app_prijemce: zapnutý přepínač, servis a pobočka
+ * telefonu); co by poslal telefon, se nebere. Zbytek kontrol je společný.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { HLASKA_IPHONE_NESPAROVANY, SMS_MAX_BODY_LENGTH, cisloProOdeslani, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, smsNastaveniServisu, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { zamceniServisu, statusZamceni, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { klicNahrady, odmitnutiNahrady, zadostONahradu } from "../_shared/smsNahrada.ts";
+import { prijemceTelefonu, type KlientPrijemce } from "../_shared/smsTelefon.ts";
 import { HLASKA_CIZI_POBOCKA, smiPsatKZakazce, zakazkyKOvereni, type KlientUzivatele, type KlientZakazek } from "../_shared/smsPristupZakazky.ts";
 
 const corsHeaders = {
@@ -37,48 +43,57 @@ serve(async (req) => {
   const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 
   try {
-    const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization") ?? "";
-    if (!authHeader.startsWith("Bearer ")) {
-      return new Response(
-        JSON.stringify({ error: "Missing or invalid authorization header" }),
-        { status: 401, headers: jsonHeaders }
-      );
-    }
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const anonKey = verejnyKlic()!;
     const serviceKey = tajnyKlic()!;
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
-      auth: { persistSession: false },
-    });
-    const { data: userRes, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userRes?.user) {
-      return new Response(
-        JSON.stringify({ error: "Unauthorized", detail: userErr?.message }),
-        { status: 401, headers: jsonHeaders }
-      );
-    }
-    if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
-
     const body = await req.json().catch(() => ({}));
-    const serviceId = body?.service_id?.trim?.();
+
+    let serviceId = body?.service_id?.trim?.();
     let to = body?.to?.trim?.();
     let messageBody = body?.body;
     let ticketId = body?.ticket_id?.trim?.() || null;
-    const customerName =
+    let customerName =
       typeof body?.customer_name === "string" ? body.customer_name.trim().slice(0, 200) || null : null;
+
+    // Kdo píše: přihlášený uživatel, nebo spárovaný telefon (pak je uzivatel null).
+    let uzivatel: { id: string; klient: SupabaseClient } | null = null;
+    if (body?.klic_brany !== undefined) {
+      const p = await prijemceTelefonu(createClient(supabaseUrl, serviceKey) as unknown as KlientPrijemce, body);
+      if (!p.ok) return new Response(JSON.stringify(p.telo), { status: p.status, headers: jsonHeaders });
+      ({ serviceId, to, ticketId, customerName } = p);
+    } else {
+      const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization") ?? "";
+      if (!authHeader.startsWith("Bearer ")) {
+        return new Response(
+          JSON.stringify({ error: "Missing or invalid authorization header" }),
+          { status: 401, headers: jsonHeaders }
+        );
+      }
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { persistSession: false },
+      });
+      const { data: userRes, error: userErr } = await userClient.auth.getUser();
+      if (userErr || !userRes?.user) {
+        return new Response(
+          JSON.stringify({ error: "Unauthorized", detail: userErr?.message }),
+          { status: 401, headers: jsonHeaders }
+        );
+      }
+      if (mfaChybi(req, userRes?.user)) return odpovedMfa(corsHeaders);
+      uzivatel = { id: userRes.user.id, klient: userClient };
+    }
+    const userId = uzivatel?.id;
 
     // Náhrada neodeslané zprávy: text, příjemce i zakázka se berou z databáze,
     // a to klientem uživatele – cizí servis ani cizí pobočka zprávu nenajdou.
-    const nahrada = zadostONahradu(body);
+    const nahrada = uzivatel ? zadostONahradu(body) : undefined;
     if (nahrada === null || (nahrada && !serviceId)) {
       return new Response(JSON.stringify({ error: "Invalid field: nahrada" }), { status: 400, headers: jsonHeaders });
     }
-    if (nahrada) {
-      const { data: puvodni, error: puvodniErr } = await userClient
+    if (nahrada && uzivatel) {
+      const { data: puvodni, error: puvodniErr } = await uzivatel.klient
         .from("sms_messages")
         .select("body, status, chyba_kod, sms_conversations!inner(service_id, customer_phone, ticket_id)")
         .eq("id", nahrada.id)
@@ -120,9 +135,12 @@ serve(async (req) => {
 
     to = normalizeE164(to);
 
+    const svc = createClient(supabaseUrl, serviceKey);
+
     // Check membership the same way the client does: can the user see service_phone_numbers for this service?
     // (RLS on service_phone_numbers requires membership, so this is consistent with the app.)
-    const { data: hlavniCislo, error: phoneErr } = await userClient
+    // Telefon svůj servis už prokázal klíčem, u něj jde jen o to, jestli má servis číslo.
+    const { data: hlavniCislo, error: phoneErr } = await (uzivatel?.klient ?? svc)
       .from("service_phone_numbers")
       .select("id")
       .eq("service_id", serviceId)
@@ -137,8 +155,6 @@ serve(async (req) => {
         { status: 403, headers: jsonHeaders }
       );
     }
-
-    const svc = createClient(supabaseUrl, serviceKey);
 
     // Jen povolené předvolby (výchozí +420 a +421) – nález S7.
     const predvolby = await predvolbySms(svc as unknown as SmsRpc, serviceId);
@@ -167,7 +183,8 @@ serve(async (req) => {
     // i ta, ke které už je konverzace s tímhle číslem – jinak by šlo psát do
     // vlákna cizí pobočky jen podle telefonu. Před rezervací kvóty, ať
     // odmítnutí nic nestojí. Majitel, admin a zakázky bez pobočky jako dřív.
-    {
+    // Telefonu zakázku i konverzaci ověřila databáze podle jeho pobočky (sms_app_prijemce).
+    if (uzivatel) {
       const { data: konv, error: konvErr } = await svc
         .from("sms_conversations")
         .select("ticket_id")
@@ -178,7 +195,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit přístup k zakázce. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
       }
       for (const t of zakazkyKOvereni(ticketId, (konv as { ticket_id?: string | null } | null)?.ticket_id ?? null)) {
-        const pristup = await smiPsatKZakazce(svc as unknown as KlientZakazek, userClient as unknown as KlientUzivatele, serviceId, t);
+        const pristup = await smiPsatKZakazce(svc as unknown as KlientZakazek, uzivatel.klient as unknown as KlientUzivatele, serviceId, t);
         if (pristup === "chyba") {
           return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit přístup k zakázce. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
         }
@@ -195,7 +212,7 @@ serve(async (req) => {
     // databázová hradba z 11. 9. na ni neplatí.
     // Navíc: bez platného přístupu (konec předplatného, servis nad limitem
     // tarifu, pozastavený člen) se neposílá ani s ručním nárokem na SMS.
-    const zamceni = await zamceniServisu(svc, serviceId, userRes.user.id);
+    const zamceni = await zamceniServisu(svc, serviceId, userId);
     if (zamceni.zamceno) {
       const duvod = zamceni.duvod === "Servis je vypnutý." ? "Servis je dočasně vypnutý, zprávy z něj neodcházejí." : zamceni.duvod;
       return new Response(JSON.stringify({ error: duvod }), { status: statusZamceni(zamceni), headers: jsonHeaders });
@@ -229,7 +246,7 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: HLASKA_IPHONE_NESPAROVANY, code: "iphone_nesparovany" }), { status: 409, headers: jsonHeaders });
     }
     if (odesilatel === "chyba" || !odesilatel) {
-      await zapisChybu(svc, "sms-send", "cislo", "Nepodařilo se vybrat číslo pro odeslání.", { serviceId, userId: userRes.user.id });
+      await zapisChybu(svc, "sms-send", "cislo", "Nepodařilo se vybrat číslo pro odeslání.", { serviceId, userId: userId });
       return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
     }
 
@@ -237,7 +254,7 @@ serve(async (req) => {
     const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
     const iphone = odesilatel.druh === "iphone";
     if (!iphone && (!accountSid || !authToken)) {
-      await zapisChybu(svc, "sms-send", "konfigurace", "Chybí přístup k Twiliu (secrets).", { serviceId, userId: userRes.user.id });
+      await zapisChybu(svc, "sms-send", "konfigurace", "Chybí přístup k Twiliu (secrets).", { serviceId, userId: userId });
       return new Response(
         JSON.stringify({ error: "Odesílání SMS teď není dostupné, ozvěte se podpoře jobi." }),
         { status: 503, headers: jsonHeaders }
@@ -276,7 +293,7 @@ serve(async (req) => {
       p_service: serviceId, p_telefon: to, p_ucel: "servisni", p_odpoved: true,
     });
     if (smiErr || !smi) {
-      await zapisChybu(svc, "sms-send", "souhlas", "Komunikační preference se nepodařilo ověřit.", { serviceId, userId: userRes.user.id, detail: { kod: smiErr?.code } });
+      await zapisChybu(svc, "sms-send", "souhlas", "Komunikační preference se nepodařilo ověřit.", { serviceId, userId: userId, detail: { kod: smiErr?.code } });
       return new Response(JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit souhlas zákazníka. Zkuste to prosím za chvíli." }), { status: 503, headers: jsonHeaders });
     }
     if ((smi as { smi?: boolean }).smi !== true) {
@@ -301,7 +318,7 @@ serve(async (req) => {
     const rezervace = await rezervujSms(svc as unknown as SmsKlient & SmsRpc, serviceId, potreba, klic, "chat", undefined, iphone);
     if (rezervace.vysledek === "chyba") {
       // Rozbité počítadlo neznamená „posílej“ (fail closed).
-      await zapisChybu(svc, "sms-send", "rezervace", "Rezervace balíčku SMS selhala.", { serviceId, userId: userRes.user.id });
+      await zapisChybu(svc, "sms-send", "rezervace", "Rezervace balíčku SMS selhala.", { serviceId, userId: userId });
       return new Response(
         JSON.stringify({ error: "Zprávu teď nejde odeslat: nepodařilo se ověřit balíček SMS. Zkuste to prosím za chvíli." }),
         { status: 503, headers: jsonHeaders },
@@ -351,7 +368,7 @@ serve(async (req) => {
     if (zamitnuti) {
       await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, `Vazba čísla: ${zamitnuti.code}`);
       if (zamitnuti.status >= 500) {
-        await zapisChybu(svc, "sms-send", "vazba", "Ověření vazby sdíleného čísla selhalo.", { serviceId, userId: userRes.user.id, detail: { status: zamitnuti.status } });
+        await zapisChybu(svc, "sms-send", "vazba", "Ověření vazby sdíleného čísla selhalo.", { serviceId, userId: userId, detail: { status: zamitnuti.status } });
       }
       return new Response(JSON.stringify({ error: zamitnuti.error, code: zamitnuti.code }), { status: zamitnuti.status, headers: jsonHeaders });
     }
@@ -393,7 +410,7 @@ serve(async (req) => {
         // Nic neodešlo – kvóta se vrací, nová vazba se ruší.
         await dokonciRezervaciSms(svc, rezervaceId, "uvolneno", null, "Konverzaci se nepodařilo založit.");
         await poOdmitnutiTwilia(svc as unknown as SmsRpc, serviceId, odesilatel.cislo, to, vazba, null);
-        await zapisChybu(svc, "sms-send", "konverzace", "Konverzaci se nepodařilo založit.", { serviceId, userId: userRes.user.id, detail: { kod: insertConvErr?.code } });
+        await zapisChybu(svc, "sms-send", "konverzace", "Konverzaci se nepodařilo založit.", { serviceId, userId: userId, detail: { kod: insertConvErr?.code } });
         return new Response(
           JSON.stringify({ error: "Zpráva neodešla: konverzaci se nepodařilo založit. Zkuste to prosím znovu." }),
           { status: 500, headers: jsonHeaders }
@@ -409,7 +426,7 @@ serve(async (req) => {
     if (odeslani.vysledek === "nejiste") {
       // Zpráva mohla odejít: kvóta zůstává započítaná a stejný klíč ji znovu nepošle.
       await dokonciRezervaciSms(svc, rezervaceId, "nejiste", null, odeslani.chyba);
-      await zapisChybu(svc, "sms-send", "twilio_nejiste", iphone ? "Fronta pro iPhone neodpověděla." : "Twilio neodpověděl včas.", { serviceId, userId: userRes.user.id });
+      await zapisChybu(svc, "sms-send", "twilio_nejiste", iphone ? "Fronta pro iPhone neodpověděla." : "Twilio neodpověděl včas.", { serviceId, userId: userId });
       return new Response(
         JSON.stringify({ error: "Odeslání se nepodařilo potvrdit včas. Zpráva možná odešla – neposílejte ji hned znovu, zkontrolujte chat.", detail: odeslani.chyba, uncertain: true }),
         { status: 504, headers: jsonHeaders },
@@ -434,7 +451,7 @@ serve(async (req) => {
         );
       }
       // Odhlášení (409) a neplatné číslo (400) jsou běžný provoz, tohle už ne.
-      await zapisChybu(svc, "sms-send", "twilio", "Twilio zprávu odmítl.", { serviceId, userId: userRes.user.id, detail: { status: odeslani.httpStatus, kod: typeof code === "number" ? code : undefined } });
+      await zapisChybu(svc, "sms-send", "twilio", "Twilio zprávu odmítl.", { serviceId, userId: userId, detail: { status: odeslani.httpStatus, kod: typeof code === "number" ? code : undefined } });
       // Text od Twilia je anglicky a pro správce – zůstává u rezervace a v logu, obsluze stačí kód.
       console.error("[sms-send] Twilio odmítl:", odeslani.httpStatus, code ?? "bez kódu");
       return new Response(
@@ -465,7 +482,7 @@ serve(async (req) => {
       .single();
 
     if (msgErr) {
-      await zapisChybu(svc, "sms-send", "ulozeni", "SMS odešla, ale neuložila se do chatu.", { serviceId, userId: userRes.user.id, detail: { kod: msgErr.code } });
+      await zapisChybu(svc, "sms-send", "ulozeni", "SMS odešla, ale neuložila se do chatu.", { serviceId, userId: userId, detail: { kod: msgErr.code } });
       return new Response(
         JSON.stringify({
           // `odeslano`: klient text nevrátí do pole, jinak by ho obsluha poslala podruhé.

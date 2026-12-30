@@ -157,6 +157,7 @@ jobs:
             supabase/functions/_shared/twilioPodpis.ts \
             supabase/functions/_shared/smsDorucenky.ts \
             supabase/functions/_shared/smsPristupZakazky.ts \
+            supabase/functions/_shared/smsTelefon.ts \
             supabase/functions/_shared/smsNahrada.ts \
             supabase/functions/sms-send/index.ts \
             supabase/functions/rezervace-oznameni/index.ts \
