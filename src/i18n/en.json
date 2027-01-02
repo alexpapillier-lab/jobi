@@ -962,7 +962,7 @@
   "Firma se zakázce přiřadí sama při vzniku – i u objednávky z webu, rezervace nebo importu – a znovu při změně pobočky, zákazníka, zařízení nebo způsobu předání, dokud zakázka nemá doklad (fakturu, podepsané převzetí, souhlas z webu). Pravidla se zkoušejí shora dolů a platí <strong>první, které sedí</strong>. Podmínky v jednom pravidle musí platit všechny najednou; pro „A nebo B“ přidejte dvě pravidla. Ruční výběr firmy u zakázky má vždy přednost.": "The company is assigned automatically when a job is created – including website orders, bookings and imports – and again when the branch, customer, device or handover method changes, until the job has a document (an invoice, signed handover or consent from the website). Rules are tried from top to bottom and <strong>the first match</strong> applies. All conditions in a rule must be met at once; for “A or B” add two rules. A company chosen by hand on the job always takes priority.",
   "Firma smazána.": "Company deleted.",
   "Firma uložena": "Company saved",
-  "Firma už má zakázky nebo doklady – smazat ji nejde, můžete ji archivovat.": "The company already has jobs or documents – it can’t be deleted, but you can archive it.",
+  "Firma už má zakázky, doklady, pokladnu nebo sklad – smazat ji nejde, můžete ji archivovat.": "The company already has jobs, documents, a cash register or a warehouse – it can’t be deleted, but you can archive it.",
   "Firma zakázky": "Job company",
   "Firma zamčená dokladem": "Company locked by document",
   "Firma zákazníka": "Customer company",

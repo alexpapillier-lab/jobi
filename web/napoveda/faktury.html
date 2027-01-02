@@ -197,6 +197,7 @@
 <p>Fakturu jde odeslat do <b>iDokladu</b> nebo <b>Fakturoidu</b>, každou zvlášť; zálohové faktury a&nbsp;dobropisy se neodesílají. Účetní integrace je v&nbsp;ceně tarifů Business a&nbsp;Enterprise, ke Starteru se dokupuje jako doplněk. Napojení je ve stejné sekci; potřebujete z&nbsp;účetní aplikace API klíč. Propojení je jedno na servis a&nbsp;patří hlavní firmě: fakturu vystavenou na další firmu (víc IČO) jobi do iDokladu ani Fakturoidu nepošle, protože by vznikla v&nbsp;účetnictví hlavní firmy. Takové faktury předejte účetní přes <b>Export pro účetní</b> s&nbsp;filtrem na firmu. Kde ho najdete a&nbsp;ve kterém jejich tarifu je dostupný, popisuje nápověda iDokladu a&nbsp;Fakturoidu.</p>
 <h2 id="vic-firem-v-jednom-servisu">Víc firem v&nbsp;jednom servisu</h2>
 <p>Když servis fakturuje pod víc IČO, přidáte další firmy v&nbsp;<b>Nastavení → Firma → Firmy (více IČO)</b>. Hlavní firma jsou dál údaje firmy z&nbsp;nastavení, kde má vlastní pole <b>Zápis v&nbsp;rejstříku</b>. U&nbsp;každé další firmy vyplníte i&nbsp;<b>Zápis v&nbsp;rejstříku</b> (u&nbsp;s.r.o. je na faktuře povinný, třeba „zapsaná v&nbsp;obchodním rejstříku vedeném Krajským soudem v&nbsp;…, oddíl C, vložka …“) a&nbsp;zaškrtnete, jestli je <b>Plátce DPH</b>. Doklady firmy, která plátcem není, vyjdou bez DIČ a&nbsp;bez rekapitulace DPH, s&nbsp;textem „Nejsme plátci DPH“, a&nbsp;položky mají sazbu 0 %. Firma zakázky se tiskne na zakázkový list, předávací protokol i&nbsp;fakturu a&nbsp;zákazník ji vidí v&nbsp;portálu u&nbsp;podpisu zakázky. V&nbsp;detailu zakázky ji můžete změnit ručně.</p>
+<p>Každá firma může mít i&nbsp;vlastní pokladnu. V&nbsp;<b>Nastavení → Doplňkové služby → Pokladna</b> ji přiřadíte v&nbsp;poli <b>Firma pokladny</b> a&nbsp;platby zakázek a&nbsp;faktur té firmy se do ní zapisují samy. Podrobnosti najdete v&nbsp;článku <a href="/napoveda/dalsi-moduly">Reklamace, pokladna, zásilky a&nbsp;týmový chat</a>.</p>
 <h3 id="automaticke-prirazeni-firmy">Automatické přiřazení firmy</h3>
 <p>Aby nikdo nemusel u&nbsp;každé zakázky přemýšlet, pod koho patří, nastavte v&nbsp;<b>Nastavení → Firma → Firmy (více IČO)</b> pravidla. Klikněte na <b>Nastavit pravidla</b>, zapněte <b>Přiřazovat automaticky</b> a&nbsp;zvolte datum <b>Platí od</b> – starší zakázky zůstanou, jak jsou. Každé pravidlo má podmínky a&nbsp;firmu:</p>
 <ul>
@@ -225,7 +226,7 @@
 <ul>
 <li><a href="/funkce/fakturace">Fakturace a&nbsp;pokladna</a></li>
 </ul>
-<p class="mono">Ověřeno v&nbsp;aplikaci 30.&nbsp;12.&nbsp;2026</p>
+<p class="mono">Ověřeno v&nbsp;aplikaci 2.&nbsp;1.&nbsp;2027</p>
       </div>
       <aside class="note" aria-labelledby="nenasli-h">
         <h2 id="nenasli-h">Když tu odpověď nenajdete</h2>

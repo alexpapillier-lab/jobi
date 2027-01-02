@@ -63,7 +63,7 @@ select 'aaaaaaaa-0000-0000-0000-000000000001', 'prijato', c, d, u, x from (value
  (now() - interval '3 days', null, true, null),            -- ukázková
  (now() - interval '4 days', null, false, now()),          -- smazaná
  (now() - interval '40 days', now() - interval '35 days', false, null),
- (now() - interval '70 days', null, false, null),
+ (least(now() - interval '70 days', '2026-10-01T10:00:00Z'), null, false, null), -- vždy mimo okno 20.–31. 10. níž
  ('2026-10-24T22:30:00Z'::timestamptz, null, false, null), -- Praha 25. 10. 00:30 (letní čas)
  ('2026-10-25T22:59:00Z'::timestamptz, null, false, null)  -- Praha 25. 10. 23:59 (zimní čas)
 ) v(c, d, u, x);

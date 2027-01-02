@@ -105,12 +105,12 @@ select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(bran
 select testy.rovno((select coalesce(firma_id::text, '-') || '|' || coalesce(branch_id::text, '-') from public.eet_subjekt(null, null, null, 'ec000000-0000-4000-8000-0000000000b4')), '-|-',
   'I1 pobočka bez IČO → hlavní firma (beze změny)');
 
--- Okno platby ukazuje tutéž firmu, pod kterou se tržba zaeviduje (platba_firma).
+-- Okno platby ukazuje tutéž firmu, pod kterou se tržba zaeviduje (platba_firma). Pokladnu platby hlídá pokladny_podle_firem.sql.
 set local role authenticated;
 select testy.prihlas('00000000-0000-0000-0000-0000000eec01');
-select testy.rovno(public.platba_firma('ec000000-0000-4000-8000-0000000000c2', 'ec000000-0000-4000-8000-0000000000d1'), '{"nazev":"Jablečná opravna s.r.o.","kod":"JA","eet":true}'::jsonb, 'I1 okno platby: firma zakázky');
-select testy.rovno(public.platba_firma('ec000000-0000-4000-8000-0000000000c2', 'ec000000-0000-4000-8000-0000000000d2'), '{"nazev":"Jablečná opravna s.r.o.","kod":"JA","eet":true}'::jsonb, 'I1 okno platby: starší zakázka pobočky bez firmy ukáže firmu pobočky, ne hlavní');
-select testy.rovno(public.platba_firma('ec000000-0000-4000-8000-0000000000c1', 'ec000000-0000-4000-8000-0000000000d3'), '{"nazev":"Hlavní opravna s.r.o.","kod":null,"eet":false}'::jsonb, 'I1 okno platby: hlavní firma bez EET');
+select testy.rovno(public.platba_firma('ec000000-0000-4000-8000-0000000000c2', 'ec000000-0000-4000-8000-0000000000d1') - '{pokladna_id,pokladna_nazev,pokladna_sedi}'::text[], '{"nazev":"Jablečná opravna s.r.o.","kod":"JA","eet":true}'::jsonb, 'I1 okno platby: firma zakázky');
+select testy.rovno(public.platba_firma('ec000000-0000-4000-8000-0000000000c2', 'ec000000-0000-4000-8000-0000000000d2') - '{pokladna_id,pokladna_nazev,pokladna_sedi}'::text[], '{"nazev":"Jablečná opravna s.r.o.","kod":"JA","eet":true}'::jsonb, 'I1 okno platby: starší zakázka pobočky bez firmy ukáže firmu pobočky, ne hlavní');
+select testy.rovno(public.platba_firma('ec000000-0000-4000-8000-0000000000c1', 'ec000000-0000-4000-8000-0000000000d3') - '{pokladna_id,pokladna_nazev,pokladna_sedi}'::text[], '{"nazev":"Hlavní opravna s.r.o.","kod":null,"eet":false}'::jsonb, 'I1 okno platby: hlavní firma bez EET');
 select testy.rovno(public.platba_firma('ec000000-0000-4000-8000-0000000000c1', 'ec000000-0000-4000-8000-0000000000d3', 'ec000000-0000-4000-8000-0000000000e9')->>'kod', 'JA', 'I1 okno platby: rozhoduje firma faktury');
 select testy.prihlas('00000000-0000-0000-0000-00000000dead');
 select testy.rovno(testy.chyba($$select public.platba_firma('ec000000-0000-4000-8000-0000000000c1', 'ec000000-0000-4000-8000-0000000000d3')$$), 'Pokladna nepatří vašemu servisu.', 'I1 okno platby: cizí uživatel firmu nezjistí');

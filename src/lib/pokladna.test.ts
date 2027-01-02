@@ -1,9 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   chybiUzaverka,
   csvPohybu,
   ctiCasPlatby,
   ctiCastku,
+  firmaPokladny,
+  kamSeZapsalo,
+  mapPokladna,
+  nactiFirmuPlatby,
+  nazevSFirmou,
+  pokladnyPodleFirem,
+  ulozPokladnu,
+  zaplatit,
   poleCasu,
   kategorieKNabidce,
   kolikVratit,
@@ -21,6 +29,9 @@ import {
   type PohybPokladny,
   type ZakazkaProPokladnu,
 } from "./pokladna";
+
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("./supabaseClient", () => ({ supabase: { rpc } }));
 
 let n = 0;
 const pohyb = (p: Partial<PohybPokladny>): PohybPokladny => ({
@@ -253,5 +264,61 @@ describe("skutečný čas platby (zápis po výpadku)", () => {
   });
   it("předvyplnění pole je místní čas na minuty", () => {
     expect(poleCasu(new Date(2026, 0, 5, 7, 3, 59))).toBe("2026-01-05T07:03");
+  });
+});
+
+describe("pokladny podle firem", () => {
+  const radek = { id: "p1", service_id: "s1", branch_id: null, nazev: "Hlavní", pocatecni_stav: 0, poradi: 0, archivovana_at: null };
+  beforeEach(() => rpc.mockReset());
+
+  it("bez nových sloupců je pokladna pro všechny firmy", () => {
+    expect(mapPokladna(radek)).toMatchObject({ firmaRezim: "vsechny", firmaId: null });
+    expect(mapPokladna({ ...radek, firma_rezim: "hlavni", firma_id: null })).toMatchObject({ firmaRezim: "hlavni", firmaId: null });
+    expect(mapPokladna({ ...radek, firma_rezim: "firma", firma_id: "f1" })).toMatchObject({ firmaRezim: "firma", firmaId: "f1" });
+  });
+
+  it("uložení posílá firmu jen když je zadaná", async () => {
+    rpc.mockResolvedValue({ data: radek, error: null });
+    const v = { id: "p1", serviceId: "s1", nazev: "Hlavní", branchId: null, pocatecniStav: 0 };
+    await ulozPokladnu(v);
+    expect(Object.keys(rpc.mock.calls[0][1]).filter((k) => k.startsWith("p_firma"))).toEqual([]);
+    await ulozPokladnu({ ...v, firmaRezim: "firma", firmaId: "f1" });
+    expect(rpc.mock.calls[1][1]).toMatchObject({ p_firma_rezim: "firma", p_firma_id: "f1" });
+    await ulozPokladnu({ ...v, firmaRezim: "vsechny", firmaId: null });
+    expect(rpc.mock.calls[2][1]).toMatchObject({ p_firma_rezim: "vsechny", p_firma_id: null });
+  });
+
+  it("firma platby nese cílovou pokladnu, starší server ji nevrací", async () => {
+    const dotaz = { pokladnaId: "p1", ticketId: "t1", invoiceId: null };
+    rpc.mockResolvedValueOnce({ data: { nazev: "Firma Beta", kod: "B", eet: false }, error: null });
+    expect(await nactiFirmuPlatby(dotaz)).toEqual({ nazev: "Firma Beta", kod: "B", eet: false });
+    rpc.mockResolvedValueOnce({ data: { nazev: "Firma Beta", kod: "B", eet: false, pokladna_id: "p2", pokladna_nazev: "Beta", pokladna_sedi: false }, error: null });
+    expect(await nactiFirmuPlatby(dotaz)).toMatchObject({ pokladnaId: "p2", pokladnaNazev: "Beta", pokladnaSedi: false });
+  });
+
+  it("zaplacení vrací pokladnu, kam platbu zapsal server", async () => {
+    rpc.mockResolvedValue({ data: { id: "h1", pokladna_id: "p2" }, error: null });
+    const p = await zaplatit({ pokladnaId: "p1", druh: "zakazka", castka: 100, zpusob: "cash", ticketId: "t1" });
+    const pokladny = [{ id: "p1", nazev: "Hlavní" }, { id: "p2", nazev: "Beta" }];
+    expect(kamSeZapsalo(p, "p1", pokladny)).toBe(" do pokladny Beta");
+    expect(kamSeZapsalo(p, "p2", pokladny)).toBe("");
+    expect(kamSeZapsalo(p, "p1", [])).toBe(" do jiné pokladny");
+    expect(kamSeZapsalo({ pokladnaId: "" }, "p1", pokladny)).toBe("");
+  });
+
+  it("rozdělené pokladny pozná podle nearchivovaných", () => {
+    expect(pokladnyPodleFirem([{ firmaRezim: "vsechny", archivovana: false }, { firmaRezim: "firma", archivovana: true }])).toBe(false);
+    expect(pokladnyPodleFirem([{ firmaRezim: "hlavni", archivovana: false }])).toBe(true);
+  });
+
+  it("firma u názvu pokladny", () => {
+    const firmy = [{ id: "f1", nazev: "Firma Beta" }];
+    expect(firmaPokladny({ firmaRezim: "vsechny", firmaId: null }, firmy, "Alfa")).toBeNull();
+    expect(firmaPokladny({ firmaRezim: "hlavni", firmaId: null }, firmy, "")).toBe("Hlavní firma");
+    expect(firmaPokladny({ firmaRezim: "hlavni", firmaId: null }, firmy, "Alfa")).toBe("Alfa");
+    expect(firmaPokladny({ firmaRezim: "firma", firmaId: "f1" }, firmy, "Alfa")).toBe("Firma Beta");
+    expect(nazevSFirmou("Pult", "Firma Beta")).toBe("Pult · Firma Beta");
+    expect(nazevSFirmou("Pokladna firma beta", "Firma Beta")).toBe("Pokladna firma beta");
+    expect(nazevSFirmou("Pult", null)).toBe("Pult");
   });
 });
