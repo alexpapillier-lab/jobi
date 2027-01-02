@@ -18,6 +18,8 @@
  * V testu se nikdy nic neodesílá: akce `sms` a `email` mají místo Twilia
  * a Resendu záznamník, který jen zapíše, že by se poslalo.
  */
+import { draftConditions, emptyDraft, ruleToDraft } from "../pages/Settings/Automations/helpers";
+import { smiBezSouhlasu } from "../../supabase/functions/_shared/smsSouhlas";
 import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,6 +29,7 @@ import {
   formatHours,
   duvodMimoPredani,
   predaniPlatiProAkci,
+  zpusobProPravidlo,
   type Action,
   type AutomationRule,
   type Conditions,
@@ -54,6 +57,8 @@ type Zakazka = {
   performed_repairs: Array<{ name: string; price: number }>;
   /** Způsob předání servisu (tickets.handoff_method), volný text. */
   handoff_method?: string | null;
+  /** Způsob předání zpět zákazníkovi (tickets.handback_method). */
+  handback_method?: string | null;
   /** Od kdy je zakázka ve svém stavu – u status_age se z toho počítají hodiny. */
   status_od: number;
 };
@@ -199,7 +204,7 @@ async function vyhodnotPravidlo(s: Svet, r: AutomationRule, z: Zakazka, navic: N
       return;
     }
     if (predaniPlatiProAkci(r.action.type)) {
-      const mimo = duvodMimoPredani(c.handoff_kind, z.handoff_method);
+      const mimo = duvodMimoPredani(c.handoff_kind, zpusobProPravidlo(r.trigger.type, z));
       if (mimo) {
         zapisBeh(s, r, z.id, ["skipped", mimo], prefix);
         return;
@@ -615,6 +620,30 @@ describe("automatizace: podmínka „Jen podle způsobu předání“", () => {
     expect(s.behy[0].result).toBe("skipped");
   });
 
+  it("rozhoduje, jak se zařízení vrací, ne jak přišlo", async () => {
+    s.zakazky[0].handoff_method = "Osobně";
+    s.zakazky[0].handback_method = "Poštou – Zásilkovna – výdejní místo";
+    s.pravidla.push(pripraveno({ type: "sms", template: "Přijďte si" }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.odeslane).toHaveLength(0);
+    expect(s.behy[0].detail).toContain("Zásilkovna");
+  });
+
+  it("přišlo poštou, vyzvedne si osobně: SMS odejde", async () => {
+    s.zakazky[0].handoff_method = "Poštou – DPD";
+    s.zakazky[0].handback_method = "Osobně";
+    s.pravidla.push(pripraveno({ type: "sms", template: "Přijďte si" }));
+    await spustOkamzite(s, { service_id: NAS, ticket_id: "z1", event: "status_change", clenstvi: [NAS] });
+    expect(s.odeslane).toHaveLength(1);
+  });
+
+  it("při založení zakázky rozhoduje způsob převzetí", () => {
+    const z = { handoff_method: "Poštou", handback_method: "Osobně" };
+    expect(zpusobProPravidlo("ticket_created", z)).toBe("Poštou");
+    expect(zpusobProPravidlo("status_change", z)).toBe("Osobně");
+    expect(zpusobProPravidlo("status_change", { handoff_method: "Poštou", handback_method: " " })).toBe("Poštou");
+  });
+
   it("netýká se akcí, které zákazníkovi nepíšou", async () => {
     s.zakazky[0].handoff_method = "Poštou";
     s.pravidla.push(pripraveno({ type: "notify", message: "Zkontrolovat balení" }));
@@ -832,11 +861,33 @@ describe("pojistky ve zdrojácích automatizací", () => {
 
   it("podmínka způsobu předání se v edge funkci vyhodnocuje a handoff_method se načítá", () => {
     const zdroj = beh();
-    expect(zdroj).toMatch(/const TICKET_COLUMNS =[\s\S]{0,400}handoff_method/);
+    expect(zdroj).toMatch(/const TICKET_COLUMNS =[\s\S]{0,400}handoff_method, handback_method/);
     const telo = zdroj.slice(zdroj.indexOf("async function evaluateRule"), zdroj.indexOf("async function runStatusChange"));
-    expect(telo).toMatch(/predaniPlatiProAkci\(rule\.action\.type\)[\s\S]{0,160}duvodMimoPredani\(c\.handoff_kind, ticket\.handoff_method\)[\s\S]{0,80}log\("skipped"/);
+    expect(telo).toMatch(/predaniPlatiProAkci\(rule\.action\.type\)[\s\S]{0,160}duvodMimoPredani\(c\.handoff_kind, zpusobProPravidlo\(rule\.trigger\.type, ticket\)\)[\s\S]{0,80}log\("skipped"/);
     // Kontrola musí být před akcí, jinak by se SMS poslala a teprve potom přeskočilo.
     expect(telo.indexOf("duvodMimoPredani")).toBeLessThan(telo.indexOf("switch (a.type)"));
+  });
+
+  it("bez zapsaného souhlasu jen servisní SMS, nikdy po odvolání, a jen z vlastní SIM", () => {
+    expect(smiBezSouhlasu("servisni", "bez_souhlasu")).toBe(true);
+    expect(smiBezSouhlasu("servisni", "odvolano")).toBe(false);
+    expect(smiBezSouhlasu("servisni", undefined)).toBe(false);
+    expect(smiBezSouhlasu("recenze", "bez_souhlasu")).toBe(false);
+    expect(smiBezSouhlasu("marketing", "bez_souhlasu")).toBe(false);
+    const zdroj = beh();
+    const telo = zdroj.slice(zdroj.indexOf("async function actionSms"), zdroj.indexOf("await rezervujSms("));
+    expect(telo).toMatch(/vyjimkaVlastniSim && odesilatel\.druh !== "iphone"[\s\S]{0,40}return \["skipped"/);
+    expect(zdroj).toContain("c.bez_souhlasu === true");
+  });
+
+  it("volba „i bez souhlasu“ se uloží jen u servisní SMS a přežije úpravu pravidla", () => {
+    const d = { ...emptyDraft("ready"), smsTemplate: "Hotovo", bezSouhlasu: true };
+    expect(draftConditions(d).bez_souhlasu).toBe(true);
+    expect(draftConditions({ ...d, smsUcel: "marketing" }).bez_souhlasu).toBeUndefined();
+    expect(draftConditions({ ...d, actionType: "email" }).bez_souhlasu).toBeUndefined();
+    expect(draftConditions(emptyDraft("ready")).bez_souhlasu).toBeUndefined();
+    const r = pravidlo("r", NAS, { type: "status_change", status_key: "ready" }, { type: "sms", template: "Hotovo" }, { bez_souhlasu: true });
+    expect(draftConditions(ruleToDraft(r as never, "ready")).bez_souhlasu).toBe(true);
   });
 
   it("odesílání SMS se ptá na nárok na modul, ne jen na telefon", () => {

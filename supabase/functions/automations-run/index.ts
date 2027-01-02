@@ -31,6 +31,7 @@ import { odkazVyprsel } from "../_shared/portalPayload.ts";
 import { nazevZarizeniZakazky } from "../_shared/zarizeniZakazky.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { smiBezSouhlasu } from "../_shared/smsSouhlas.ts";
 import { urlDorucenek } from "../_shared/smsDorucenky.ts";
 import { cisloProOdeslani, dokonciRezervaciSms, jeOdhlaseniTwilio, normalizeE164, odesliSms, odmitnutiVazbou, poOdmitnutiTwilia, rezervujSms, vazbaProOdeslani, rozborSms, hlaskaPrilisDlouha, jePrvniZprava, doplnkySmsZConfigu, type DoplnkySms, HLASKA_ODHLASENO, hlaskaPredvolby, povolenaPredvolba, predvolbySms, type SmsKlient, type SmsRpc } from "../_shared/sms.ts";
 import { escapeHtml } from "../_shared/html.ts";
@@ -54,7 +55,7 @@ import { zamceniServisu, mfaChybi, odpovedMfa } from "../_shared/pristup.ts";
 import { zapisChybu } from "../_shared/chyby.ts";
 import { verejnyKlic, tajnyKlic } from "../_shared/klice.ts";
 import { MAX_POKUSU_UDALOSTI, OPOZDENI_PRIPOMINKY_DNI, jeMinutovyStrop, klicOdeslani, udalostiKeZpracovani, vecerniKlid } from "../_shared/automatizaceOdeslani.ts";
-import { duvodMimoPredani, predaniPlatiProAkci, type DruhPredani } from "../_shared/zpusobPredani.ts";
+import { duvodMimoPredani, predaniPlatiProAkci, zpusobProPravidlo, type DruhPredani } from "../_shared/zpusobPredani.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -121,6 +122,8 @@ type Conditions = {
   review_only_walk_in?: boolean;
   /** Jen zakázky s tímto druhem předání (SMS a e-mail); nevyplněné předání = osobně. */
   handoff_kind?: DruhPredani[];
+  /** Servisní SMS i bez zapsaného souhlasu – jen z vlastní SIM servisu (Jobi SMS). Odvolání a STOP platí vždy. */
+  bez_souhlasu?: boolean;
   /** Jen dokud zákazník nerozhodl o odeslané cenové nabídce. */
   quote_pending?: boolean;
 };
@@ -168,6 +171,8 @@ type TicketRow = {
   customer_id?: string | null;
   /** Způsob předání servisu – volný text („Osobně“, „Poštou – DPD“, …). */
   handoff_method?: string | null;
+  /** Jak se zařízení vrací zákazníkovi; pro zprávy má přednost před způsobem převzetí. */
+  handback_method?: string | null;
   quote_status?: string | null;
   /** Od kdy je zakázka ve stavu (udržuje databáze). */
   status_changed_at?: string | null;
@@ -176,7 +181,7 @@ type TicketRow = {
 const TICKET_COLUMNS =
   "id, service_id, code, status, notes, created_at, updated_at, deleted_at, expected_completion_at, " +
   "customer_name, customer_phone, customer_email, title, device_label, device_brand, device_model, " +
-  "performed_repairs, discount_type, discount_value, portal_token, portal_token_expires_at, branch_id, customer_id, handoff_method, quote_status";
+  "performed_repairs, discount_type, discount_value, portal_token, portal_token_expires_at, branch_id, customer_id, handoff_method, handback_method, quote_status";
 
 type StatusInfo = { key: string; label: string; is_final: boolean };
 
@@ -558,6 +563,8 @@ async function actionSms(
   ucel: UcelSms = "servisni",
   /** Pevný klíč: stejná zpráva téhož pravidla se podruhé nezaplatí ani neodešle. */
   klic: string = `auto:${crypto.randomUUID()}`,
+  /** Podmínka pravidla „Poslat i bez zapsaného souhlasu“. */
+  povolBezSouhlasu = false,
 ): Promise<ActionOutcome> {
   const phoneRaw = strOrNull(ticket.customer_phone);
   if (!phoneRaw) return ["skipped", "Zákazník nemá telefon"];
@@ -585,8 +592,11 @@ async function actionSms(
     p_service: ctx.serviceId, p_telefon: telefon, p_ucel: ucel, p_odpoved: false,
   });
   if (smiErr || !smi) return ["error", "Souhlas zákazníka se SMS se nepodařilo ověřit."];
-  if ((smi as { smi?: boolean }).smi !== true) {
-    const duvod = (smi as { duvod?: string }).duvod;
+  const smiPoslat = (smi as { smi?: boolean }).smi === true;
+  const duvod = (smi as { duvod?: string }).duvod;
+  // Výjimka jen pro servisní zprávu bez záznamu o souhlasu; odvolání a STOP nikdy.
+  const vyjimkaVlastniSim = !smiPoslat && povolBezSouhlasu && smiBezSouhlasu(ucel, duvod);
+  if (!smiPoslat && !vyjimkaVlastniSim) {
     return ["skipped", duvod === "bez_souhlasu"
       ? `Zákazník nemá souhlas se SMS (${ucel === "recenze" ? "žádost o recenzi" : ucel === "marketing" ? "marketing" : "servisní SMS"}).`
       : "Zákazník SMS odvolal."];
@@ -596,6 +606,10 @@ async function actionSms(
   const odesilatel = await cisloProOdeslani(svc as unknown as SmsRpc, ctx.serviceId, { telefon, ticketId: ticket.id });
   if (odesilatel === "chyba") return ["error", "Nepodařilo se vybrat číslo pro odeslání SMS."];
   if (!odesilatel) return ["skipped", "Servis nemá aktivní telefonní číslo pro SMS"];
+  // Ze sdíleného čísla jobi se bez souhlasu neposílá nikdy.
+  if (vyjimkaVlastniSim && odesilatel.druh !== "iphone") {
+    return ["skipped", "Zákazník nemá souhlas se SMS (servisní SMS). Bez souhlasu jde poslat jen z vlastního čísla přes Jobi SMS."];
+  }
   const iphone = odesilatel.druh === "iphone";
   if (!iphone && (!accountSid || !authToken)) return ["error", "SMS není nakonfigurována (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN)"];
 
@@ -1092,9 +1106,9 @@ async function evaluateRule(
       return await log("skipped", "Zákazník nemá e-mail");
     }
     // „Jen podle způsobu předání“: zakázka poštou nedostane SMS „připraveno
-    // k vyzvednutí“. Nevyplněné předání se bere jako osobní.
+    // k vyzvednutí“. Rozhoduje, jak se zařízení vrací. Nevyplněné předání se bere jako osobní.
     if (predaniPlatiProAkci(rule.action.type)) {
-      const mimoPredani = duvodMimoPredani(c.handoff_kind, ticket.handoff_method);
+      const mimoPredani = duvodMimoPredani(c.handoff_kind, zpusobProPravidlo(rule.trigger.type, ticket));
       if (mimoPredani) return await log("skipped", mimoPredani);
     }
 
@@ -1110,7 +1124,7 @@ async function evaluateRule(
     let outcome: ActionOutcome;
     switch (a.type) {
       case "sms":
-        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days, {}, a.ucel === "marketing" ? "marketing" : "servisni", klic);
+        outcome = await actionSms(svc, ctx, ticket, String(a.template ?? ""), days, {}, a.ucel === "marketing" ? "marketing" : "servisni", klic, c.bez_souhlasu === true);
         break;
       case "email":
         outcome = await actionEmail(svc, ctx, ticket, String(a.subject ?? ""), String(a.body ?? ""), days, {}, { idempotencyKey: klic });

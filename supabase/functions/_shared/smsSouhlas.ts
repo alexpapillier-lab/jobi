@@ -55,3 +55,13 @@ export function jePlatneZneni(druh: DruhSouhlasu, text: unknown): text is string
   const nazev = text.slice(pred.length, text.length - za.length);
   return nazev.length >= 1 && nazev.length <= 200 && !/[\n\r]/.test(nazev);
 }
+
+/**
+ * Smí pravidlo s podmínkou „Poslat i bez zapsaného souhlasu“ zprávu poslat?
+ * Jen servisní zpráva k zakázce a jen když o souhlasu není žádný záznam.
+ * Kdo SMS odvolal nebo poslal STOP, nedostane ji nikdy. Volající musí navíc
+ * ověřit, že zpráva odchází z vlastní SIM servisu, ne ze sdíleného čísla.
+ */
+export function smiBezSouhlasu(ucel: string, duvod: string | null | undefined): boolean {
+  return ucel === "servisni" && duvod === "bez_souhlasu";
+}
