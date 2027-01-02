@@ -7,6 +7,79 @@
   "use strict";
 
   var doc = document;
+  /* Anglická verze webu (/en/) má <html lang="en">; texty, které skript sám
+     vypisuje, se pak berou z anglického slovníku. */
+  var en = (doc.documentElement.getAttribute("lang") || "").slice(0, 2) === "en";
+  var T = en ? {
+    posuvny: "Scrollable area",
+    jmeno: "Name: ", kontakt: "Contact: ", servis: "Shop: ",
+    predmet: "Question about jobi",
+    otevrit: "Open the message in your own mail app",
+    nebo: ", or write directly to info@appjobi.com.",
+    odesilam: "Sending…", odeslat: "Send",
+    zkontrolujte: "Please check the highlighted fields.",
+    diky: "Thank you.",
+    posta: "Your mail app is opening with the message filled in. If it didn't open, write to us directly at info@appjobi.com.",
+    odesilamZpravu: "Sending your message…",
+    odeslano: "Thank you, your message has been sent. We'll reply to the contact you gave.",
+    neplatne: "Please check the form and try again.",
+    mnoho: "Too many messages have arrived at once.",
+    selhalo: "Your message couldn't be sent.",
+    sit: "Your message couldn't be sent, the connection failed."
+  } : {
+    posuvny: "Posuvný výřez",
+    jmeno: "Jméno: ", kontakt: "Kontakt: ", servis: "Servis: ",
+    predmet: "Úprava jobi na míru",
+    otevrit: "Otevřít zprávu ve vlastní poště",
+    nebo: ", nebo napište přímo na info@appjobi.com.",
+    odesilam: "Odesílám…", odeslat: "Odeslat zprávu",
+    zkontrolujte: "Zkontrolujte prosím zvýrazněná pole.",
+    diky: "Děkujeme.",
+    posta: "Otevírá se váš poštovní program s předvyplněnou zprávou. Pokud se neotevřel, napište nám přímo na info@appjobi.com.",
+    odesilamZpravu: "Odesílám zprávu…",
+    odeslano: "Děkujeme, zpráva odešla. Odpovíme na kontakt, který jste uvedli.",
+    neplatne: null,
+    mnoho: "Zpráv teď přišlo příliš mnoho najednou.",
+    selhalo: "Zprávu se nepodařilo odeslat.",
+    sit: "Zprávu se nepodařilo odeslat, spojení selhalo."
+  };
+
+  /* ---- 0. Nabídka anglické verze ----
+     Kdo nemá v prohlížeči češtinu ani slovenštinu, uvidí na české stránce
+     jednou nabídku anglické verze. Nikdo se nepřesměrovává: Čech na cizím
+     počítači i vyhledávač dostanou vždy stránku, na kterou přišli. Volba
+     (i ta z odkazu English / Česky) se pamatuje a web se znovu neptá. */
+  var KLIC_JAZYKA = "jobi-web-jazyk";
+  var ulozJazyk = function (j) { try { localStorage.setItem(KLIC_JAZYKA, j); } catch (e) { /* bez úložiště se jen zeptá příště */ } };
+  var volbaJazyka = function () { try { return localStorage.getItem(KLIC_JAZYKA); } catch (e) { return null; } };
+  var odkazEn = doc.querySelector('a[hreflang="en"][lang="en"]');
+  doc.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[hreflang][lang]");
+    if (a && a.getAttribute("hreflang") === a.getAttribute("lang")) ulozJazyk(a.getAttribute("lang"));
+  });
+  var jazyky = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
+  var rozumiCesky = jazyky.some(function (j) { return /^(cs|sk)\b/i.test(j); });
+  if (!en && odkazEn && jazyky[0] && !rozumiCesky && !volbaJazyka()) {
+    var nabidka = doc.createElement("div");
+    nabidka.className = "nabidka-en";
+    nabidka.lang = "en";
+    nabidka.setAttribute("role", "region");
+    nabidka.setAttribute("aria-label", "Language");
+    var veta = doc.createElement("p");
+    veta.textContent = "View this site in English?";
+    var ano = doc.createElement("a");
+    ano.href = odkazEn.getAttribute("href");
+    ano.hreflang = "en";
+    ano.lang = "en";
+    ano.textContent = "View in English";
+    var ne = doc.createElement("button");
+    ne.type = "button";
+    ne.textContent = "Stay in Czech";
+    ne.addEventListener("click", function () { ulozJazyk("cs"); nabidka.remove(); });
+    nabidka.append(veta, ano, ne);
+    var hlavicka = doc.getElementById("hlavicka");
+    if (hlavicka) hlavicka.parentNode.insertBefore(nabidka, hlavicka);
+  }
 
   /* ---- 1. Hlavička: linka pod ní se objeví až po odjetí z vrcholu stránky ---- */
   var nav = doc.getElementById("hlavicka");
@@ -121,7 +194,7 @@
           var popis = fig && fig.querySelector("figcaption");
           el.setAttribute("tabindex", "0");
           el.setAttribute("role", "region");
-          el.setAttribute("aria-label", "Posuvný výřez" + (popis ? ": " + popis.textContent.replace(/\s+/g, " ").trim().replace(/^obr\.\s*\d+\s*–\s*/, "").split(/[.:(]/)[0].trim() : ""));
+          el.setAttribute("aria-label", T.posuvny + (popis ? ": " + popis.textContent.replace(/\s+/g, " ").trim().replace(/^obr\.\s*\d+\s*–\s*/, "").split(/[.:(]/)[0].trim() : ""));
         } else if (!posouva && el.getAttribute("role") === "region") {
           el.removeAttribute("tabindex");
           el.removeAttribute("role");
@@ -153,6 +226,9 @@
       { el: form.querySelector("#k-text"), min: 10 }
     ];
     var hp = form.querySelector("#k-web");
+    // Formulář může mít vlastní předmět (data-predmet), např. zájem o anglickou verzi.
+    // Ten jde i do těla zprávy, aby byl vidět v e-mailu z edge funkce.
+    var predmet = form.getAttribute("data-predmet") || T.predmet;
     var odesilam = false;
     pole.forEach(function (p) {
       if (!p.el) return;
@@ -170,11 +246,11 @@
       var telo = [
         hodnota("#k-text"),
         "",
-        "Jméno: " + hodnota("#k-jmeno"),
-        "Kontakt: " + hodnota("#k-kontakt"),
-        servis ? "Servis: " + servis : ""
+        T.jmeno + hodnota("#k-jmeno"),
+        T.kontakt + hodnota("#k-kontakt"),
+        servis ? T.servis + servis : ""
       ].filter(function (r, i) { return r !== "" || i === 1; }).join("\n");
-      return "mailto:info@appjobi.com?subject=" + encodeURIComponent("Úprava jobi na míru") + "&body=" + encodeURIComponent(telo);
+      return "mailto:info@appjobi.com?subject=" + encodeURIComponent(predmet) + "&body=" + encodeURIComponent(telo);
     };
     var hlaseni = function (text) { stav.textContent = text; };
     // Chyba odeslání: text + odkaz na zálohu přes poštovní program (zpráva se neztratí).
@@ -183,15 +259,15 @@
       var a = doc.createElement("a");
       a.className = "link";
       a.href = mailtoZpravy();
-      a.textContent = "Otevřít zprávu ve vlastní poště";
+      a.textContent = T.otevrit;
       stav.appendChild(a);
-      stav.appendChild(doc.createTextNode(", nebo napište přímo na info@appjobi.com."));
+      stav.appendChild(doc.createTextNode(T.nebo));
     };
     var nastavOdesilani = function (ano) {
       odesilam = ano;
       if (!tlacitko) return;
       tlacitko.disabled = ano;
-      tlacitko.textContent = ano ? "Odesílám…" : "Odeslat zprávu";
+      tlacitko.textContent = ano ? T.odesilam : T.odeslat;
     };
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -206,20 +282,20 @@
         if (chyba) chyba.hidden = !spatne;
       });
       if (prvni) {
-        hlaseni("Zkontrolujte prosím zvýrazněná pole.");
+        hlaseni(T.zkontrolujte);
         prvni.focus();
         return;
       }
       // Vyplněná past na roboty: tvářit se jako úspěch, nic neodesílat.
-      if (hp && hp.value) { hlaseni("Děkujeme."); return; }
+      if (hp && hp.value) { hlaseni(T.diky); return; }
       // Starý prohlížeč bez fetch: rovnou záloha přes poštovní program.
       if (!endpoint || !window.fetch) {
-        hlaseni("Otevírá se váš poštovní program s předvyplněnou zprávou. Pokud se neotevřel, napište nám přímo na info@appjobi.com.");
+        hlaseni(T.posta);
         window.location.href = mailtoZpravy();
         return;
       }
       nastavOdesilani(true);
-      hlaseni("Odesílám zprávu…");
+      hlaseni(T.odesilamZpravu);
       var ovladac = window.AbortController ? new AbortController() : null;
       var casovac = ovladac ? setTimeout(function () { ovladac.abort(); }, 15000) : null;
       fetch(endpoint, {
@@ -229,7 +305,7 @@
           jmeno: hodnota("#k-jmeno"),
           kontakt: hodnota("#k-kontakt"),
           servis: hodnota("#k-servis"),
-          text: hodnota("#k-text"),
+          text: form.hasAttribute("data-predmet") ? "[" + predmet + "]\n\n" + hodnota("#k-text") : hodnota("#k-text"),
           web: hp ? hp.value : ""
         }),
         signal: ovladac ? ovladac.signal : undefined,
@@ -242,16 +318,17 @@
         nastavOdesilani(false);
         if (v.ok && v.data && v.data.ok) {
           form.reset();
-          hlaseni("Děkujeme, zpráva odešla. Odpovíme na kontakt, který jste uvedli.");
+          hlaseni(T.odeslano);
           return;
         }
-        if (v.status === 400 && v.data && v.data.error) { hlaseni(v.data.error); return; }
-        if (v.status === 429) { hlaseniChyby("Zpráv teď přišlo příliš mnoho najednou."); return; }
-        hlaseniChyby("Zprávu se nepodařilo odeslat.");
+        // Server vrací chyby česky; anglická stránka ukáže vlastní obecnou hlášku.
+        if (v.status === 400 && v.data && v.data.error) { hlaseni(T.neplatne || v.data.error); return; }
+        if (v.status === 429) { hlaseniChyby(T.mnoho); return; }
+        hlaseniChyby(T.selhalo);
       }, function () {
         if (casovac) clearTimeout(casovac);
         nastavOdesilani(false);
-        hlaseniChyby("Zprávu se nepodařilo odeslat, spojení selhalo.");
+        hlaseniChyby(T.sit);
       });
     });
   }
