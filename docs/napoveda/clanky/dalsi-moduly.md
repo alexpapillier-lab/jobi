@@ -5,8 +5,8 @@ nazev: Reklamace, pokladna, zásilky a týmový chat
 shrnuti: Reklamace, pokladna s denní uzávěrkou, zásilky mezi pobočkami s DPD nebo PPL a týmový chat.
 obrazovky: [orders, pokladna, zasilky, settings:service_pokladna, settings:orders_zasilky]
 pruvodci: [nova-reklamace, zasilky, nastaveni-chat]
-klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, zásilka, dpd, ppl, štítek ppl, chat, zmínka, upozornění, sms v chatu, zákazníci sms]
-overeno: 2026-12-24
+klicova_slova: [reklamace, záruka, pokladna, hotovost, uzávěrka, pokladna podle firmy, více firem, zásilka, dpd, ppl, štítek ppl, chat, zmínka, upozornění, sms v chatu, zákazníci sms]
+overeno: 2027-01-02
 ---
 
 **Reklamace** se zakládají tlačítkem **Nová reklamace** na stránce Zakázky a mají vlastní filtr v seznamu. Najdete je i v oprávněních týmu; člen s vybranými pobočkami vidí jen reklamace těchto poboček.
@@ -17,6 +17,8 @@ V detailu reklamace je karta **Historie zařízení**. Ukazuje všechny zakázky
 
 
 **Pokladna** je samostatná stránka v levém menu. Eviduje pohyby hotovosti včetně záloh a doplatků k zakázkám, odvodů a storen a nabízí denní uzávěrku. Klepnutím na pohyb v Historii otevřete jeho **detail**: kdo a kdy ho zapsal, způsob platby, zakázku a její fakturu (klepnutím ji otevřete), navazující storno nebo vratky, stav v EET a tlačítka **Vrátit část…** a **Stornovat…**. K pohybu můžete i později **dopsat poznámku**, třeba komu se vracelo. Částka ani popis se tím nemění a u poznámky je vidět, kdo a kdy ji naposledy upravil. Můžete mít více pokladen a mezi nimi přepínat. U hotovosti můžete do pole **Zákazník dal** napsat přijatou částku: Jobi spočítá, kolik vrátit, a po zaplacení to nechá na obrazovce, dokud neklepnete na **Vráceno**. Když zákazník dá méně, platba se nezapíše.
+
+**Pokladna pro každou firmu:** když máte v servisu víc firem (IČO), může mít každá vlastní pokladnu. V **{{nastaveni:service_pokladna}}** vyberte u pokladny v poli **Firma pokladny**, které firmě patří, nebo nechte **Všechny firmy**. Platba zakázky nebo faktury se pak sama zapíše do pokladny firmy, které doklad patří, i když máte zrovna otevřenou jinou. Kam platba půjde, vidíte v okně platby ještě před zapsáním. Když taková pokladna na pobočce není, zapíše se do pokladny pro všechny firmy. Platba se kvůli tomu nikdy nezastaví: když není ani ta, zůstane v otevřené pokladně. Ruční příjem v pokladně přiřazené firmě patří vždy této firmě. Dřívější pohyby se změnou nastavení nepřesunou.
 
 
 **Zásilky** mezi pobočkami se v levém menu objeví po zapnutí modulu **Přesuny mezi pobočkami** v Nastavení → Firma ({{od_tarifu:branches}}, aspoň dvě pobočky). Když vám zapneme přepravu DPD s vaší smlouvou u DPD, objednáte ji v detailu zásilky: vyberete štítek nebo kurýra, počet balíků a pracovní den svozu, a pak uvidíte stav, čísla balíků a můžete vytisknout štítek nebo přepravu zrušit.

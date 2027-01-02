@@ -5,8 +5,10 @@ import { useBranches } from "../../context/BranchContext";
 import { useStatuses } from "../../state/StatusesStore";
 import {
   cenyJsouKonecne,
+  kamSeZapsalo,
   nactiPokladny,
   nactiPolozkuZakazky,
+  pokladnyPodleFirem,
   stavPoZaplaceni,
   PlatbaNeaktualni,
   zaplatit,
@@ -29,7 +31,8 @@ import { kc } from "../Pokladna/format";
  * a platba se zapíše do pokladny pobočky (stejné okno a stejný zápis jako
  * v záložce K zaplacení, včetně zaokrouhlení, dýška a přepnutí stavu).
  * Pokladna se bere ta, kterou má člen vybranou na stránce Pokladna; bez
- * ní první pokladna pobočky zakázky.
+ * ní první pokladna pobočky zakázky. Když má servis pokladny podle firem,
+ * server platbu přesměruje do pokladny firmy zakázky.
  */
 const klicVybrane = (serviceId: string) => `jobi_pokladna_vybrana_${serviceId}`;
 
@@ -202,13 +205,14 @@ export function ZaplatitZakazku({
       throw e;
     });
     const noveIds = [platba.id];
+    const kam = kamSeZapsalo(platba, pokladna.id, pokladny);
     const co = placena.kod || placena.nazev;
     if (v.dysko > 0) {
       try {
         const d = await zapisPohyb({ pokladnaId: pokladna.id, druh: "prijem", castka: v.dysko, zpusob: v.zpusob, kategorie: "Dýško", popis: co, klic: v.klicDysko, eetEvidovat: v.eetEvidovat, kPlatbe: platba.id });
         noveIds.push(d.id);
       } catch (e) {
-        showToast(`Platba zapsána, ale dýško ${kc(v.dysko)} ne: ${e instanceof Error ? e.message : "chyba"}. Zapište ho ručně v Pokladně jako příjem.`, "error");
+        showToast(`Platba zapsána, ale dýško ${kc(v.dysko)} ne: ${e instanceof Error ? e.message : "chyba"}. Zapište ho ručně v Pokladně jako příjem${kam}.`, "error");
       }
     }
     setVOkne(null);
@@ -225,7 +229,7 @@ export function ZaplatitZakazku({
     }
     const meni = !v.zaloha && cilovyStav && stav !== cilovyStav && !(stav && getByKey(stav)?.isFinal);
     if (!meni) {
-      showToast(`${v.zaloha ? "Záloha" : "Zaplaceno"} ${kc(v.castka)}${v.dysko > 0 ? ` + dýško ${kc(v.dysko)}` : ""} · ${co}`, "success");
+      showToast(`${v.zaloha ? "Záloha" : "Zaplaceno"} ${kc(v.castka)}${v.dysko > 0 ? ` + dýško ${kc(v.dysko)}` : ""}${kam} · ${co}`, "success");
       if (!v.zaloha) window.dispatchEvent(new CustomEvent("jobsheet:zakazka-zaplacena", { detail: { ticketId } }));
       void nacti();
       return;
@@ -236,8 +240,8 @@ export function ZaplatitZakazku({
         ticketId,
         statusKey: cilovyStav,
         hotovo: (ok: boolean) => {
-          if (ok) showToast(`Zaplaceno ${kc(v.castka)} · ${co} → ${nazevStavu}`, "success");
-          else showToast(`Zaplaceno ${kc(v.castka)}, ale stav zakázky ${co} se nezměnil – přepněte ho ručně.`, "error");
+          if (ok) showToast(`Zaplaceno ${kc(v.castka)}${kam} · ${co} → ${nazevStavu}`, "success");
+          else showToast(`Zaplaceno ${kc(v.castka)}${kam}, ale stav zakázky ${co} se nezměnil – přepněte ho ručně.`, "error");
           void nacti();
         },
       },
@@ -264,6 +268,7 @@ export function ZaplatitZakazku({
           pokladna={kandidati.length > 1 ? pokladna.nazev : undefined}
           pokladnaId={pokladna.id}
           viceFirem={firmy.length > 0}
+          rozdelenePokladny={pokladnyPodleFirem(pokladny)}
           eetAktivni={eetAktivni}
           bezFaktury={lzeVystavit ? chybaFaktury : chybaFaktury ?? bezFaktury}
           onVystavitFakturu={lzeVystavit ? () => vystavit(vOkne) : undefined}

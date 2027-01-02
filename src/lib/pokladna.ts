@@ -40,6 +40,9 @@ export const DRUH_TEXT: Record<DruhPohybu, string> = {
   vratka: "Vratka",
 };
 
+/** Komu pokladna patří: všem firmám servisu, hlavní firmě, nebo jedné další firmě (`firmaId`). */
+export type FirmaRezim = "vsechny" | "hlavni" | "firma";
+
 export type Pokladna = {
   id: string;
   serviceId: string;
@@ -48,6 +51,9 @@ export type Pokladna = {
   pocatecniStav: number;
   poradi: number;
   archivovana: boolean;
+  firmaRezim: FirmaRezim;
+  /** Vyplněné právě u `firmaRezim: "firma"`. Hlavní firma má vlastní režim, protože null jinde znamená právě ji. */
+  firmaId: string | null;
 };
 
 export type PohybPokladny = {
@@ -455,6 +461,9 @@ const druh = (v: unknown): DruhPohybu | null => (typeof v === "string" && DRUHY.
 const zpusob = (v: unknown): ZpusobPlatby => (v === "card" || v === "transfer" ? v : "cash");
 
 export function mapPokladna(r: Record<string, unknown>): Pokladna {
+  const firmaId = strN(r.firma_id);
+  // Server bez migrace sloupce nemá: pokladna je pro všechny firmy jako dřív.
+  const firmaRezim: FirmaRezim = r.firma_rezim === "hlavni" ? "hlavni" : r.firma_rezim === "firma" && firmaId ? "firma" : "vsechny";
   return {
     id: str(r.id),
     serviceId: str(r.service_id),
@@ -463,6 +472,8 @@ export function mapPokladna(r: Record<string, unknown>): Pokladna {
     pocatecniStav: num(r.pocatecni_stav),
     poradi: num(r.poradi),
     archivovana: !!r.archivovana_at,
+    firmaRezim,
+    firmaId: firmaRezim === "firma" ? firmaId : null,
   };
 }
 
@@ -566,9 +577,13 @@ async function rpc<T>(nazev: string, args: Record<string, unknown>, vychozi: str
   return data as T;
 }
 
-export async function ulozPokladnu(v: { id: string | null; serviceId: string; nazev: string; branchId: string | null; pocatecniStav: number; poradi?: number | null; archivovat?: boolean }): Promise<Pokladna> {
+export async function ulozPokladnu(v: { id: string | null; serviceId: string; nazev: string; branchId: string | null; pocatecniStav: number; poradi?: number | null; archivovat?: boolean;
+  /** Komu pokladna patří; bez zadání se nemění (a funguje i server bez migrace). */
+  firmaRezim?: FirmaRezim; firmaId?: string | null }): Promise<Pokladna> {
   const r = await rpc<Record<string, unknown>>("pokladna_uloz", {
     p_id: v.id, p_service_id: v.serviceId, p_nazev: v.nazev, p_branch_id: v.branchId, p_pocatecni_stav: v.pocatecniStav, p_poradi: v.poradi ?? null, p_archivovat: !!v.archivovat,
+    ...(v.firmaRezim !== undefined ? { p_firma_rezim: v.firmaRezim } : {}),
+    ...(v.firmaId !== undefined ? { p_firma_id: v.firmaId } : {}),
   }, "Pokladnu se nepodařilo uložit.");
   return mapPokladna(r);
 }
@@ -598,6 +613,7 @@ export async function zaplatit(v: { pokladnaId: string; druh: "zakazka" | "zaloh
   zaplacenoDosud?: number | null;
   /** Skutečný čas platby (ISO), když se zapisuje později; null = teď. */
   casPlatby?: string | null }): Promise<PohybPokladny> {
+  // Vrácený pohyb nese skutečnou pokladnu – server platbu směruje podle firmy dokladu.
   if (!supabase) throw new Error("Není připojení k databázi.");
   const { data, error } = await db().rpc("pokladna_zaplatit", {
     p_pokladna_id: v.pokladnaId, p_druh: v.druh, p_castka: v.castka, p_zpusob: v.zpusob, p_ticket_id: v.ticketId ?? null, p_invoice_id: v.invoiceId ?? null, p_zaokrouhleni: v.zaokrouhleni ?? 0, p_popis: v.popis ?? null,
@@ -820,8 +836,43 @@ export async function cenyJsouKonecne(serviceId: string): Promise<boolean> {
   return d.vat_payer === false || d.prices_include_vat === true;
 }
 
+/** Má servis některou pokladnu přiřazenou firmě? Pak platba může jít jinam než do vybrané pokladny (určuje server). */
+export function pokladnyPodleFirem(pokladny: readonly Pick<Pokladna, "firmaRezim" | "archivovana">[]): boolean {
+  return pokladny.some((p) => !p.archivovana && p.firmaRezim !== "vsechny");
+}
+
+/** Název firmy, které pokladna patří; null = je pro všechny firmy (nebo firma ještě není načtená). */
+export function firmaPokladny(p: Pick<Pokladna, "firmaRezim" | "firmaId">, firmy: readonly { id: string; nazev: string }[], nazevHlavni: string | null | undefined): string | null {
+  if (p.firmaRezim === "hlavni") return nazevHlavni?.trim() || "Hlavní firma";
+  return p.firmaRezim === "firma" ? firmy.find((f) => f.id === p.firmaId)?.nazev || null : null;
+}
+
+/** Název pokladny s firmou; firma se neopakuje, když už v názvu je. */
+export function nazevSFirmou(nazev: string, firma: string | null): string {
+  return firma && !nazev.toLowerCase().includes(firma.toLowerCase()) ? `${nazev} · ${firma}` : nazev;
+}
+
+/**
+ * Dovětek hlášky po platbě: kam ji server zapsal, když to není vybraná
+ * pokladna. Peníze patří do jiného šuplíku, než obsluha čeká.
+ */
+export function kamSeZapsalo(pohyb: Pick<PohybPokladny, "pokladnaId">, vybranaId: string, pokladny: readonly Pick<Pokladna, "id" | "nazev">[]): string {
+  if (!pohyb.pokladnaId || pohyb.pokladnaId === vybranaId) return "";
+  const nazev = pokladny.find((p) => p.id === pohyb.pokladnaId)?.nazev;
+  return nazev ? ` do pokladny ${nazev}` : " do jiné pokladny";
+}
+
 /** Firma, pod kterou platba půjde (a jejíž platební terminál použít). */
-export type FirmaPlatby = { nazev: string | null; kod: string | null; eet: boolean };
+export type FirmaPlatby = {
+  nazev: string | null;
+  kod: string | null;
+  eet: boolean;
+  /** Pokladna, do které server platbu opravdu zapíše; starší server ji nevrací. */
+  pokladnaId?: string | null;
+  pokladnaNazev?: string | null;
+  /** false = cílová pokladna patří jiné firmě (firma platby tu vlastní pokladnu nemá). */
+  pokladnaSedi?: boolean;
+};
 
 /**
  * Určuje ji server stejnou funkcí jako poplatníka v EET. Null = servis má jen
@@ -834,8 +885,14 @@ export async function nactiFirmuPlatby(v: { pokladnaId: string; ticketId: string
     if ((error as { code?: string }).code === "PGRST202") return null;
     throw chyba(error, "Firmu platby se nepodařilo zjistit.");
   }
-  const r = data as { nazev?: string | null; kod?: string | null; eet?: boolean } | null;
-  return r ? { nazev: r.nazev ?? null, kod: r.kod ?? null, eet: r.eet === true } : null;
+  const r = data as { nazev?: string | null; kod?: string | null; eet?: boolean; pokladna_id?: string | null; pokladna_nazev?: string | null; pokladna_sedi?: boolean | null } | null;
+  if (!r) return null;
+  return {
+    nazev: r.nazev ?? null,
+    kod: r.kod ?? null,
+    eet: r.eet === true,
+    ...(r.pokladna_id ? { pokladnaId: r.pokladna_id, pokladnaNazev: r.pokladna_nazev ?? null, pokladnaSedi: r.pokladna_sedi !== false } : {}),
+  };
 }
 
 /**

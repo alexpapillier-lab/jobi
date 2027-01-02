@@ -163,15 +163,8 @@ function VolbaCasuPlatby({ zapnuto, onZapnuto, value, onChange }: { zapnuto: boo
   );
 }
 
-/**
- * Pod kterou firmou platba půjde. U karty je to pokyn, který terminál vzít;
- * firma bez EET dostane upozornění, než se peníze přijmou na provozovně.
- */
-function FirmaVPlatbe({ pokladnaId, ticketId, invoiceId, zpusob, viceFirem, naProvozovne }: {
-  pokladnaId: string; ticketId: string | null; invoiceId: string | null; zpusob: ZpusobPlatby; viceFirem: boolean;
-  /** Platba, která patří do EET (hotově, kartou, převod u pultu), a servis EET používá. */
-  naProvozovne: boolean;
-}) {
+/** Firma a cílová pokladna platby podle serveru. Dokud neodpoví (nebo při chybě), je `firma` null. */
+function useFirmaPlatby(pokladnaId: string, ticketId: string | null, invoiceId: string | null): { firma: FirmaPlatby | null; chyba: boolean } {
   const [stav, setStav] = useState<{ firma: FirmaPlatby | null; chyba: boolean }>({ firma: null, chyba: false });
   useEffect(() => {
     let zruseno = false;
@@ -181,16 +174,37 @@ function FirmaVPlatbe({ pokladnaId, ticketId, invoiceId, zpusob, viceFirem, naPr
       .catch(() => { if (!zruseno) setStav({ firma: null, chyba: true }); });
     return () => { zruseno = true; };
   }, [pokladnaId, ticketId, invoiceId]);
+  return stav;
+}
 
+/**
+ * Pod kterou firmou platba půjde. U karty je to pokyn, který terminál vzít;
+ * firma bez EET dostane upozornění, než se peníze přijmou na provozovně.
+ */
+function FirmaVPlatbe({ stav, pokladnaId, zpusob, viceFirem, rozdelenePokladny, naProvozovne }: {
+  stav: { firma: FirmaPlatby | null; chyba: boolean };
+  /** Vybraná pokladna; server může platbu zapsat do jiné. */
+  pokladnaId: string; zpusob: ZpusobPlatby; viceFirem: boolean; rozdelenePokladny: boolean;
+  /** Platba, která patří do EET (hotově, kartou, převod u pultu), a servis EET používá. */
+  naProvozovne: boolean;
+}) {
   const { firma } = stav;
   if (!firma && !(stav.chyba && viceFirem)) return null;
   const varovat = !firma || (naProvozovne && !firma.eet);
+  const ciziPokladna = firma?.pokladnaSedi === false;
+  const ukazatPokladnu = !!firma?.pokladnaNazev && (firma.pokladnaId !== pokladnaId || rozdelenePokladny || ciziPokladna);
   return (
-    <div role="status" data-firma-platby style={{ display: "grid", gap: 4, padding: "12px 16px", borderRadius: 14, border: `2px solid ${varovat ? "var(--danger)" : "var(--accent)"}`, background: varovat ? "var(--panel)" : "var(--accent-soft)" }}>
+    <div role="status" data-firma-platby style={{ display: "grid", gap: 4, padding: "12px 16px", borderRadius: 14, border: `2px solid ${varovat ? "var(--danger)" : ukazatPokladnu && ciziPokladna ? "var(--warning)" : "var(--accent)"}`, background: varovat ? "var(--panel)" : "var(--accent-soft)" }}>
       {firma ? (
         <>
           <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>{zpusob === "card" ? "Použijte terminál firmy" : "Platba jde pod firmu"}</span>
           <span style={{ fontSize: 22, fontWeight: 900, overflowWrap: "anywhere" }}>{firma.nazev ?? "Hlavní firma"}{firma.kod ? ` (${firma.kod})` : ""}</span>
+          {ukazatPokladnu && (
+            <span data-cilova-pokladna style={{ fontSize: 14, fontWeight: 700, overflowWrap: "anywhere" }}>
+              Zapíše se do pokladny {firma.pokladnaNazev}
+              {ciziPokladna && <span style={{ display: "block", fontSize: 13, color: "var(--warning-text)" }}>{firma.nazev ?? "Hlavní firma"} nemá na této pobočce vlastní pokladnu, peníze proto půjdou sem.</span>}
+            </span>
+          )}
           {varovat && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--danger-text, var(--danger))" }}>Tato firma nemá nastavenou EET. Než platbu přijmete, zeptejte se vedoucího.</span>}
         </>
       ) : (
@@ -247,6 +261,7 @@ export function PlatbaOkno({
   pokladna,
   pokladnaId,
   viceFirem = false,
+  rozdelenePokladny = false,
   eetAktivni = false,
   bezFaktury,
   zmenaCeny,
@@ -265,6 +280,8 @@ export function PlatbaOkno({
   pokladnaId: string;
   /** Servis má víc firem: když se firma nezjistí, okno na to upozorní. */
   viceFirem?: boolean;
+  /** Servis má pokladny přiřazené firmám: kam se platba zapíše, ví jen server. */
+  rozdelenePokladny?: boolean;
   /** Servis eviduje tržby v EET přes Jobi – ukáže volbu „převod na provozovně“. */
   eetAktivni?: boolean;
   /** Rada u platby kartou, když faktura s variabilním symbolem ještě není. */
@@ -290,6 +307,7 @@ export function PlatbaOkno({
   };
   const [naProvozovne, setNaProvozovne] = useState(false);
   const [zaloha, setZaloha] = useState(false);
+  const firmaPlatby = useFirmaPlatby(pokladnaId, polozka.ticketId, zaloha ? null : polozka.invoiceId);
   const [castkaText, setCastkaText] = useState("");
   const zapisujeSe = useRef(false);
   const [dalText, setDalText] = useState("");
@@ -350,14 +368,16 @@ export function PlatbaOkno({
   };
 
   const zakazka = !!polozka.ticketId;
+  // Podtitulek nesmí tvrdit nic jiného než server; u rozdělených pokladen bez jeho odpovědi radši mlčí.
+  const doPokladny = firmaPlatby.firma?.pokladnaNazev ?? (rozdelenePokladny ? null : pokladna);
   return (
     <Okno
       titulek={zaloha ? "Záloha" : "Platba"}
-      podtitulek={<>{polozka.kod ? <strong>{polozka.kod}</strong> : null}{polozka.kod ? " · " : ""}{polozka.nazev}{polozka.zakaznik ? ` · ${polozka.zakaznik}` : ""}{pokladna ? ` · do pokladny ${pokladna}` : ""}</>}
+      podtitulek={<>{polozka.kod ? <strong>{polozka.kod}</strong> : null}{polozka.kod ? " · " : ""}{polozka.nazev}{polozka.zakaznik ? ` · ${polozka.zakaznik}` : ""}{pokladna && doPokladny ? ` · do pokladny ${doPokladny}` : ""}</>}
       onClose={onClose}
     >
       <VolbaZpusobu value={zpusob} onChange={setZpusob} moznosti={["cash", "card", "transfer"]} />
-      <FirmaVPlatbe pokladnaId={pokladnaId} ticketId={polozka.ticketId} invoiceId={zaloha ? null : polozka.invoiceId} zpusob={zpusob} viceFirem={viceFirem}
+      <FirmaVPlatbe stav={firmaPlatby} pokladnaId={pokladnaId} zpusob={zpusob} viceFirem={viceFirem} rozdelenePokladny={rozdelenePokladny}
         naProvozovne={eetAktivni && (zpusob !== "transfer" || naProvozovne)} />
       {zpusob === "card" && !zaloha && <SymbolProTerminal faktura={polozka.faktura} bezFaktury={bezFaktury} vystavuji={vystavuji} onVystavit={onVystavitFakturu ? () => void vystavit() : undefined} />}
       {zmenaCeny && !zaloha && <div role="alert" data-zmena-ceny style={{ fontSize: 13, fontWeight: 700, color: "var(--danger-text, var(--danger))" }}>{zmenaCeny}</div>}
@@ -473,6 +493,7 @@ export function ZapisOkno({
   kategorie,
   eetAktivni = false,
   firmy = [],
+  firmaPokladny = null,
   onClose,
   onPotvrdit,
 }: {
@@ -482,10 +503,15 @@ export function ZapisOkno({
   eetAktivni?: boolean;
   /** Další firmy servisu: u příjmu jde vybrat, které firmě patří (EET, rozpad tržby). Prázdné = jen hlavní. */
   firmy?: Array<{ id: string; nazev: string }>;
+  /** Název firmy, které pokladna patří; příjem pak jde jen na ni. */
+  firmaPokladny?: string | null;
   onClose: () => void;
   onPotvrdit: (v: { druh: DruhZapisu; castka: number; zpusob: ZpusobPlatby; kategorie: string | null; popis: string | null; klic: string; eetEvidovat: boolean | null; firmaId: string | null }) => Promise<void>;
 }) {
-  const [firmaId, setFirmaId] = useState<string>("");
+  const [vybranaFirma, setFirmaId] = useState<string>("");
+  // Pokladna přiřazená firmě drží jen její peníze, jiná firma se nenabízí.
+  const pevnaFirma = pokladna.firmaRezim !== "vsechny";
+  const firmaId = pevnaFirma ? pokladna.firmaId ?? "" : vybranaFirma;
   const [druh, setDruh] = useState<DruhZapisu>(smer);
   const [klic] = useState(novyKlic);
   const [naProvozovne, setNaProvozovne] = useState(false);
@@ -540,7 +566,13 @@ export function ZapisOkno({
       </label>
       {sKategorii && <VolbaZpusobu value={zpusob} onChange={setZpusob} moznosti={eetAktivni && druh === "prijem" ? ["cash", "card", "transfer"] : ["cash", "card"]} />}
       {druh === "prijem" && zpusob === "transfer" && eetAktivni && <VolbaProvozovny value={naProvozovne} onChange={setNaProvozovne} />}
-      {druh === "prijem" && firmy.length > 0 && (
+      {druh === "prijem" && pevnaFirma && firmaPokladny && (
+        <div data-firma-prijmu style={{ display: "grid", gap: 6 }}>
+          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>Firma</span>
+          <span style={{ fontSize: 14, fontWeight: 700, overflowWrap: "anywhere" }}>{firmaPokladny}</span>
+        </div>
+      )}
+      {druh === "prijem" && !pevnaFirma && firmy.length > 0 && (
         <label style={{ display: "grid", gap: 6 }}>
           <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 700 }}>Firma</span>
           <select value={firmaId} onChange={(e) => setFirmaId(e.target.value)} aria-label="Firma příjmu" style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--panel)", color: "var(--text)", fontFamily: "inherit", fontSize: 14 }}>

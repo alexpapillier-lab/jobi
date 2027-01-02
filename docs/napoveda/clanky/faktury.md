@@ -6,7 +6,7 @@ shrnuti: Faktura vašim zákazníkům ze zakázky, DPH, QR platba, zálohy, dobr
 obrazovky: [invoices, settings:service_billing, customers]
 pruvodci: [faktury, faktury-souhrnna]
 klicova_slova: [faktura, automatická faktura, souhrnná faktura za měsíc, více firem, víc IČO, přiřazení firmy, b2b, číselná řada, číslo faktury, splatnost, ares, vrátit úhradu, export pro účetní, csv, po splatnosti, datum úhrady, odeslat e-mailem, poslat fakturu v sms, odkaz na fakturu, vyúčtování, dph, neplátce, záloha, dobropis, variabilní symbol, idoklad, fakturoid, uzávěrka]
-overeno: 2026-12-30
+overeno: 2027-01-02
 ---
 
 ## Faktura ze zakázky
@@ -162,6 +162,8 @@ Fakturu jde odeslat do **iDokladu** nebo **Fakturoidu**, každou zvlášť; zál
 ## Víc firem v jednom servisu
 
 Když servis fakturuje pod víc IČO, přidáte další firmy v **{{nastaveni:service_firmy}}**. Hlavní firma jsou dál údaje firmy z nastavení, kde má vlastní pole **Zápis v rejstříku**. U každé další firmy vyplníte i **Zápis v rejstříku** (u s.r.o. je na faktuře povinný, třeba „zapsaná v obchodním rejstříku vedeném Krajským soudem v …, oddíl C, vložka …“) a zaškrtnete, jestli je **Plátce DPH**. Doklady firmy, která plátcem není, vyjdou bez DIČ a bez rekapitulace DPH, s textem „Nejsme plátci DPH“, a položky mají sazbu 0 %. Firma zakázky se tiskne na zakázkový list, předávací protokol i fakturu a zákazník ji vidí v portálu u podpisu zakázky. V detailu zakázky ji můžete změnit ručně.
+
+Každá firma může mít i vlastní pokladnu. V **{{nastaveni:service_pokladna}}** ji přiřadíte v poli **Firma pokladny** a platby zakázek a faktur té firmy se do ní zapisují samy. Podrobnosti najdete v článku [Reklamace, pokladna, zásilky a týmový chat](/napoveda/dalsi-moduly).
 
 ### Automatické přiřazení firmy
 
