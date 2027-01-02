@@ -169,7 +169,7 @@ export async function nactiFirmy(serviceId: string): Promise<{ firmy: Firma[]; e
 function lidskaChyba(msg: string): string {
   if (/firmy_service_id_kod_key|duplicate key/i.test(msg)) return tr("Tuhle zkratku už má jiná firma.");
   if (/firmy_pravidla|firmy_prirazeni/i.test(msg)) return tr("Firma je v pravidlech přiřazení (Nastavení → Firmy) – nejdřív ji z pravidel odeberte.");
-  if (/foreign key|violates foreign key/i.test(msg)) return tr("Firma už má zakázky nebo doklady – smazat ji nejde, můžete ji archivovat.");
+  if (/foreign key|violates foreign key/i.test(msg)) return tr("Firma už má zakázky, doklady, pokladnu nebo sklad – smazat ji nejde, můžete ji archivovat.");
   if (/row-level security/i.test(msg)) return tr("Firmy může měnit jen majitel nebo správce servisu.");
   if (/kod_check/i.test(msg)) return tr("Zkratka smí mít jen velká písmena A–Z, nejvýš tři.");
   return msg;

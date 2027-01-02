@@ -149,7 +149,8 @@ update public.eet_nastaveni set aktivni_od = '2026-12-01T00:00:00Z' where servic
 set local session_replication_role = origin;
 set local role authenticated;
 select testy.prihlas('00000000-0000-0000-0000-0000000eea01');
-select testy.rovno((select pocet || '|' || castka || '|' || (posledni = '2026-12-31T23:00:00Z')::text from public.eet_neevidovano('eb000000-0000-4000-8000-00000000000a') where firma_id = 'eb000000-0000-4000-8000-0000000000f1'),
+-- >= : platba N1 má čas spuštění testu, od 1. 1. 2027 je tedy poslední ona.
+select testy.rovno((select pocet || '|' || castka || '|' || (posledni >= '2026-12-31T23:00:00Z')::text from public.eet_neevidovano('eb000000-0000-4000-8000-00000000000a') where firma_id = 'eb000000-0000-4000-8000-0000000000f1'),
   '5|623.00|true', 'N7 platby firmy bez EET z 31. 12. 23:59 i 1. 1. 00:00 jsou ve varování téže firmy (s platbou N1, která je teď po zapnutí EET)');
 select testy.rovno((select count(*)::int from public.eet_trzby t join public.pokladna_pohyby h on h.id = t.pohyb_id where h.klic = 'eb000000-0000-4000-8000-000000000703' and t.firma_id is null), 1,
   'N7 platba zakázky hlavní firmy z 1. 1. 00:00 je evidovaná pod hlavní firmou');

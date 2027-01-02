@@ -7,6 +7,8 @@ import { useStatuses } from "../../state/StatusesStore";
 import { showToast } from "../../components/Toast";
 import { ctiCastku, nactiPokladny, normalizujNastaveniPokladny, ulozPokladnu, vychoziStavVydani, type NastaveniPokladny, type Pokladna } from "../../lib/pokladna";
 import { formatCurrency } from "../../lib/invoiceMath";
+import { useFirmy, type Firma } from "../../lib/firmy";
+import { safeLoadCompanyData } from "../../lib/companyData";
 
 /** Stejná hlavička karty jako v Settings.tsx (tam je jen lokální). */
 function CardHeader({ title, description, right }: { title: ReactNode; description?: ReactNode; right?: ReactNode }) {
@@ -26,6 +28,40 @@ const dnesIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+/** Výběr má smysl, když servis další firmy má, nebo když už pokladna někomu přiřazená je. */
+const ukazatFirmu = (p: Pokladna, firmy: Firma[]) => p.firmaRezim !== "vsechny" || firmy.some((f) => !f.archivovana);
+
+/** Komu pokladna patří: všem firmám, hlavní firmě, nebo jedné další firmě. */
+export function VyberFirmyPokladny({ pokladna: p, firmy, nazevHlavni, onZmena }: {
+  pokladna: Pokladna;
+  firmy: Firma[];
+  nazevHlavni: string;
+  onZmena: (zmena: Pick<Pokladna, "firmaRezim" | "firmaId">) => void;
+}) {
+  if (!ukazatFirmu(p, firmy)) return null;
+  // Přiřazená firma zůstane vidět i po archivaci, nebo než se seznam firem načte.
+  const nabidka = firmy.filter((f) => !f.archivovana || f.id === p.firmaId);
+  const nenactena = p.firmaId !== null && !nabidka.some((f) => f.id === p.firmaId);
+  return (
+    <select
+      className="ui-input"
+      style={{ flex: "1 1 160px", minWidth: 0, width: "auto" }}
+      aria-label="Firma pokladny"
+      title="Firma pokladny"
+      value={p.firmaRezim === "firma" ? (p.firmaId ?? "") : p.firmaRezim}
+      onChange={(e) => {
+        const v = e.target.value;
+        onZmena(v === "vsechny" || v === "hlavni" ? { firmaRezim: v, firmaId: null } : { firmaRezim: "firma", firmaId: v });
+      }}
+    >
+      <option value="vsechny">Všechny firmy</option>
+      <option value="hlavni">{nazevHlavni.trim() || "Hlavní firma"}</option>
+      {nabidka.map((f) => <option key={f.id} value={f.id}>{f.archivovana ? `${f.nazev} (archivovaná)` : f.nazev}</option>)}
+      {nenactena && <option value={p.firmaId ?? ""}>Jiná firma</option>}
+    </select>
+  );
+}
+
 /**
  * Nastavení → Doplňkové služby → Pokladna: zapnutí modulu, pokladny a volby.
  *
@@ -41,6 +77,7 @@ export function PokladnaSettingsSection({ activeServiceId }: { activeServiceId: 
   const { branches, isMulti } = useBranches();
   const { statuses } = useStatuses();
   const hint = useSavedHint();
+  const { firmy } = useFirmy(activeServiceId);
 
   const nactiSeznam = useCallback(async () => {
     if (!activeServiceId) return;
@@ -102,7 +139,9 @@ export function PokladnaSettingsSection({ activeServiceId }: { activeServiceId: 
     if (!activeServiceId) return;
     const nova = { ...p, ...zmena };
     try {
-      await ulozPokladnu({ id: p.id, serviceId: activeServiceId, nazev: nova.nazev, branchId: nova.branchId, pocatecniStav: nova.pocatecniStav, poradi: nova.poradi, archivovat: nova.archivovana });
+      await ulozPokladnu({ id: p.id, serviceId: activeServiceId, nazev: nova.nazev, branchId: nova.branchId, pocatecniStav: nova.pocatecniStav, poradi: nova.poradi, archivovat: nova.archivovana,
+        // Firma se posílá, jen když se opravdu mění: uložení názvu ze staršího seznamu by jinak přepsalo volbu kolegy.
+        ...(zmena.firmaRezim !== undefined ? { firmaRezim: zmena.firmaRezim, firmaId: zmena.firmaId ?? null } : {}) });
       hint.show();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Pokladnu se nepodařilo uložit.", "error");
@@ -195,6 +234,7 @@ export function PokladnaSettingsSection({ activeServiceId }: { activeServiceId: 
                   {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               )}
+              <VyberFirmyPokladny pokladna={p} firmy={firmy} nazevHlavni={safeLoadCompanyData().name} onZmena={(zmena) => void ulozRadek(p, zmena)} />
               <span style={{ flex: "1 1 120px", minWidth: 0 }}><Input
                 key={`${p.id}-s-${p.pocatecniStav}`}
                 defaultValue={p.pocatecniStav ? String(p.pocatecniStav).replace(".", ",") : ""}
@@ -213,6 +253,11 @@ export function PokladnaSettingsSection({ activeServiceId }: { activeServiceId: 
               </Button>
             </div>
           ))}
+          {pokladny.some((p) => ukazatFirmu(p, firmy)) && (
+            <div style={{ color: "var(--muted)", fontSize: "var(--text-sm)", lineHeight: 1.5 }}>
+              Platba se zapíše do pokladny firmy, které zakázka nebo faktura patří. Když taková pokladna na pobočce není, zapíše se do pokladny pro všechny firmy.
+            </div>
+          )}
         </div>
       )}
     </Card>

@@ -68,6 +68,7 @@ grant select on testy.izo_vzor to authenticated, anon;
 -- vzájemně vyloučené sloupce…). Výraz SQL; $S = id servisu, $Z = 'A'/'B'.
 create table testy.izo_seed_rucne (tabulka text, sloupec text, vyraz text, primary key (tabulka, sloupec));
 insert into testy.izo_seed_rucne values
+  ('pokladny', 'firma_rezim', $$'firma'$$), -- vyplněná firma_id patří jen k režimu firma
   ('chat_reads', 'kanal', $$'servis'$$),
   ('chat_messages', 'recipient_id', 'null'),
   ('chat_reactions', 'emoji', $$'👍'$$),

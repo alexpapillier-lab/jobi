@@ -6,7 +6,7 @@ shrnuti: Evidence tržeb od roku 2027: co eviduje Jobi samo z Pokladny, co musí
 obrazovky: [pokladna, settings:service_eet]
 pruvodci: []
 klicova_slova: [eet, eet 2.0, evidence tržeb, tržba, pok, certifikát, eič, dič, evidenční jednotka, provozovna, dis+, finanční správa, playground, storno, vratka, dobírka, qr platba, výpadek internetu, čas platby, dvě zařízení]
-overeno: 2026-12-24
+overeno: 2027-01-02
 ---
 
 Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat samo: když v **Pokladně** nebo tlačítkem **Zaplatit** u zakázky zapíšete platbu, tržba se hned odešle finanční správě. Obsluha nemusí nic dalšího dělat. Když spojení nevyjde, Jobi tržbu posílá znovu, dokud ji finanční správa nepřijme.
@@ -23,7 +23,7 @@ Od 1. 1. 2027 platí nová evidence tržeb (EET 2.0). Jobi umí tržby evidovat 
 
 **Dýško** zapsané v okně platby se eviduje, když patří firmě. Když se rozděluje zaměstnancům, nastavte u firmy **Dýško patří: Zaměstnancům** a evidovat se nebude.
 
-**Za koho se tržba eviduje:** za firmu zakázky nebo faktury. U ručního příjmu můžete firmu vybrat v okně příjmu. Pobočka s vlastním IČO (zadaným v nastavení pobočky) eviduje sama za sebe, takže platby z její pokladny nejdou pod hlavní firmu.
+**Za koho se tržba eviduje:** za firmu zakázky nebo faktury. U ručního příjmu můžete firmu vybrat v okně příjmu. Když pokladna patří jedné firmě, jde příjem vždy za ni. Pobočka s vlastním IČO (zadaným v nastavení pobočky) eviduje sama za sebe, takže platby z její pokladny nejdou pod hlavní firmu.
 
 **Víc firem (IČO) v jednom servisu:** okno platby ukáže firmu, pod kterou platba půjde. U karty použijte terminál této firmy. Když firma nemá nastavenou EET, okno na to upozorní.
 

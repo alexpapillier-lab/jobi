@@ -16,6 +16,8 @@ import {
   chybiUzaverka,
   csvPohybu,
   hledejZakazky,
+  firmaPokladny,
+  kamSeZapsalo,
   kategorieKNabidce,
   nactiKZaplaceni,
   nactiPosledniHotovostPredDneskem,
@@ -23,6 +25,8 @@ import {
   nactiPokladny,
   nactiStavy,
   nactiUzaverky,
+  nazevSFirmou,
+  pokladnyPodleFirem,
   prevest,
   souhrnPohybu,
   stavPoZaplaceni,
@@ -365,6 +369,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
       throw e;
     });
     const noveIds = [platba.id];
+    const kam = kamSeZapsalo(platba, vybrana.id, vsechnyPokladny);
     setHledat("");
     const co = polozka.kod || polozka.nazev;
     // Dýško je zvlášť příjem, ať platba zakázky sedí na cenu a hotovost v šuplíku na peníze.
@@ -373,7 +378,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
         const d = await zapisPohyb({ pokladnaId: vybrana.id, druh: "prijem", castka: v.dysko, zpusob: v.zpusob, kategorie: "Dýško", popis: co, klic: v.klicDysko, eetEvidovat: v.eetEvidovat, kPlatbe: platba.id });
         noveIds.push(d.id);
       } catch (e) {
-        showToast(`Platba zapsána, ale dýško ${kc(v.dysko)} ne: ${e instanceof Error ? e.message : "chyba"}. Zapište ho ručně jako příjem.`, "error");
+        showToast(`Platba zapsána, ale dýško ${kc(v.dysko)} ne: ${e instanceof Error ? e.message : "chyba"}. Zapište ho ručně jako příjem${kam}.`, "error");
       }
     }
     poslatEet(noveIds);
@@ -387,7 +392,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     // Vydání: jen celá platba zakázky, která ještě není v koncovém stavu.
     const meni = !v.zaloha && polozka.ticketId && cilovyStav && polozka.stav !== cilovyStav && !(polozka.stav && getByKey(polozka.stav)?.isFinal);
     if (!meni) {
-      showToast(`${v.zaloha ? "Záloha" : "Zaplaceno"} ${kc(v.castka)}${v.dysko > 0 ? ` + dýško ${kc(v.dysko)}` : ""} · ${co}`, "success");
+      showToast(`${v.zaloha ? "Záloha" : "Zaplaceno"} ${kc(v.castka)}${v.dysko > 0 ? ` + dýško ${kc(v.dysko)}` : ""}${kam} · ${co}`, "success");
       if (!v.zaloha && polozka.ticketId) window.dispatchEvent(new CustomEvent("jobsheet:zakazka-zaplacena", { detail: { ticketId: polozka.ticketId } }));
       return;
     }
@@ -397,8 +402,8 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
         ticketId: polozka.ticketId,
         statusKey: cilovyStav,
         hotovo: (ok: boolean) => {
-          if (ok) showToast(`Zaplaceno ${kc(v.castka)} · ${co} → ${nazevStavu}`, "success");
-          else showToast(`Zaplaceno ${kc(v.castka)}, ale stav zakázky ${co} se nezměnil – přepněte ho ručně.`, "error");
+          if (ok) showToast(`Zaplaceno ${kc(v.castka)}${kam} · ${co} → ${nazevStavu}`, "success");
+          else showToast(`Zaplaceno ${kc(v.castka)}${kam}, ale stav zakázky ${co} se nezměnil – přepněte ho ručně.`, "error");
           void nactiKZ();
         },
       },
@@ -413,6 +418,9 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
     const d = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
     stahniCsv(csv, `pokladna-${d(o.od)}${rozsah === "dnes" ? "" : `-${d(o.do ? new Date(o.do.getTime() - 1) : new Date())}`}.csv`);
   };
+
+  /* Pokladna přiřazená firmě: u výběru musí být poznat, čí je. */
+  const firmaVybrane = (p: PokladnaTyp) => firmaPokladny(p, firmy, safeLoadCompanyData().name);
 
   /* ---------- Vykreslení ---------- */
   if (!nacitam && pokladny.length === 0) {
@@ -439,10 +447,10 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
         title="Pokladna"
         actions={pokladny.length > 1 ? (
           pokladny.length <= 4 ? (
-            <Segmented<string> value={vybrana?.id ?? ""} onChange={vyber} ariaLabel="Pokladna" options={pokladny.map((p) => ({ value: p.id, label: p.nazev }))} />
+            <Segmented<string> value={vybrana?.id ?? ""} onChange={vyber} ariaLabel="Pokladna" options={pokladny.map((p) => ({ value: p.id, label: nazevSFirmou(p.nazev, firmaVybrane(p)) }))} />
           ) : (
             <select className="ui-input" value={vybrana?.id ?? ""} onChange={(e) => vyber(e.target.value)} aria-label="Pokladna" style={{ width: "auto" }}>
-              {pokladny.map((p) => <option key={p.id} value={p.id}>{p.nazev}{nazevPobocky(p.branchId) ? ` · ${nazevPobocky(p.branchId)}` : ""}</option>)}
+              {pokladny.map((p) => <option key={p.id} value={p.id}>{nazevSFirmou(p.nazev, firmaVybrane(p))}{nazevPobocky(p.branchId) ? ` · ${nazevPobocky(p.branchId)}` : ""}</option>)}
             </select>
           )
         ) : undefined}
@@ -477,7 +485,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
         <div style={{ flex: "1 1 320px", minWidth: 0, padding: "20px 22px", borderRadius: 20, background: "linear-gradient(135deg, var(--accent-soft), var(--panel))", border: "1px solid var(--border)", display: "grid", gap: 6 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 700 }}>
-              V pokladně{vybrana ? ` · ${vybrana.nazev}` : ""}{isMulti && vybrana?.branchId && nazevPobocky(vybrana.branchId) !== vybrana.nazev ? ` · ${nazevPobocky(vybrana.branchId) ?? ""}` : ""}
+              V pokladně{vybrana ? ` · ${nazevSFirmou(vybrana.nazev, firmaVybrane(vybrana))}` : ""}{isMulti && vybrana?.branchId && nazevPobocky(vybrana.branchId) !== vybrana.nazev ? ` · ${nazevPobocky(vybrana.branchId) ?? ""}` : ""}
             </span>
             <span style={{ fontSize: 12, color: uzaverkaChybi ? "var(--danger-text, var(--danger))" : "var(--muted)", fontWeight: uzaverkaChybi ? 700 : 500 }}>
               {uzaverkaChybi ? "Chybí uzávěrka" : posledniUzaverka ? `uzávěrka ${new Date(posledniUzaverka).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}` : "bez uzávěrky"}
@@ -613,6 +621,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           stavPoPlatbe={okno.polozka.ticketId && cilovyStav && !(okno.polozka.stav && getByKey(okno.polozka.stav)?.isFinal) && okno.polozka.stav !== cilovyStav ? getByKey(cilovyStav)?.label ?? null : null}
           pokladnaId={vybrana.id}
           viceFirem={firmy.length > 0}
+          rozdelenePokladny={pokladnyPodleFirem(vsechnyPokladny)}
           eetAktivni={eetAktivni}
           onClose={() => setOkno(null)}
           onPotvrdit={(v) => potvrditPlatbu(okno.polozka, v)}
@@ -625,6 +634,7 @@ export default function Pokladna({ activeServiceId, nastaveni, aktivni, onOpenTi
           kategorie={kategorie}
           eetAktivni={eetAktivni}
           firmy={firmy.filter((f) => !f.archivovana).map((f) => ({ id: f.id, nazev: f.nazev }))}
+          firmaPokladny={firmaVybrane(vybrana)}
           onClose={() => setOkno(null)}
           onPotvrdit={async (v) => {
             const z = await zapisPohyb({ pokladnaId: vybrana.id, druh: v.druh, castka: v.castka, zpusob: v.zpusob, kategorie: v.kategorie, popis: v.popis, klic: v.klic, eetEvidovat: v.eetEvidovat, firmaId: v.firmaId });
