@@ -267,3 +267,37 @@ describe("databáze dělá totéž co tahle logika", () => {
     expect(toml).toMatch(/\[functions\.gdpr-anonymizace\]\s*\nverify_jwt = false/);
   });
 });
+
+describe("reklamace bez karty i bez zakázky", () => {
+  const stara = { customerId: null, createdAt: "2019-01-01T00:00:00Z", otevrena: false };
+  const reklamace = [
+    { ...stara, id: "stara" },
+    { ...stara, id: "otevrena", otevrena: true },
+    { ...stara, id: "nedavno-vydana", releasedAt: "2026-01-01T00:00:00Z" },
+    { ...stara, id: "uz-hotova", maOsobniUdaje: false },
+    { ...stara, id: "s-kartou", customerId: "c1" },
+    { ...stara, id: "se-zakazkou", sourceTicketId: "t1" },
+    { ...stara, id: "prevedena-ceka", prevedenaZakazkaAnonymni: false },
+    { ...stara, id: "prevedena-hotova", otevrena: true, prevedenaZakazkaAnonymni: true },
+  ];
+
+  it("bez povolení majitele se nevybere žádná", () => {
+    expect(vyber({ reklamace }).reklamaceBezKarty).toEqual([]);
+    expect(vyber({ reklamace, reklamaceBezKartyPovolene: false }).reklamaceBezKarty).toEqual([]);
+  });
+
+  it("s povolením jen uzavřené, staré, s údaji a bez vazby", () => {
+    expect(vyber({ reklamace, reklamaceBezKartyPovolene: true }).reklamaceBezKarty).toEqual(["stara", "prevedena-hotova"]);
+  });
+});
+
+describe("migrace reklamací bez karty", () => {
+  const sql = fs.readFileSync(path.join(process.cwd(), "supabase/migrations/20270225130000_anonymizace_reklamaci_bez_karty.sql"), "utf8");
+
+  it("nasazuje se vypnutá a anonymizaci sama nespouští", () => {
+    expect(sql).toMatch(/'anonymizace_reklamaci_bez_karty',\s*'vypnuto'/);
+    expect(sql).toContain("on conflict (klic) do nothing");
+    expect(sql).not.toMatch(/(select|perform)\s+public\.(anonymizace_provest|anonymizace_spustit|gdpr_anonymizace_tick)\s*\(/i);
+    expect(sql).not.toMatch(/cron\.schedule/i);
+  });
+});
