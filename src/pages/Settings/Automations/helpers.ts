@@ -58,6 +58,7 @@ export type RuleDraft = {
   handoffKinds: DruhPredani[];
   /** Jen dokud zákazník nerozhodl o odeslané nabídce. */
   quotePending: boolean;
+  bezSouhlasu: boolean;
 };
 
 export const SMS_SINGLE_LIMIT = 160;
@@ -124,6 +125,7 @@ export function emptyDraft(firstStatusKey: string): RuleDraft {
     handoffFilter: false,
     handoffKinds: ["osobne"],
     quotePending: false,
+    bezSouhlasu: false,
   };
 }
 
@@ -157,6 +159,7 @@ export function ruleToDraft(rule: AutomationRule, firstStatusKey: string): RuleD
   d.requireEmail = c.require_email !== false;
   const druhy = normalizujDruhyPredani(c.handoff_kind);
   d.quotePending = c.quote_pending === true;
+  d.bezSouhlasu = c.bez_souhlasu === true;
   if (druhy.length) { d.handoffFilter = true; d.handoffKinds = druhy; }
   return d;
 }
@@ -213,6 +216,7 @@ export function draftConditions(d: RuleDraft): Conditions {
   };
   if (d.quotePending) c.quote_pending = true;
   if (d.actionType === "sms") c.require_phone = d.requirePhone;
+  if (d.actionType === "sms" && d.smsUcel === "servisni" && d.bezSouhlasu) c.bez_souhlasu = true;
   if (d.actionType === "email") c.require_email = d.requireEmail;
   if (predaniPlatiProAkci(d.actionType) && d.handoffFilter) {
     const druhy = normalizujDruhyPredani(d.handoffKinds);

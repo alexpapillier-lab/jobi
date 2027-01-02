@@ -64,6 +64,21 @@ export function normalizujDruhyPredani(v: unknown): DruhPredani[] {
   return DRUHY_PREDANI.filter((d) => v.includes(d));
 }
 
+/**
+ * Který způsob předání rozhoduje: jak se zařízení VRACÍ zákazníkovi
+ * (handback_method). Kdo ho přinesl osobně a chce ho poslat, nesmí dostat
+ * „přijďte si ho vyzvednout“, a naopak. Nevyplněné vrácení a pravidlo při
+ * založení zakázky se řídí způsobem převzetí (handoff_method).
+ */
+export function zpusobProPravidlo(
+  triggerType: string | null | undefined,
+  z: { handoff_method?: string | null; handback_method?: string | null },
+): string | null {
+  const vraceni = String(z.handback_method ?? "").trim();
+  if (triggerType !== "ticket_created" && vraceni) return vraceni;
+  return z.handoff_method ?? null;
+}
+
 /** Podmínka se týká jen akcí, které píšou zákazníkovi. */
 export function predaniPlatiProAkci(actionType: string | null | undefined): boolean {
   return actionType === "sms" || actionType === "email";

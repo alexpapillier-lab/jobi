@@ -6,7 +6,7 @@ shrnuti: Vlastní stavy zakázek a automatické zprávy zákazníkům – krok z
 obrazovky: [settings:orders_statuses, settings:orders_dni_ve_stavu, settings:communication_automations, orders, dnes]
 pruvodci: [nastaveni-statusy, nastaveni-dni-ve-stavu, nastaveni-automatizace]
 klicova_slova: [status, stav, automatická zpráva, upomínka, recenze, storno, připraveno k vyzvednutí, dlouho ve stavu, zapomenutá zakázka, rychlá odpověď, šablona sms, hotová odpověď, způsob předání, poštou, kurýr, osobně]
-overeno: 2026-12-10
+overeno: 2027-01-02
 ---
 
 ## Stavy zakázek
@@ -59,7 +59,9 @@ Pravidla, která běží podle času (třeba **Připomínka vyzvednutí**), pos�
 
 ### Zakázky poslané poštou nebo kurýrem
 
-Zákazník, který vám zařízení poslal poštou, si ho nepřijde vyzvednout, a SMS „Připraveno k vyzvednutí“ ho jen zmate. V pravidle se SMS nebo e-mailem zaškrtněte v části Podmínky **Jen podle způsobu předání** a nechte zaškrtnuté jen **Osobně**. U každé možnosti (Osobně, Poštou / zásilkou, Kurýrem) jobi ukáže, které z vašich způsobů předání pod ni patří.
+Zákazník, kterému zařízení pošlete poštou, si ho nepřijde vyzvednout, a SMS „Připraveno k vyzvednutí“ ho jen zmate. V pravidle se SMS nebo e-mailem zaškrtněte v části Podmínky **Jen podle způsobu předání** a nechte zaškrtnuté jen **Osobně**. U každé možnosti (Osobně, Poštou / zásilkou, Kurýrem) jobi ukáže, které z vašich způsobů předání pod ni patří.
+
+Rozhoduje pole **Způsob předání**, tedy jak se zařízení vrací zákazníkovi. Kdo ho přinesl osobně a chce ho poslat, zprávu k vyzvednutí nedostane. Když pole není vyplněné, a u pravidel při založení zakázky, rozhoduje **Způsob převzetí**.
 
 Jobi pozná způsob předání podle textu na zakázce: „Poštou“, „Pomocí poštovní zásilky“ nebo „Poštou – DPD – svoz kurýrem“ z webové objednávky patří pod poštu, ostatní text se slovem „kurýr“ (třeba „Prostřednictvím kurýra po Praze“) pod kurýra. Zakázka bez vyplněného způsobu předání, nebo s vlastním textem, který jobi nepozná, se bere jako osobní, aby se na žádného zákazníka nezapomnělo. Přeskočené zakázky najdete v přehledu spuštění i s důvodem, třeba „Způsob předání „Poštou“ (poštou / zásilkou) – pravidlo platí jen pro: osobně“.
 
@@ -82,5 +84,5 @@ V chatu klikněte na tlačítko s bleskem vedle pole zprávy a vyberte odpověď
 
 ## Na co myslet
 
-- SMS automatizace posílá jen zákazníkům, kteří k SMS dali souhlas. Podrobnosti v návodu [SMS zákazníkům](/napoveda/sms).
+- SMS automatizace posílá jen zákazníkům, kteří k SMS dali souhlas. Posíláte-li z vlastního čísla přes Jobi SMS, můžete u servisní zprávy (třeba „Hotovo“) zaškrtnout podmínku **Poslat i bez zapsaného souhlasu**. Kdo SMS odvolal nebo poslal STOP, zprávu nedostane ani tak. Podrobnosti v návodu [SMS zákazníkům](/napoveda/sms).
 - Bez telefonu nejde poslat SMS a bez e-mailu e-mail. Proto doporučujeme nechat povinný alespoň telefon v **{{nastaveni:orders_required_fields}}**.

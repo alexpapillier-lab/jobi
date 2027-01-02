@@ -12,7 +12,7 @@ import { supabaseFetch } from "./supabaseClient";
 import { textChyby } from "../utils/errorNormalizer";
 import { DRUH_PREDANI_LABELS, normalizujDruhyPredani, predaniPlatiProAkci, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
 import { cesky, tr, trD, trN, trText } from "../i18n/preklad";
-export { DRUHY_PREDANI, DRUH_PREDANI_LABELS, druhPredani, duvodMimoPredani, normalizujDruhyPredani, predaniPlatiProAkci, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
+export { DRUHY_PREDANI, DRUH_PREDANI_LABELS, druhPredani, duvodMimoPredani, normalizujDruhyPredani, predaniPlatiProAkci, zpusobProPravidlo, type DruhPredani } from "../../supabase/functions/_shared/zpusobPredani";
 export type TriggerType = "status_change" | "status_age" | "event" | "ticket_created" | "ticket_issued" | "manual";
 /**
  * Akce obecného editoru pravidel. Žádost o recenzi (`review_request`) sem
@@ -84,11 +84,13 @@ export type Conditions = {
   /** Žádost o recenzi jen u osobních zakázek, ne u zakázek z webové objednávky. */
   review_only_walk_in?: boolean;
   /**
-   * Jen zakázky s tímto druhem předání (tickets.handoff_method převedený
+   * Jen zakázky s tímto druhem předání (vrácení handback_method, jinak handoff_method, převedený
    * přes `druhPredani`). Platí pro akce SMS a e-mail; prázdné / chybí =
    * bez omezení. Nevyplněný způsob předání se bere jako osobní.
    */
   handoff_kind?: DruhPredani[];
+  /** Servisní SMS i bez zapsaného souhlasu, jen z vlastní SIM (Jobi SMS). STOP a odvolání platí vždy. */
+  bez_souhlasu?: boolean;
   /** Jen dokud zákazník nerozhodl o odeslané cenové nabídce (quote_status = sent). */
   quote_pending?: boolean;
 };

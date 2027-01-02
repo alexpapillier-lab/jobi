@@ -462,6 +462,15 @@ export function RuleEditor({
                 {tr("Přeskočit, když zákazník nemá telefon")}
               </label>
             )}
+            {draft.actionType === "sms" && draft.smsUcel === "servisni" && (iphone || draft.bezSouhlasu) && (
+              <label style={{ ...checkboxLabelStyle, alignItems: "flex-start" }}>
+                <input type="checkbox" checked={draft.bezSouhlasu} onChange={(e) => set("bezSouhlasu", e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)", marginTop: 2 }} />
+                <span>
+                  {tr("Poslat i bez zapsaného souhlasu")}
+                  <span style={{ display: "block", color: "var(--muted)", fontSize: "var(--text-sm)" }}>{tr("Jen z vlastního čísla přes Jobi SMS. Kdo SMS odvolal nebo poslal STOP, zprávu nedostane.")}</span>
+                </span>
+              </label>
+            )}
             {draft.actionType === "email" && (
               <label style={checkboxLabelStyle}>
                 <input type="checkbox" checked={draft.requireEmail} onChange={(e) => set("requireEmail", e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
@@ -496,7 +505,7 @@ export function RuleEditor({
                       );
                     })}
                     <div style={{ fontSize: "var(--text-sm)", color: "var(--muted)" }}>
-                      {tr("Pravidlo se spustí jen u zakázek, které servis převzal vybraným způsobem. Zakázka bez vyplněného způsobu předání (nebo s vlastním textem, který jobi nepozná) se bere jako osobní, aby se na nikoho nezapomnělo.")}
+                      {tr("Rozhoduje, jak se zařízení vrací zákazníkovi. Když to na zakázce není, rozhoduje způsob převzetí. Zakázka bez vyplněného způsobu předání (nebo s vlastním textem, který jobi nepozná) se bere jako osobní, aby se na nikoho nezapomnělo.")}
                     </div>
                   </div>
                 )}
